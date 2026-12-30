@@ -1,5 +1,5 @@
 /* Forms: what a person fills in, as Figma's Components page draws it. Each component is one class named after it:
-   Field, Text area, Form field, Search field, Copy field, Checkbox, Radio, Switch, Option, Sentence, Editable word and
+   Field, Text area, Form field, Search field, Copy field, Checkbox, Radio, Switch, Option, Swatch, Sentence, Editable word and
    Word panel. The builders of lib/ui/forms.js write these classes, and no page does. Heights, paddings and icons are
    each component's own measures, from Figma. */
 
@@ -120,29 +120,42 @@
 .option:has(> :disabled) { color: var(--color-fg-disabled); cursor: default; }
 .option-help { grid-column: 2; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 
+/* Swatch: one of the colours that a label may have, a Radio filled with it. The one picked has a ring around it, apart from
+   it. The gaps between them are theirs to press, so each takes a press 26 wide. A mode that forces colours leaves them. */
+.swatches { display: flex; flex: none; margin-inline: calc(var(--space-6) / -2); }
+.swatch { display: grid; padding: var(--space-4) calc(var(--space-6) / 2); cursor: pointer; }
+.swatch > input { appearance: none; width: var(--space-20); height: var(--space-20); margin: 0; border-radius: var(--radius-full); background: var(--swatch-color); cursor: inherit; forced-color-adjust: none; }
+.swatch > input:checked { box-shadow: 0 0 0 2px var(--color-bg-surface), 0 0 0 4px var(--color-fg-default); }
+.swatch > input:checked:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 4px; }
+.swatch-neutral { --swatch-color: var(--color-border-strong); }
+.swatch-info { --swatch-color: var(--color-status-info-solid); }
+.swatch-success { --swatch-color: var(--color-status-success-solid); }
+.swatch-warning { --swatch-color: var(--color-status-warning-solid); }
+.swatch-danger { --swatch-color: var(--color-status-danger-solid); }
+
 /* Sentences: those of one part of the settings, at the width they read well in. Sentence: a setting read as words, and
    under them why a change to one was refused. */
 .sentences { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-14); max-width: 880px; }
 .sentence { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.sentence-words > strong { font: var(--text-lead-semibold); }
 .sentence-words { margin: 0; color: var(--color-fg-default); font: var(--text-lead-regular); }
-.sentence-joint { white-space: nowrap; }
-.sentence-joint > * { white-space: normal; }
 .sentence-refusal { display: flex; align-items: center; gap: var(--space-6); margin: 0; color: var(--color-status-danger-fg); font: var(--text-small-regular); }
 .sentence-refusal:empty { display: none; }
 .sentence-refusal > .icon svg { width: var(--space-14); height: var(--space-14); }
 
-/* Editable word: a value in a Sentence, its button dotted under. It reaches past its words for its states' ground, and
-   not into the space around them. */
+/* Editable word: a value in a Sentence, its button dotted under, which holds the comma or the full stop after it too. It
+   reaches past its words for its states' ground, and not into the space around them. */
 .editable-word {
-  display: inline-flex; align-items: center; gap: var(--space-6); max-width: calc(100% + 2 * var(--space-4)); margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4); border: 0;
+  max-width: calc(100% + 2 * var(--space-4)); margin: 0 calc(-1 * var(--space-4)); padding: 0 var(--space-4); border: 0;
   border-radius: var(--radius-sm); background: none; color: var(--color-fg-default); font: var(--text-lead-semibold); text-align: left; overflow-wrap: break-word;
 }
 .editable-word-code { font: var(--text-code-large-bold); }
 .editable-word:enabled { cursor: pointer; }
-.editable-word:enabled > span:first-child { min-width: 0; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
+.editable-word-sign { font: var(--text-lead-regular); }
+.editable-word:enabled > span:first-child { text-decoration: underline dotted 1px; text-underline-offset: 4px; }
 .editable-word:enabled:hover:not([aria-busy="true"]) { background-color: var(--fill-bg, var(--color-bg-sunken)); }
 .editable-word:enabled:active:not([aria-busy="true"]) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
-.editable-word > .icon { color: var(--color-status-success-fg); }
+.editable-word > .icon { margin-inline-start: var(--space-6); color: var(--color-status-success-fg); }
 .editable-word > .icon svg { width: var(--space-14); height: var(--space-14); }
 .editable-word[aria-busy="true"], .editable-word[aria-busy="true"] > .icon { color: var(--color-fg-subtle); cursor: default; }
 .editable-word[aria-busy="true"] > span:first-child { text-decoration: none; }

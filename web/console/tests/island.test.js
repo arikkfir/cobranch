@@ -37,8 +37,8 @@ beforeEach(() => {
 test("the places of whoever looks", async (t) => {
   const visitors = organization([]);
   const cases = [
-    { name: "a member", org: organization(), island: ["Overview", "Issues", "Repositories", "Agents", "Artifacts"], phone: ["Overview", "Issues", "Repositories", "Agents"] },
-    { name: "a member who reads no issue", org: organization(["org.read"]), island: ["Overview", "Repositories", "Agents", "Artifacts"], phone: ["Overview", "Repositories", "Agents"] },
+    { name: "a member", org: organization(), island: ["Today", "Issues", "Repositories", "Agents", "Artifacts"], phone: ["Today", "Issues", "Repositories", "Agents"] },
+    { name: "a member who reads no issue", org: organization(["org.read"]), island: ["Today", "Repositories", "Agents", "Artifacts"], phone: ["Today", "Repositories", "Agents"] },
     { name: "a visitor", org: visitors, island: ["Repositories"], phone: ["Repositories"] },
     { name: "someone in no organization", org: null, island: ["In the open"], phone: ["In the open"] },
   ];

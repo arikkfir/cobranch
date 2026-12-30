@@ -6,7 +6,7 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { answeringDots } from "./conversation.js";
-import { pill } from "./status.js";
+import { pill, statusWord } from "./status.js";
 
 // initialsOf are the initials of name: the first letter or digit of its first word and of its last, or of its one word,
 // as an email's.
@@ -71,19 +71,32 @@ export const principalCard = (face, name, { username, isAgent, words, ...attrs }
 // agentCard is an Agent card, one of an organization's agents and what it is on: its avatar, its name, a link to its page,
 // with what says how it stands (stands, a Pill), and what it is for (about). now is what it is on, a title, a link where
 // it has an href, over a line on it, with ask, the link to what it waits for the viewer about; it is on an agent's ground,
-// with dots that beat, while it is working. facts are a few figures, each a name and its value, and lacking, true
-// where the value is what it can't work without. actions are what the viewer may do with it, which show while they point at
-// the card or work in it.
+// with dots that beat, while it is working. facts say more of it, each a name and its value, a list for names in code,
+// and lacking, true where the value is what it can't work without. actions are what the viewer may do with it, which show
+// while they point at the card or work in it.
 export const agentCard = ({ avatar, name, href, stands, about, now, facts, actions = [], ...attrs }) => h("article", { class: "agent-card", "aria-label": name, ...attrs },
   h("header", { class: "agent-card-head" }, avatar, h("div", { class: "agent-card-text" },
     h("div", { class: "agent-card-line" }, h("h2", { class: "agent-card-name" }, h("a", { href, "data-nav": "" }, name)), h("span", { class: "agent-card-stands" }, stands)), about ? h("p", { class: "agent-card-about" }, about) : null)),
   h("div", { class: "agent-card-now" + (now.working ? " agent-card-now-ai" : "") },
     h("p", { class: "agent-card-title" }, h(now.href ? "a" : "span", now.href ? { href: now.href, "data-nav": "" } : {}, now.title), now.working ? [" ", h("span", { class: "agent-card-dots" }, answeringDots())] : null),
     h("p", { class: "agent-card-more" }, now.line), now.ask ? h("a", { class: "agent-card-ask", href: now.ask.href, "data-nav": "" }, icon("user"), now.ask.words) : null),
-  h("dl", { class: "agent-card-facts" }, facts.map(([label, value, lacking]) => h("div", {}, h("dt", {}, label), h("dd", lacking ? { class: "agent-card-lacking" } : {}, value)))),
+  h("dl", { class: "agent-card-facts" }, facts.map(([label, value, lacking]) => h("div", {}, h("dt", {}, label),
+    Array.isArray(value) ? h("dd", { class: "agent-card-names" }, h("code", {}, value.join(", "))) : h("dd", lacking ? { class: "agent-card-lacking" } : {}, value)))),
   actions.length ? h("div", { class: "agent-card-actions" }, actions) : null);
 
 // smallAgentCard is an Agent card, small, for an agent that is told of in a line: its avatar, its name, where it belongs
 // (place), a line on it (about), and how it stands, a Pill. The whole of it leads to its page.
 export const smallAgentCard = ({ avatar, name, place, about, stands, ...attrs }) => h("a", { class: "agent-card-small", "data-nav": "", ...attrs }, avatar,
   h("span", { class: "agent-card-small-text" }, h("span", { class: "agent-card-small-name" }, name, place ? [" ", h("code", {}, place)] : null), h("span", { class: "agent-card-small-about", title: about }, about)), stands);
+
+// agentChips are Agent chips (agentChip), how an organization's agents stand, in a line that wraps; label names them, and end
+// is what stands after them, such as the way to the others.
+export const agentChips = (label, chips, end) => h("div", { class: "agent-chips", role: "group", "aria-label": label }, chips, end);
+// agentChip is an Agent chip: an agent's avatar, its name and a few words on what it is on, a button that opens more of it
+// (agentGlance).
+export const agentChip = ({ avatar, name, words, ...attrs }) => h("button", { class: "agent-chip", type: "button", ...attrs }, avatar, h("span", { class: "agent-chip-name" }, name), " ", h("span", { class: "agent-chip-words" }, words));
+
+// agentGlance is what an agent is on, up close, in the Popover of its chip: title, what it works on, over how it stands with
+// what it may spend, spent and its track, what else it has (besides), and links to more.
+export const agentGlance = ({ title, spent, track, besides, links }) => h("div", { class: "agent-glance" }, statusWord("ai", "sparkles", "Agent", { size: "s" }), h("p", { class: "agent-glance-title" }, title), spent ? h("p", { class: "agent-glance-spent" }, spent) : null, track,
+  besides ? h("p", { class: "agent-glance-besides" }, besides) : null, h("p", { class: "agent-glance-links" }, links));

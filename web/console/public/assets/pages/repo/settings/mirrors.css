@@ -1,7 +1,0 @@
-/* A repository's Settings · Mirrors: the table's columns at the widths the screen draws them, Remote taking the rest.
-   Layout only: the wrapper leaves its sections to the page's own grid. */
-.repo-mirrors { display: contents; }
-.mirrors-table th:nth-child(2) { width: 132px; }
-.mirrors-table th:nth-child(3) { width: 142px; }
-.mirrors-table th:nth-child(4) { width: 152px; }
-.mirrors-table th:nth-child(5) { width: 332px; }

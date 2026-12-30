@@ -96,11 +96,12 @@ func (a api) GetRepositorySettingsSummary(ctx context.Context, req GetRepository
 // repositorySettingsSummary is s as the API shows it, without the parts its viewer may not open.
 func repositorySettingsSummary(s overview.RepositorySettingsSummary) RepositorySettingsSummary {
 	return RepositorySettingsSummary{
-		Access:      AccessSummary{MemberCount: s.Access.MemberCount, AgentCount: s.Access.AgentCount, ApiKeyCount: s.Access.APIKeyCount},
-		Secrets:     (*SecretsSummary)(s.Secrets),
-		Mirrors:     MirrorsSummary{MirrorCount: s.Mirrors.MirrorCount, WaitingMirrorCount: s.Mirrors.WaitingMirrorCount, FailingMirrorCount: s.Mirrors.FailingMirrorCount},
-		Webhooks:    webhooksSummary(s.Webhooks),
-		Reviewers:   ReviewersSummary{ReviewerCount: s.Reviewers.ReviewerCount, RequiredReviewerCount: s.Reviewers.RequiredReviewerCount},
-		Publication: publicationSummary(s.Publication),
+		ArchivePolicy: archivePolicy(s.ArchivePolicy),
+		Access:        AccessSummary{MemberCount: s.Access.MemberCount, AgentCount: s.Access.AgentCount, ApiKeyCount: s.Access.APIKeyCount},
+		Secrets:       (*SecretsSummary)(s.Secrets),
+		Mirrors:       MirrorsSummary{MirrorCount: s.Mirrors.MirrorCount, WaitingMirrorCount: s.Mirrors.WaitingMirrorCount, FailingMirrorCount: s.Mirrors.FailingMirrorCount},
+		Webhooks:      webhooksSummary(s.Webhooks),
+		Reviewers:     ReviewersSummary{ReviewerCount: s.Reviewers.ReviewerCount, RequiredReviewerCount: s.Reviewers.RequiredReviewerCount},
+		Publication:   publicationSummary(s.Publication),
 	}
 }

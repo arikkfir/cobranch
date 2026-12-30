@@ -1,4 +1,7 @@
-/* Repository · Agents: its parts in the page's own flow, and the line on where its agents come from, beside the way to
-   their file. */
-.repo-agents-note { flex: 1; min-width: 0; margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
-.repo-agents-page { display: contents; }
+/* Repository · Agents: how they stand beside the way to their file, over a card for each, wide enough for what the file
+   gives it. The retired ones are set out as on the organization's page. */
+.repo-agents { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-20); }
+.repo-agents-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-14) var(--space-24); }
+.repo-agents-head > :first-child { flex: 1 1 480px; }
+.repo-agents-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: var(--space-20); }
+.repo-agents-limit { margin: 0; color: var(--color-fg-subtle); font: var(--text-small-regular); }

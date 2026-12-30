@@ -3686,7 +3686,7 @@ type APIKeysSummary struct {
 	UnusedAPIKeyCount int64 `json:"unusedAPIKeyCount"`
 }
 
-// AccessSummary Who holds a role that reaches a repository, there or at its organization, counted by kind.
+// AccessSummary The people, agents and API keys that hold a role which reaches a repository, there or at its organization. Its jobs, delivery targets and mirrors, which may hold Secret reader there, aren't counted.
 type AccessSummary struct {
 	AgentCount  int64 `json:"agentCount"`
 	ApiKeyCount int64 `json:"apiKeyCount"`
@@ -9077,8 +9077,11 @@ type RepositorySettings struct {
 
 // RepositorySettingsSummary How each part of a repository's settings stands, in a few counts each. A part that takes a permission of its own is absent for a viewer without it.
 type RepositorySettingsSummary struct {
-	// Access Who holds a role that reaches a repository, there or at its organization, counted by kind.
+	// Access The people, agents and API keys that hold a role which reaches a repository, there or at its organization. Its jobs, delivery targets and mirrors, which may hold Secret reader there, aren't counted.
 	Access AccessSummary `json:"access"`
+
+	// ArchivePolicy When Cobranch archives its branches by itself; absent while main's /cobranch.yaml doesn't parse.
+	ArchivePolicy *ArchivePolicy `json:"archivePolicy,omitempty"`
 
 	// Mirrors A repository's mirrors, but those being deleted.
 	Mirrors MirrorsSummary `json:"mirrors"`

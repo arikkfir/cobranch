@@ -1,3 +1,0 @@
-/* GitHub's return (/connect/github): the buttons under a refusal, side by side. Layout only: the page header, the
-   notice and the buttons are components.css's and ui/'s. */
-.connect-actions { display: flex; flex-wrap: wrap; gap: var(--space-8); }

@@ -1,5 +1,6 @@
-// What a list of reviewers says of each (pages/org/settings/reviewers.js): the pushes it reviews, in which repositories, and
-// what it is told, in a line, and what stops when it goes. The API reads patterns as jobs' branches are: * within a name, **
+// What a list of reviewers says of each, an organization's (pages/org/settings/reviewers.js) or a repository's
+// (pages/repo/settings/reviewers.js): the pushes it reviews, in which repositories, and what it is told, in a line, and what
+// stops when it goes. The API reads patterns as jobs' branches are: * within a name, **
 // across them, and a pattern that starts with ! leaves out what the rest of it matches.
 
 import { andList } from "../format.js";
@@ -47,10 +48,14 @@ const told = (r) => {
   return line ? "“" + (line.length > toldLength ? line.slice(0, toldLength).trimEnd() + "…" : line) + "”" : "no instructions beyond its own";
 };
 
-// reviewerLine says all that of reviewer r. seesAll is whether the viewer sees every repository of the organization: the API
-// names, among those that r takes today, only the ones that they read.
-export const reviewerLine = (r, seesAll) => [pushesSaid(r) + ", " + placesSaid(r, seesAll), told(r), r.include.length ? "also reads " + andList(r.include) + " of main" : null,
+// lineOf says which pushes reviewer r reviews, as reviewed has it, and what it is told.
+const lineOf = (r, reviewed) => [reviewed, told(r), r.include.length ? "also reads " + andList(r.include) + " of main" : null,
   r.maxDiffLines === usualLineCount ? null : "a change of up to " + r.maxDiffLines.toLocaleString("en") + (r.maxDiffLines === 1 ? " line" : " lines")].filter(Boolean).join(" · ");
+// reviewerLine says all that of reviewer r of an organization. seesAll is whether the viewer sees every repository of it: the
+// API names, among those that r takes today, only the ones that they read. reviewerHereLine says it of a reviewer in the list
+// of one repository, whose own it may be.
+export const reviewerLine = (r, seesAll) => lineOf(r, pushesSaid(r) + ", " + placesSaid(r, seesAll));
+export const reviewerHereLine = (r) => lineOf(r, pushesSaid(r));
 
 // goneWords says what stops once reviewer r goes, and what stays, with seesAll as reviewerLine takes it.
 export function goneWords(r, seesAll) {

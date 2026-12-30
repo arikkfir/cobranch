@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/limits"
 	"cobranch.dev/internal/services/live/livetest"
 	"cobranch.dev/internal/services/orgs"
@@ -129,9 +130,12 @@ func TestSettingsSummaryCounts(t *testing.T) {
 	}
 }
 
-// fillRepositorySettings gives website what its settings count: Max, Gus, Ona and an agent who reach it, style, which it
-// declares its reviewer, a required reviewer of the organization's, and its publication check.
+// fillRepositorySettings gives website what its settings sum up: a policy that archives its merged branches at once, Max,
+// Gus, Ona and an agent who reach it, style, which it declares its reviewer, a required reviewer of the organization's,
+// and its publication check.
 func (f *fixture) fillRepositorySettings(counts overview.RepositorySettingsCounts, check publication.Check) {
+	policy := code.DefaultArchivePolicy()
+	f.branches.Policies = map[uuid.UUID]*code.ArchivePolicy{f.website: &policy}
 	agentID := uuid.New()
 	f.grants.AgentOrgs[agentID] = f.org
 	f.grants.Grant(agentID, auth.RoleDeveloper, auth.ScopeRepository, f.website)
@@ -198,7 +202,7 @@ func TestRepositorySettingsSummary(t *testing.T) {
 				return
 			}
 			want := tt.want
-			want.Access, want.Mirrors = overview.AccessSummary{MemberCount: 4, AgentCount: 1}, counts.Mirrors
+			want.ArchivePolicy, want.Access, want.Mirrors = f.branches.Policies[f.website], overview.AccessSummary{MemberCount: 4, AgentCount: 1}, counts.Mirrors
 			want.Reviewers = overview.ReviewersSummary{ReviewerCount: 2, RequiredReviewerCount: 1}
 			if checkID := newestCheckID(got.Publication); checkID != tt.wantCheckID {
 				t.Errorf("RepositorySettingsSummary() has check %v, want %v", checkID, tt.wantCheckID)

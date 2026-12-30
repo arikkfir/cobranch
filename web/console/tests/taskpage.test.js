@@ -17,9 +17,11 @@ const running = { number: 231, version: 7, title: "Fix the failed check of #424"
 const ended = { state: "succeeded", endedAt: ago(1) };
 setMe({ id: "u2", username: "theo", displayName: "Theo" });
 
-// drawn is the page of the task that running is with more, as a viewer who holds permissions sees it.
-async function drawn(more, permissions = []) {
-  Object.assign(answers, { [path]: { ...running, ...more }, [path + "/transcript"]: { entries: [{ seq: 1, kind: "started", createdAt: ago(6) }] } });
+// drawn is the page of the task that running is with more, as a viewer who holds permissions at the organization, and held on its
+// issue and its repository, sees it.
+async function drawn(more, permissions = [], held = []) {
+  Object.assign(answers, { [path]: { ...running, ...more }, [path + "/transcript"]: { entries: [{ seq: 1, kind: "started", createdAt: ago(6) }] },
+    "/orgs/acme/issues/65": { viewerPermissions: held }, "/orgs/acme/repos/web": { viewerPermissions: held } });
   const main = frame({ org: null, can: () => false, crumbs: [], subject: null });
   await Promise.race([showTask(org, main, (permission) => permissions.includes(permission), "a1", "231"), settled().then(settled).then(settled)]);
   await settled();
@@ -39,6 +41,14 @@ test("a task's page says how it stands in each state", async (t) => {
       word: "Can\u2019t start", story: "Its fourth task on KF-65, which Noa assigned. It has waited for 7 minutes.", buttons: [branch], notice: /^It can’t start yetThe cluster can't pull an image of its pod/ },
     { name: "waiting for an answer", more: { state: "waiting", threadID: "t9" }, permissions: ["issues.write", "agents.assign"], word: "Needs you", story: "Its fourth task on KF-65, which Noa assigned. It started 6 minutes ago.",
       buttons: [branch], notice: /^It waits for an answerIt asked in the chat of KF-65, and goes on once somebody answers\.Answer it$/, answers: ["Answer it → /acme/issues/KF-65#thread-t9"] },
+    { name: "waiting for an answer that the viewer may not give", more: { state: "waiting", threadID: "t9" }, permissions: ["issues.write"], word: "Waits", story: "Its fourth task on KF-65, which Noa assigned. It started 6 minutes ago.",
+      buttons: [branch], notice: /^It waits for an answerIt asked in the chat of KF-65, and goes on once somebody answers\.$/ },
+    { name: "waiting for an answer, for one who writes on its repository's issues alone", more: { state: "waiting", threadID: "t9" }, permissions: ["agents.assign"], held: ["issues.read", "issues.write"], word: "Needs you",
+      story: "Its fourth task on KF-65, which Noa assigned. It started 6 minutes ago.", buttons: [branch], notice: /somebody answers\.Answer it$/, answers: ["Answer it → /acme/issues/KF-65#thread-t9"] },
+    { name: "waiting for an answer, for one who only reads its issue", more: { state: "waiting", threadID: "t9" }, permissions: ["agents.assign"], held: ["issues.read", "messages.post"], word: "Waits",
+      story: "Its fourth task on KF-65, which Noa assigned. It started 6 minutes ago.", buttons: [branch], notice: /somebody answers\.$/ },
+    { name: "waiting in its branch's chat, for one who posts there", more: { kind: "chat", issue: undefined, state: "waiting", threadID: "t9" }, permissions: ["agents.assign"], held: ["messages.post"], word: "Needs you",
+      story: "Noa asked for it in the chat of #424. It started 6 minutes ago.", buttons: [branch], notice: /^It waits for an answerIt asked in the chat of #424, and goes on once somebody answers\.Answer it$/, answers: ["Answer it → /acme/web/branches/fix-cost#thread-t9"] },
     { name: "waiting in private", more: { state: "waiting", private: true }, word: "Waits", story: "You asked for it in private, so only you read it. It started 6 minutes ago.", buttons: [branch], notice: /It asked in your private conversation, and goes on once you answer\.$/, answers: [] },
     { name: "finished", more: { ...ended, summary: "Pushed 2f81c07." }, word: "Finished", story: "Its fourth task on KF-65, which Noa assigned. It worked for 5 minutes.", buttons: [branch], notice: /^FinishedPushed 2f81c07\.$/ },
     { name: "failed", more: { ...ended, state: "failed", reason: "Timed out after 30m0s." }, word: "Failed", story: "Its fourth task on KF-65, which Noa assigned. It worked for 5 minutes.", buttons: [branch], notice: /^It failedTimed out after 30m0s\. What it pushed stays on its branch\.$/ },
@@ -48,9 +58,9 @@ test("a task's page says how it stands in each state", async (t) => {
     { name: "a job's", more: { ...ended, kind: "job", issue: undefined, run: 8841, sha: "2f81c0712345", assignedBy: { id: "j1", displayName: "ci/review", kind: "machine" } }, word: "Finished",
       story: "The task of run #8841, which the job ci/review started. It worked for 5 minutes at 2f81c07.", buttons: ["Open run → /acme/web/runs/8841"] },
   ];
-  for (const { name, more, permissions, word, story, buttons, notice, answers: replies = [] } of cases) {
+  for (const { name, more, permissions, held, word, story, buttons, notice, answers: replies = [] } of cases) {
     await t.test(name, async () => {
-      const main = await drawn(more, permissions), header = main.querySelector(".page-header"), said = main.querySelector(".notice");
+      const main = await drawn(more, permissions, held), header = main.querySelector(".page-header"), said = main.querySelector(".notice");
       assert.deepEqual([wordsOf(header.querySelector(".page-header-title")), wordsOf(header.querySelector(".pill")), wordsOf(header.querySelector(".page-header-story")), buttonsOf(header.querySelector(".page-header-actions"))], [running.title, word, story, buttons]);
       if (notice) assert.match(wordsOf(said), notice); else assert.equal(said, null);
       assert.deepEqual(buttonsOf(said), replies);

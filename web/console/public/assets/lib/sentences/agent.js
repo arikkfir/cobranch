@@ -68,9 +68,9 @@ export function agentMore({ agent, heldCount, issue, task }, waiting, key = keyO
 
 // The notes under the names of an agent's Tiles: what it is on, what it holds, what became of its tasks this month, whose
 // counts outcomes are (null where the month wasn't read), and what it runs on.
-export function nowNote({ state, task, issue, queuedCount }, directs) {
+export function nowNote({ state, task, issue, queuedCount, isDirected }) {
   if (state === "working") return task.issue && !hiddenTask(task) ? "On " + task.issue.identifier : placeWords(task) ? "On " + placeWords(task) : "At work";
-  if (state === "needs_you") return directs ? "Waits for you" : "Waits for an answer";
+  if (state === "needs_you") return isDirected ? "Waits for you" : "Waits for an answer";
   if (state === "queued") return capitalized(countOf(queuedCount, "task")) + (queuedCount === 1 ? " waits" : " wait");
   return { paused: "Paused on " + issue?.identifier, asleep: "Nothing left to do", retired: "Takes no task" }[state] ?? "Nothing right now";
 }

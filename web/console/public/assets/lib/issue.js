@@ -16,6 +16,7 @@ import { agentMark, blockedByMark, branchHref, causeWords, epicIcon, epicItems, 
   linkOrigins, linkVerbs, mayMove, moveDialog, otherNumber, propertyIcon, statusItems } from "./issues.js";
 import { takeFiles } from "./issuefiles.js";
 import { issueEstimates, issuePriorities } from "./issueviews.js";
+import { labelsLink } from "./labels.js";
 import { readTagged } from "./live.js";
 import { renderedFrame, writtenFrame } from "./markdown.js";
 import { renderDescription, sentence } from "./mdx.js";
@@ -29,7 +30,7 @@ import { plainSubject, subjectLine } from "./subjectline.js";
 import { aiButton, ghostButton, iconButton, link, segmentedControl, valueButton } from "./ui/actions.js";
 import { card, cardNote, eventRow, eventsOf, fact, listOf, listRow, notice, noValue, pageTitle, rowAside } from "./ui/containers.js";
 import { formField, select, textArea, textField } from "./ui/forms.js";
-import { choicesButton, menuButton, menuDivider, menuItem, moreButton, showSaving } from "./ui/overlay.js";
+import { choicesButton, menuButton, menuDivider, menuItem, menuNote, moreButton, showSaving } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusWord } from "./ui/status.js";
 
@@ -145,7 +146,7 @@ export function issueFacts(page) {
       statusWord(...taskAtWork[issue.task.state])]) : null,
     write && labels.length ? labelsMenu(labelsValue(issue.labels), labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
       (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.includes(id)), ...added] }), (picked) => labelsValue(labels.filter((l) => picked.includes(l.id))))
-      : menu("Labels", labelsValue(issue.labels), () => [menuItem("No labels yet: make one", { href: base + org.slug + "/issues/labels", "data-nav": "" })]),
+      : menu("Labels", labelsValue(issue.labels), () => [can("issues.manage", null) ? menuItem("No labels yet: make one", labelsLink(page, () => page.refresh())) : menuNote("No labels yet. Whoever manages issues makes them.")]),
     issue.kind === "epic" ? null : menu("Epic", propertyValue("epic", issue), (choose) => epicItems(epics, issue.epic?.number ?? null, choose)),
     movable ? menu("Repository", repositoryValue, () => targets.map((r) => menuItem(r.slug, { lead: propertyIcon("repository", r), checked: r.id === issue.repository?.id, onclick: () => moveTo(r) })))
       : fact("Repository", repositoryValue),

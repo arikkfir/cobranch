@@ -7,7 +7,8 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { answeringDots } from "../public/assets/lib/ui/conversation.js";
-import { agentAvatar, agentCard, agentPill, asPrincipal, avatarStack, initialsOf, machineAvatar, personAvatar, principal, principalCard, principalFace, smallAgentCard, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
+import { agentAvatar, agentCard, agentChip, agentChips, agentGlance, agentPill, asPrincipal, avatarStack, initialsOf, machineAvatar, personAvatar, principal, principalCard, principalFace, smallAgentCard, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
+import { statusWord } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
 const sizes = [20, 24, 28, 32, 36, 40, 64];
@@ -65,8 +66,18 @@ for (const { name, drawn, markup } of [
   { name: "the card of an agent on nothing, which lacks a model and says nothing of what it is for", drawn: agentCard({ avatar: "", name: "Reader", href: "/a", stands: "Free", now: { title: "Nothing right now", line: "No task of late" }, facts: [["Runs on", "No model yet", true]] }),
     markup: `<article class="agent-card" aria-label="Reader"><header class="agent-card-head"><div class="agent-card-text"><div class="agent-card-line"><h2 class="agent-card-name"><a href="/a" data-nav="">Reader</a></h2><span class="agent-card-stands">Free</span></div></div></header>` +
       `<div class="agent-card-now"><p class="agent-card-title"><span>Nothing right now</span></p><p class="agent-card-more">No task of late</p></div><dl class="agent-card-facts"><div><dt>Runs on</dt><dd class="agent-card-lacking">No model yet</dd></div></dl></article>` },
+  { name: "the card of a repository's agent, whose permissions are a list", drawn: agentCard({ avatar: "", name: "Reader", href: "/a", stands: "Free", now: { title: "Nothing right now", line: "No task of late" }, facts: [["May", ["repo.read", "messages.post"]]] }),
+    markup: `<article class="agent-card" aria-label="Reader"><header class="agent-card-head"><div class="agent-card-text"><div class="agent-card-line"><h2 class="agent-card-name"><a href="/a" data-nav="">Reader</a></h2><span class="agent-card-stands">Free</span></div></div></header>` +
+      `<div class="agent-card-now"><p class="agent-card-title"><span>Nothing right now</span></p><p class="agent-card-more">No task of late</p></div><dl class="agent-card-facts"><div><dt>May</dt><dd class="agent-card-names"><code>repo.read, messages.post</code></dd></div></dl></article>` },
   { name: "an agent's small card", drawn: smallAgentCard({ avatar: "", name: "Links", place: "docs", about: "Reads every page", stands: "Free", href: "/a" }),
     markup: `<a class="agent-card-small" data-nav="" href="/a"><span class="agent-card-small-text"><span class="agent-card-small-name">Links <code>docs</code></span><span class="agent-card-small-about" title="Reads every page">Reads every page</span></span>Free</a>` },
+  { name: "Agent chips, and the way to the others", drawn: agentChips("7 agents", [agentChip({ avatar: "", name: "Builder", words: "on KF-1", "data-key": "b" })], h("a", { href: "/agents" }, "6 more")),
+    markup: `<div class="agent-chips" role="group" aria-label="7 agents"><button class="agent-chip" type="button" data-key="b"><span class="agent-chip-name">Builder</span> <span class="agent-chip-words">on KF-1</span></button><a href="/agents">6 more</a></div>` },
+  { name: "an agent at a glance, with what it spent", drawn: agentGlance({ title: "KF-1", spent: "$1.00 spent, with no cap", track: h("i"), besides: "It holds one issue.", links: [h("a", { href: "/t" }, "Watch it work")] }),
+    markup: `<div class="agent-glance">${statusWord("ai", "sparkles", "Agent", { size: "s" }).outerHTML}<p class="agent-glance-title">KF-1</p><p class="agent-glance-spent">$1.00 spent, with no cap</p><i></i>` +
+      `<p class="agent-glance-besides">It holds one issue.</p><p class="agent-glance-links"><a href="/t">Watch it work</a></p></div>` },
+  { name: "an agent at a glance, on nothing", drawn: agentGlance({ title: "Nothing right now", spent: null, track: null, besides: "", links: [] }),
+    markup: `<div class="agent-glance">${statusWord("ai", "sparkles", "Agent", { size: "s" }).outerHTML}<p class="agent-glance-title">Nothing right now</p><p class="agent-glance-links"></p></div>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }

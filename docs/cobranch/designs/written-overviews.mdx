@@ -81,18 +81,26 @@ The result is read once more. If anything of these is still in it, the answer is
 | `not_needed`  | Cobranch found a README on `main`, or no file                   | The README, or how to push the first commit                |
 | `off`         | The organization turned overviews off                           | No overview, and the switch for who may turn it on         |
 | `no_model`    | It has no default model that counts, and no text                | No overview, and the way to choose a model for who may     |
-| `writing`     | The first text is on its way                                    | That Cobranch is reading the code                          |
+| `writing`     | The first text is on its way                                    | That Cobranch is writing one                               |
 | `written`     | It has a text, also when the default model was taken away since | The text, the commit it was written from, and when         |
 | `failed`      | The last try wrote nothing                                      | The last text if there is one, and that a newer one failed |
 | `unavailable` | The installation has no Git server                              | No overview                                                |
 
 A failure has one of four reasons: `key_missing`, `key_refused`, `provider_failed` and `answer_unusable`. It names the provider. Only who may change the organization's models (`org.manage`) reads it, since nobody else can do something about it. The provider's own words stay in the log.
 
+## On the page
+
+[A repository's home](./repository-home.mdx) reads the overview only where `main` has no README.
+
+- **A notice stands over the overview,** in the colour that Cobranch keeps for what a model wrote. It says that Cobranch wrote the overview, from which commit and when.
+- **Without an overview, the notice stands over `main`'s files.** To who may change the organization's models it says what is missing, with a button that leads there.
+- **The page follows it.** An overview takes the files' place as soon as it is written, without the page being drawn again. When a new look finds the same text, the notice alone changes, so nobody loses their place in what they read.
+
 Figma draws [each state on the page](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=422-19170) and [the switch](https://www.figma.com/design/mKKCglu5PbC9tt6PsjE5Zo/?node-id=423-10588). Whoever can't change why there is no overview, a visitor among them, reads that there is no README, and nothing more. So does everyone where it is `unavailable`.
 
 ## The switch
 
-The organization's setting `writesOverviews`, in the REST API, GraphQL and MCP, and later in Settings, Models. Changing it needs `org.manage` and is audited. Its text names the provider and says that source code is sent to it.
+The organization's setting `writesOverviews`, in the REST API, GraphQL and MCP, and on a card of Settings, Models. Changing it needs `org.manage` and is audited. The card names the provider and the default model, and says that parts of the code are sent there. It asks before it turns overviews off, since that deletes what was written, and turns them on at once.
 
 - **It starts on.** Wherever a default model is set, the code of a repository without a README goes to that model's provider, until someone turns the switch off.
 - **Turned off, nothing more is sent,** and the texts are deleted in the same transaction. A Git server asks once more just before it sends code, and a text that comes back after the switch isn't stored: storing one waits for a change of the settings that is on its way, and then finds the switch off.

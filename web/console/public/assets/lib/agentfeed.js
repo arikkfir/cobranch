@@ -6,7 +6,7 @@ import { activeTask, eventGlyphs, hiddenTask, taskPage, taskTitle } from "./agen
 import { apiPage } from "./api.js";
 import { h } from "./dom.js";
 import { clock, money, shownTask, whenExactly } from "./format.js";
-import { issuePath, issuesPath } from "./issues.js";
+import { holdsIssues, issuePath, issuesPath } from "./issues.js";
 import { principalParts } from "./principal.js";
 import { didWords, planTask, waitingWords } from "./sentences/agents.js";
 import { base } from "./state.js";
@@ -42,12 +42,12 @@ export async function recentTasks(org) {
   return { tasks: list.map((t) => shownTask(t)), follow: [newest, tag] };
 }
 
-// heldIssues are the organization's open issues and epics that agents hold, or the agent of ID agentID alone, for a viewer who
-// reads its issues.
-export async function heldIssues(org, can, agentID) {
-  if (!can("issues.read")) return [];
+// heldIssues are the organization's open issues and epics that agents hold, or those of agentIDs alone, that the viewer
+// reads: none for one who reads none.
+export async function heldIssues(org, ...agentIDs) {
+  if (!holdsIssues(org, "issues.read")) return [];
   const conditions = [{ property: "kind", operator: "any_of", values: ["issue", "epic"] }, { property: "agent", operator: "is_set" }];
-  if (agentID) conditions.push({ property: "assignee", operator: "any_of", values: [agentID] });
+  if (agentIDs.length) conditions.push({ property: "assignee", operator: "any_of", values: agentIDs });
   return (await readPages(issuesPath(org, { filter: { conditions }, sort: "-updated", limit: "100" }), "issues")).list;
 }
 
@@ -71,12 +71,12 @@ const glyphOf = ({ kind, task }) => (kind !== "succeeded" ? eventGlyphs[kind][0]
 
 // taskEvent is one of eventsSince's events as an Event on a line: who did what, to which task, when, and what that task
 // spent once it ended, unless somebody asked it in private. With whole it says on a second line what the agent said of it, or why it ended. While an issue waits
-// for a viewer who directs agents since then, it says so and leads to the issue. Its data-filter holds its words, to search.
-export function taskEvent(org, event, { directs, whole = false } = {}) {
-  const { at, task, waiting } = event, { who, verb, whom, after, more } = didWords(event), waits = Boolean(waiting) && directs;
-  const isAgent = who === task.agent, subject = subjectOf(org, task, waits ? issueHref(org, waiting) : undefined);
+// for the viewer since then, it says so and leads to the issue. Its data-filter holds its words, to search.
+export function taskEvent(org, event, { whole = false } = {}) {
+  const { at, task, waiting } = event, { who, verb, whom, after, more } = didWords(event);
+  const isAgent = who === task.agent, subject = subjectOf(org, task, waiting ? issueHref(org, waiting) : undefined);
   const row = eventRow({ face: facedBy(task.agent, glyphOf(event)), name: nameOf(org, who, isAgent), when: { at, words: clock(at), exactly: whenExactly(at) },
-    more: whole && more ? subjectLine(more) : null, aside: waits ? waitsPill() : null, amount: activeTask(task) || hiddenTask(task) || at !== task.endedAt ? null : money(task.spentUSD) },
+    more: whole && more ? subjectLine(more) : null, aside: waiting ? waitsPill() : null, amount: activeTask(task) || hiddenTask(task) || at !== task.endedAt ? null : money(task.spentUSD) },
   " " + verb + " ", whom ? [nameOf(org, whom, true), " "] : null, subject, whole && more ? null : after);
   row.dataset.filter = [who.displayName, verb, whom?.displayName, task.issue ? task.issue.identifier + " " + plainSubject(task.issue.title) : taskTitle(task), "#" + task.number, after, more].filter(Boolean).join(" ").toLowerCase();
   row.dataset.agent = task.agent.id;

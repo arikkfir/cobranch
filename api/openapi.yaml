@@ -15485,6 +15485,9 @@ components:
         is absent for a viewer without it.
       required: [access, mirrors, reviewers]
       properties:
+        archivePolicy:
+          $ref: "#/components/schemas/ArchivePolicy"
+          description: When Cobranch archives its branches by itself; absent while main's /cobranch.yaml doesn't parse.
         access:
           $ref: "#/components/schemas/AccessSummary"
         secrets:
@@ -15503,7 +15506,9 @@ components:
           description: Absent without repo.manage.
     AccessSummary:
       type: object
-      description: Who holds a role that reaches a repository, there or at its organization, counted by kind.
+      description: >-
+        The people, agents and API keys that hold a role which reaches a repository, there or at its organization. Its
+        jobs, delivery targets and mirrors, which may hold Secret reader there, aren't counted.
       required: [memberCount, agentCount, apiKeyCount]
       properties:
         memberCount:

@@ -6,7 +6,7 @@ description: What an organization's work comes to right now, for the page Today 
 import { Badge } from '@astrojs/starlight/components';
 import { Flow } from './components/index.js';
 
-<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx) · Shares its rules with [a repository's home](./repository-home.mdx) and [branch status](./branch-status.mdx#what-needs-you) · `KFIRS-957`
+<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx) · Shares its rules with [a repository's home](./repository-home.mdx) and [branch status](./branch-status.mdx#what-needs-you) · `KFIRS-957`, `KFIRS-955`
 
 A person opens Cobranch to learn two things: what waits for them, and what moves without them. Today says both across an organization. A list of repositories says them in a few words beside each name. This page says what they count, and how one light read of every open branch answers all of them.
 
@@ -60,6 +60,28 @@ A person opens Cobranch to learn two things: what waits for them, and what moves
 - **One person's work is the same read.** With `?principal=`, Today holds only the branches that this person or agent wrote. A person's page asks for it.
 - **A message answers an agent** when the message before it in the thread of the agent's task is the agent's. Deleted messages count for nothing. Asking for changes to a plan counts as the plan's answer, and not again as a message.
 
+## The page
+
+Today is the home of an organization, at `/<org>`. It reads from the top as a person asks: does anything need me, who is at work, what do I do about it, what goes on without me, what is done.
+
+| Part         | Shows                                                                                                                                                                          | Leads to                                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| The sentence | How many things need the viewer, then the agents at work, or else the branches that move, and how `main` stands. On a phone it greets the viewer and says only what needs them | The environments of a `main` that failed or is unwell                                                                                     |
+| The agents   | A chip each for six, those that say most of now first: what each is on, or that it sleeps on an issue, reads new pushes or is free                                             | What the agent is on, up close: what it spent of what it may spend, what else it holds, its task and its own page. The rest are on Agents |
+| Needs you    | The branches, then the issues. The first five have a card: who is behind it, why it waits, how far it is, and what settles it. The others have a row                           | What one press settles is pressed here: Merge, Approve, Resume. A review, a check that failed or a plan to read opens where it is done    |
+| In flight    | The branches that move, a row each: how each stands, its stops, who is behind it and when it moved. Show more brings the next page                                             | The branch                                                                                                                                |
+| Landed today | The branches that merged since the morning, and where each runs                                                                                                                | The branch                                                                                                                                |
+| All clear    | Once nothing waits, what the viewer answered since the morning                                                                                                                 | Nothing                                                                                                                                   |
+
+[![Today in Figma beside the Console, at 1440 and on a phone, light and dark](./flow/today.webp)](./flow/today.webp)
+
+- **The first press that settles something is the page's one primary button.** Every other is a secondary one, so the page has one thing to do first.
+- **A press can fail.** The button comes back, and the page says why under the agents. What a press settled leaves the page at once, which reads itself again.
+- **A branch's diff is counted after its card shows,** since the Git server takes a moment. The card says its commits first, and goes on saying them alone if the count fails.
+- **It follows three lists at a time.** A page may hold three requests open beside the shell's one. Today, the agents, their tasks, the reviewers and each further page of branches take turns.
+- **An organization without a repository shows the first day:** the six stops that every branch goes through, and the ways forward that the viewer's permissions open, such as New repository.
+- **An address of the Overview** that names a period, `/<org>?period=last-month`, leads to the month in numbers, where its figures are.
+
 ## What a standing says to a list
 
 A repository's standing gained what a row of a list shows:
@@ -84,6 +106,10 @@ The Month counts the moving branches of the whole organization by the same 7 day
 | T5  | What waits is listed before what moves, on the same pages                | Proposed | Two lists: a branch that needs its author also moves, and would show twice                                               |
 | T6  | `listOrganizationAttention` stays, and weighs every branch too           | Proposed | Removing it: `/v1` only grows. It lists 20                                                                               |
 | T7  | A question is the last message of the agent in its task's thread         | Proposed | Asking the agent for a summary of its question: it costs a call to a model, and says something the agent didn't          |
+| T8  | Five things have a card, and the rest a row                              | Proposed | A card for each: twenty of them hide what moves. A row for each: none says what to do                                    |
+| T9  | A ready branch's Queue stop is green, with a person                      | Proposed | Amber, as a review that waits: amber says that something is missing, and all that is left is a press                     |
+| T10 | Merge on Today turns on auto-merge, as the branch's page does            | Proposed | A merge past the queue, which is the only way `main` takes a branch                                                      |
+| T11 | On a phone what waits leads its card, and the agents stay on their page  | Proposed | The order of a wide screen: the first card would start under the fold                                                    |
 
 ## Security and failure modes
 

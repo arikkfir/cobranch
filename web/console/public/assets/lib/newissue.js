@@ -6,7 +6,7 @@
 import { worksIn } from "./agent.js";
 import { api } from "./api.js";
 import { markCode } from "./codemarks.js";
-import { openDialog } from "./dialog.js";
+import { dialogLink, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { assigneeItems, choiceItems, descriptionPreview, propertyChoices, writeOrPreview } from "./issue.js";
@@ -25,11 +25,7 @@ import { agentAvatar, personAvatar } from "./ui/people.js";
 // newIssueLink are the attributes of a link to New issue on page, which holds org, can as issueCan answers it, and choices
 // as issueChoices does: pressed, it opens over the page, and its address is for another tab. asked is what it fills in
 // (askedOf).
-export const newIssueLink = (page, asked = {}) => ({ href: base + page.org.slug + "/issues/new" + addressed(asked), onclick: (e) => {
-  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-  e.preventDefault();
-  openNewIssue(page, asked);
-} });
+export const newIssueLink = (page, asked = {}) => dialogLink(base + page.org.slug + "/issues/new" + addressed(asked), () => openNewIssue(page, asked));
 
 // askedOf is what the query params of New issue's address fills in: its kind, issue or epic, the number of the epic it is
 // in, and the ID of its repository. addressed is the query that says so.

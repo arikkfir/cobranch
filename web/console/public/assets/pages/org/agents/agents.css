@@ -74,13 +74,6 @@
   .agents-ends > .agents-filter { width: auto; flex: 1 1 100%; }
 }
 
-/* The last 24 hours: each day under its name. Whose they are scrolls sideways where a screen is too narrow for it, with room
-   for a focus ring, which the scroll would cut. */
-.agents-find { flex: 0 1 220px; }
-.agents-whose { max-width: 100%; margin: calc(-1 * var(--space-4)); padding: var(--space-4); overflow-x: auto; }
-.agents-count { margin-left: auto; }
-.agents-day-name { margin: 0 0 var(--space-12); font: var(--text-body-semibold); }
-
 /* Spend this month: its sentence, over what each agent and each model spent. An agent's dearest task against its cap is a
    Meter 268px wide, in a last column that takes no more. */
 .quotas { display: grid; gap: var(--space-32); min-width: 0; }

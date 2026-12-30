@@ -1,10 +1,9 @@
 import { agentPage, micros, spendReport, usd } from "../../../lib/agent.js";
-import { directsAgents } from "../../../lib/agentatwork.js";
-import { cardOf, smallCardOf } from "../../../lib/agentcards.js";
+import { cardOf, smallCardOf, smallCardsUnder } from "../../../lib/agentcards.js";
 import { newAgent } from "../../../lib/agentdialogs.js";
 import { heldIssues, recentTasks, taskEvent, waitingEvent, whosePicker } from "../../../lib/agentfeed.js";
 import { readAgents } from "../../../lib/agents.js";
-import { eventsSince, latestOfEach, needCounts, standingOf, startOfDay, waitingIssues } from "../../../lib/agentstanding.js";
+import { directing, eventsSince, latestOfEach, needCounts, standingOf, startOfDay, waitingIssues } from "../../../lib/agentstanding.js";
 import { h } from "../../../lib/dom.js";
 import { dayLabel, money, plural } from "../../../lib/format.js";
 import { icon } from "../../../lib/icons.js";
@@ -28,24 +27,21 @@ const filteredFrom = 9, shownEventCount = 8;
 // line each and the retired ones after them, then what they did today and what the month came to. It follows the agents and their newest tasks while it
 // shows. picked is what the viewer picked in it, which outlives a draw.
 export default async function show({ org, main, can }, picked = { did: "", spent: "day" }) {
-  const [{ agents, follow }, recent, issues, spend] = await Promise.all([readAgents(org, true), recentTasks(org), heldIssues(org, can), spendReport(org).catch(() => null), readMonth(org, true)]);
-  const viewer = { directs: directsAgents(can), gives: can("agents.assign"), makes: can("agents.create") };
+  const [{ agents, follow }, recent, issues, spend] = await Promise.all([readAgents(org, true), recentTasks(org), heldIssues(org), spendReport(org).catch(() => null), readMonth(org, true)]);
+  const directs = directing(org, can), waiting = waitingIssues(issues).filter(directs), viewer = { gives: can("agents.assign"), makes: can("agents.create") };
   const again = () => show({ org, main, can }, picked), dayStart = startOfDay();
-  const standings = agents.map((agent) => standingOf(agent, { tasks: recent.tasks, issues, spend }, dayStart));
+  const standings = agents.map((agent) => standingOf(agent, { tasks: recent.tasks, issues, spend }, dayStart, directs));
   const retired = standings.filter(({ state }) => state === "retired"), own = standings.filter(({ agent }) => !agent.repositoryID), declared = standings.filter(({ agent, state }) => agent.repositoryID && state !== "retired");
-  const counted = own.length ? own : declared, smallCards = (list) => list.map((standing) => smallCardOf(org, standing, viewer));
-  const [now, rest, waits] = agentsNow({ agentCount: counted.length, workingCount: counted.filter(({ state }) => state === "working").length, retiredCount: retired.length }, viewer.directs ? needCounts(issues) : null);
+  const counted = own.length ? own : declared, smallCards = (list) => list.map((standing) => smallCardOf(org, standing));
+  const [now, rest, waits] = agentsNow({ agentCount: counted.length, workingCount: counted.filter(({ state }) => state === "working").length, retiredCount: retired.length }, needCounts(waiting));
   const { field, none, parts } = listing(own.map((standing) => cardOf(org, standing, viewer, again)), smallCards(declared), smallCards(retired));
   const make = viewer.makes ? primaryButton("New agent", { size: "l", glyph: "plus", onclick: () => newAgent(org, can) }) : null;
   const top = hero(now, rest, { waits, end: field || (make && counted.length) ? h("div", { class: "agents-ends" }, field, make) : null });
   main.replaceChildren(h("div", { class: "agents" }, top, counted.length ? null : firstAgent(org, can, viewer),
-    agents.length ? [parts, none, h("div", { class: "agents-day" }, didToday(org, eventsSince(recent.tasks, issues, dayStart), issues, viewer, picked), spendCard(org, spend, picked))] : null));
+    agents.length ? [parts, none, h("div", { class: "agents-day" }, didToday(org, eventsSince(recent.tasks, waiting, dayStart), waiting, directs(), picked), spendCard(org, spend, picked))] : null));
   const drawn = main.firstElementChild, still = () => drawn.isConnected;
   followLists([follow, recent.follow], still, () => drawAgain(again, still));
 }
-
-// smallCardsUnder sets out the small cards of agents under what said and more say of them.
-const smallCardsUnder = (label, said, more, cards) => h("section", { class: "agents-declared", "aria-label": label }, h("p", { class: "agents-declared-head" }, h("strong", {}, said), " ", h("span", {}, more)), h("div", { class: "agents-declared-cards" }, cards));
 
 // listing sets out the agents' cards, the organization's own, the repositories' then the retired ones, with a field that
 // filters them all by name or by what they are for, once there are many, and what shows in place of them while none matches.
@@ -67,11 +63,12 @@ function listing(own, declared, retired) {
 }
 
 // didToday lists the newest things that agents did today, a task to a line, or, as the viewer picks, those that wait for
-// them or one agent's, over the way to all of the last 24 hours.
-function didToday(org, happened, issues, { directs }, picked) {
-  const latest = latestOfEach(happened), waiting = directs ? waitingIssues(issues) : [];
+// them or one agent's, over the way to all of the last 24 hours. waiting are the issues that wait for the viewer, who
+// directs agents or doesn't.
+function didToday(org, happened, waiting, directs, picked) {
+  const latest = latestOfEach(happened);
   const rowsOf = () => (picked.did === "waiting" ? waiting.map((issue) => latest.find((e) => e.waiting === issue) ?? issue)
-    : latest.filter(({ task }) => !picked.did || task.agent.id === picked.did)).slice(0, shownEventCount).map((e) => (e.task ? taskEvent(org, e, { directs }) : waitingEvent(org, e)));
+    : latest.filter(({ task }) => !picked.did || task.agent.id === picked.did)).slice(0, shownEventCount).map((e) => (e.task ? taskEvent(org, e) : waitingEvent(org, e)));
   const list = h("div", {});
   const draw = () => {
     const rows = rowsOf();

@@ -1,5 +1,6 @@
-// What the pages of an organization's agents say (pages/org/agents/): the sentence each opens with, where each agent stands
-// (lib/agentstanding.js) and what it did. A title that an issue gave is a line of Markdown, for lib/subjectline.js to draw.
+// What the pages of an organization's agents say (pages/org/agents/), and of a repository's (pages/repo/agents.js): the
+// sentence each opens with, where each agent stands (lib/agentstanding.js) and what it did. A title that an issue gave is a
+// line of Markdown, for lib/subjectline.js to draw.
 
 import { hiddenTask, lasted, taskTitle, tokens } from "../agent.js";
 import { andList, capitalized, money, separated } from "../format.js";
@@ -13,11 +14,10 @@ const waits = ({ planCount, questionCount, stoppedCount }) => [planCount && coun
   questionCount && verbFor(questionCount, "asks a question", "ask a question"), stoppedCount && verbFor(stoppedCount, "stopped and waits to go on", "stopped and wait to go on")].filter(Boolean);
 
 // agentsNow is what the Agents page opens with: how many there are, but for the retiredCount that take no task any more, and
-// how many of them work, then what waits for the viewer, by needs, null for one who may not answer it. It answers what is
-// true, the rest, and whether that waits.
+// how many of them work, then what waits for the viewer, by needs. It answers what is true, the rest, and whether that waits.
 export function agentsNow({ agentCount, workingCount, retiredCount }, needs) {
   if (!agentCount) return [retiredCount ? "No agent works here now." : "No agents yet.", "An agent is a member that works. It gets a role like anyone, and its work is reviewed like anyone\u2019s.", false];
-  const clauses = needs ? waits(needs) : [], one = agentCount === 1;
+  const clauses = waits(needs), one = agentCount === 1;
   const at = one ? (workingCount ? "It is working" : "It isn\u2019t working right now") : workingCount ? verbFor(workingCount, "is working", "are working") : "none is working right now";
   const now = opening(agentCount, "agent") + ". " + capitalized(at);
   if (!clauses.length) return [now + ".", "", false];
@@ -28,11 +28,25 @@ export function agentsNow({ agentCount, workingCount, retiredCount }, needs) {
 // as agentsNow has it, or how many failed.
 export function lastDay({ eventCount, endedCount, failedCount, spentUSD }, needs) {
   if (!eventCount) return ["Nothing in the last 24 hours.", "A task shows here when it is given, starts or ends.", false];
-  const clauses = needs ? waits(needs) : [];
+  const clauses = waits(needs);
   const now = opening(endedCount, "task") + " ended in 24 hours" + (Number(spentUSD) ? ", for " + money(spentUSD) : "") + ".";
   if (clauses.length) return [now, capitalized(andList(clauses, ", and ")) + ".", true];
   return [now, failedCount ? capitalized(inWords(failedCount)) + " of them failed." : "", false];
 }
+
+// declaredNow is what a repository's own agents open with: how many there are, how many of them work and what waits for the
+// viewer, by needs, then that their file alone changes them. It answers what is true and the rest in parts, as a Lead sentence
+// takes them (lib/ui/containers.js), whose part file is the file's.
+export function declaredNow({ agentCount, workingCount }, needs, file) {
+  const one = agentCount === 1, clauses = waits(needs);
+  const at = one ? (workingCount ? "It is working now" : "It isn\u2019t working right now") : workingCount ? capitalized(verbFor(workingCount, "is working", "are working")) + " now" : "None is working right now";
+  return [opening(agentCount, "agent") + (one ? " works" : " work") + " for this repository alone.",
+    [at, ...(clauses.length ? [", ", { words: (clauses.length === 1 ? "and " : "") + andList(clauses, ", and "), waits: true }] : []), ". ", (one ? "It changes" : "They change") + " only when main\u2019s ", file, " does."]];
+}
+// declaredLimit says what the repository allows a count of its own agents at most.
+export const declaredLimit = (count) => (count === 1 ? "It" : "Each") + " may do no more than the jobs of this repository may.";
+// declaredRetired says that a count of a repository's own agents are retired, and why.
+export const declaredRetired = (count) => [capitalized(verbFor(count, "is retired", "are retired")), "The file no longer declares " + (count === 1 ? "it" : "them") + ", so only " + (count === 1 ? "its" : "their") + " history is left."];
 
 // ofRepositories says that a count of agents belong each to a repository, beside others where there are any.
 export const ofRepositories = (count, beside) => capitalized(count === 1 ? (beside ? "one more belongs" : "it belongs") + " to one repository" : (beside ? inWords(count) + " more" : "they") + " belong to one repository each");
@@ -48,14 +62,16 @@ export const workTitle = (t) => (t.issue && !hiddenTask(t) ? taskTitle(t).replac
 export const keyedTitle = (t) => (t.issue && !hiddenTask(t) && !taskTitle(t).includes(t.issue.identifier) ? t.issue.identifier + " " + taskTitle(t) : taskTitle(t));
 
 // needWords say what an agent that stands still on an issue waits for.
-const needWords = { approval: "Its plan waits for a yes", answer: "It asked a question, and waits for the answer", resume: "It stopped before it was done" };
+export const needWords = { approval: "Its plan waits for a yes", answer: "It asked a question, and waits for the answer", resume: "It stopped before it was done" };
 
-// nowOf says what an agent is on now, from where it stands: a title, and a line on it.
-export function nowOf({ state, task, issue, last, queuedCount, alsoWorkingCount }, now = Date.now()) {
+// nowOf says what an agent is on now, from where it stands: a title, and a line on it, which names the repository but for a
+// repository's agent, whose own is the only one it works in.
+export function nowOf({ agent, state, task, issue, last, queuedCount, alsoWorkingCount }, now = Date.now()) {
   if (task) {
     const waitingCount = state === "queued" ? queuedCount - 1 : queuedCount;
     const doing = state === "working" ? "for " + lasted(task.startedAt, now) : state === "queued" ? "waits to start" : "waits for an answer";
-    return { title: workTitle(task), line: separated([task.issue?.identifier, task.repositorySlug, doing, alsoWorkingCount ? inWords(alsoWorkingCount) + " more at work" : "",
+    const at = [task.issue?.identifier, agent.repositoryID ? "" : task.repositorySlug].filter(Boolean);
+    return { title: workTitle(task), line: separated([...at, at.length ? doing : capitalized(doing), alsoWorkingCount ? inWords(alsoWorkingCount) + " more at work" : "",
       waitingCount ? verbFor(waitingCount, "more waits", "more wait") : ""]).join("") };
   }
   if (state === "asleep" && issue.kind === "epic") {

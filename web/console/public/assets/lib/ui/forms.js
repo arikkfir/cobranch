@@ -1,6 +1,6 @@
 // What a person fills in, as Figma's Components page draws it (ui/forms.css): a Field, for a text, a date or a choice, and a
 // Text area; a Form field, which names one, says what it is for and what is wrong with it; a Search field; a Checkbox,
-// a Radio, a Switch, and the Option that says what one of them picks; a Copy field, for a value to take away; and a
+// a Radio, a Switch, the Option that says what one of them picks, and Swatches; a Copy field, for a value to take away; and a
 // Sentence, a setting read as words, whose Editable words open what changes them. Every page draws them here, so a
 // change to their markup is one change. The attributes a builder takes are its control's own, such as name, checked or
 // onchange, and class for what its page's layout says of it.
@@ -158,6 +158,12 @@ export function option(control, words, help, { class: layoutClass } = {}) {
   return h("label", { class: classes("option", layoutClass) }, control, name, line);
 }
 
+// swatches are a Swatch for each of colors, a value, its name and its tone: a Radio that shows the colour alone, so its
+// tooltip names it. name is the group's, and value the one picked. pickedSwatch answers the value picked since.
+export const swatches = (name, colors, value, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("swatches", layoutClass), ...attrs },
+  colors.map(([color, words, tone]) => h("label", { class: "swatch swatch-" + tone, title: words }, h("input", { type: "radio", name, value: color, checked: color === value, "aria-label": words }))));
+export const pickedSwatch = (el) => el.querySelector("input:checked").value;
+
 // controlIn is the control that el is or holds: a select stands in a box that draws its chevron.
 const controlIn = (el) => (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) ? el : el.querySelector("input, select, textarea"));
 
@@ -264,19 +270,22 @@ export const sentences = (...list) => h("div", { class: "sentences" }, list);
 // one of them was refused, until the next.
 export const sentence = (...content) => h("div", { class: "sentence" }, h("p", { class: "sentence-words" }, joined(content.flat(Infinity))), h("p", { class: "sentence-refusal", role: "alert" }));
 
-// joined is parts with the comma or the full stop that follows an Editable word on the word's own line, since a line may end
-// after a button, whatever comes next.
-const joined = (parts) => parts.reduce((line, part) => {
-  const sign = typeof part === "string" && line.at(-1)?.tagName === "BUTTON" ? part.match(/^[.,:]/)?.[0] : null;
-  return sign ? [...line.slice(0, -1), h("span", { class: "sentence-joint" }, line.at(-1), sign), part.slice(1)] : [...line, part];
-}, []);
+// joined is parts with the comma or the full stop that follows an Editable word in the word's button, after its words: a line
+// may end after a button, whatever comes next, and one whose words take several lines is as wide as the Sentence.
+const joined = (parts) => parts.map((part, i) => {
+  const word = parts[i - 1], sign = typeof part === "string" && word?.tagName === "BUTTON" ? part.match(/^[.,:]/)?.[0] : null;
+  if (!sign) return part;
+  word.firstElementChild.after(h("span", { class: "editable-word-sign" }, sign));
+  return part.slice(1);
+});
 
 // showRefusal has the Sentence that holds el, an Editable word, say why a change to it was refused, or nothing.
 export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector(".sentence-refusal").replaceChildren(...(why ? [icon("circle-alert"), h("span", {}, why)] : []));
 
 // editableWord is an Editable word: words, a value in a Sentence, which a press opens to change. name says which
 // setting it is, for assistive technology. What it opens is one of these:
-//   choices, one of a few, each its value and its words: a menu of them;
+//   choices, one of a few, each its value and its words: a menu of them. asks, given the one picked and what saves it, opens a
+//     dialog that asks first, where it answers one: the word changes only once that saves it;
 //   picks, any of a few, each its id, its name, whether it is checked and maybe its title: a menu that takes several, whose
 //     value is the IDs of those checked. With keepOne the last one stays, and why says so;
 //   field, for what is typed: a Word panel of the Form field that field builds, given the value;
@@ -286,14 +295,17 @@ export const showRefusal = (el, why) => el.closest(".sentence")?.querySelector("
 // will be meanwhile, and then a check for two seconds, or goes back to what it was, or to the value that the refusal
 // holds, which somebody else gave it meanwhile (lib/settingvalues.js). Without save or opens, for who may not change it, it
 // is plain. code sets it as code, and state, saving or saved, is what it starts in, if anything.
-export function editableWord(name, words, { choices, picks, keepOne, why, field, opens, save, code, state, class: layoutClass,
+export function editableWord(name, words, { choices, asks, picks, keepOne, why, field, opens, save, code, state, class: layoutClass,
   value = picks ? picks.filter((one) => one.checked).map((one) => one.id) : choices?.find((choice) => choice[1] === words)?.[0] ?? words, wordsOf = (one) => choices?.find((choice) => choice[0] === one)?.[1] ?? one } = {}) {
   const look = { class: classes("editable-word", code && "editable-word-code", layoutClass) };
   if (!save && !opens) return h("span", look, words);
+  const text = h("span");
   const show = (said, shown) => {
     el.setAttribute("aria-label", name + ": " + said + (shown ? ", " + shown : ""));
     el.setAttribute("aria-busy", String(shown === "saving"));
-    el.replaceChildren(h("span", {}, said), ...(shown ? [icon(shown === "saving" ? "loader-circle" : "check")] : []));
+    text.textContent = said;
+    el.querySelector(".icon")?.remove();
+    if (shown) el.append(icon(shown === "saving" ? "loader-circle" : "check"));
   };
   const several = picks?.map((one) => ({ ...one }));
   const hold = (held) => {
@@ -319,14 +331,15 @@ export function editableWord(name, words, { choices, picks, keepOne, why, field,
   };
   const refuse = (err) => showRefusal(el, capitalized(err.message));
   const close = () => { closeMenu(); el.focus(); };
-  const items = () => choices.map(([one, said]) => menuItem(said, { checked: one === value, onclick: () => { if (one !== value) change(one).catch(refuse); } }));
+  const choose = (one) => { if (one !== value && !asks?.(one, () => change(one))) change(one).catch(refuse); };
+  const items = () => choices.map(([one, said]) => menuItem(said, { checked: one === value, onclick: () => choose(one) }));
   const pickSeveral = (added, removed, picked) => change(picked.map((one) => one.id), added, removed).catch(refuse);
   // A panel that was closed before its change was refused can't say why, so the Sentence does.
   const panel = () => {
     const form = wordPanel(field(value), (typed) => (typed === value ? null : change(typed).catch((err) => { if (!form.isConnected) refuse(err); throw err; })), close);
     return form;
   };
-  const el = h("button", { ...look, type: "button" });
+  const el = h("button", { ...look, type: "button" }, text);
   show(words, state);
   if (opens) {
     el.setAttribute("aria-haspopup", "dialog");

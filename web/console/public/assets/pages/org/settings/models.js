@@ -1,6 +1,7 @@
 // Settings · Models of an organization (Figma "Settings", Models): the providers it connected, each on one of its secrets, and
 // the models that the installation's catalog lists of those, with who thinks with each and what it costs. Whoever manages the
-// organization connects a provider, puts it on another key or removes it, and makes a model the default of a new agent.
+// organization connects a provider, puts it on another key or removes it, and makes a model the default of a new agent. A card
+// under them says whether Cobranch writes an overview of each repository without a README, and where their code goes then.
 
 import { api } from "../../../lib/api.js";
 import { openDialog } from "../../../lib/dialog.js";
@@ -9,11 +10,12 @@ import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { byProviderName, providerName, retires } from "../../../lib/modeldata.js";
 import { principalParts } from "../../../lib/principal.js";
 import { filteredList } from "../../../lib/rowsearch.js";
-import { goneWords, kept, modelLine, providerLine } from "../../../lib/sentences/models.js";
+import { goneWords, kept, modelLine, overviewsWords, providerLine, stopWords } from "../../../lib/sentences/models.js";
+import { saverOf } from "../../../lib/settingvalues.js";
 import { base } from "../../../lib/state.js";
 import { link, primaryButton } from "../../../lib/ui/actions.js";
 import { failure, listRow, rowAside, settingsCard, statusSentence } from "../../../lib/ui/containers.js";
-import { formField, select } from "../../../lib/ui/forms.js";
+import { editableWord, formField, select, sentence, sentences } from "../../../lib/ui/forms.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { statusWord } from "../../../lib/ui/status.js";
 
@@ -26,7 +28,7 @@ export default ({ org, main, can }) => showModels(org, main, can);
 // or elsewhere.
 async function showModels(org, main, can) {
   const path = "/orgs/" + org.slug, lists = [path + "/model-providers", path + "/models"];
-  const error = failure(), refresh = () => showModels(org, main, can);
+  const error = failure(), refresh = () => showModels(org, main, can), still = () => error.el.isConnected;
   const [providerList, modelList, keys] = await Promise.all([...lists.map((list) => readTagged(list)), can("secrets.manage") ? api("GET", path + "/secrets").then((d) => d.secrets) : null]);
   const { modelProviders, availableProviders } = providerList.data, { models } = modelList.data;
   const providers = modelProviders.toSorted((a, b) => byProviderName(a.name, b.name));
@@ -41,9 +43,20 @@ async function showModels(org, main, can) {
     actions: [search, unconnected.length ? primaryButton("Add a provider", { size: "l", glyph: "plus", onclick: () => connect(place, unconnected) }) : null],
     foot: isAny ? "The installation’s catalog lists the models and their prices. What a task may cost is in its agent’s setup." : null },
   ...(rows.length ? listing : [isAny ? statusSentence("neutral", "brain", "No provider yet.", "Agents think with a provider’s models, on a key of yours. Add one to pick a model for each agent.")
-    : statusSentence("neutral", "brain", "No provider to add.", "This installation knows none, so its agents can’t work. Whoever runs it adds them.")])));
-  const still = () => error.el.isConnected;
+    : statusSentence("neutral", "brain", "No provider to add.", "This installation knows none, so its agents can’t work. Whoever runs it adds them.")])),
+  overviewsCard(org, models.find((m) => m.default), () => drawAgain(refresh, still)));
   followLists([[lists[0], providerList.tag], [lists[1], modelList.tag]], still, () => drawAgain(refresh, still));
+}
+
+// overviewsCard says whether Cobranch writes overviews of the organization's repositories, and to whom it sends their code: the
+// provider of model, the default one, if there is one. Turning them off asks first, since it deletes what was written.
+function overviewsCard(org, model, changed) {
+  const { rest, sent: [before, between, after], foot } = overviewsWords(org.writesOverviews, org.name);
+  const asks = (isOn, turn) => !isOn && openDialog({ title: "Stop writing overviews?", action: "Stop writing", danger: true, body: h("p", {}, stopWords(model)), submit: turn });
+  const word = editableWord("Written overviews", org.writesOverviews ? "writes" : "doesn’t write", { choices: [[true, "writes"], [false, "doesn’t write"]], asks, save: saverOf(org, "/orgs/" + org.slug, { changed })("writesOverviews") });
+  return settingsCard({ title: "Written overviews", about: "What stands on a repository’s home when it has no README: what it is, how it is built and where to start reading.", foot },
+    sentences(sentence("Cobranch ", word, rest), model ? sentence(before, h("strong", {}, providerName(model.provider)), between, editableWord("Default model", model.name, { code: true }), after) : null),
+    model || !org.writesOverviews ? null : statusSentence("neutral", "clock", "No default model yet.", "Nothing is written or sent until one of your models is the default."));
 }
 
 // providerRow is a provider that the organization connected: the key it is on, how many models it brings, and whether its key

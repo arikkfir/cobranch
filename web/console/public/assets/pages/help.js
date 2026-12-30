@@ -23,8 +23,7 @@ import { onThemeChange, setTheme, theme, themes } from "../lib/theme.js";
 import { aiButton, changeNote, chooseSegment, chooseTile, dangerButton, destructiveButton, facet, facets, filterChip, ghostButton, iconButton, inverseButton, link, linkCards, primaryButton, secondaryButton,
   segmentedControl, settingButton, settingsTiles, showBusy, softButton, tile, tiles, titleMenu, valueButton } from "../lib/ui/actions.js";
 import { card, cardBody, emptyState, fact, factsOf, hero, notice, pageHeader, sectionTitle } from "../lib/ui/containers.js";
-import { checkbox, clearSearch, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickField, radio, searchField, select, selectBox, sentence, sentences, showError, showPicked, showRefusal, switchControl, textArea,
-  textField, wordPanel } from "../lib/ui/forms.js";
+import { checkbox, clearSearch, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickField, radio, searchField, select, selectBox, sentence, sentences, showError, showPicked, showRefusal, swatches, switchControl, textArea, textField, wordPanel } from "../lib/ui/forms.js";
 import { menuGroup, menuItem, popover } from "../lib/ui/overlay.js";
 import { agentAvatar } from "../lib/ui/people.js";
 import { pill } from "../lib/ui/status.js";
@@ -198,12 +197,13 @@ function options() {
   // Each is on by itself, so a radio is the one of a name of its own.
   const own = (name, build) => (attrs) => build({ "aria-label": name, ...attrs });
   const states = [{}, { "data-held": "hover" }, { "data-held": "focus" }, { disabled: true }];
-  return section("Options", "What a person turns on or off. A Checkbox is one of a list, of which any number may be on, such as a role's permissions or the files one has viewed; a Radio is one of a few, of which one is on; a Switch is one thing, and acts at once. An Option sets one beside what it picks, over what that means: a press on its words presses it. The help of a disabled one stays readable, since it may say why.",
-    [["Checkbox", "checkbox()"], ["Radio", "radio()"], ["Switch", "switchControl()"], ["Option", "option()"]],
+  return section("Options", "What a person turns on or off. A Checkbox is one of a list, of which any number may be on, such as a role's permissions or the files one has viewed; a Radio is one of a few, of which one is on; a Switch is one thing, and acts at once. An Option sets one beside what it picks, over what that means: a press on its words presses it. The help of a disabled one stays readable, since it may say why. A Swatch is one of the colours that a label may have, by itself, and its tooltip names it.",
+    [["Checkbox", "checkbox()"], ["Radio", "radio()"], ["Switch", "switchControl()"], ["Option", "option()"], ["Swatch", "swatches() pickedSwatch()"]],
     () => [grid(["Box", "Off", "Hover", "Focus", "Disabled", "On", "On hover", "On focus", "On disabled"],
       boxes.map(([name, build]) => [name, ...[false, true].flatMap((checked) => states.map((state) => own(name, build)({ checked, ...state })))])),
     grid(["Option", "Default", "Disabled", "Without help"], boxes.map(([name, build]) => [name,
-      ...[false, true].map((disabled) => option(build({ checked: true, disabled }), "What it picks", "What it means")), option(build({ checked: true }), "What it picks")]))]);
+      ...[false, true].map((disabled) => option(build({ checked: true, disabled }), "What it picks", "What it means")), option(build({ checked: true }), "What it picks")])),
+    h("div", { class: "specimens-row" }, swatches("option-colors", [["gray", "Gray", "neutral"], ["blue", "Blue", "info"], ["green", "Green", "success"], ["yellow", "Yellow", "warning"], ["red", "Red", "danger"]], "blue", { role: "radiogroup", "aria-label": "Colour" }))]);
 }
 
 function fields() {
@@ -308,7 +308,7 @@ const planAnswers = () => {
 function patterns() {
   return section("Patterns", "What recurs across screens, composed from the components above.",
     [["Filters", ".filters .filters-count"], ["Resize handle", ".resize-handle .resize-handle-grip"],
-      ["Swatch", ".swatches .swatch .is-chosen"], ["Row branch", ".row-branch"], ["Agent at work", ".agent-at-work"], ["Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"],
+      ["Row branch", ".row-branch"], ["Agent at work", ".agent-at-work"], ["Plan", ".plan-answer .plan-answer-line .plan-answer-actions .plan-answer-form"],
       ["Inline code", ".inline-code .code-marks-box .code-marks .code-marks-span"], ["Branch link", ".branch-link"], ["Subject line", ".subject-line"]],
     () => [h("div", { class: "specimens-fields" }, h("p", { class: "muted-paragraph" }, "Where does ", h("code", { class: "inline-code" }, "writeStatus"), " keep the branch status?"),
       markCode(textArea({ value: "Is `ask.busy` covered by a test?", rows: 2, "aria-label": "Inline code as it is typed" }))),
@@ -320,7 +320,5 @@ function patterns() {
     h("div", { class: "filters" }, searchField("Filter by name", () => {}, { class: "filters-search" }),
       h("span", { class: "filters-count" }, "5 keys · 1 revoked")),
     h("div", { class: "resize-handle", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Resize handle" }, h("span", { class: "resize-handle-grip" })),
-    h("div", { class: "swatches" }, ["info", "success", "warning", "danger"].map((tone, i) =>
-      h("span", { class: "swatch" + (i === 0 ? " is-chosen" : "") }, pill("bug", { tone, glyph: "check" })))),
     agentAtWork(), card({}, cardBody(planAnswers()))]);
 }

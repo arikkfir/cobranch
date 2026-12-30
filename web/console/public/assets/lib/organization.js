@@ -18,14 +18,16 @@ import { pill } from "./ui/status.js";
 // roleSelect is a select of the organization's roles, with the one whose ID is selected picked; attrs are the select's own.
 export const roleSelect = (selected, attrs) => select(roles.map((r) => [r.id, r.name]), { name: "roleID", value: selected, ...attrs });
 
-// rolesMenu is the roles a principal holds at the organization (a member, an API key), a value of several choices (choicesValue)
-// over the organization's roles, each checked when held, whose menu stays open for several picks and, once it closes,
-// hands save(granted, revoked) the roles to grant and those to revoke, showing them saving until the promise it
-// answers settles; title names whose roles they are. With keepOne, the principal's last role can't be unchecked, as an
-// API key's can't, and whyKept(role) says why one that they hold stays, if it does.
-export function rolesMenu(heldRoles, title, save, { keepOne = false, whyKept = () => null } = {}) {
-  return choicesValue({ name: "Roles", choices: roles.map((r) => ({ id: r.id, name: r.name, title: r.description, checked: heldRoles.some((x) => x.id === r.id), why: whyKept(r) })),
-    save, empty: "No role", align: "end", keepOne, why: "A key holds at least one role; grant another first.", title });
+// rolesMenu is the roles a principal holds at the organization (a member, an API key), or in a repository of it, a value of
+// several choices (choicesValue) over among, the organization's roles unless it says others, each checked when held, whose
+// menu stays open for several picks and, once it closes, hands save(granted, revoked) the roles to grant and those to revoke,
+// showing them saving until the promise it answers settles; title names whose roles they are, and empty is what it says of
+// none. With keepOne, the principal's last role can't be unchecked, as an API key's can't, and whyLocked(role, isHeld) says
+// why one can't be granted, or taken back where they hold it, if it can't.
+export function rolesMenu(heldRoles, title, save, { among = roles, empty = "No role", keepOne = false, whyLocked = () => null } = {}) {
+  const isHeld = (r) => heldRoles.some((x) => x.id === r.id);
+  return choicesValue({ name: "Roles", choices: among.map((r) => ({ id: r.id, name: r.name, title: r.description, checked: isHeld(r), why: whyLocked(r, isHeld(r)) })),
+    save, empty, align: "end", keepOne, why: "A key holds at least one role; grant another first.", title });
 }
 
 // isOwnerRole is whether r is the role that every organization keeps somebody in.
@@ -102,7 +104,7 @@ const orgSubject = (org, can) => privateSubject("org:" + org.slug, org.name, fal
 // (repos.ReservedSlugs).
 //
 // A visitor (visiting) reads only what the organization makes public: the pages whose allowed admits them, its
-// repositories for its home, where its Overview is a member's. A signed-out browser that may not read the organization
+// repositories for its home, where Today is a member's. A signed-out browser that may not read the organization
 // signs in, since it may be one of its members, and so does a viewer whose session ended.
 export async function showOrganization(slug, page, sub, rest) {
   let org;

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
-import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showPicked, showRefusal, showValue, switchControl, textArea,
+import { checkbox, clearSearch, copyButton, copyField, dateField, editableWord, fieldRow, formField, groupField, option, optionsField, pickedSwatch, pickField, radio, searchField, select, selectBox, sentence, sentences, showChoices, showError, showHelp, showPicked, showRefusal, showValue, swatches, switchControl, textArea,
   textField, wordPanel } from "../public/assets/lib/ui/forms.js";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 
@@ -45,8 +45,8 @@ for (const { name, drawn, markup } of [
   { name: "a Sentence", drawn: sentence("At cobranch.example/", editableWord("Address", "acme"), "."),
     markup: `<div class="sentence"><p class="sentence-words">At cobranch.example/<span class="editable-word">acme</span>.</p><p class="sentence-refusal" role="alert"></p></div>` },
   { name: "a Sentence whose comma and full stop stay with the words before them", drawn: sentence("It is ", editableWord("Name", "Acme", { opens() {} }), [", at ", editableWord("Address", "acme", { opens() {} })], "."),
-    markup: `<div class="sentence"><p class="sentence-words">It is <span class="sentence-joint"><button class="editable-word" type="button" aria-label="Name: Acme" aria-busy="false" aria-haspopup="dialog"><span>Acme</span></button>,</span> at `
-      + `<span class="sentence-joint"><button class="editable-word" type="button" aria-label="Address: acme" aria-busy="false" aria-haspopup="dialog"><span>acme</span></button>.</span></p><p class="sentence-refusal" role="alert"></p></div>` },
+    markup: `<div class="sentence"><p class="sentence-words">It is <button class="editable-word" type="button" aria-label="Name: Acme" aria-busy="false" aria-haspopup="dialog"><span>Acme</span><span class="editable-word-sign">,</span></button> at `
+      + `<button class="editable-word" type="button" aria-label="Address: acme" aria-busy="false" aria-haspopup="dialog"><span>acme</span><span class="editable-word-sign">.</span></button></p><p class="sentence-refusal" role="alert"></p></div>` },
   { name: "a Word panel", drawn: wordPanel(formField("Name", textField({ size: "l" })), () => {}, () => {}),
     markup: `<form class="word-panel"><div class="form-field"><label class="form-field-label" for="form-1">Name</label><input class="field field-l" id="form-1" aria-describedby="form-2"></input><div class="form-field-help" aria-live="polite" id="form-2"></div></div>`
       + `<div class="word-panel-actions"><button class="button button-ghost button-m" type="button">Cancel</button><button class="button button-primary button-m" type="submit">Save</button></div></form>` },
@@ -83,6 +83,9 @@ for (const { name, drawn, markup } of [
   { name: "an Option", drawn: option(checkbox({ value: "owner" }), "Owner"), markup: `<label class="option"><input class="checkbox" type="checkbox" value="owner"></input><span>Owner</span></label>` },
   { name: "an Option with help, which describes its control and isn't in its name", drawn: option(radio({ name: "where", value: "all" }), "Everywhere", "Including what comes later."),
     markup: `<label class="option"><input class="radio" type="radio" name="where" value="all" aria-labelledby="form-1" aria-describedby="form-2"></input><span id="form-1">Everywhere</span><span class="option-help" id="form-2">Including what comes later.</span></label>` },
+  { name: "Swatches, one of which is picked", drawn: swatches("color", [["blue", "Blue", "info"], ["red", "Red", "danger"]], "red", { class: "label-colors", "aria-label": "Colour" }),
+    markup: `<div class="swatches label-colors" aria-label="Colour"><label class="swatch swatch-info" title="Blue"><input type="radio" name="color" value="blue" aria-label="Blue"></input></label>` +
+      `<label class="swatch swatch-danger" title="Red"><input type="radio" name="color" value="red" aria-label="Red"></input></label></div>` },
   { name: "an Option of code that its page lays out", drawn: option(checkbox(), h("code", {}, "repo.read"), null, { class: "row-pick" }),
     markup: `<label class="option row-pick"><input class="checkbox" type="checkbox"></input><span><code>repo.read</code></span></label>` },
 ]) {
@@ -218,11 +221,11 @@ test("a change refused since somebody else made one shows theirs, and the next s
   document.body.replaceChildren(el);
   const pick = async (words) => { word.click(); document.body.querySelectorAll(".menu-item").find((item) => item.textContent === words).click(); await new Promise(setImmediate); };
   await pick("everyone");
-  assert.deepEqual([word.textContent, el.querySelector(".sentence-refusal").textContent], ["its members and guests", "Somebody else changed it."]);
+  assert.deepEqual([word.textContent, el.querySelector(".sentence-refusal").textContent], ["its members and guests.", "Somebody else changed it."]);
   await pick("its members and guests");
   assert.deepEqual(saved, ["public"], "picking what it is now changes nothing");
   await pick("its members");
-  assert.deepEqual([saved, word.textContent], [["public", "private"], "its members"]);
+  assert.deepEqual([saved, word.textContent], [["public", "private"], "its members."], "the full stop stays while the words change");
 });
 
 test("an Editable word whose value has other words is typed as its value, and shows the words of what it becomes", async (t) => {
@@ -513,4 +516,13 @@ test("a Form field says why its form refuses a control, and the first refused ta
     assert.deepEqual(refuse(refused.form, () => outer), { focused: null, bubbleCount: 1 });
     assert.equal(outer.children.at(-1).textContent, "One a line.");
   });
+});
+
+test("pickedSwatch answers the colour picked since the Swatches were drawn", () => {
+  const el = swatches("color", [["blue", "Blue", "info"], ["red", "Red", "danger"]], "red");
+  const [blue, red] = el.querySelectorAll("input");
+  assert.equal(pickedSwatch(el), "red");
+  Object.assign(red, { checked: false });
+  Object.assign(blue, { checked: true });
+  assert.equal(pickedSwatch(el), "blue");
 });

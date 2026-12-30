@@ -1,16 +1,17 @@
-import { api, apiPage, apiPathOf } from "../lib/api.js";
+import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
 import { separated } from "../lib/format.js";
 import { branchHref, closedStatuses, issuePath, issuesPath } from "../lib/issues.js";
 import { replaceKeeping } from "../lib/keepstate.js";
-import { drawAgain, followLists } from "../lib/live.js";
+import { drawAgain, followLists, readPages } from "../lib/live.js";
 import { redirect, unlessLeft } from "../lib/router.js";
 import { branchStanding, commitsBrought, issueStanding, movingTitle, nobodyBy, nothingMoving, ownPage, readersNote, rolesHeld, waitingBranches } from "../lib/sentences/person.js";
+import { showMoreButton } from "../lib/showmore.js";
 import { base, me } from "../lib/state.js";
 import { issueStatuses } from "../lib/statusicons.js";
 import { branchStops } from "../lib/stops.js";
 import { subjectLine } from "../lib/subjectline.js";
-import { secondaryButton, showBusy, showReady } from "../lib/ui/actions.js";
+import { secondaryButton } from "../lib/ui/actions.js";
 import { emptyState, failure, hero, inkTile, listOf, listRow, rowAside, sectionHeader, sideNote, sideSection } from "../lib/ui/containers.js";
 import { personAvatar } from "../lib/ui/people.js";
 import { statusDisc, statusWord } from "../lib/ui/status.js";
@@ -68,24 +69,11 @@ async function worksOf(p, shown) {
 // who reads none; needCount is how many of their branches wait for the viewer.
 async function workOf(org, p, pageCount) {
   const openIssues = { filter: { conditions: [{ property: "assignee", operator: "any_of", values: [p.id] }, { property: "status", operator: "none_of", values: closedStatuses }] }, sort: "-status,-updated" };
-  const [today, assigned] = await Promise.all([pagesOf("/orgs/" + org.slug + "/today?" + new URLSearchParams({ principal: p.id }), pageCount),
-    pagesOf(issuesPath(org, openIssues), pageCount).catch((err) => { if (err.status !== 403) throw err; return null; })]);
+  const [today, assigned] = await Promise.all([readPages("/orgs/" + org.slug + "/today?" + new URLSearchParams({ principal: p.id }), pageCount),
+    readPages(issuesPath(org, openIssues), pageCount).catch((err) => { if (err.status !== 403) throw err; return null; })]);
   const reads = [today, assigned].filter(Boolean);
   return { org, branches: today.pages.flatMap((page) => page.moving.branches), needCount: today.pages[0].moving.needsViewerCount, issues: assigned && assigned.pages.flatMap((page) => page.issues),
     hasMore: reads.some((read) => read.hasMore), follow: reads.flatMap((read) => read.follow) };
-}
-
-// pagesOf reads the first pageCount pages of the list at path, and says whether it has more, and what follows them.
-async function pagesOf(path, pageCount) {
-  const pages = [], follow = [];
-  let next = path;
-  while (next && pages.length < pageCount) {
-    const page = await apiPage(next);
-    pages.push(page.data);
-    follow.push([apiPathOf(next), page.tag]);
-    next = page.next;
-  }
-  return { pages, hasMore: Boolean(next), follow };
 }
 
 // topOf says who p is, what they are in the organizations that the viewer reads, and how many of their branches wait for the
@@ -105,11 +93,7 @@ const byNeed = (a, b) => needOrder.indexOf(a.need) - needOrder.indexOf(b.need) |
 function movingPart(main, p, works, { isViewer, shown }) {
   const branches = works.flatMap(({ org, branches }) => branches.map((moved) => ({ ...moved, org }))).sort(byNeed), issues = works.flatMap(({ org, issues }) => (issues ?? []).map((issue) => ({ issue, org })));
   const { el: failed, fail } = failure();
-  const more = works.some((work) => work.hasMore) ? secondaryButton("Show more", { size: "m", "data-key": "more", onclick: () => {
-    showBusy(more);
-    shown.pageCount++;
-    showPerson(main, p, shown).catch((err) => { shown.pageCount--; showReady(more); fail(err); });
-  } }) : null;
+  const more = works.some((work) => work.hasMore) ? showMoreButton(shown, () => showPerson(main, p, shown), fail) : null;
   const rows = [...branches.map((moved) => branchRow(moved, works.length > 1)), ...issues.map(({ issue, org }) => issueRow(org, issue, p, isViewer))];
   const [title, text] = nothingMoving(p.displayName, isViewer, works.every(({ issues }) => issues));
   return h("section", { class: "person-moving" }, sectionHeader(movingTitle(p.displayName, isViewer)), failed,
