@@ -92,7 +92,7 @@ The credential file, for the job above:
 }
 ```
 
-Both of Cobranch's containers are steps of the run, each with its log, as the artifacts' containers are: the sidecar's log has a line for each token, with the time it expires.
+Both of Cobranch's containers are steps of the run in the APIs, each with its log: the sidecar's log has a line for each token, with the time it expires. The run's page leaves them out, since the job's author didn't write them, and shows the sign-in only when it failed the run ([a run's page](./jobs.mdx#the-console-and-apis)). The file of every step's log, which the page offers, holds both logs.
 
 ## Keeping the token fresh
 
