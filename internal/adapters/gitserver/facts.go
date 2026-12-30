@@ -331,9 +331,9 @@ func (s *Server) mergesCleanly(ctx context.Context, dir string, env []string, tr
 // mergeTreeOf merges commits a and b as Git does, with no working tree, and returns the tree it writes, with the
 // paths they conflict on, none when they merge cleanly.
 func (s *Server) mergeTreeOf(ctx context.Context, dir string, env []string, a, b string, options ...string) (string, []string, error) {
-	args := append([]string{"--git-dir=" + dir, "merge-tree", "--write-tree", "--name-only", "--no-messages"}, options...)
+	args := append([]string{"--git-dir=" + dir, "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z"}, options...)
 	out, err := s.git(ctx, env, append(args, a, b)...).Output()
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	lines := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
@@ -366,7 +366,9 @@ func (s *Server) findConflicts(ctx context.Context, dir string, env []string, ti
 		if err != nil {
 			return err
 		}
-		f.ConflictPaths = append(f.ConflictPaths, paths[:min(len(paths), git.MaxConflictPaths)]...)
+		for _, path := range paths[:min(len(paths), git.MaxConflictPaths)] {
+			f.ConflictPaths = append(f.ConflictPaths, strings.ToValidUTF8(path, "\uFFFD")) // PostgreSQL's text takes no other
+		}
 	}
 	return nil
 }

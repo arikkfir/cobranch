@@ -5166,7 +5166,7 @@ const (
 	AutoMergeEndedReasonRefused AutoMergeEndedReason = "REFUSED"
 	// The branch was archived.
 	AutoMergeEndedReasonArchived AutoMergeEndedReason = "ARCHIVED"
-	// The merge queue took the branch out: an annotation failed on its candidate, required or not, the candidate ran past the queue's timeout, or the branch conflicts with main.
+	// The merge queue took the branch out: an annotation failed on its candidate, required or not, the candidate ran past the queue's timeout, or building it met a conflict with main that its status didn't show yet.
 	AutoMergeEndedReasonEjected AutoMergeEndedReason = "EJECTED"
 )
 

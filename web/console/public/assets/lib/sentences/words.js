@@ -34,6 +34,12 @@ export const opening = (count, one, many) => capitalized(countOf(count, one, man
 // firstOf is names, or the first four of six or more and how many more there are, for a line with no room for them all.
 export const firstOf = (names) => (names.length > 5 ? [...names.slice(0, 4), names.length - 4 + " more"] : names);
 
+// listed are names in code, as a sentence lists them.
+export const listed = (names) => names.flatMap((name, i) => [i === 0 ? "" : i === names.length - 1 ? " and " : ", ", { code: name }]).filter(Boolean);
+
+// inFiles names the files of paths, or the first four of six or more and how many more there are.
+export const inFiles = (paths) => (paths.length > 5 ? [...paths.slice(0, 4).flatMap((path) => [{ code: path }, ", "]).slice(0, -1), " and " + (paths.length - 4) + " more"] : listed(paths));
+
 // inFigures is a count of what one names, or many for any other number of them, as a label says it: "12 branches".
 export const inFigures = (count, one, many = one + "s") => count.toLocaleString() + " " + (count === 1 ? one : many);
 

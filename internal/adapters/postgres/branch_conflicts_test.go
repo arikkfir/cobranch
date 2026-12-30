@@ -78,3 +78,22 @@ func (f *jobsFixture) conflictsSaid(t *testing.T) []string {
 	}
 	return paths
 }
+
+// TestRestoredBranchConflict checks that a branch archived in conflict with main says so again once it is restored.
+func TestRestoredBranchConflict(t *testing.T) {
+	t.Parallel()
+	f := newAutoMergeFixture(t)
+	f.pushFacts(t, git.Facts{Branch: "feature", Ahead: 1, Behind: 1, ConflictPaths: []string{"cart.js"}})
+	b, err := f.c.Branch(context.Background(), f.website.ID, "feature")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.push(t, pushOf(f.website.ID, f.olivia, "", []git.RefUpdate{{Name: "refs/heads/feature", Old: b.Commit.SHA, New: git.ZeroSHA}}))
+	restore := pushOf(f.website.ID, f.olivia, "", []git.RefUpdate{created("feature", b.Commit.SHA)})
+	restore.RestoredBranchID = b.ID
+	restore.Facts = []git.Facts{{Branch: "feature", Ahead: 1, Behind: 1, ConflictPaths: []string{"cart.js"}}}
+	f.push(t, restore)
+	if events := f.conflictsSaid(t); !slices.Equal(events, []string{"cart.js", "cart.js"}) {
+		t.Errorf("events on %v, want one before it was archived and one after it was restored", events)
+	}
+}

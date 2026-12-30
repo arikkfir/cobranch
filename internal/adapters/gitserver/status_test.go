@@ -90,6 +90,14 @@ func branchStatusCases() []branchStatusCase {
 		}, want: statusRow{Status: "ready", Ahead: 1, Behind: 1, Checks: []map[string]any{}}},
 		{name: "in conflict with main, which moved on", build: conflict,
 			want: statusRow{Status: "blocked", Ahead: 1, Behind: 1, Checks: []map[string]any{}, Conflict: []any{"feature.txt"}}},
+		{name: "in conflict with main on a path beyond ASCII", build: func(t *testing.T, dir string) {
+			feature(t, dir)
+			commit(t, dir, "café.txt", "a feature\n")
+			mustGit(t, dir, "push", "-q", "origin", "feature")
+			mustGit(t, dir, "checkout", "-q", "main")
+			commit(t, dir, "café.txt", "main's own\n")
+			mustGit(t, dir, "push", "-q", "origin", "main")
+		}, want: statusRow{Status: "blocked", Ahead: 2, Behind: 1, Checks: []map[string]any{}, Conflict: []any{"café.txt"}}},
 		{name: "a conflict with main solved by a push", build: func(t *testing.T, dir string) {
 			conflict(t, dir)
 			mustGit(t, dir, "checkout", "-q", "feature")

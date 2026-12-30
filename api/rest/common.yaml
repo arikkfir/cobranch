@@ -962,7 +962,7 @@ components:
             and its holder no longer held repo.merge, was suspended or gone, or when its holder was deleted; refused, when the merge was refused for
             good, such as by a main whose new /cobranch.yaml doesn't parse; archived, with the branch; ejected, by the
             merge queue, when an annotation failed on the branch's candidate, required or not, the candidate ran past the
-            queue's timeout, or the branch conflicts with main.
+            queue's timeout, or building it met a conflict with main that the branch's status didn't show yet.
           enum: [merged, merged_by_hand, turned_off, pushed, holder_cannot_merge, refused, archived, ejected]
         at:
           type: string

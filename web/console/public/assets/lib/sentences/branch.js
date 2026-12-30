@@ -9,7 +9,7 @@ import { andList, atWhen, capitalized, plural, shortSHA, sinceWhen } from "../fo
 import { candidateWords, ordinal, timeoutWords } from "../mergequeue.js";
 import { isReviewable, reviewerState } from "../reviewerdata.js";
 import { checksOf, missingApprovals, reviewerName } from "./review.js";
-import { inFigures, inWords, opening, sentence, unstopped } from "./words.js";
+import { inFigures, inFiles, inWords, listed, opening, sentence, unstopped } from "./words.js";
 
 const main = { code: "main" };
 // commit is the commit of sha, as every part of the page names one.
@@ -21,7 +21,6 @@ export const dayWhen = (at, now = new Date()) => atWhen(at, now).replace(/^at /,
 
 // coded are names in code, as a sentence lists them, three at most, and otherwise their count, of what one names.
 const coded = (names, one) => (names.length > 3 ? [opening(names.length, one)] : listed(names));
-const listed = (names) => names.flatMap((name, i) => [i === 0 ? "" : i === names.length - 1 ? " and " : ", ", { code: name }]).filter(Boolean);
 
 // isDelivery is whether a check called name is of a delivery to an environment, which the stop Preview tells of.
 export const isDelivery = (name) => name.startsWith("delivery/");
@@ -46,9 +45,6 @@ const byItself = (b) => (b.autoMerge && !b.autoMerge.queue ? ["It merges by itse
 
 // spaced are sentences, each parts, one after another.
 const spaced = (...sentences) => sentences.filter((parts) => parts.length).flatMap((parts, i) => (i ? [" ", ...parts] : parts));
-
-// inFiles names the files of paths, or the first four of six or more and how many more there are.
-const inFiles = (paths) => (paths.length > 5 ? [...paths.slice(0, 4).flatMap((path) => [{ code: path }, ", "]).slice(0, -1), " and " + (paths.length - 4) + " more"] : listed(paths));
 
 function pushWay(b, { mayLink }) {
   const { push } = b.stops, paths = checksOf(b, "conflict")[0]?.paths ?? [];
