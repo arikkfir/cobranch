@@ -53,7 +53,7 @@ const drawn = [
   ["dialog", "dialog-(?:wide|header|title|body|actions|lead)", "dialog"], ["fullSizeDialog", "dialog-(?:full-size|drawing)"],
   ["lineOfStops", "line-(?:of-stops|stop)(?:-[a-z-]+)?"], ["rail", "rail-(?:stage|branch|main|card|reason)(?:-[a-z]+)?", "rail"],
   ["stopRows", "stop-rows(?:-[a-z-]+)?"], ["stopRow", "stop-row(?:-[a-z]+)*"], ["part", "part-(?:line|name|kind|why|amount|standing)", "part"], ["partsOf", "(?!)", "parts"], ["historyStep", "history-step(?:-[a-z]+)?"], ["historyOf", "(?!)", "history"],
-  ["numberedSteps", "(?!)", "steps"], ["meter", "meter(?:-(?:head|label|value|amount|track|bar|words))?"], ["shareMeter", "meter-share(?:-fill)?"],
+  ["numberedSteps", "(?!)", "steps"], ["meter", "meter(?:-(?:head|label|value|amount|track|bar|words))?"], ["lowMeter", "meter-low"], ["shareMeter", "meter-share(?:-fill)?"],
   ["figure", "figure-(?:label|line|value|note)", "figure"], ["statistic", "statistic-[a-z]+", "statistic"], ["statistics", "(?!)", "statistics"], ["lowBars", "bars-(?:low|total)"], ["bars", "bars-(?:days?|plot|part(?:-[a-z]+)?|axis|legend|key(?:-agent)?|lone(?:-value)?)", "bars"],
   ["table", "table-(?:fixed|on-page|sorted|sort|resize)|column-dragging", "table"], ["noteRow", "table-note(?:-failed)?"], ["timeCell", "cell-time"], ["tickCell", "cell-tick"], ["cellSays", "cell-says"], ["tableRow", "row-(?:selected|muted|dragging)|drop-line-(?:before|after)"], ["mutedCell", "cell-muted"], ["codeCell", "cell-mono"], ["numberCell", "cell-number"], ["menuCell", "cell-menu"], ["actionsCell", "cell-actions"],
   ["cellNothing", "cell-unassigned"], ["cellLines", "cell-line(?:s|-more)?"], ["cellLed", "cell-led"], ["cellIssue", "cell-issue(?:-subject)?"], ["cellBranch", "cell-branch"], ["cellTags", "cell-tags"],

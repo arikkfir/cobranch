@@ -215,6 +215,22 @@ test("beside the README, the last 30 days say what they came to", async (t) => {
   }
 });
 
+test("beside the README, what the code says of itself leads to where it says so", async () => {
+  const none = { successCount: 0, failureCount: 0 }, nobody = { count: 0, latest: [] };
+  const facts = { commit: "c0", languages: [{ name: "Go", bytes: 3 }, { name: "SQL", bytes: 1 }], licenses: [{ path: "docs/LICENSE", spdxID: "MIT" }], commitCount: 12, firstCommitAt: "2019-03-03T12:00:00Z",
+    latestTag: { name: "v0.0.2", createdAt: new Date().toISOString() } };
+  const { el, follows } = await homeOf({ "/tree": { commitSHA: "c0", entries }, "/tree/commits": lastChanges,
+    "/statistics": { mergedBranchCount: 0, runs: none, deliveries: none, days: [], people: nobody, agents: nobody, gitDataBytes: 2048, facts } });
+  const column = el.querySelector(".repository-aside"), tagRow = ["v0.0.2", "The latest tag, just now", "/acme/web/tree/v0.0.2"];
+  assert.deepEqual(column.querySelectorAll(".side-section-title").map((title) => title.textContent), ["Now", "The last 30 days", "Written in", "About"]);
+  assert.deepEqual(column.querySelectorAll(".meter-low").map((meter) => meter.querySelector(".meter-head").textContent), ["Go 75%", "SQL 25%"]);
+  assert.deepEqual(column.querySelectorAll(".side-line-words").map((line) => line.textContent), ["12 commits since " + new Date(2019, 2).toLocaleDateString(undefined, { month: "long", year: "numeric" }), "2.0 KiB of Git data", "MIT License"]);
+  assert.deepEqual(hrefs(column).slice(-2), ["/acme/web/commits/main", "/acme/web/blob/main/docs/LICENSE"]);
+  assert.deepEqual(rowsOf(el).at(-1), tagRow);
+  follows["/standing"].same(standingOf({ branches: { openCount: 5, movingCount: 5 } }));
+  assert.deepEqual(rowsOf(el).slice(-2), [["5 branches", "Pushed to in the last week", "/acme/web/branches"], tagRow]);
+});
+
 test("the Branches page switches between the active branches and the archived ones", async (t) => {
   const branches = [{ ...feature, status: "empty", commit: { message: "Find it", author: ada } }];
   const answered = { "/branches": { branches }, "/archived-branches": { archivedCount: 3, branches: [] }, "/environments": { environments: [] } };

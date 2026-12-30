@@ -11,7 +11,7 @@ import { section, states } from "./specimens.js";
 import { ghostButton, iconButton, secondaryButton, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
 import { actionsCell, actionsColumn, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell,
-  draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, lowBars, menuCell, meter, mutedCell, noteRow, numberCell,
+  draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell, noteRow, numberCell,
   numberedSteps, part, partsOf, pickedCardClass, rail, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody, tableRow, takingCellClass, tickCell, tickColumn, timeCell } from "./ui/data.js";
 import { checkbox } from "./ui/forms.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
@@ -175,11 +175,12 @@ export const dataSpecimens = () => [
     () => ground(numberedSteps([["Read the plan", "It lists every object that the delivery will change."], ["Apply the plan", "The delivery starts by itself once it is approved."]]
       .map(([title, says]) => [h("p", { class: "specimens-title" }, title), h("p", { class: "muted-paragraph" }, says)])))),
   section("Meters", "How much of a limit is used, or how much of a set is done. Ink measures machines and storage, violet what agents spend, and green what is done. From 80% of a limit the track is amber, and from 100% red. An amount without a limit has no track, and one that measures a thing with a page of its own, such as a task, is a link to it.",
-    [["Meter", "meter() shareMeter()"]],
+    [["Meter", "meter() shareMeter() lowMeter()"]],
     () => states(["Labelled", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, amount, rest, share]) => meter(label, amount, rest, share, { tone })), meter("Preview hours", "310", ", without a limit")))],
       ["Link, pointed at", ground(h("div", { class: "specimens-fields" }, linkedMeter("hover")))], ["Link, focused", ground(h("div", { class: "specimens-fields" }, linkedMeter("focus")))],
       ["Share", ground(h("div", { class: "specimens-fields" }, meters.map(([tone, label, , , share]) => shareMeter(label, share, Math.round(100 * share) + "%", { tone }))))],
-      ["Share, as wide as its cell", ground(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }), shareMeter("Files viewed", 7 / 12, null, { tone: "success", fill: true }))])),
+      ["Share, as wide as its cell", ground(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }), shareMeter("Files viewed", 7 / 12, null, { tone: "success", fill: true }))],
+      ["Low, in a narrow column", h("div", { class: "specimens-aside" }, h("div", { class: "specimens-stack" }, lowMeter("Go", 0.71, "71%"), lowMeter("JavaScript", 0.17, "17%")))])),
   section("Figures", "One number of a page, under the words that say what it counts. A note beside it says what it is out of or, in a tone, what is wrong.", [["Figure", "figure()"]],
     () => states(["No note", ground(figure("Open issues", "9"))], ["Plain note", ground(figure("What agents spent", "$41.20", "of $120.00"))], ["Toned note", ground(figure("Agents at their limit", "2", "Builder and Reviewer wait", { tone: "danger" }))])),
   section("Statistics", "One number of several that stand together in a narrow column, two in a row, over the words that say what it counts.", [["Statistic", "statistics() statistic()"]],

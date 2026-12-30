@@ -116,6 +116,11 @@ export const meter = (label, amount, rest, share = null, { tone = limitTone(shar
 export const shareMeter = (label, share, words, { tone = "inverse", fill = false, class: layoutClass, ...attrs } = {}) =>
   h("span", { class: classes("meter-share", fill && "meter-share-fill", layoutClass), ...attrs }, meterTrack(label, share, tone), words ? [" ", h("span", { class: "meter-words" }, words)] : null);
 
+// lowMeter is a Meter, Kind=Low: label, a part of a whole, and words with its share over a low track, in the narrow
+// column beside a page's main one.
+export const lowMeter = (label, share, words) =>
+  h("div", { class: "meter meter-low" }, h("div", { class: "meter-head" }, h("span", { class: "meter-label" }, label), " ", h("span", { class: "meter-value" }, words)), meterTrack(label, share, "inverse"));
+
 // figure is a Figure: value, one number of a page, under label, which says what it counts, with note beside it: what it
 // is out of or, in a tone, what is wrong. It has no ground of its own: a card holds it, or the bars below it. Its label
 // is a heading of headingLevel where it titles a part of its page.

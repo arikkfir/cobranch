@@ -3,8 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { agentsCaption, artifactsCaption, authorsCount, branchesCaption, branchesStanding, codeCaption, commitBars, deliveryCaption, gitData, issuesCaption, issuesStanding, mainStanding,
-  outcomeFigures, runsCaption } from "../public/assets/lib/sentences/repository.js";
+import { agentsCaption, artifactsCaption, authorsCount, branchesCaption, branchesStanding, codeCaption, commitBars, deliveryCaption, gitData, historyLength, issuesCaption, issuesStanding, languageShares, licenseLines, mainStanding, outcomeFigures, runsCaption, tagStanding } from "../public/assets/lib/sentences/repository.js";
 
 const minute = 60 * 1000, day = 24 * 60 * minute;
 const ago = (millis) => new Date(Date.now() - millis).toISOString();
@@ -143,4 +142,46 @@ test("authorsCount and gitData", async (t) => {
     { name: "no Git data", got: gitData({ gitDataBytes: 0 }), want: "" },
   ];
   for (const c of cases) await t.test(c.name, () => assert.equal(c.got, c.want));
+});
+
+test("languageShares", async (t) => {
+  const written = (...bytes) => ({ facts: { languages: bytes.map((n, i) => ({ name: "L" + i, bytes: n })) } });
+  const cases = [
+    { name: "nothing before the files were read", statistics: {}, want: [] },
+    { name: "nothing without code", statistics: written(), want: [] },
+    { name: "one language", statistics: written(7), want: [["L0", "100%"]] },
+    { name: "four languages, by name", statistics: written(71, 17, 8, 4), want: [["L0", "71%"], ["L1", "17%"], ["L2", "8%"], ["L3", "4%"]] },
+    { name: "more, of which the small ones are one", statistics: written(70, 17, 8, 3, 2), want: [["L0", "70%"], ["L1", "17%"], ["L2", "8%"], ["Other", "5%"]] },
+    { name: "a share that is there is never nothing, nor is another all of it", statistics: written(9999, 1), want: [["L0", "over 99%"], ["L1", "under 1%"]] },
+  ];
+  for (const c of cases) await t.test(c.name, () => assert.deepEqual(languageShares(c.statistics).map(({ name, words }) => [name, words]), c.want));
+  await t.test("the shares themselves", () => assert.deepEqual(languageShares(written(3, 1)).map(({ share }) => share), [0.75, 0.25]));
+});
+
+test("licenseLines", async (t) => {
+  const held = (...licenses) => ({ facts: { licenses: licenses.map(([path, spdxID]) => ({ path, spdxID })) } });
+  const cases = [
+    { name: "nothing before the files were read", statistics: {}, want: [] },
+    { name: "no license file", statistics: held(), want: [{ words: "No license file" }] },
+    { name: "one license", statistics: held(["LICENSE", "MIT"]), want: [{ words: "MIT License", path: "LICENSE" }] },
+    { name: "one that has the word in its name", statistics: held(["UNLICENSE", "Unlicense"]), want: [{ words: "Unlicense", path: "UNLICENSE" }] },
+    { name: "a text that isn't known", statistics: held(["LICENSE"]), want: [{ words: "License not recognized", path: "LICENSE" }] },
+    { name: "two files", statistics: held(["LICENSE-APACHE", "Apache-2.0"], ["LICENSE-MIT", "MIT"]), want: [{ words: "Apache-2.0 License", path: "LICENSE-APACHE" }, { words: "MIT License", path: "LICENSE-MIT" }] },
+    { name: "two licenses in a file", statistics: held(["LICENSE", "Apache-2.0"], ["LICENSE", "MIT"]), want: [{ words: "Apache-2.0 and MIT Licenses", path: "LICENSE" }] },
+  ];
+  for (const c of cases) await t.test(c.name, () => assert.deepEqual(licenseLines(c.statistics), c.want));
+});
+
+test("historyLength and tagStanding", async (t) => {
+  const year = new Date().getFullYear(), monthOf = (date, options) => date.toLocaleDateString(undefined, { month: "long", ...options });
+  const history = (commitCount, first) => ({ facts: { commitCount, firstCommitAt: first.toISOString() } });
+  const cases = [
+    { name: "a history that began this year", got: historyLength(history(1284, new Date(year, 0, 5, 12))), want: (1284).toLocaleString() + " commits since " + monthOf(new Date(year, 0, 5)) },
+    { name: "one that began in another", got: historyLength(history(1, new Date(2019, 2, 3, 12))), want: "1 commit since " + monthOf(new Date(2019, 2, 3), { year: "numeric" }) },
+    { name: "one that isn't known", got: historyLength({}), want: "" },
+    { name: "the latest tag", got: tagStanding({ facts: { latestTag: { name: "v0.0.2", createdAt: new Date().toISOString() } } }), want: { title: "v0.0.2", note: "The latest tag, just now" } },
+    { name: "no tag", got: tagStanding({ facts: {} }), want: null },
+    { name: "tags that aren't known", got: tagStanding({}), want: null },
+  ];
+  for (const c of cases) await t.test(c.name, () => assert.deepEqual(c.got, c.want));
 });
