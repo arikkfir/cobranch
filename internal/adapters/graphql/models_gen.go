@@ -728,7 +728,7 @@ type CommitBranch struct {
 	Archived bool `json:"archived"`
 }
 
-// The commits of one day, merges left out: those pushed to the repository that were written that day, a commit rebased or cherry-picked counted once.
+// The commits made on one day and first pushed in the period, merges left out: those that a live branch or tag holds, a commit rebased or cherry-picked counted once.
 type CommitDay struct {
 	// The day, such as 2026-11-05.
 	Date string `json:"date"`

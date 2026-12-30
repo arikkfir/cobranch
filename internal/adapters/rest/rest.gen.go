@@ -4565,7 +4565,7 @@ type CommitBranch struct {
 	Name string `json:"name"`
 }
 
-// CommitDay The commits of one day, merges left out: those pushed to the repository that were written that day, a commit rebased or cherry-picked counted once.
+// CommitDay The commits made on one day and first pushed in the period, merges left out: those that a live branch or tag holds, a commit rebased or cherry-picked counted once.
 type CommitDay struct {
 	// AgentCommitCount Those that agents wrote.
 	AgentCommitCount int64 `json:"agentCommitCount"`

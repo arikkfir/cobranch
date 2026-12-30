@@ -60,8 +60,8 @@ WHERE d.repo_id = @repo_id AND d.day >= @first_day::date AND d.day <= @last_day:
 
 -- PushToLive finds how long a repository's merges took to go live, the median of those that did from since until until,
 -- in seconds, and how many they are: from the push that brought the head merged until every environment that follows
--- main held it. With no such environment nothing goes live, and a branch merged before Cobranch kept that time carries
--- its merge's, so neither counts.
+-- main held it. With no such environment nothing goes live. A branch merged while there was none, or before Cobranch
+-- kept that time, carries its merge's, and doesn't count.
 -- name: PushToLive :one
 SELECT count(*) AS merge_count,
     coalesce(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM b.delivered_at - p.committed_at)), 0)::double precision AS median_seconds
@@ -70,18 +70,26 @@ WHERE b.repo_id = @repo_id AND b.merged_head IS NOT NULL AND b.delivered_at >= @
   AND EXISTS (SELECT 1 FROM environments e WHERE e.repo_id = @repo_id AND e.branch = 'main' AND e.deleted_at IS NULL AND NOT e.dry_run);
 
 -- AuthorDays counts the commits a repository got from since until until, by day in the IANA time zone zone and by who
--- wrote them, each day's latest last. A commit is of the day it was made, or pushed when its own clock says later, so
--- an import's history stays in its past. A merge isn't counted, and copies of one commit, which a rebase leaves, count
--- once. An author the push worker hasn't matched yet, or whom the reader may not see, has no principal.
+-- wrote them, each day's latest last. It counts those that a live branch or tag holds, which are all a visitor reads,
+-- so what a rewrite left behind and what was never merged before its branch went aren't. The walk from the refs stops
+-- at a commit pushed before since, whose ancestors were too. A commit is of the day it was made, or pushed when its own
+-- clock says later, so an import's history stays in its past. A merge isn't counted, and copies of one commit, which a
+-- rebase leaves, count once. An author the push worker hasn't matched yet, or whom the reader may not see, has no
+-- principal.
 -- name: AuthorDays :many
-WITH authored AS (
+WITH RECURSIVE held (sha, parents, pushed_at) AS (
+    SELECT c.sha, c.parents, p.committed_at FROM refs f JOIN commits c ON c.repo_id = f.repo_id AND c.sha = f.sha JOIN pushes p ON p.id = c.first_push_id
+    WHERE f.repo_id = @repo_id AND NOT starts_with(f.name, 'refs/heads/cobranch/') AND p.committed_at >= @since::timestamptz
+    UNION
+    SELECT c.sha, c.parents, p.committed_at FROM held JOIN commits c ON c.repo_id = @repo_id AND c.sha = ANY (held.parents) JOIN pushes p ON p.id = c.first_push_id
+    WHERE p.committed_at >= @since::timestamptz
+), authored AS (
     SELECT DISTINCT ON (c.author_email, c.authored_at, c.message) c.author_id,
         (CASE WHEN c.author_id IS NULL THEN lower(c.author_email) ELSE '' END)::text AS unmatched_email,
-        least(c.committed_at, p.committed_at)::timestamptz AS made_at
-    FROM pushes p JOIN commits c ON c.first_push_id = p.id
-    WHERE p.repo_id = @repo_id AND p.committed_at >= @since AND cardinality(c.parents) < 2
-      AND least(c.committed_at, p.committed_at) >= @since AND least(c.committed_at, p.committed_at) < @until::timestamptz
-    ORDER BY c.author_email, c.authored_at, c.message, p.committed_at, c.sha
+        least(c.committed_at, held.pushed_at)::timestamptz AS made_at
+    FROM held JOIN commits c ON c.repo_id = @repo_id AND c.sha = held.sha
+    WHERE held.pushed_at < @until::timestamptz AND cardinality(c.parents) < 2 AND least(c.committed_at, held.pushed_at) >= @since::timestamptz
+    ORDER BY c.author_email, c.authored_at, c.message, held.pushed_at, c.sha
 )
 SELECT (w.made_at AT TIME ZONE @zone::text)::date AS day, w.author_id, w.unmatched_email, a.kind, a.display_name, a.username,
     count(*) AS commit_count, max(w.made_at)::timestamptz AS latest_at

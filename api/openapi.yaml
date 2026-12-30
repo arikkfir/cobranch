@@ -14711,8 +14711,8 @@ components:
     CommitDay:
       type: object
       description: >-
-        The commits of one day, merges left out: those pushed to the repository that were written that day, a commit
-        rebased or cherry-picked counted once.
+        The commits made on one day and first pushed in the period, merges left out: those that a live branch or tag
+        holds, a commit rebased or cherry-picked counted once.
       required: [date, peopleCommitCount, agentCommitCount, automationCommitCount]
       properties:
         date:

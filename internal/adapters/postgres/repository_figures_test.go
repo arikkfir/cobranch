@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/overview"
 )
@@ -49,13 +50,24 @@ func written(name, author, message string, authoredAt, committedAt time.Time, pa
 func (f *figuresFixture) push(t *testing.T, when time.Time, waits bool, commits ...git.Commit) {
 	t.Helper()
 	head := commits[len(commits)-1].SHA
-	p := pushOf(f.secret.ID, f.olivia, "pack-"+uuid.NewString(), []git.RefUpdate{{Name: "refs/heads/main", Old: f.main, New: head}}, commits...)
-	if err := f.g.Record(context.Background(), p); err != nil {
-		t.Fatal(err)
-	}
+	f.pushRef(t, when, git.RefUpdate{Name: "refs/heads/main", Old: f.main, New: head}, commits...)
 	f.main = head
 	if !waits {
 		f.process(t)
+	}
+}
+
+// pushRef records a push that reached secret at when, which moves one ref and brings commits, and leaves it for the
+// push worker.
+func (f *figuresFixture) pushRef(t *testing.T, when time.Time, update git.RefUpdate, commits ...git.Commit) {
+	t.Helper()
+	pack := ""
+	if len(commits) > 0 {
+		pack = "pack-" + uuid.NewString()
+	}
+	p := pushOf(f.secret.ID, f.olivia, pack, []git.RefUpdate{update}, commits...)
+	if err := f.g.Record(context.Background(), p); err != nil {
+		t.Fatal(err)
 	}
 	exec(context.Background(), t, f.pool, "UPDATE pushes SET committed_at = $2 WHERE id = $1", p.ID, when)
 }
@@ -215,7 +227,13 @@ func TestAuthorDaysStore(t *testing.T) {
 	f.push(t, at(5, 10, 0), true,
 		written(sha("8"), "New@Example.com", "First\n", at(5, 8, 0), at(5, 8, 0), sha("7")),
 		written(sha("9"), "new@example.com", "Second\n", at(5, 9, 0), at(5, 9, 0), sha("8")))
-	f.push(t, at(11, 10, 0), true, written(sha("a"), ada, "After\n", at(11, 9, 0), at(11, 9, 0), sha("9")))
+	f.push(t, at(11, 10, 0), true, written(sha("a"), ada, "After\n", at(11, 9, 0), at(11, 9, 0), sha("9")),
+		written(sha("b"), ada, "Kept until after\n", at(5, 9, 0), at(5, 9, 0), sha("a")))
+	// A branch of work still open counts. One that is gone doesn't, and neither does what the merge queue tries.
+	f.pushRef(t, at(6, 10, 0), created("open", sha("c")), written(sha("c"), "new@example.com", "Open\n", at(6, 9, 0), at(6, 9, 0), sha("9")))
+	f.pushRef(t, at(7, 10, 0), created("gone", sha("d")), written(sha("d"), "new@example.com", "Gone\n", at(7, 9, 0), at(7, 9, 0), sha("9")))
+	f.pushRef(t, at(7, 11, 0), git.RefUpdate{Name: "refs/heads/gone", Old: sha("d"), New: git.ZeroSHA})
+	f.pushRef(t, at(7, 12, 0), created("cobranch/queue", sha("e")), written(sha("e"), "new@example.com", "Tried\n", at(7, 9, 0), at(7, 9, 0), sha("9")))
 
 	got, err := f.store.AuthorDays(ctx, f.secret.ID, juneDays(t))
 	if err != nil {
@@ -229,7 +247,8 @@ func TestAuthorDaysStore(t *testing.T) {
 		}
 		lines = append(lines, fmt.Sprintf("%s %s(%s) %d, last %s", d.Date.Format("2 MST"), name, d.Kind, d.CommitCount, d.LatestAt.UTC().Format("2 15:04")))
 	}
-	want := []string{"3 IDT Ada Author(user) 1, last 3 09:00", "3 IDT Scout(agent) 1, last 3 09:30", "4 IDT Ada Author(user) 2, last 3 21:30", "5 IDT new@example.com() 2, last 5 09:00"}
+	want := []string{"3 IDT Ada Author(user) 1, last 3 09:00", "3 IDT Scout(agent) 1, last 3 09:30", "4 IDT Ada Author(user) 2, last 3 21:30", "5 IDT new@example.com() 2, last 5 09:00",
+		"6 IDT new@example.com() 1, last 6 09:00"}
 	if !slices.Equal(lines, want) {
 		t.Errorf("AuthorDays() = %q, want %q", lines, want)
 	}
@@ -297,6 +316,35 @@ func TestRepositoryStatisticsStore(t *testing.T) {
 				Deliveries: overview.Outcomes{SuccessCount: 3, FailureCount: 2}, GitDataBytes: 300}
 			if fmt.Sprintf("%+v", got) != fmt.Sprintf("%+v", want) {
 				t.Errorf("RepositoryStatistics() = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestPushToLiveStore checks that a merge counts among those that went live only when an environment followed main as it
+// merged, not one that follows it since.
+func TestPushToLiveStore(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name        string
+		environment string
+		wantLive    bool
+	}{{name: "merged while production follows main", environment: "live", wantLive: true}, {name: "merged before production follows main"}} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ctx, f := context.Background(), newStageFixture(t, tt.environment)
+			f.merge(t)
+			f.delivers = true
+			f.pushAs(t, f.olivia, []git.RefUpdate{{Name: "refs/heads/main", Old: shaB, New: shaC}}, []git.Commit{commit(shaC, person("Olivia", "olivia@example.com"), shaB)})
+			f.setProduction(t, shaC, code.Healthy)
+			f.deliverByMaintenance(t)
+			p, err := overview.StatisticsPeriodIn("", "", "UTC", time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := NewOverviewStore(f.pool).RepositoryStatistics(ctx, f.website.ID, p)
+			if err != nil || (got.PushToLive != nil) != tt.wantLive {
+				t.Errorf("PushToLive = %v, %v; want one: %t", got.PushToLive, err, tt.wantLive)
 			}
 		})
 	}
