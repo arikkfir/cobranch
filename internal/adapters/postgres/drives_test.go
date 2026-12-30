@@ -185,6 +185,7 @@ func TestDrive(t *testing.T) {
 	if p := d.Plans[1]; p.State != issues.PlanApproved || p.Reply != "Option B." || p.ReplyID == uuid.Nil {
 		t.Errorf("the approved plan = %+v; want its answers", p)
 	}
+	f.checkReplies(t, d, chats.ErrPlanReply)
 	for number, want := range map[int64]agents.TaskState{2: agents.TaskCancelled, 3: agents.TaskQueued} {
 		if task, err := f.a.Task(ctx, f.acme.ID, number); err != nil || task.State != want || task.DriveID != d.ID || task.ThreadID != plan.ThreadID {
 			t.Errorf("task %d = %+v, %v; want %s in the plan's thread", number, task, err, want)
@@ -208,7 +209,27 @@ func TestDrive(t *testing.T) {
 	if d.EndReason != issues.EndIssueClosed || d.EndedAt == nil {
 		t.Errorf("the drive ended for %q at %v", d.EndReason, d.EndedAt)
 	}
+	f.checkReplies(t, d, nil)
 	f.checkRecord(t)
+}
+
+// checkReplies edits and deletes what Olivia answered each plan of d with, the drive of ACME-1, and fails t unless each
+// answers want.
+func (f *driveFixture) checkReplies(t *testing.T, d issues.Drive, want error) {
+	t.Helper()
+	ctx := context.Background()
+	subj, err := f.s.Issue(ctx, f.acme.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range d.Plans {
+		if _, err := f.s.Edit(ctx, f.olivia, subj, p.ReplyID, -1, "Drop the table."); !errors.Is(err, want) {
+			t.Errorf("editing the reply to plan %d = %v, want %v", p.Number, err, want)
+		}
+		if err := f.s.Delete(ctx, f.olivia, subj, p.ReplyID, -1); !errors.Is(err, want) {
+			t.Errorf("deleting the reply to plan %d = %v, want %v", p.Number, err, want)
+		}
+	}
 }
 
 // checkFirstPlan checks the first plan of d, the drive of ACME-1, and its message, which nobody edits, and answers it.

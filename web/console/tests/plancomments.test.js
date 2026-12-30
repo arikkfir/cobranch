@@ -13,13 +13,13 @@ const buttonIn = (el, words) => el.querySelectorAll("button").find((b) => wordsO
 const focused = () => document.activeElement?.getAttribute("aria-label");
 
 // drawn are the threads of issue 2's conversation as Noa sees them: the issue's agent waits for an answer to its plan, unless state
-// says what became of it, and Noa may give it, unless ask is false.
-async function drawn(t, threads, { state = "waiting", ask = true } = {}) {
+// says what became of it, and Noa may give it, unless ask is false. work is what else is so of the agent's work, and plan of the plan.
+async function drawn(t, threads, { state = "waiting", ask = true, work = {}, plan = {} } = {}) {
   const stop = new AbortController(), els = [];
   t.after(() => stop.abort());
   document.body.replaceChildren();
   document.body.focus();
-  api.drive = { id: "d1", version: 1, state: "needs_you", agent: builder, plans: [{ number: 1, state, messageID: "m1", threadID: "t1", postedAt: at("10:00:00").createdAt }] };
+  api.drive = { id: "d1", version: 1, state: "needs_you", agent: builder, plans: [{ number: 1, state, messageID: "m1", threadID: "t1", postedAt: at("10:00:00").createdAt, ...plan }], ...work };
   const [first, ...rest] = threads;
   const { board } = await boardOf(first, { drive: "/orgs/acme/issues/2/drive", ask }, { signal: stop.signal, attach: (v) => { els.push(v.el); document.body.append(v.el); } });
   rest.forEach(board.place);
@@ -63,6 +63,23 @@ test("Reply", async (t) => {
       const els = await drawn(t, [planThread(), another(said("m2", omer, at("10:05:00")))], { state });
       buttonIn(els[place], "Reply").click();
       assert.deepEqual([focused(), els.flatMap((el) => el.querySelectorAll(".composer")).length], [want, replyCount]);
+    });
+  }
+});
+
+test("Edit and Delete show on the viewer's message", async (t) => {
+  const answered = { state: "approved", plan: { replyID: "m2" } }, both = ["Edit", "Delete"];
+  const cases = [
+    { name: "but not on the answers its agent works from", options: { ...answered, work: { state: "working" } }, want: [] },
+    { name: "nor on the changes that somebody asked for", options: { ...answered, state: "changes_asked", work: { state: "planning" } }, want: [] },
+    { name: "again once the agent's work ended", options: { ...answered, work: { state: "ended" } }, want: both },
+    { name: "and on any other", options: { state: "approved", plan: { replyID: "m3" }, work: { state: "working" } }, want: both },
+  ];
+  for (const { name, options, want } of cases) {
+    await t.test(name, async (t) => {
+      const [el] = await drawn(t, [planThread(comment)], options);
+      const shown = el.querySelectorAll("button").filter((b) => !b.hidden).map((b) => b.getAttribute("aria-label"));
+      assert.deepEqual(shown.filter((label) => both.includes(label)), want);
     });
   }
 });

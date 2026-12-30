@@ -517,7 +517,7 @@ func (s *ChatStore) Post(ctx context.Context, by chats.Poster, subj chats.Subjec
 }
 
 // Edit changes the body of a live message of the subject's, at version or at any version for chats.AnyVersion, or
-// answers chats.ErrChanged, or chats.ErrPlan for an agent's plan (chats.Store).
+// answers chats.ErrChanged, chats.ErrPlan for an agent's plan, or chats.ErrPlanReply for the reply to one (chats.Store).
 func (s *ChatStore) Edit(ctx context.Context, actor uuid.UUID, subj chats.Subject, id uuid.UUID, version int64, body string) (chats.Message, error) {
 	var out chats.Message
 	err := s.changeChat(ctx, actor, subj, "editing the message", func(ctx context.Context, q *queries.Queries) (chats.UpdateKind, chatEvent, error) {
@@ -529,6 +529,9 @@ func (s *ChatStore) Edit(ctx context.Context, actor uuid.UUID, subj chats.Subjec
 			return "", chatEvent{}, fmt.Errorf("reading whether message %s is a plan: %w", id, err)
 		case isPlan:
 			return "", chatEvent{}, chats.ErrPlan
+		}
+		if err := refusePlanReply(ctx, q, id); err != nil {
+			return "", chatEvent{}, err
 		}
 		row, err := q.EditChatMessage(ctx, body, id, version)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -546,11 +549,26 @@ func (s *ChatStore) Edit(ctx context.Context, actor uuid.UUID, subj chats.Subjec
 	return out, err
 }
 
+// refusePlanReply answers chats.ErrPlanReply for the message a person answered an agent's plan with, while the agent
+// works on the issue.
+func refusePlanReply(ctx context.Context, q *queries.Queries, id uuid.UUID) error {
+	switch isReply, err := q.IsLivePlanReply(ctx, id); {
+	case err != nil:
+		return fmt.Errorf("reading whether message %s answers a plan: %w", id, err)
+	case isReply:
+		return chats.ErrPlanReply
+	}
+	return nil
+}
+
 // Delete deletes a live message of the subject's for actor, at version or at any version for chats.AnyVersion, or
-// chats.ErrChanged (chats.Store).
+// answers chats.ErrChanged, or chats.ErrPlanReply for the reply to an agent's plan (chats.Store).
 func (s *ChatStore) Delete(ctx context.Context, actor uuid.UUID, subj chats.Subject, id uuid.UUID, version int64) error {
 	return s.changeChat(ctx, actor, subj, "deleting the message", func(ctx context.Context, q *queries.Queries) (chats.UpdateKind, chatEvent, error) {
 		if _, err := chatMessage(ctx, q, subj, id); err != nil {
+			return "", chatEvent{}, err
+		}
+		if err := refusePlanReply(ctx, q, id); err != nil {
 			return "", chatEvent{}, err
 		}
 		row, err := q.DeleteChatMessage(ctx, &actor, id, version)

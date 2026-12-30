@@ -292,7 +292,10 @@ export function threadBoard(s, o) {
   // plans shows, under a message of an issue's agent, the plan it may hold: the viewer answers one when they may post here
   // and ask the organization's agents. It is null for a conversation about anything else.
   const plans = s.drive ? planAnswers(s.drive, { answers: post && s.ask, takeFiles: s.takeFiles, signal, fail, atBottom, keepDown, keepWords: (words, v) => keepReply(v, words),
-    changed: () => threadViews.forEach(settle) }) : null;
+    changed: () => threadViews.forEach((v) => {
+      v.messages.forEach(offerChanges);
+      settle(v);
+    }) }) : null;
 
   const artifacts = new Map(); // the artifacts the thread's cards name, by ID, read once each
 
@@ -363,13 +366,16 @@ export function threadBoard(s, o) {
     const old = v.messages.get(m.id);
     if (old && old.m.version > m.version) return;
     if (old && old.editing) return void (old.pending = m);
-    const { el, editButton } = messageView(v, m);
-    if (old) put(old.el, el);
-    else v.list.append(el);
-    v.messages.set(m.id, { m, el, editButton });
+    const entry = { m, ...messageView(v, m) };
+    if (old) put(old.el, entry.el);
+    else v.list.append(entry.el);
+    v.messages.set(m.id, entry);
+    offerChanges(entry);
     settle(v);
     if (o.single) o.drawn(v);
   };
+  // offerChanges shows the buttons that edit and delete a message to a viewer who may, unless an issue's agent works from what it says.
+  const offerChanges = ({ m, editButton, deleteButton }) => [editButton, deleteButton].forEach((b) => { if (b) b.hidden = Boolean(plans?.holds(m.id)); });
   // byAgent says whether an agent posted m.
   const byAgent = (m) => !!m.taskNumber || !!(m.author && agents.has(m.author.id));
   // timeOf is when something at was, as the conversation shows a time.
@@ -445,7 +451,7 @@ export function threadBoard(s, o) {
     askedState.replaceChildren(statusWord(...(taskStates[t.state] || ["neutral", "circle-dashed", t.state]), { title: t.reason || null }));
     askedState.hidden = false;
   };
-  // messageView is the element of m, one of the messages of v's thread, and the button that edits it, if the viewer may.
+  // messageView is the element of m, one of the messages of v's thread, and the buttons that edit and delete it, if the viewer may.
   const messageView = (v, m) => {
     const mine = !!(me && m.author && m.author.id === me.id); // a signed-out visitor wrote nothing
     const agent = !!m.taskNumber || (m.author && agents.has(m.author.id));
@@ -487,9 +493,10 @@ export function threadBoard(s, o) {
       }, (err) => fail(err, v));
     };
     const editButton = mine && post && !m.deletedAt ? act("pencil", "Edit", edit) : null;
+    const deleteButton = !m.deletedAt && ((mine && post) || moderate) ? act("x", "Delete", remove) : null;
     const actions = m.deletedAt ? [] : [act("copy", "Copy", copy(m.body, "copy", "Copy")),
       m.url ? act("link", "Copy link", copy(new URL(m.url, location.href).href, "link", "Copy link")) : null,
-      editButton, (mine && post) || moderate ? act("x", "Delete", remove) : null].filter(Boolean);
+      editButton, deleteButton].filter(Boolean);
     const gone = "Someone since gone";
     const who = m.author ? principalParts(m.author, { agent, size: faceSize }) : { avatar: agent ? agentAvatar(gone, { size: faceSize }) : unclaimedAvatar("", { size: faceSize }), name: gone };
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
@@ -507,7 +514,7 @@ export function threadBoard(s, o) {
     m.askedTaskNumber ? messageAsked(m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone", link("#" + m.askedTaskNumber, taskAt(m.askedAgent, m.askedTaskNumber), { "data-nav": "" }), askedState) : null);
     // The message a link names is marked, wherever it shows.
     markLinked(el, m.id === linkedMessage());
-    return { el, editButton };
+    return { el, editButton, deleteButton };
   };
   // linesOf is the link to the lines thread t is on, by its file's name, with its whole path and commit under the pointer;
   // null for one on none, and in a diff, which shows them.

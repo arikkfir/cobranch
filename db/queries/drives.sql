@@ -115,3 +115,7 @@ SELECT head FROM branches WHERE repo_id = @repo_id AND name = @name AND archived
 -- IsPlan reports whether a message of a chat is a plan of a drive.
 -- name: IsPlan :one
 SELECT EXISTS (SELECT 1 FROM drive_plans WHERE message_id = @message_id);
+
+-- IsLivePlanReply reports whether a person answered a plan of a drive with a message of its chat, while the drive lives.
+-- name: IsLivePlanReply :one
+SELECT EXISTS (SELECT 1 FROM drive_plans p JOIN drives d ON d.id = p.drive_id WHERE p.reply_id = @message_id::uuid AND d.state <> 'ended');

@@ -42,10 +42,11 @@ export function answerSenders(isGone, size) {
 export const answerOf = (e) => (e.submitter.value === "approve" ? "approve" : "request-changes");
 
 // planAnswers follows the work of an issue's agent at the API's path until signal stops it, for the messages of the
-// issue's conversation, and answers three functions. under(message, thread) is the element that goes under one of an agent's
+// issue's conversation, and answers four functions. under(message, thread) is the element that goes under one of an agent's
 // messages, which shows what became of the plan that message holds, if it holds one, and changes as the plan does. waiting() is
 // the plan that waits for the viewer's answer, with its agent, or null. open(threadID) opens the form of that answer, for the plan
-// that waits in that thread or, without one, in any, and says whether there is one to open.
+// that waits in that thread or, without one, in any, and says whether there is one to open. holds(messageID) says whether the agent
+// works from what somebody answered a plan with in that message, which nobody changes until its work ends.
 // answers is whether the viewer may answer a plan; takeFiles adds a file pasted into what they answer; changed() hears that the work
 // changed; fail(err, thread) says why an answer failed; keepWords(text, thread) puts what they wrote in the thread's reply, once
 // somebody else answered the plan; and atBottom and keepDown keep a list that scrolls at its newest messages (lib/chat.js).
@@ -153,6 +154,7 @@ export function planAnswers(path, { answers, takeFiles, signal, changed = () => 
       slot?.open();
       return Boolean(slot);
     },
+    holds: (messageID) => Boolean(drive) && drive.state !== "ended" && drive.plans.some((p) => p.replyID === messageID),
   };
 }
 

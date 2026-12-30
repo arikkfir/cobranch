@@ -6668,7 +6668,7 @@ paths:
         Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the
         organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the
         answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new
-        version instead.
+        version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
@@ -6712,7 +6712,8 @@ paths:
       summary: >-
         Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes
         issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the
-        organization. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+        organization. The deletion names the message's ETag in If-Match; without it, the answer is 428. What a person
+        answered an agent's plan with answers 409 while the agent works on the issue (message.plan_reply).
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
@@ -6727,6 +6728,8 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
         "404":
+          $ref: "#/components/responses/Problem"
+        "409":
           $ref: "#/components/responses/Problem"
         "412":
           $ref: "#/components/responses/Problem"

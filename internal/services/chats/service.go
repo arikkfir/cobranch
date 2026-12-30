@@ -641,7 +641,8 @@ func (s *Service) Post(ctx context.Context, v Viewer, subj Subject, threadID uui
 
 // Edit changes the body of one of the viewer's messages in one of the chat's threads, at version or at any version
 // for AnyVersion; it takes messages.post, or issues.write for an issue's, and only a message's author edits it. A message at another version is
-// ErrChanged, a deleted one ErrDeleted, and an agent's plan ErrPlan. An edit that changes nothing answers the message as it is.
+// ErrChanged, a deleted one ErrDeleted, an agent's plan ErrPlan, and the reply to one ErrPlanReply. An edit that changes
+// nothing answers the message as it is.
 func (s *Service) Edit(ctx context.Context, v Viewer, subj Subject, threadID, id uuid.UUID, body string, version int64) (Message, error) {
 	ctx, span := tracer.Start(ctx, "chats.Service.Edit", trace.WithAttributes(subjectAttributes(subj)...))
 	defer span.End()
@@ -676,7 +677,8 @@ func (s *Service) Edit(ctx context.Context, v Viewer, subj Subject, threadID, id
 
 // Delete deletes a message of one of the chat's threads, at version or at any version for AnyVersion, which empties it
 // and keeps its place, marked with who deleted it; it takes messages.post for the viewer's own and messages.moderate
-// for another's, or issues.write and issues.manage for an issue's. A message at another version is ErrChanged; deleting a deleted one again changes nothing.
+// for another's, or issues.write and issues.manage for an issue's. A message at another version is ErrChanged, and the
+// reply to an agent's plan ErrPlanReply; deleting a deleted one again changes nothing.
 func (s *Service) Delete(ctx context.Context, v Viewer, subj Subject, threadID, id uuid.UUID, version int64) error {
 	ctx, span := tracer.Start(ctx, "chats.Service.Delete", trace.WithAttributes(subjectAttributes(subj)...))
 	defer span.End()
@@ -1079,7 +1081,8 @@ func recordFailure(span trace.Span, what string, err error) error {
 	case err == nil:
 		return nil
 	case errors.Is(err, repos.ErrNotFound), errors.As(err, &verr), errors.Is(err, auth.ErrForbidden), errors.Is(err, ErrChanged),
-		errors.Is(err, ErrIDTaken), errors.Is(err, ErrDeleted), errors.Is(err, ErrPlan), errors.Is(err, ErrBranchArchived):
+		errors.Is(err, ErrIDTaken), errors.Is(err, ErrDeleted), errors.Is(err, ErrPlan), errors.Is(err, ErrPlanReply),
+		errors.Is(err, ErrBranchArchived):
 		return err
 	}
 	span.RecordError(err)

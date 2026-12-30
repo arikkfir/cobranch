@@ -13452,13 +13452,13 @@ type ServerInterface interface {
 	// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 	// (POST /orgs/{org}/issues/{number}/chat/threads/{thread}/messages)
 	PostIssueChatMessage(w http.ResponseWriter, r *http.Request, org Org, number Number, threadID ThreadID)
-	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428. What a person answered an agent's plan with answers 409 while the agent works on the issue (message.plan_reply).
 	// (DELETE /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	DeleteIssueChatMessage(w http.ResponseWriter, r *http.Request, org Org, number Number, threadID ThreadID, messageID MessageID, params DeleteIssueChatMessageParams)
 	// GetIssueChatMessage One of the messages of one of the issue's chat threads; takes issues.read, on the issue, its repository or the organization.
 	// (GET /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	GetIssueChatMessage(w http.ResponseWriter, r *http.Request, org Org, number Number, threadID ThreadID, messageID MessageID, params GetIssueChatMessageParams)
-	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead.
+	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	EditIssueChatMessage(w http.ResponseWriter, r *http.Request, org Org, number Number, threadID ThreadID, messageID MessageID, params EditIssueChatMessageParams)
 	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
@@ -47790,6 +47790,20 @@ func (response DeleteIssueChatMessage404ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type DeleteIssueChatMessage409ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteIssueChatMessage409ApplicationProblemPlusJSONResponse) VisitDeleteIssueChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteIssueChatMessage412ApplicationProblemPlusJSONResponse Problem
 
 func (response DeleteIssueChatMessage412ApplicationProblemPlusJSONResponse) VisitDeleteIssueChatMessageResponse(w http.ResponseWriter) error {
@@ -75015,13 +75029,13 @@ type StrictServerInterface interface {
 	// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 	// (POST /orgs/{org}/issues/{number}/chat/threads/{thread}/messages)
 	PostIssueChatMessage(ctx context.Context, request PostIssueChatMessageRequestObject) (PostIssueChatMessageResponseObject, error)
-	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428. What a person answered an agent's plan with answers 409 while the agent works on the issue (message.plan_reply).
 	// (DELETE /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	DeleteIssueChatMessage(ctx context.Context, request DeleteIssueChatMessageRequestObject) (DeleteIssueChatMessageResponseObject, error)
 	// GetIssueChatMessage One of the messages of one of the issue's chat threads; takes issues.read, on the issue, its repository or the organization.
 	// (GET /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	GetIssueChatMessage(ctx context.Context, request GetIssueChatMessageRequestObject) (GetIssueChatMessageResponseObject, error)
-	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead.
+	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	EditIssueChatMessage(ctx context.Context, request EditIssueChatMessageRequestObject) (EditIssueChatMessageResponseObject, error)
 	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.

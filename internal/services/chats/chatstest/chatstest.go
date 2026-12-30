@@ -45,7 +45,10 @@ type Store struct {
 	Artifacts map[uuid.UUID]chats.ArtifactRef
 	// IsPlan reports whether the message of an ID is an agent's plan, which nobody edits; nil for none.
 	IsPlan func(id uuid.UUID) bool
-	Now    time.Time
+	// IsLivePlanReply reports whether the message of an ID answers a plan its agent works from, which nobody edits or
+	// deletes; nil for none.
+	IsLivePlanReply func(id uuid.UUID) bool
+	Now             time.Time
 }
 
 type thread struct {
@@ -482,6 +485,9 @@ func (s *Store) Edit(_ context.Context, _ uuid.UUID, subj chats.Subject, id uuid
 	if s.IsPlan != nil && s.IsPlan(id) {
 		return chats.Message{}, chats.ErrPlan
 	}
+	if s.IsLivePlanReply != nil && s.IsLivePlanReply(id) {
+		return chats.Message{}, chats.ErrPlanReply
+	}
 	m := s.messages[id]
 	if m.DeletedAt != nil || version >= 0 && version != m.Version {
 		return chats.Message{}, chats.ErrChanged
@@ -499,6 +505,9 @@ func (s *Store) Delete(_ context.Context, actor uuid.UUID, subj chats.Subject, i
 	defer s.mu.Unlock()
 	if _, err := s.message(subj, id); err != nil {
 		return err
+	}
+	if s.IsLivePlanReply != nil && s.IsLivePlanReply(id) {
+		return chats.ErrPlanReply
 	}
 	m := s.messages[id]
 	if m.DeletedAt != nil || version >= 0 && version != m.Version {

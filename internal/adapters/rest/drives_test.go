@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -76,6 +77,35 @@ func TestDriveAPI(t *testing.T) {
 	var ids chatIDs
 	for _, s := range steps {
 		s.run(t, f, "/v1/orgs/acme/issues/1", &ids)
+	}
+}
+
+// TestPlanReplyAPI has Max answer Scout's plan of ACME-1, and then change his mind: his words stay while Scout works.
+func TestPlanReplyAPI(t *testing.T) {
+	t.Parallel()
+	f := newOrgFixture(t)
+	withScoutsIssue(maxim)(f)
+	const issue = "/v1/orgs/acme/issues/1"
+	if rec := f.call(agentOnTask(4)(f), http.MethodPost, issue+"/drive/plans", `{"body":"I fix it."}`); rec.Code != http.StatusCreated {
+		t.Fatalf("Scout's plan: %d, %s", rec.Code, rec.Body)
+	}
+	var drive struct {
+		Plans []struct{ ThreadID, ReplyID string }
+	}
+	rec := f.call(&f.max, http.MethodPost, issue+"/drive/plans/1/approve", `{"body":"Option B."}`)
+	if err := json.Unmarshal(rec.Body.Bytes(), &drive); err != nil || len(drive.Plans) != 1 || drive.Plans[0].ReplyID == "" {
+		t.Fatalf("Max's answers: %d, %s, %v", rec.Code, rec.Body, err)
+	}
+	ids := chatIDs{thread: drive.Plans[0].ThreadID, message: drive.Plans[0].ReplyID}
+	const reply = "/chat/threads/{thread}/messages/{message}"
+	for _, s := range []chatStep{
+		{name: "nobody edits them", viewer: maxim, method: http.MethodPatch, path: reply, body: `{"body":"Option A."}`, ifMatch: "*", wantStatus: 409, wantCode: "message.plan_reply"},
+		{name: "or deletes them", viewer: maxim, method: http.MethodDelete, path: reply, ifMatch: "*", wantStatus: 409, wantCode: "message.plan_reply"},
+		{name: "Max takes the issue away", viewer: maxim, method: http.MethodPatch, body: `{"assigneeID":null}`, ifMatch: "*", wantStatus: 200},
+		{name: "and edits them", viewer: maxim, method: http.MethodPatch, path: reply, body: `{"body":"Option A."}`, ifMatch: "*", wantStatus: 200},
+		{name: "and deletes them", viewer: maxim, method: http.MethodDelete, path: reply, ifMatch: "*", wantStatus: 204},
+	} {
+		s.run(t, f, issue, &ids)
 	}
 }
 
