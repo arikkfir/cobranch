@@ -30,7 +30,8 @@ import { checkbox, clearSearch, formField, groupField, option, searchField, sele
 import { lockItem, menuButton, menuDivider, menuItem, menuNote, popoverButton, showChecked } from "./ui/overlay.js";
 
 // issuesView is a view of org's issues, of those about repository on its tab, or of those of epic on its page, by its ID:
-// its head, its bar and the issues, as the address changes the view. An epic's page shows view All issues
+// its head, its bar and the issues, as the address changes the view, which names itself there as it draws, from whatever
+// address it was drawn (issuePanel's onName). An epic's page shows view All issues
 // ungrouped, so its order shows whole. can is what the viewer may do at the organization. choicesRead are what the
 // issues' menus offer (issueChoices), read when not given.
 //

@@ -54,6 +54,10 @@ export const menuNote = (...words) => h("p", { class: "menu-note" }, words);
 // menu is a Menu of rows; name says what it is of, for assistive technology.
 export const menu = (name, rows, { class: layoutClass, ...attrs } = {}) => h("div", { class: classed("menu", layoutClass), role: "menu", "aria-label": name, tabindex: "-1", ...attrs }, rows);
 
+// searchMenu is a Menu under field, a Search field that finds its rows, which has the focus as it opens. So it is a panel to
+// assistive technology, and what one checks in it is a checkbox.
+export const searchMenu = (name, field, rows) => menu(name, [h("div", { class: "menu-search" }, field), rows], { role: "dialog" });
+
 // filesMenu is the Menu that Go to file opens under its field, of the files that hold the letters typed there, each a
 // fileItem: its path, with those letters, at positions, marked. The field keeps the focus and moves through the rows, and
 // the one that Enter opens, aria-selected, says so.
@@ -154,35 +158,83 @@ export const tooltip = (words, attrs) => h("div", { class: "tooltip", role: "too
 
 let dialogCount = 0; // numbers the dialogs, for the ids their labels and forms refer to
 
-// scrimClose are the attributes that have a press on the scrim around a dialog close it: one that began there, so that a
-// selection in a field whose end is out there leaves the dialog open.
-function scrimClose() {
+// scrimClose are the attributes that have a press on the scrim around a dialog close it, or call leave: one that began
+// there, so that a selection in a field whose end is out there leaves the dialog open.
+function scrimClose(leave) {
   let isPressed = false;
-  return { onpointerdown: (e) => { isPressed = e.target === e.currentTarget; }, onclick: (e) => { if (isPressed && e.target === e.currentTarget) e.currentTarget.close(); } };
+  return { onpointerdown: (e) => { isPressed = e.target === e.currentTarget; }, onclick: (e) => { if (isPressed && e.target === e.currentTarget) (leave ?? (() => e.currentTarget.close()))(); } };
 }
+
+// escapeCalls are the attributes that have Escape, and a phone's Back, call leave in place of closing the dialog. The key
+// is taken as it is pressed, since a browser that hears Escape twice with nothing done between closes the dialog unasked.
+const escapeCalls = (leave) => ({
+  onkeydown: (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    e.preventDefault();
+    leave();
+  },
+  oncancel: (e) => {
+    e.preventDefault();
+    leave();
+  },
+});
 
 // dialog is a Dialog named title, over its body, an answer or a form's fields, and its actions: Cancel, then action, in
 // danger where it can't be undone, or in an agent's violet with ai, where it puts one to work, which sends the form;
 // without an action, Close alone. lead stands at the actions' start, away from them. With wide, it is 720 wide, for a
 // table or many fields. The x, Cancel and a press on the scrim close it, unless done names the one button that does, for
-// what is lost once it closes. It answers its element, its form and its action's button, and refusal, the failure at its
-// body's head.
-export function dialog({ title, body, action, danger = false, ai = false, lead, wide = false, done }) {
+// what is lost once it closes, or leave is what they do instead, such as ask first. With draft, it is something written in
+// it, such as a new issue: 720 wide, its title a small line beside tools, over what draftWords and draftFacts draw, and its
+// actions under a line, with other, another way to send it, in Cancel's place. It answers its element, its form and its
+// action's button, and refusal, the failure at its body's head.
+export function dialog({ title, body, action, danger = false, ai = false, lead, wide = false, done, leave, draft = false, tools, other }) {
   const id = "dialog-" + ++dialogCount;
   const refusal = failure();
-  const close = () => el.close();
+  const close = leave ?? (() => el.close());
   const button = action ? (danger ? destructiveButton : ai ? aiButton : primaryButton)(action, { size: "l", type: "submit", form: id + "-form" }) : null;
   const form = h("form", { class: "dialog-body", id: id + "-form" }, refusal.el, body);
   // A browser that doesn't know closedby has Escape cancel the dialog, which oncancel stops.
-  const closing = done ? { closedby: "none", oncancel: (e) => e.preventDefault() } : scrimClose();
-  const el = h("dialog", { class: "dialog" + (wide ? " dialog-wide" : ""), "aria-labelledby": id + "-title", ...closing, onclose: () => closeMenu() },
-    h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title), done ? null : iconButton("x", "Close", { size: 32, onclick: close })),
-    form, h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
+  const closing = done ? { closedby: "none", oncancel: (e) => e.preventDefault() } : { ...scrimClose(leave), ...(leave ? escapeCalls(leave) : {}) };
+  const el = h("dialog", { class: "dialog" + (wide || draft ? " dialog-wide" : "") + (draft ? " dialog-draft" : ""), "aria-labelledby": id + "-title", ...closing, onclose: () => closeMenu() },
+    h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title), tools, done ? null : iconButton("x", "Close", { size: 32, onclick: close })),
+    form, h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, draft ? other : secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
   return { el, form, button, refusal };
 }
 
 // dialogNote is a word at the end of a Dialog's body on what is over it.
 export const dialogNote = (words) => h("p", { class: "dialog-note" }, words);
+
+// draftSubject and draftText are what a draft is written in, its subject line and its text, which have no box, grow with what
+// they hold, and are called what their placeholders say unless attrs name them. Enter in the subject goes on to what
+// follows it, and what is pasted there stays on one line.
+export function draftSubject({ next, ...attrs }) {
+  const el = h("textarea", { class: "draft-subject", rows: 1, ...attrs, onkeydown: (e) => {
+    if (e.key !== "Enter" || e.isComposing || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    next();
+  }, oninput: () => { if (/[\r\n]/.test(el.value)) el.value = el.value.replace(/\s*[\r\n]+\s*/g, " "); } });
+  return el;
+}
+export const draftText = (attrs) => h("textarea", { class: "draft-text", ...attrs });
+
+// draftWords are a draft's words: its subject over its text, or as they will show, a draftSubjectShown over it.
+export const draftWords = (...words) => h("div", { class: "draft-words" }, words);
+export const draftSubjectShown = (line) => h("p", { class: "draft-subject" }, line);
+
+// draftFact is a button that sets one thing about a draft, such as its status, and draftFacts is the row of them, which
+// name names. showDraftFact has one say what name is set to: lead, an icon or an avatar if any, then shown, its words or an
+// array of Pills, which says says for assistive technology where they don't. One that isn't set reads as less.
+export const draftFacts = (name, facts) => h("div", { class: "draft-facts", role: "group", "aria-label": name }, facts);
+export const draftFact = () => secondaryButton(null, { size: "m", class: "draft-fact" });
+export function showDraftFact(button, name, { lead = null, shown, says = shown, isSet = true }) {
+  button.setAttribute("aria-label", name + ": " + says);
+  button.setAttribute("data-empty", String(!isSet));
+  button.replaceChildren(...(lead ? [lead] : []), h("span", { class: Array.isArray(shown) ? "draft-fact-pills" : "draft-fact-words" }, shown));
+}
+
+// draftAgentButton is a draft's other way to be sent, which gives it to an agent: in an agent's violet, but no fill, since
+// the draft's own action is the main one.
+export const draftAgentButton = (words, attrs) => secondaryButton(words, { size: "l", glyph: "sparkles", class: "draft-agent", ...attrs });
 
 // fullSizeDialog is a Dialog of a drawing alone, at its full size, named name: as wide as it, up to the window, where it
 // scrolls. It takes the focus itself, so that the arrows scroll it.

@@ -49,10 +49,10 @@ export const branchStages = {
   delivered: { word: "Delivered", tone: "merged" }, abandoned: { word: "Abandoned", tone: "neutral" },
 };
 
-// issueBranchIcon is the icon of b, a branch as its issue says it: its status, or how far it got once it left or while its
-// last push isn't worked out. The issue says when that changes, so the page follows no list of its repository's branches for
+// issueBranchIcon is the icon of b, a branch as its issue says it: its status, In queue while its stop there says that the
+// queue has it, or how far it got once it left or while its last push isn't worked out. The issue says when that changes, so the page follows no list of its repository's branches for
 // it, as branchIcon does: a view's issues may be of many repositories.
-export const issueBranchIcon = (b, opts) => branchStatusIcon(b.status && !b.deleted ? branchStatusOf(b) : branchStages[b.stage], opts);
+export const issueBranchIcon = (b, opts) => branchStatusIcon(!b.status || b.deleted ? branchStages[b.stage] : b.stops?.queue?.state === "running" ? branchStatuses.queued : branchStatusOf(b), opts);
 
 // shownStatuses holds each status the page read of an issue or a branch it shows a live icon of, by the icon's key.
 // An issue the list doesn't hold, gone or hidden from the viewer, holds null. A branch it doesn't hold holds

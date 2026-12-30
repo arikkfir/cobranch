@@ -147,7 +147,7 @@ A description that fails to parse, or whose component gets a property that isn't
 
 [![The Edit dialog over an issue, its description under Preview, drawn as the issue's page draws it](./issue-management/edit-preview.webp)](./issue-management/edit-preview.webp)
 
-The Edit dialog and New issue have Write and Preview beside the Description label. Preview draws the draft the way the page draws a saved description. Nothing is saved until Save.
+The Edit dialog has Write and Preview beside the Description label, and [New issue](#a-new-issue) at its head, where Preview shows the subject line too. Preview draws the draft the way the page draws a saved description. Nothing is saved until Save, or Create issue.
 
 ```mermaid
 sequenceDiagram
@@ -172,7 +172,7 @@ sequenceDiagram
 - **A preview saves nothing.** `POST /issues/preview` takes the draft in its body and answers 200. A draft can be 65,536 characters. An address that long breaks proxies, and would land in logs and traces.
 - **Each Preview asks again.** The Console shows only the answer to the latest ask. An empty draft shows "Nothing to preview yet.", and an MDX draft with a mistake shows the same danger Notice as a saved one.
 - **It takes `issues.write`,** as saving a description does. The MCP tool `preview_issue_description` does the same for an agent.
-- **In Figma:** Issue · Edit description and Issue · Edit description · Preview, each with its Dark, and New issue · Preview, in the [design system](./design-system.mdx). New issue's Description has Write and Preview too.
+- **In Figma:** Issue · Edit description and Issue · Edit description · Preview, each with its Dark, in the [design system](./design-system.mdx).
 
 #### The Console beside Figma
 
@@ -184,15 +184,38 @@ sequenceDiagram
 
 [![The Figma screens beside the Console, dark](./issue-management/beside-figma-dark.webp)](./issue-management/beside-figma-dark.webp)
 
-**The editor, light: the Edit dialog under Write, then under Preview, then New issue under Preview**
+**The editor, light: the Edit dialog under Write, then under Preview**
 
-[![The Edit dialog under Write and under Preview, and New issue under Preview: the Figma screens beside the Console, light](./issue-management/editor.webp)](./issue-management/editor.webp)
+[![The Edit dialog under Write and under Preview: the Figma screens beside the Console, light](./issue-management/editor.webp)](./issue-management/editor.webp)
 
 **The editor, dark**
 
 [![The Edit dialog under Write and under Preview: the Figma screens beside the Console, dark](./issue-management/editor-dark.webp)](./issue-management/editor-dark.webp)
 
 The sidebars and the facts differ because the local installation has other data.
+
+## A new issue
+
+**New issue as it opens, then written**
+
+[![New issue in its dialog over the list, as it opens and with its words and properties set: the Console beside the Figma screens, light and dark](./issue-management/new-issue.webp)](./issue-management/new-issue.webp)
+
+- **New issue is a dialog over the page it was asked from** ([KFIRS-934](https://cobranch.app/kfirs/issues/KFIRS-934)): a list, a board, an epic or a repository's Issues tab. The page keeps its address. New issue's own, `/<org>/issues/new`, opens it over All issues, and New epic, `?kind=epic`, over Epics. `epic=<number>` and `repository=<id>` there fill those in.
+- **It needs a subject line and a repository,** one where its writer holds `issues.write`. The repository is filled in on a repository's tab, and for whoever writes issues in one repository alone. Its menu says who will read the issue.
+- **The rest can be set before the issue exists:** status, any but Duplicate, priority, size, assignee, labels and epic, each by a button that says its value. One without a value reads as less. An epic is in no epic.
+- **Create and give to an agent** creates the issue with the agent picked as its assignee, so the agent starts at once. It offers the agents that work in the issue's repository. It isn't there for an epic, for whoever may not assign agents, or once an agent is the assignee, since Create issue then does the same. An agent that doesn't work in a repository picked later no longer has the issue.
+- **A label is found by its name.** Whoever holds `issues.manage` is offered one of the name typed that no label has. It is made as the issue is created, in lower case and in gray. Anyone else reads who makes new ones.
+- **What is missing is said over the words,** one thing at a time, with the focus on it. A failure is said there too, and everything written stays.
+- **Closing it asks once something is written:** "Discard this issue?". The x, Escape and a press beside it ask. An empty one just closes. Back goes to the page before without asking, as it does from any page. While the issue is being created nothing closes it.
+- **The new issue's page shows once it is created,** and Back leads to the page it was asked from.
+
+**What its buttons open: the repository, the epic, the labels and the agents**
+
+[![New issue with the menu of its repository, of its epic, of its labels by name, and of the agents to give it to: the Console beside the Figma screens, light and dark](./issue-management/new-issue-menus.webp)](./issue-management/new-issue-menus.webp)
+
+**Preview, what is missing, the question before it is discarded, and on a phone**
+
+[![New issue under Preview, without a repository, asking before it is discarded, and on a phone: the Console beside the Figma screens, light and dark](./issue-management/new-issue-states.webp)](./issue-management/new-issue-states.webp)
 
 ## Statuses
 
