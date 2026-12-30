@@ -1,5 +1,5 @@
-// What runs in an environment, as the parts of its page (lib/environmentpage.js) and of its branch's: its objects, its Helm
-// releases, and what the last delivery published or applied beside them.
+// What runs in an environment, as the parts of its page (lib/environmentpage.js): its objects, its Helm releases, and what
+// the last delivery published or applied beside them.
 
 import { openNotes } from "./environment.js";
 import { healths, healthWord, releaseWord } from "./facts.js";

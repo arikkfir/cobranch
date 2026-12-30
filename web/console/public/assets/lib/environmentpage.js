@@ -38,15 +38,15 @@ export async function environmentPage(ctx, id) {
   if (!e) return [emptyCard("globe", "No such environment", "This repository has no such environment, or it was torn down.", secondaryButton("All environments", all), { titleTag: "h1" })];
   ctx.nameCrumb({ label: environmentName(e) });
   const member = orgCan("org.read"), shown = shownWith(environments, e), more = environments.length - shown.length;
-  const rootsOf = deliveryRoots(path);
-  const [read, ...stops] = await Promise.all([readOf(ctx, e, member), ...shown.map((o) => (member ? stopsOf(path, o, rootsOf) : null))]);
+  const deliveryOf = once((o) => broughtBy(path, o)), rootsOf = once((number) => api("GET", path + "/deliveries/" + number + "/roots").then(({ roots }) => roots, () => null));
+  const [read, ...stops] = await Promise.all([readOf(ctx, e, member, deliveryOf), ...shown.map((o) => (member ? stopsOf(o, deliveryOf, rootsOf) : null))]);
   const lead = environmentLead(e), known = [e.revision, e.latestDelivery && e.latestDelivery.sha].filter(Boolean).map(shortSHA);
   const rows = shown.map((o, i) => stopRow({ glyph: o.branch === "main" ? "globe" : o.branch ? "box" : "tag", tone: environmentStanding(o).tone, title: environmentName(o), href: at.environment(o.id), meta: whatRuns(o),
     stops: stops[i], words: standingWords(o), selected: o === e }));
   return [h("div", { class: "environment-page" }, hero(coded(lead.now, known), lead.rest && coded(lead.rest, known), { tone: lead.tone, size: "m", under: environmentCounts(environments.filter((o) => o !== e), true) }),
     h("div", { class: "environment-rows" }, stopRows("Environments", stops.some(Boolean) ? deliveryStopNames : null, rows, { pickedOnPhone: true }),
       environments.length > 1 ? ghostButton("All " + environments.length + " environments", { size: "s", class: more ? null : "environment-all-on-phone", ...all }) : null),
-    await environmentsCard(ctx, e, read, member, rootsOf))];
+    await environmentPageCard(ctx, e, read, member, rootsOf))];
 }
 
 // shownWith are the environments that the page shows beside e: main's first, then in their order.
@@ -55,13 +55,12 @@ function shownWith(environments, e) {
   return shown.includes(e) ? shown : [...shown.slice(0, -1), e];
 }
 
-// deliveryRoots answers what reads the roots of a delivery of the repository at path, by its number, once each: null for
-// those that can't be read, whose part of the page then goes without them.
-function deliveryRoots(path) {
-  const read = new Map();
-  return (number) => {
-    if (!read.has(number)) read.set(number, api("GET", path + "/deliveries/" + number + "/roots").then(({ roots }) => roots, () => null));
-    return read.get(number);
+// once is read, which asks for what a key names, asking once for each key.
+function once(read) {
+  const answers = new Map();
+  return (key) => {
+    if (!answers.has(key)) answers.set(key, read(key));
+    return answers.get(key);
   };
 }
 
@@ -74,9 +73,10 @@ async function broughtBy(path, e) {
   return deliveries[0] || null;
 }
 
-// stopsOf are the stops of e's row, or null for one that nothing was delivered to, or that is being deleted.
-async function stopsOf(path, e, rootsOf) {
-  const d = isTornDown(e.latestDelivery) ? null : await broughtBy(path, e);
+// stopsOf are the stops of e's row, or null for one that nothing was delivered to, that is being deleted, or whose delivery's
+// roots can't be read.
+async function stopsOf(e, deliveryOf, rootsOf) {
+  const d = isTornDown(e.latestDelivery) ? null : await deliveryOf(e);
   const roots = d && await rootsOf(d.number);
   return roots ? deliveryStops(d, roots, e.health) : null;
 }
@@ -92,11 +92,11 @@ const coded = (text, known) => (known.length ? text.split(new RegExp("(" + known
 
 // readOf reads what e's card says beside e itself: its objects and its deliveries, which the page follows, its Helm releases
 // for a member, how its target's deliveries went, and, while it is torn down, whether its branch still is.
-async function readOf({ path, follow }, e, member) {
+async function readOf({ path, follow }, e, member, deliveryOf) {
   const base = path + "/environments/" + e.id, listed = base + "/deliveries?" + new URLSearchParams([["kind", "deliver"], ["kind", "teardown"]]);
   const timed = !e.dryRun && (e.branch === "main" || !e.branch) && e.latestDelivery;
   const [objects, deliveries, releases, performance, live] = await Promise.all([readTagged(base + "/objects"), apiPage(listed),
-    member ? api("GET", base + "/releases").then((answer) => answer.releases) : [], timed ? broughtBy(path, e).then((d) => d && api("GET", path + "/deliveries/" + d.number)).then((d) => d && d.performance) : null,
+    member ? api("GET", base + "/releases").then((answer) => answer.releases) : [], timed ? deliveryOf(e).then((d) => d && api("GET", path + "/deliveries/" + d.number)).then((d) => d && d.performance) : null,
     isTornDown(e.latestDelivery) ? branchLives(path, e) : true]);
   follow(base + "/objects", objects.tag);
   follow(listed, deliveries.tag);
@@ -112,8 +112,8 @@ async function branchLives(path, e) {
   });
 }
 
-// environmentsCard is e's card, of what readOf read.
-async function environmentsCard(ctx, e, { objects, deliveries, releases, performance, live }, member, rootsOf) {
+// environmentPageCard is e's card, of what readOf read.
+async function environmentPageCard(ctx, e, { objects, deliveries, releases, performance, live }, member, rootsOf) {
   const { at, can } = ctx, list = deliveries.data.deliveries, may = can("delivery.run") && !isTornDown(e.latestDelivery);
   const held = list.find((d) => d.kind === "deliver" && replaces(d)), address = addressLink(e);
   const parts = environmentParts(at, e, { objects, releases, held, roots: member && held ? await rootsOf(held.number) || [] : [] });
@@ -162,18 +162,18 @@ function historyPart(ctx, e, { data, next }) {
     return historyStep({ ...step, href: ctx.at.delivery(d.environmentID, d.number), code: d.sha ? commitCode(ctx.at, d.sha) : null,
       took: d.startedAt ? keptCurrent(() => took(d.startedAt, d.endedAt), !ended(d)) : null, whole: [step.words, whenExactly(d.endedAt || d.startedAt || d.queuedAt), deliveryWaitedThenRan(d)].join(" \u00b7 ") });
   };
-  const waiting = [...data.deliveries];
-  if (!waiting.length) return cardNote(firstWords(e));
-  const take = () => waiting.splice(0, unfolded.history.has(e.id) ? waiting.length : shownStepCount).map(stepOf);
+  const folded = [...data.deliveries]; // those read and not shown yet
+  if (!folded.length) return cardNote(firstWords(e));
+  const take = () => folded.splice(0, unfolded.history.has(e.id) ? folded.length : shownStepCount).map(stepOf);
   const list = historyOf("What " + environmentName(e) + " ran before", take());
-  const older = ghostButton("Older deliveries", { size: "s", hidden: !waiting.length && !next, onclick: async () => {
+  const older = ghostButton("Older deliveries", { size: "s", hidden: !folded.length && !next, onclick: async () => {
     unfolded.history.add(e.id);
     try {
-      if (!waiting.length) {
+      if (!folded.length) {
         follows(null);
         showBusy(older);
         const page = await apiPage(next);
-        waiting.push(...page.data.deliveries);
+        folded.push(...page.data.deliveries);
         next = page.next;
       }
       list.append(...take());
@@ -186,6 +186,7 @@ function historyPart(ctx, e, { data, next }) {
   } });
   return [list, older];
 }
+
 // commitCode is a commit's short SHA, linking to it for whoever may read it.
 const commitCode = (at, sha) => (at.commit ? link(shortSHA(sha), at.commit(sha), { "data-nav": "", title: sha }) : h("code", {}, shortSHA(sha)));
 

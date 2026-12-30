@@ -9,11 +9,11 @@
 .environment-columns { display: grid; grid-template-columns: minmax(0, 656fr) minmax(0, 464fr); gap: var(--space-20) var(--space-40); }
 @container (max-width: 900px) { .environment-columns { grid-template-columns: minmax(0, 1fr); } }
 @media screen and (min-width: 768px) { .environment-all-on-phone { display: none; } }
-/* An environment's card on its branch's page: its status lines under the header, and the widths of its releases' and its
-   objects' tables; the components draw everything else. */
 /* The Delivery of a repository: how its environments stand, over them and the targets that make them. */
 .delivery-page { display: flex; flex-direction: column; gap: var(--space-20); }
 .delivery-page > .targets-card { margin-top: var(--space-12); }
+/* An environment's card on its branch's page: its status lines under the header, and the widths of its releases' and its
+   objects' tables; the components draw everything else. */
 .environment-card, .targets-card { align-self: stretch; container-type: inline-size; }
 .environment-branch { font: var(--text-code-small-regular); }
 .environment-status { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8) var(--space-16) var(--space-4); }

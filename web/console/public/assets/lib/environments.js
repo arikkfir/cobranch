@@ -19,9 +19,9 @@ const states = {
   error: ["danger", "circle-x", "Error"],
   paused: ["warning", "circle-pause", "Paused"],
 };
-// environmentWords is how e stands; Can't start in its place while d, its delivery that hasn't ended, has failed to
-// start for ten minutes.
-export const environmentWords = (e, d) => [cantStart(d) ? statusWord("warning", "triangle-alert", "Can't start") : statusWord(...(states[e.state] || states.drift)), e.dryRun ? dryRunWord() : null];
+// environmentStatusWords are how e stands, as Status words; Can't start in its place while d, its delivery that hasn't
+// ended, has failed to start for ten minutes.
+export const environmentStatusWords = (e, d) => [cantStart(d) ? statusWord("warning", "triangle-alert", "Can't start") : statusWord(...(states[e.state] || states.drift)), e.dryRun ? dryRunWord() : null];
 
 // clusterName says which cluster a target delivers to: its secret's name, for a viewer who may see it, else that a
 // secret holds it, or this installation's own.

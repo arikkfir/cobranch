@@ -65,8 +65,9 @@ export function environmentAbout(e, performance) {
 // tornDownWhen says when e is torn down.
 export const tornDownWhen = (e) => (!e.branch ? "When main drops it or its tags" : e.branch === "main" ? "When main stops matching it" : "When its branch is archived, or main stops matching it");
 
-// deliveryStep is how delivery d went, as a History step says it: its state, its title and its words, how it went, its number, and why. next is the delivery that
-// brought another commit after it, if one did, which ended what d held; d is what its environment holds now without one.
+// deliveryStep is how delivery d went, as a History step says it: its state, its title and its words, which are how it went,
+// its number and why. next is the delivery that ended what d held, by bringing another commit; without one, d is what its
+// environment holds now.
 export function deliveryStep(d, next) {
   const step = (state, how, more) => ({ state, title: d.kind === "teardown" ? "Teardown" : d.subject || "Delivery #" + d.number, words: [how, "#" + d.number, more].filter(Boolean).join(" \u00b7 ") });
   const reason = d.reason ? unstopped(plainText(d.reason)) : null;

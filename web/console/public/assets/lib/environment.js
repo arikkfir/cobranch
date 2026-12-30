@@ -4,7 +4,7 @@ import { andLeft, deliveryGlyphs, deliveryWaitedThenRan, dryRunWord, ended, runn
 import { queuedNote } from "./deliverywaits.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { clusterName, environmentWords } from "./environments.js";
+import { clusterName, environmentStatusWords } from "./environments.js";
 import { healthWord, notesLog, releaseWord } from "./facts.js";
 import { age, cantStart, capitalized, commitLink, doing, doingOrState, fromNow, plural, shortSHA, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
@@ -79,19 +79,19 @@ function statusLines(at, e, list, head) {
       " deletes what the environment holds · " + (teardown.startedAt ? "started " + fromNow(teardown.startedAt) : "queued " + fromNow(teardown.queuedAt))))];
   }
   const [text, danger] = statusText(at, e, list, head);
-  return [h("p", { class: "environment-line" }, healthWord(e.health), environmentWords(e, list.find((d) => !ended(d))), e.revision ? ["at", sha(at, e.revision)] : null,
+  return [h("p", { class: "environment-line" }, healthWord(e.health), environmentStatusWords(e, list.find((d) => !ended(d))), e.revision ? ["at", sha(at, e.revision)] : null,
     h("span", { class: "environment-text" + (danger ? " tone-danger" : "") }, e.revision ? "· " : "", text)), url];
 }
 
-// why is why an environment is torn down: its branch is gone, or, while the branch lives, main's targets no longer give
-// it one. An environment of tags is torn down when main drops it or its tags.
-const why = (e, live) => (!e.branch ? "main dropped it or its tags" : live ? "main stopped matching the branch" : "the branch was archived");
+// why is why the environment of a branch that lives is torn down: main's targets no longer give it one. An environment of
+// tags is torn down when main drops it or its tags.
+const why = (e) => (e.branch ? "main stopped matching the branch" : "main dropped it or its tags");
 
 // tornDown says when e is torn down: once its branch is gone, or main's targets no longer give it one, and while a
-// teardown runs, why it does. live is whether its branch still is.
-function tornDown(e, list, live) {
+// teardown runs, why it does.
+function tornDown(e, list) {
   const teardown = list[0] && list[0].kind === "teardown" && !ended(list[0]) ? list[0] : null;
-  if (teardown) return "Now: " + why(e, live) + " " + fromNow(teardown.queuedAt);
+  if (teardown) return "Now: " + why(e) + " " + fromNow(teardown.queuedAt);
   if (!e.branch) return "When main drops it or its tags";
   return e.branch === "main" ? "When main stops matching it" : "When the branch is archived, or when main stops matching it";
 }
@@ -102,11 +102,11 @@ export const rendered = (r) => r.kind + " " + (!r.chart ? r.path : r.chart.name 
 
 // facts are e's cluster, but to a visitor, its namespace, what its branch's head renders, when it is torn down, and,
 // in dry mode, that its deliveries apply nothing.
-const facts = (e, list, live, visitor) => factsOf(
+const facts = (e, list, visitor) => factsOf(
   visitor ? null : fact("Cluster", clusterName(e, "This installation’s cluster")),
   fact("Namespace", e.namespace, { code: true }),
   fact("Renders", e.renders.length ? e.renders.map(rendered).join(" · ") : h("span", { class: "environment-quiet" }, "Nothing: no root renders for it"), { code: e.renders.length > 0 }),
-  fact("Torn down", tornDown(e, list, live)),
+  fact("Torn down", tornDown(e, list)),
   e.dryRun ? fact("Mode", "Dry run: deliveries plan and compare, and apply nothing") : null);
 
 // objectsTable is what e holds, as its last apply recorded it, each with its kind, health, how much of it is ready and
@@ -169,10 +169,10 @@ export function startDelivery({ path, fail }, e, d, name, size) {
 
 // deliveryRow is one of e's deliveries: its state's icon, its number, linking to its page, its commit and the commit's
 // subject, or what tears it down, Dry run when it applied nothing, and how it went; Start while it waits, for a viewer holding delivery.run.
-function deliveryRow(ctx, e, d, live) {
+function deliveryRow(ctx, e, d) {
   const { at, can } = ctx;
   const [glyph, tone, word] = d.kind === "teardown" && d.state !== "failed" ? ["trash-2", "neutral", "Teardown"] : deliveryGlyphs[d.state];
-  const what = d.kind === "teardown" ? "Teardown: " + why(e, live) : [sha(at, d.sha), " ", d.subject];
+  const what = d.kind === "teardown" ? "Teardown: " + why(e) : [sha(at, d.sha), " ", d.subject];
   const [aside, danger] = deliveryAside(d);
   const start = d.state === "waiting" && can("delivery.run") ? startDelivery(ctx, e, d, "Start", "xs") : null;
   return listRow({ lead: statusIcon(tone, glyph, capitalized(doing(d)) || word + (d.reason ? ": " + plainText(d.reason) : "")), line: true,
@@ -182,15 +182,15 @@ function deliveryRow(ctx, e, d, live) {
 
 // deliveriesList is e's deliveries of commits and teardowns, newest first, with a button that lists older ones; the
 // page stops following what it shows once the viewer lists them, which a draw would drop.
-function deliveriesList(ctx, e, first, live) {
-  const list = listOf(first.data.deliveries.map((d) => deliveryRow(ctx, e, d, live)));
+function deliveriesList(ctx, e, first) {
+  const list = listOf(first.data.deliveries.map((d) => deliveryRow(ctx, e, d)));
   let next = first.next;
   const older = ghostButton("Older deliveries", { size: "xs", class: "environment-older", hidden: !next, onclick: async () => {
     follows(null);
     showBusy(older);
     try {
       const page = await apiPage(next);
-      list.append(...page.data.deliveries.map((d) => deliveryRow(ctx, e, d, live)));
+      list.append(...page.data.deliveries.map((d) => deliveryRow(ctx, e, d)));
       next = page.next;
       older.hidden = !next;
     } catch (err) {
@@ -248,7 +248,7 @@ async function environmentCard(ctx, e, head) {
   const list = first.data.deliveries;
   return card({ title: e.target.displayName, actions: actions(ctx, e, list),
     class: "environment-card", "aria-label": environmentName(e) },
-    h("div", { class: "environment-status" }, statusLines(at, e, list, head)), facts(e, list, true, visitor), releasesTable(releases), objectsTable(objects), deliveriesList(ctx, e, first, true));
+    h("div", { class: "environment-status" }, statusLines(at, e, list, head)), facts(e, list, visitor), releasesTable(releases), objectsTable(objects), deliveriesList(ctx, e, first));
 }
 
 // environmentName is an environment's target and the branch it delivers, as text, or the tag an environment of tags
