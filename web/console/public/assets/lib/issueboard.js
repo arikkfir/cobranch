@@ -1,8 +1,8 @@
-// The issues board (Figma "Issues · Board" and "Issues · Board · Swim-lanes"): a view's issues as cards, in a column for
+// The issues board (Figma "The board" and "In lanes"): a view's issues as cards, in a column for
 // each value of its first grouping and, with a second, in a swim-lane for each group of that one: a row across every
 // column. A cell is where a column crosses a lane, or the whole column without lanes. lib/issuegroups.js reads and
-// follows the cells, and draws again only the cards whose issue changed. A card holds its issue's subject line and the
-// properties the view picked, those the issue has. A viewer with issues.write drags a card to another cell, which gives
+// follows the cells, and draws again only the cards whose issue changed. A card holds its issue's subject line, what holds
+// the issue and where its agent stands, and the properties the view picked, those the issue has. A viewer with issues.write drags a card to another cell, which gives
 // the issue that column's value and that lane's: the card moves at once, and goes back if the API refuses the change. A
 // drop on Duplicate asks first which issue it duplicates. On an epic's page, without a sort, a drop also picks the card's
 // place among the cell's (lib/issuedrag.js); elsewhere cards keep the view's sort. A click selects a card, Shift a range and ⌘ or Ctrl one more; the arrow keys move the selection between
@@ -13,40 +13,42 @@ import { h, putChildren } from "./dom.js";
 import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { handOrdered, placeIn, placeItem, savePlace, takeDrags } from "./issuedrag.js";
-import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, markSelection, moveItem, placeLeaves, selectIssue, selectNone,
+import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, moveItem, noteWords, placeLeaves, selectIssue, selectNone,
   showGroups, stopGroups } from "./issuegroups.js";
-import { agentStateWord, blockedByMark, branchHref, duplicateDialog, epicIcon, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, needsYouMark, progressMeter, propertyIcon } from "./issues.js";
+import { agentMark, blockedByMark, branchHref, duplicateDialog, epicIcon, holdsIssues, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, progressMeter, propertyIcon } from "./issues.js";
 import { groupLeading } from "./issuetable.js";
-import { agentStateOf, alikeProperties, boardOf, groupWord, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
+import { alikeProperties, boardOf, groupWord, isOnward, issueEstimates, issuePriorities, movedCounts, movedIssue, movedPlace, propertyWords } from "./issueviews.js";
 import { principalAvatar } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
+import { dragSentence } from "./sentences/issues.js";
 import { me } from "./state.js";
-import { branchIcon, issueStatuses } from "./statusicons.js";
+import { branchStageIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
-import { groupHead } from "./ui/data.js";
+import { secondaryButton } from "./ui/actions.js";
+import { boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, draggedCardClass, issueCard, pickedCardClass, takingCellClass } from "./ui/data.js";
+import { unclaimedAvatar } from "./ui/people.js";
+import { statusIcon } from "./ui/status.js";
 
 // shownBranchCount is how many of an issue's branches its card shows, before it says how many more there are.
 const shownBranchCount = 3;
-// branchStages are the words for how far a branch got.
-const branchStages = { active: "In progress", reviewed: "Reviewed", merged: "Merged", delivered: "Delivered", abandoned: "Abandoned" };
 
 // issueBoard is a view's board for org's issues, those about repository on its tab, or those of epic on its page, with choices (issueChoices) for
 // its columns. It takes issueTable's options and answers what it does (lib/issuetable.js).
 export function issueBoard({ org, ...options }) {
   const root = h("div", { class: "issues-board" });
-  const t = createGroups({ org, ...options, root, scroller: root, sync, box: () => h("div", { class: "board-cell", role: "group" }), itemOf: issueCard,
-    selectedClass: "issue-card-selected" });
+  const t = createGroups({ org, ...options, root, scroller: root, sync, box: () => boardCell([], { class: "issues-board-cell" }), itemOf: cardOf, noteOf, selectedClass: pickedCardClass });
   t.grid = h("div", { class: "issues-board-grid" });
+  t.canvas = h("div", { class: "issues-board-canvas" }, t.grid);
   // The cell under the card being dragged that takes it.
   t.over = null;
   root.addEventListener("click", (e) => clickedIssue(t, e));
   root.addEventListener("keydown", (e) => keyed(t, e));
-  takeDrags(t, { boxSelector: ".board-cell", draggingClass: "issue-card-dragging", targetIn: (leaf, e) => droppedIn(t, leaf, e), showOver: (leaf) => showOver(t, leaf),
+  takeDrags(t, { boxSelector: ".board-cell", draggingClass: draggedCardClass, targetIn: (leaf, e) => droppedIn(t, leaf, e), showOver: (leaf) => showOver(t, leaf),
     drop: (drag, target) => drop(t, drag, target) });
   // The side panel narrows the board as it opens, which may leave the card just picked out of sight.
   new ResizeObserver(() => {
-    const card = !t.drag && root.contains(document.activeElement) && document.activeElement.closest(".issue-card");
+    const card = !t.drag && root.contains(document.activeElement) && document.activeElement.closest("[data-number]");
     if (card) reveal(card, "nearest");
   }).observe(root);
   return { el: root, show: (shown, q) => showGroups(t, shown, q), mark: () => markSelection(t), stop: () => stopGroups(t) };
@@ -56,7 +58,6 @@ export function issueBoard({ org, ...options }) {
 // where they are. With first, it answers once the first cells' cards have shown.
 async function sync(t, first = false) {
   const { answer } = t;
-  t.onCount(answer.count);
   const wanted = new Map();
   if (!answer.count) {
     t.board = null;
@@ -73,49 +74,69 @@ async function sync(t, first = false) {
     leaf.box.setAttribute("aria-label", leaf.place.map((g, n) => groupWord(t.shown.groupBy[n], g)).join(", "));
     return leaf.box;
   });
-  const rows = lanes ? lanes.map((lane) => [h("div", { class: "issues-board-lane" }, boardHead(lanesProperty, lane)), row(lane)]) : [row(null)];
-  t.grid.style.setProperty("--issues-board-columns", String(columns.length));
+  const heads = columns.map((column, n) => boardColumn(leadOf(columnsProperty, column, 24), groupWord(columnsProperty, column), column.count,
+    { onward: isOnward(columnsProperty, column, columns[n + 1]), class: "issues-board-head" }));
+  const rows = lanes ? lanes.map((lane) => [boardLane(leadOf(lanesProperty, lane, 20), groupWord(lanesProperty, lane), lane.count, { class: "issues-board-lane" }), row(lane)]) : [row(null)];
+  t.canvas.style.setProperty("--issues-board-columns", String(columns.length));
   t.grid.classList.toggle("issues-board-lanes", Boolean(lanes));
-  putChildren(t.grid, [...columns.map((column) => boardHead(columnsProperty, column)), ...rows.flat(Infinity)]);
-  putChildren(t.root, [t.grid]);
+  putChildren(t.grid, [...heads, ...rows.flat(Infinity)]);
+  putChildren(t.canvas, [t.grid, ...(mayDrag(t) ? [h("p", { class: "issues-board-hint" }, dragSentence(t.shown.groupBy))] : [])]);
+  putChildren(t.root, [t.canvas]);
   await placeLeaves(t, wanted, first);
 }
 
-// boardHead is a column's or a lane's Table group: what leads its name, its name and how many cards it holds.
-const boardHead = (property, g) => groupHead(groupLeading(property, g), groupWord(property, g), g.count, { class: "issues-board-head" });
+// leadOf is what leads the name of a column or a lane of property's group g: its icon, or an avatar of size.
+const leadOf = (property, g, size) => (property === "estimate" ? propertyIcon(property) : groupLeading(property, g, { size }));
 
-// issueCard is an issue's Issue card: an epic's icon, its identifier, which opens it, its Blocked by mark, that its agent
-// waits for a person and whom it is assigned to, its subject line, then its epic, or an epic's progress, its other properties, its labels and its
-// branches. While saving, a spinner leads the assignee, and the card stays.
-export function issueCard(t, i, saving = false) {
-  const shows = (p) => t.shown.properties.includes(p) && !alikeProperties(t).includes(p);
-  const head = [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("blocked_by") ? blockedByMark(i) : null, needsYouMark(i),
-    saving ? icon("loader-circle", "Saving") : null, shows("assignee") && i.assignee ? principalAvatar(i.assignee, { alone: true }) : null].filter(Boolean);
-  const properties = t.shown.properties.filter(shows).map((p) => cardProperty(t, i, p)).filter(Boolean);
-  const branches = shows("branches") ? i.branches : [];
-  return h("article", { class: "issue-card", "data-number": String(i.number), tabindex: "-1", draggable: (t.can("issues.write", i) || handOrdered(t)) && !saving ? "true" : null,
-    "aria-busy": saving ? "true" : null },
-  head.length ? h("div", { class: "issue-card-head" }, head) : null,
-  h("span", { class: "issue-card-title" }, subjectLine(i.title)),
-  shows("epic") && i.epic ? h("div", { class: "issue-card-epic" }, propertyIcon("epic"), subjectLine(i.epic.title)) : null,
-  shows("progress") && i.progress ? progressMeter(i.progress) : null,
-  properties.length ? h("div", { class: "issue-card-properties" }, properties) : null,
-  shows("labels") && i.labels.length ? h("div", { class: "issue-card-labels" }, i.labels.map(labelPill)) : null,
-  branches.slice(0, shownBranchCount).map((b) => cardBranch(t, b)),
-  branches.length > shownBranchCount ? h("div", { class: "issue-card-properties" }, h("span", {}, "+" + (branches.length - shownBranchCount) + (branches.length === shownBranchCount + 1 ? " more branch" : " more branches"))) : null);
+// mayDrag is whether the viewer may drag any issue that board t may show: those of its repository, or of the organization.
+const mayDrag = (t) => (t.repository ? t.can("issues.write", { repository: t.repository }) : holdsIssues(t.org, "issues.write"));
+
+// noteOf says in a cell that its issues load, or that they didn't, over a button that loads them at once.
+function noteOf(t, leaf) {
+  if (!leaf.failure) return boardNote("loader-circle", noteWords(leaf));
+  const again = secondaryButton("Try again", { size: "xs", onclick: () => {
+    leaf.box.setAttribute("tabindex", "-1");
+    leaf.box.focus({ preventScroll: true });
+    loadAgain(t, leaf);
+  } });
+  return boardNote("circle-x", h("span", { role: "alert" }, noteWords(leaf)), { failed: true, action: again });
 }
 
-// cardProperty is a property of an issue on its card, after its icon or its name; null for one the issue doesn't have,
-// and for those a card shows elsewhere.
-function cardProperty(t, i, p) {
-  const timed = (glyph, word, at) => (at ? h("span", { title: whenExactly(at) }, icon(glyph), word + since(at)) : null);
+// cardOf is an issue's Issue card: an epic's icon, its identifier, which opens it, its priority and its size, with its status
+// at the end where no column or lane says it, its subject line, then its epic, or an epic's progress, what holds it and
+// where its agent stands, its labels, its other properties, its branches, and whom it is assigned to. While saving, a
+// spinner leads the assignee, and the card stays.
+export function cardOf(t, i, saving = false) {
+  const shows = (p) => t.shown.properties.includes(p) && !alikeProperties(t).includes(p);
+  const branches = shows("branches") ? i.branches : [], moreCount = branches.length - shownBranchCount;
+  return issueCard({
+    head: [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("priority") ? cardPriority(i) : null, shows("estimate") ? cardSize(i) : null],
+    end: shows("status") && !t.shown.groupBy.includes("status") ? issueStatusIcon(issueStatuses[i.status]) : null,
+    subject: subjectLine(i.title),
+    epic: shows("epic") && i.epic ? cardFact(propertyIcon("epic"), subjectLine(i.epic.title)) : null,
+    progress: shows("progress") && i.progress ? progressMeter(i.progress) : null,
+    marks: [shows("blocked_by") ? blockedByMark(i) : null, agentMark(i)].filter(Boolean),
+    labels: shows("labels") ? i.labels.map(labelPill) : [],
+    facts: t.shown.properties.filter(shows).map((p) => factOf(t, i, p)).filter(Boolean),
+    branches: [...branches.slice(0, shownBranchCount).map((b) => branchOf(t, b)), moreCount > 0 ? cardMore("+" + moreCount + " more branch" + (moreCount === 1 ? "" : "es")) : null].filter(Boolean),
+    person: !shows("assignee") ? null : i.assignee ? principalAvatar(i.assignee, { alone: true }) : unclaimedAvatar(null, { alone: true }),
+  }, { saving, "data-number": String(i.number), tabindex: "-1", draggable: (t.can("issues.write", i) || handOrdered(t)) && !saving ? "true" : null });
+}
+
+// cardPriority is an issue's priority on its card, by its icon alone, and cardSize its size, null for none.
+function cardPriority({ priority }) {
+  const { word, tone, icon: glyph } = issuePriorities[priority], says = priority === "none" ? word : word + " priority";
+  return tone ? statusIcon(tone, glyph, says) : icon(glyph, says);
+}
+const cardSize = ({ estimate }) => (estimate === "none" ? null : h("span", { title: propertyWords.estimate }, issueEstimates[estimate].word));
+
+// factOf is a property of an issue on its card, after its icon; null for one the issue doesn't have, and for those a card
+// shows elsewhere.
+function factOf(t, i, p) {
+  const timed = (glyph, word, at) => (at ? cardFact(icon(glyph), word + since(at), { title: whenExactly(at) }) : null);
   switch (p) {
-    case "status": return h("span", {}, propertyIcon(p, i.status, 14), issueStatuses[i.status].word);
-    case "priority": return i.priority === "none" ? null : h("span", {}, propertyIcon(p, i.priority), issuePriorities[i.priority].word);
-    case "estimate": return i.estimate === "none" ? null : h("span", { title: propertyWords.estimate }, propertyIcon(p), issueEstimates[i.estimate].word);
-    case "agent": return agentStateOf(i.drive) ? agentStateWord(agentStateOf(i.drive)) : null;
-    case "creator": return i.createdBy ? h("span", {}, icon("user"), "By " + i.createdBy.displayName) : null;
-    case "repository": return i.repository ? h("span", {}, propertyIcon(p, t.choices.repositories.find((r) => r.id === i.repository.id)), h("code", {}, i.repository.slug)) : null;
+    case "creator": return i.createdBy ? cardFact(icon("user"), "By " + i.createdBy.displayName) : null;
+    case "repository": return i.repository ? cardFact(propertyIcon(p, t.choices.repositories.find((r) => r.id === i.repository.id)), h("code", {}, i.repository.slug)) : null;
     case "created": return timed("clock", "Created ", i.createdAt);
     case "updated": return timed("clock", "", i.updatedAt);
     case "closed": return timed("circle-check", "Closed ", i.closedAt);
@@ -123,11 +144,9 @@ function cardProperty(t, i, p) {
   return null;
 }
 
-// cardBranch is a branch of an issue on its card: its status's icon, its name, which opens it while it is live, and how
-// far it got.
-const cardBranch = (t, b) => h("div", { class: "issue-card-branch" }, branchIcon(t.org.slug, b.repository.slug, { name: b.name, archived: b.deleted }),
-  b.deleted ? h("code", { title: b.name }, b.name)
-    : h("a", { href: branchHref(t.org, b.repository.slug, b.name), "data-nav": "", draggable: "false", title: b.name }, b.name), h("span", {}, branchStages[b.stage]));
+// branchOf is a branch of an issue on its card: how far it got, as its icon, and its name, which opens it while it is live.
+const branchOf = (t, b) => cardBranch(branchStageIcon(b), b.deleted ? h("span", { title: b.name }, b.name)
+  : h("a", { href: branchHref(t.org, b.repository.slug, b.name), "data-nav": "", draggable: "false", title: b.name }, b.name));
 
 // droppedIn is what dropping the card on the cell leaf changes: the issue (movedIssue), its place in the epic (placeIn), or
 // both, or null when the drop would change nothing, or an issue that the viewer doesn't hold issues.write on, or
@@ -146,8 +165,8 @@ function droppedIn(t, leaf, e) {
 function showOver(t, leaf) {
   const box = leaf && leaf !== t.drag.leaf ? leaf.box : null;
   if (t.over === box) return;
-  t.over?.classList.remove("board-cell-over");
-  box?.classList.add("board-cell-over");
+  t.over?.classList.remove(takingCellClass);
+  box?.classList.add(takingCellClass);
   t.over = box;
 }
 
@@ -182,7 +201,7 @@ async function moveCard(t, issue, from, to, { issue: moved, patch }, place = nul
   const item = from.items.get(number);
   const held = to.items.get(number);
   const heldIndex = [...to.items.keys()].indexOf(number);
-  const shown = { issue: moved, el: issueCard(t, moved, true) };
+  const shown = { issue: moved, el: cardOf(t, moved, true) };
   const counted = (a, b) => {
     t.answer = movedCounts(t.answer, a?.place, b?.place);
     sync(t);
@@ -198,19 +217,20 @@ async function moveCard(t, issue, from, to, { issue: moved, patch }, place = nul
   }
   if (place || !held) moveItem(to, number, place?.index ?? 0);
   counted(from, held ? null : to);
+  keepFocus(shown.el);
   const still = () => !to.stop.signal.aborted && to.items.get(number) === shown;
   try {
     const saved = await changeIssue(t, issue, patch);
     if (!still()) return;
-    const el = issueCard(t, saved);
-    if (shown.el === document.activeElement) setTimeout(() => el.focus({ preventScroll: true }));
+    const el = cardOf(t, saved);
     shown.el.replaceWith(el);
+    keepFocus(el);
     to.items.set(number, { issue: saved, el });
     markSelection(t);
     // The issue changed cells whether or not it takes its place there.
     if (place) await savePlace(t, number, place).catch(t.fail);
   } catch (err) {
-    t.fail(err);
+    t.fail({ title: issue.identifier + " didn’t move", message: err.status === 412 ? "Someone changed it meanwhile: here it is as they left it." : err.message });
     if (stop.signal.aborted) return;
     if (still()) {
       if (held) {
@@ -223,14 +243,21 @@ async function moveCard(t, issue, from, to, { issue: moved, patch }, place = nul
       }
     }
     if (!from.stop.signal.aborted) {
-      if (!from.items.has(number)) from.items = new Map([...from.items].toSpliced(index, 0, [number, item]));
-      putChildren(from.box, [...from.items.values()].map(({ el }) => el));
+      if (!from.items.has(number)) from.items.set(number, item);
+      moveItem(from, number, index);
     }
     counted(held ? null : to, from);
+    keepFocus(item.el);
   } finally {
     t.busyCount--;
   }
 }
+
+// keepFocus gives the focus to el, a card drawn in place of one that held it, unless the viewer took it elsewhere.
+const keepFocus = (el) => { if ([null, document.body].includes(document.activeElement)) el.focus({ preventScroll: true }); };
+
+// cardsIn are the cards of a cell's box, without what is said of them.
+const cardsIn = (box) => [...box.children].filter((el) => el.dataset.number);
 
 // keyed moves the selection to the card above or below with the arrow keys, or to the next column's, a range with
 // Shift, opens the issue of the focused card with Enter, and drops the selection with Escape.
@@ -242,9 +269,9 @@ function keyed(t, e) {
     const { columns, lanes } = t.board;
     const boxes = (lanes || [null]).map((lane) => columns.map((column) => t.leaves.get([column.value, ...(lane ? [lane.value] : [])].join(",")).box));
     const lane = el ? boxes.findIndex((row) => row.includes(el.parentElement)) : -1;
-    const at = lane < 0 ? null : { lane, column: boxes[lane].indexOf(el.parentElement), index: [...el.parentElement.children].indexOf(el) };
-    const to = movedPlace(boxes.map((row) => row.map((box) => box.childElementCount)), at, e.key);
-    const card = to && boxes[to.lane][to.column].children[to.index];
+    const at = lane < 0 ? null : { lane, column: boxes[lane].indexOf(el.parentElement), index: cardsIn(el.parentElement).indexOf(el) };
+    const to = movedPlace(boxes.map((row) => row.map((box) => cardsIn(box).length)), at, e.key);
+    const card = to && cardsIn(boxes[to.lane][to.column])[to.index];
     if (card && card !== el) selectIssue(t, card.dataset.number, { range: e.shiftKey }, card);
   } else if (e.key === "Enter" && el) {
     const issue = issueOf(t, el);

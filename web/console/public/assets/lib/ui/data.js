@@ -129,19 +129,24 @@ export function bars(label, total, note, days, { tone = "inverse", stack = null,
 }
 
 // The classes of a row that a page changes as it goes: of the one that a pane shows or a person picked, and of the one
-// that is dragged. dropLineClasses are those of the row, or of the card on a board, before or after which it would land.
-export const selectedRowClass = "row-selected", draggedRowClass = "row-dragging";
+// that is dragged, as draggedColumnClass is of a column's name. dropLineClasses are those of the row, of the column's name,
+// or of the card on a board, before or after which it would land.
+export const selectedRowClass = "row-selected", draggedRowClass = "row-dragging", draggedColumnClass = "column-dragging";
 export const dropLineClasses = { before: "drop-line-before", after: "drop-line-after" };
 
-// actionsColumn is the column of a table that holds its rows' actions, which only assistive technology names.
+// actionsColumn is the column of a table that holds its rows' actions, which only assistive technology names, and
+// tickColumn the first one of a table on its page, for the boxes that pick its rows.
 export const actionsColumn = { says: "Actions" };
+export const tickColumn = { says: "Picked", width: "calc(var(--space-16) + var(--space-28))" };
 
 // headCell is a Table header cell: a column's name, or what it says where it shows none. number is for counts, sizes and
-// shares, and amount for those with a track beside them (amountMeter). sorted, ascending or descending, is for the column that the table is sorted by, and sort hears a press that
-// asks for its order. resize hears a press on the edge that sizes it. The other attributes are the cell's own.
-function headCell({ name, says, number = false, amount = false, sorted, sort, resize, width, ...attrs }) {
+// shares, amount for those with a track beside them (amountMeter), and time for when something happened. sorted, ascending
+// or descending, is for the column that the table is sorted by, and sort hears a press that asks for its order. resize
+// hears a press on the edge that sizes it. width is the column's, and leastWidth the least of the one that takes what the
+// others leave. The other attributes are the cell's own.
+function headCell({ name, says, number = false, amount = false, time = false, sorted, sort, resize, width, leastWidth, ...attrs }) {
   const words = [name, sorted ? h("span", { class: "table-sorted", "aria-hidden": "true" }, sorted === "ascending" ? "\u2191" : "\u2193") : null];
-  return h("th", { class: number ? "cell-number" : amount ? "cell-amount" : null, "aria-label": says, "aria-sort": sorted, ...attrs }, sort ? h("button", { class: "table-sort", type: "button", onclick: sort }, words) : words,
+  return h("th", { class: number ? "cell-number" : amount ? "cell-amount" : time ? "cell-time" : null, "aria-label": says, "aria-sort": sorted, ...attrs }, sort ? h("button", { class: "table-sort", type: "button", onclick: sort }, words) : words,
     resize ? h("span", { class: "table-resize", "aria-hidden": "true", onpointerdown: resize }) : null);
 }
 
@@ -152,15 +157,17 @@ export const tableHead = (columns) => h("thead", {}, h("tr", {}, shownColumns(co
 
 // table is a Table, which label names, of the columns, each its name or what headCell takes, and body, a tableBody or
 // several, one for each group of its rows. fixed keeps the columns at the widths their page gives them, or at their
-// own, whatever they hold, and cut makes each of its cells a cut one. Narrower than its columns, it scrolls sideways.
-// While it scrolls and holds nothing that takes the focus, it takes the focus itself, under its name, so that the
-// keyboard reaches the columns past its edge.
-export function table(label, columns, body, { fixed = false, cut = false, class: layoutClass, ...attrs } = {}) {
+// own, whatever they hold, and cut makes each of its cells a cut one. onPage is for one that lies on its page itself,
+// with no ground of its own and no line between its rows. Narrower than its columns, it scrolls sideways. While it
+// scrolls and holds nothing that takes the focus, it takes the focus itself, under its name, so that the keyboard
+// reaches the columns past its edge.
+export function table(label, columns, body, { fixed = false, cut = false, onPage = false, class: layoutClass, ...attrs } = {}) {
   const shown = shownColumns(columns);
-  const rows = h("table", { "aria-label": label },
+  const leastWidth = shown.some((column) => column.leastWidth) ? shown.map((column) => column.width ?? column.leastWidth).filter(Boolean).join(" + ") : null;
+  const rows = h("table", { "aria-label": label, style: leastWidth ? "min-width: calc(" + leastWidth + ")" : null },
     shown.some(({ width }) => width) ? h("colgroup", {}, shown.map(({ width }) => h("col", { style: width ? "width: " + width : null }))) : null,
     tableHead(shown), body);
-  const box = h("div", { class: classes("table", fixed && "table-fixed", cut && "table-cut", layoutClass), ...attrs }, rows);
+  const box = h("div", { class: classes("table", onPage && "table-on-page", fixed && "table-fixed", cut && "table-cut", layoutClass), ...attrs }, rows);
   if (!("tabindex" in attrs) && typeof ResizeObserver === "function") {
     const sized = new ResizeObserver(() => reachScrolled(box, label));
     sized.observe(box);
@@ -181,10 +188,15 @@ export const tableBody = (rows = []) => h("tbody", {}, rows);
 // tableRow is a Table row of cells: selected is for the one that a pane shows, muted for one that no longer counts.
 export const tableRow = (cells, { selected = false, muted = false, class: layoutClass, ...attrs } = {}) =>
   h("tr", { class: classes(selected && selectedRowClass, muted && "row-muted", layoutClass) || null, ...attrs }, cells);
+// noteRow is a Table row on its page, State=Loading or Failed: content after the icon glyph names, across the table's
+// columnCount columns, in the place of rows that load, or that failed to.
+export const noteRow = (glyph, content, columnCount, { failed = false } = {}) =>
+  h("tr", {}, h("td", { colspan: String(columnCount) }, h("div", { class: classes("table-note", failed && "table-note-failed") }, icon(glyph), content)));
 
 // The Table cells, by kind: cell holds words or a part below; mutedCell what only says when or where; codeCell a name in
-// code; numberCell a figure, under a column of numbers; amountCell one with its track, an amountMeter; menuCell a Value button, whose menu changes the value in place;
-// and actionsCell the row's own actions. A cut one keeps its words on one line, which ends in an ellipsis where its
+// code; numberCell a figure, under a column of numbers; amountCell one with its track, an amountMeter; timeCell when something happened, under a column of times, at the
+// end of a table on its page; menuCell a Value button, whose menu changes the value in place; tickCell the Checkbox that
+// picks the row, which shows once the row is pointed at, focused or picked; and actionsCell the row's own actions. A cut one keeps its words on one line, which ends in an ellipsis where its
 // column does. A wide one is cut too, and takes the width that the other columns leave.
 const cellOf = (kind) => (content, { wide = false, cut = false, class: layoutClass, ...attrs } = {}) => h("td", { class: classes(kind, wide && "cell-wide", cut && "cell-cut", layoutClass) || null, ...attrs }, content);
 export const cell = cellOf(null);
@@ -192,7 +204,9 @@ export const mutedCell = cellOf("cell-muted");
 export const codeCell = cellOf("cell-mono");
 export const numberCell = cellOf("cell-number");
 export const amountCell = cellOf("cell-amount");
+export const timeCell = cellOf("cell-time");
 export const menuCell = cellOf("cell-menu");
+export const tickCell = (box, attrs) => cellOf("cell-tick")(h("label", {}, box), attrs);
 export const actionsCell = cellOf("cell-actions");
 
 // What a cell holds besides words. cellNothing stands for nobody, or for nothing: a dash unless words say it better.
@@ -200,6 +214,8 @@ export const cellNothing = (words = "\u2013", attrs = {}) => h("span", { class: 
 // cellLines are a cell's lines: what the row is about, words or code, over one or two more of what else there is to say
 // of it. One that says nothing isn't drawn.
 export const cellLines = (first, ...more) => h("span", { class: "cell-lines" }, h("span", { class: "cell-line" }, first), more.filter(Boolean).map((line) => [" ", h("span", { class: "cell-line-more" }, line)]));
+// cellSays is what a second line says of how the row stands, in its tone.
+export const cellSays = (tone, words) => h("span", { class: "cell-says tone-" + tone }, words);
 // cellLed is content after an avatar or an icon, a link where it has an href.
 export const cellLed = (lead, content, { class: layoutClass, ...attrs } = {}) => h(attrs.href ? "a" : "span", { class: classes("cell-led", layoutClass), ...attrs }, lead, content);
 // cellIssue is an issue in one line: its icons, the link of its key, its subject, which is cut before the rest, and marks.
@@ -210,11 +226,46 @@ export const cellTags = (tags) => h("span", { class: "cell-tags" }, tags);
 
 // What a Table group shows: its icon or its person, its name, and how many rows it has.
 const groupWords = (lead, name, count) => [lead, h("span", { class: "table-group-label" }, name), " ", h("span", { class: "table-group-count" }, String(count))];
-// groupHead is a Table group, Kind=Loose: what heads a table, or a column of a board, of its own.
-export const groupHead = (lead, name, count, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("table-group-header", layoutClass), ...attrs }, groupWords(lead, name, count));
-// groupRow is a Table group as a row of the table, across its columnCount columns, over the rows it opens and closes:
-// toggle hears a press anywhere on it. One without rows can't open. attrs are its button's.
-export function groupRow(lead, name, count, columnCount, { level = 1, open, toggle, ...attrs }) {
-  const button = h("button", { class: "table-group-toggle", type: "button", "aria-expanded": String(open), disabled: !count, ...attrs }, icon(open ? "chevron-down" : "chevron-right"), groupWords(lead, name, count));
-  return h("tr", { class: classes("table-group-row", level === 2 && "table-group-row-level-2"), onclick: () => (count ? toggle() : null) }, h("td", { colspan: String(columnCount) }, button));
+// groupRow is a Table group on its page: a row across the table's columnCount columns, over the rows it opens and closes
+// once its button is pressed, which toggle hears. Each group stands apart from the one before, and says so while it is
+// closed; in a tree, where they follow each other, an arrow says it. level is 1, or 2 for a group within one. A group
+// without rows can't open. attrs are its button's.
+export function groupRow(lead, name, count, columnCount, { level = 1, tree = false, open, toggle, ...attrs }) {
+  const button = h("button", { class: "table-group-toggle", type: "button", "aria-expanded": String(open), disabled: !count, onclick: toggle, ...attrs }, tree ? icon(open ? "chevron-down" : "chevron-right") : null, groupWords(lead, name, count),
+    tree || open || !count ? null : [" ", h("span", { class: "table-group-note" }, "\u00b7 closed", h("span", { class: "table-group-hint" }, ", click to open"))]);
+  return h("tr", { class: classes("table-group-row", tree && "table-group-row-in-tree", level === 2 && "table-group-row-level-2") }, h("td", { colspan: String(columnCount) }, button));
 }
+
+// The states of a card and of a cell that a board changes by itself, beside dropLineClasses, a line above or below a card.
+export const pickedCardClass = "issue-card-picked", draggedCardClass = "issue-card-dragging", takingCellClass = "board-cell-taking";
+
+// What names a column of a board or a lane of it: its name, and how many cards it holds.
+const boardWords = (name, count) => [h("span", { class: "board-name" }, name), " ", h("span", { class: "board-count" }, String(count))];
+// boardColumn is a Board column, over the cards that share something: on a stop, lead, its icon or its person, then its name
+// and how many cards it has. onward draws the way from it to the next one, where its cards go next.
+export const boardColumn = (lead, name, count, { onward = false, class: layoutClass, ...attrs } = {}) => h("div", { class: classes("board-column", layoutClass), ...attrs },
+  h("span", { class: "board-column-stop" }, lead), onward ? h("span", { class: "board-column-way" }) : null, h("div", { class: "board-column-words" }, boardWords(name, count)));
+// boardLane is a Board lane, over a row of cells: its icon or its person, its name and how many cards it has.
+export const boardLane = (lead, name, count, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("board-lane", layoutClass), ...attrs }, h("div", { class: "board-lane-words" }, lead, boardWords(name, count)));
+// boardCell is a Board cell, the cards of a column, or of one lane of it. label names it.
+export const boardCell = (cards = [], { label, class: layoutClass, ...attrs } = {}) => h("div", { class: classes("board-cell", layoutClass), role: "group", "aria-label": label, ...attrs }, cards);
+// boardNote says in a cell, after the icon glyph names, that its cards load, or that they failed to, over what tries again.
+export const boardNote = (glyph, words, { failed = false, action = null } = {}) => h("div", { class: classes("board-note", failed && "board-note-failed") }, icon(glyph), h("div", { class: "board-note-words" }, words, action));
+
+// issueCard is an Issue card, an issue on a board. head are its key and what stands beside it, end what stands across from
+// them, and subject its subject line. Under it are the lines that it has: its epic, or how far an epic is (progress), its marks and its
+// labels, Pills each, its facts and its branches. person is the avatar of who has it, in the corner, after what says that
+// it is being saved while saving holds.
+export const issueCard = ({ head, end = null, subject, epic, progress, marks = [], labels = [], facts = [], branches = [], person }, { saving = false, class: layoutClass, ...attrs } = {}) =>
+  h("article", { class: classes("issue-card", layoutClass), "aria-busy": saving ? "true" : null, ...attrs },
+    head.some(Boolean) || end ? h("div", { class: "issue-card-head" }, head, end ? h("span", { class: "issue-card-end" }, end) : null) : null,
+    h("span", { class: "issue-card-subject" }, subject), epic, progress,
+    marks.length ? h("div", { class: "issue-card-marks" }, marks) : null,
+    labels.length ? h("div", { class: "issue-card-marks" }, labels) : null,
+    facts.length ? h("div", { class: "issue-card-facts" }, facts) : null,
+    branches.length || person || saving ? h("div", { class: "issue-card-foot" }, h("div", { class: "issue-card-branches" }, branches), saving ? icon("loader-circle", "Saving") : null, person) : null);
+// cardFact is a fact of an Issue card, or its epic, after its icon; cardBranch a branch of it, its icon and the link of its
+// name; and cardMore says how many branches more it has.
+export const cardFact = (lead, words, attrs = {}) => h("span", { class: "issue-card-fact", ...attrs }, lead, h("span", { class: "issue-card-fact-words" }, words));
+export const cardBranch = (lead, name) => h("span", { class: "issue-card-branch" }, lead, name);
+export const cardMore = (words) => h("span", { class: "issue-card-more" }, words);

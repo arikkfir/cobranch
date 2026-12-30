@@ -89,7 +89,7 @@ test("a condition's editor keeps the focus on the select that drew it again", as
 
 test("Sort's panel keeps the focus in the row that drew it again, or on Add sort once the row is gone", async () => {
   await show();
-  buttonOf("Sort: Newest first").click();
+  buttonOf("Sort Newest first").click();
   const panel = () => body.querySelector(".app-popover");
   buttonOf("Add sort").click();
   assert.deepEqual(focused(), ["SELECT", "Sort by"]);
@@ -103,7 +103,7 @@ test("Sort's panel keeps the focus in the row that drew it again, or on Add sort
 
 test("the last property that a view shows is locked, and says why", async () => {
   await show({ properties: ["status", "priority"] });
-  buttonOf("Properties").click();
+  body.querySelector('[aria-label="Properties"]').click();
   const why = (words) => rowOf(words).querySelector(".menu-item-why")?.textContent ?? null;
   assert.equal(why("Status"), null);
   rowOf("Priority").click();

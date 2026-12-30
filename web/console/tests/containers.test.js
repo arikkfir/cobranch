@@ -1,6 +1,6 @@
 // Tests of what holds a page's words (lib/ui/containers.js): the markup of a notice in each tone, with and without a
 // title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
-// parts, a List's rows, an Event, Facts, a Well, an Empty state, the headers of a page and of a section, a Hero, a
+// parts, a List's rows, an Event, Facts, a Hint, a Well, an Empty state, the headers of a page and of a section, a Hero, a
 // Status sentence, a Lead sentence, which says something else in place, a Cover card, a Settings card, a Panel with
 // what it asks, and an Arrival around it; that a line which is cut says the whole of it in its tooltip, and shows a
 // link in it that the keyboard reaches; and what a form's failure shows of an error, in which tone, and that the
@@ -12,9 +12,9 @@ import { logo, mark } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf, failure, hero,
-  inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, rowAside,
-  sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
+import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf,
+  failure, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr,
+  panelSection, panelViewer, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -137,6 +137,7 @@ for (const { name, drawn, markup } of [
     markup: `<p class="lead-sentence"><strong class="lead-sentence-lead">Four issues are open.</strong><span> <a class="lead-sentence-part" data-key="in_progress" href="?q=a" data-nav="">Two are being built</a>, ` +
       `<a class="lead-sentence-part lead-sentence-key" href="/7">ACME-7</a> is blocked, <i></i><span class="lead-sentence-waits">and one waits</span>.</span></p>` },
   { name: "a Well of words", drawn: well(["Merged once ", h("code", {}, "main")]), markup: `<div class="well">Merged once <code>main</code></div>` },
+  { name: "a Hint", drawn: hint("lightbulb", "Without ", h("strong", {}, "Status is Blocked"), ", four match."), markup: `<p class="hint">${icon("lightbulb").outerHTML}<span>Without <strong>Status is Blocked</strong>, four match.</span></p>` },
   { name: "a Well of code", drawn: well("a\n  b", { code: true }), markup: `<pre class="well well-code">a\n  b</pre>` },
   { name: "a Section header of a title", drawn: sectionHeader("Activity"),
     markup: `<header class="section-header"><div class="section-header-text"><h2 class="section-header-title">Activity</h2></div></header>` },

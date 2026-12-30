@@ -88,7 +88,7 @@ test("the components page's index marks what its reader is at", () => {
     section.getClientRects = () => [{}];
     section.getBoundingClientRect = () => ({ top: 200 + 100 * i - document.documentElement.scrollTop });
   });
-  const cases = [{ top: 10, want: ["Logo", "Mark small"] }, { top: 300, want: ["Button", "Icon button", "Link"] }, { top: 0, want: ["Logo", "Mark small"] }];
+  const cases = [{ top: 10, want: ["Logo", "Mark small"] }, { top: 300, want: ["Button", "Icon button", "Title menu", "Setting button", "Link"] }, { top: 0, want: ["Logo", "Mark small"] }];
   assert.deepEqual(marked(), cases[0].want);
   for (const { top, want } of cases) {
     document.documentElement.scrollTo({ top });

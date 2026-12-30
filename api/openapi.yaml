@@ -8542,6 +8542,95 @@ paths:
           $ref: "#/components/responses/Problem"
         default:
           $ref: "#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/standing:
+    get:
+      operationId: getRepositoryStanding
+      x-visitor: true
+      summary: >-
+        How the repository stands now: main's commit and how far each environment that follows it got with it, how many
+        branches are open and which of them moved in the last week, how many job runs are running, and its open issues.
+        Takes repo.read. The issues are absent for a viewer who doesn't read them, and to a visitor so are the merge
+        queue's length and how many branches need the viewer.
+        With If-None-Match and wait, it waits up to wait seconds for the standing to change before it answers 304, so a
+        client follows the standing by asking again with the answer's ETag.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/repo"
+        - $ref: "#/components/parameters/ifNoneMatch"
+        - $ref: "#/components/parameters/waitForChange"
+      responses:
+        "200":
+          description: The repository's standing.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryStanding"
+        "304":
+          description: The standing is still the one If-None-Match names, after waiting waitSeconds for a change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/statistics:
+    get:
+      operationId: getRepositoryStatistics
+      x-visitor: true
+      summary: >-
+        What the repository did over a period of days in a time zone, the last 30 by default: the branches it merged, how
+        long a push took to go live, how its job runs and its deliveries ended, the commits of each day by people, by
+        agents and by automation, and who wrote them; and the size of its Git data now. Takes repo.read.
+      parameters:
+        - $ref: "#/components/parameters/org"
+        - $ref: "#/components/parameters/repo"
+        - name: from
+          in: query
+          description: The period's first day, such as 2026-11-01; the 30th day before to, to itself counted, when absent.
+          schema:
+            type: string
+        - name: to
+          in: query
+          description: The period's last day, such as 2026-11-30, at most 92 days from from; today in the zone when absent.
+          schema:
+            type: string
+        - name: zone
+          in: query
+          description: The IANA time zone the days begin and end in, such as Asia/Jerusalem; UTC when absent.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/ifNoneMatch"
+      responses:
+        "200":
+          description: The repository's statistics.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryStatistics"
+        "304":
+          description: The statistics are still the ones If-None-Match names.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
   /orgs/{org}/repos/{repo}/branches:
     get:
       operationId: listBranches
@@ -14528,6 +14617,211 @@ components:
           description: The repositories the viewer reads that saw anything in the period, costliest first.
           items:
             $ref: "#/components/schemas/OverviewRepository"
+    RepositoryStanding:
+      type: object
+      description: How a repository stands now, as the viewer sees it.
+      required: [main, branches, runningRunCount]
+      properties:
+        main:
+          $ref: "#/components/schemas/MainStanding"
+        branches:
+          $ref: "#/components/schemas/OpenBranchCounts"
+        runningRunCount:
+          type: integer
+          format: int64
+          description: The job runs that are running, those that wait or are queued left out.
+        issues:
+          $ref: "#/components/schemas/RepositoryIssueCounts"
+    MainStanding:
+      type: object
+      description: The repository's default branch, and where it runs.
+      required: [state, environments]
+      properties:
+        commit:
+          type: string
+          description: The commit it is at; absent before its first.
+        state:
+          $ref: "#/components/schemas/Liveness"
+        environments:
+          type: array
+          description: The environments that follow it, but those in dry mode, by target.
+          items:
+            $ref: "#/components/schemas/MainEnvironment"
+    Liveness:
+      type: string
+      description: >-
+        How far an environment that follows main got with it, and for main the worst of its environments. failed, its
+        newest delivery failed; unhealthy, its objects aren't all well; delivering, a delivery or the rollout after it is
+        on its way; undelivered, it got no commit yet, or no environment follows main; live, it runs its commit well.
+      enum: [failed, unhealthy, delivering, undelivered, live]
+      x-enum-varnames: [LivenessFailed, LivenessUnhealthy, LivenessDelivering, LivenessUndelivered, LivenessLive]
+    MainEnvironment:
+      type: object
+      description: An environment that follows main.
+      required: [id, target, state, health, paused]
+      properties:
+        id:
+          type: string
+          format: uuid
+        target:
+          $ref: "#/components/schemas/Principal"
+        state:
+          $ref: "#/components/schemas/Liveness"
+        commit:
+          type: string
+          description: The commit it holds; absent before its first delivery.
+        since:
+          type: string
+          format: date-time
+          description: When a delivery brought that commit there; absent when that isn't known any more.
+        health:
+          $ref: "#/components/schemas/EnvironmentHealth"
+        paused:
+          type: boolean
+          description: A paused environment takes no delivery until resumed.
+        delivery:
+          $ref: "#/components/schemas/MainDelivery"
+    MainDelivery:
+      type: object
+      description: The newest delivery to an environment that follows main, but those cancelled and the dry ones; absent before one.
+      required: [number, kind, commit, state]
+      properties:
+        number:
+          type: integer
+          format: int64
+          description: Counts the repository's deliveries from 1.
+        kind:
+          $ref: "#/components/schemas/DeliveryKind"
+        commit:
+          type: string
+          description: The commit it delivers.
+        state:
+          $ref: "#/components/schemas/DeliveryState"
+        endedAt:
+          type: string
+          format: date-time
+          description: When it succeeded or failed; absent while it is on its way.
+    OpenBranchCounts:
+      type: object
+      description: The repository's live branches, but main, that aren't merged.
+      required: [openCount, movingCount]
+      properties:
+        openCount:
+          type: integer
+          format: int64
+          description: All of them.
+        movingCount:
+          type: integer
+          format: int64
+          description: Those whose head moved in the last 7 days; the others are quiet.
+        needsViewerCount:
+          type: integer
+          format: int64
+          description: Those that wait for the viewer to fix, review or merge them, as listOrganizationAttention says why, over the 1,000 that moved last; absent to a visitor.
+        queuedCount:
+          type: integer
+          format: int64
+          description: Those the merge queue holds; absent to a visitor.
+    RepositoryIssueCounts:
+      type: object
+      description: The repository's issues that are open, epics left out; absent for a viewer who doesn't read them.
+      required: [openCount, blockedCount]
+      properties:
+        openCount:
+          type: integer
+          format: int64
+        blockedCount:
+          type: integer
+          format: int64
+          description: Those of them that are Blocked.
+    RepositoryStatistics:
+      type: object
+      description: What a repository did over a period of days in a time zone.
+      required: [from, to, zone, mergedBranchCount, runs, deliveries, days, people, agents, gitDataBytes]
+      properties:
+        from:
+          type: string
+          description: The period's first day, such as 2026-11-01.
+        to:
+          type: string
+          description: The period's last day.
+        zone:
+          type: string
+          description: The time zone its days begin and end in.
+        mergedBranchCount:
+          type: integer
+          format: int64
+          description: The branches merged into main.
+        pushToLiveSeconds:
+          type: integer
+          format: int64
+          description: >-
+            The median time from the push of a merged head until every environment that follows main held the merge, over
+            the merges that went live in the period; absent when none did, as when no environment follows main.
+        runs:
+          $ref: "#/components/schemas/Outcomes"
+        deliveries:
+          $ref: "#/components/schemas/Outcomes"
+        days:
+          type: array
+          description: Every day of the period, first to last.
+          items:
+            $ref: "#/components/schemas/CommitDay"
+        people:
+          $ref: "#/components/schemas/CommitAuthors"
+        agents:
+          $ref: "#/components/schemas/CommitAuthors"
+        gitDataBytes:
+          type: integer
+          format: int64
+          description: The size of the repository's Git data now, in bytes.
+    Outcomes:
+      type: object
+      description: How job runs or deliveries ended over the period's days in UTC. One that was cancelled counts in neither.
+      required: [successCount, failureCount]
+      properties:
+        successCount:
+          type: integer
+          format: int64
+        failureCount:
+          type: integer
+          format: int64
+    CommitDay:
+      type: object
+      description: >-
+        The commits made on one day and first pushed in the period, merges left out: those that a live branch or tag
+        holds, a commit rebased or cherry-picked counted once.
+      required: [date, peopleCommitCount, agentCommitCount, automationCommitCount]
+      properties:
+        date:
+          type: string
+          description: The day, such as 2026-11-05.
+        peopleCommitCount:
+          type: integer
+          format: int64
+          description: Those that people wrote, and authors Cobranch doesn't know.
+        agentCommitCount:
+          type: integer
+          format: int64
+          description: Those that agents wrote.
+        automationCommitCount:
+          type: integer
+          format: int64
+          description: Those of everything else, such as a job.
+    CommitAuthors:
+      type: object
+      description: Who wrote the period's commits.
+      required: [count, latest]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: How many they are.
+        latest:
+          type: array
+          description: Those of them who wrote last, latest first, at most 10; without those Cobranch doesn't know, or the viewer may not see.
+          items:
+            $ref: "#/components/schemas/Principal"
     OverviewIssues:
       type: object
       description: The organization's open issues, and those opened in the period, of those the viewer reads and epics left out; absent for a viewer who reads none of its issues.

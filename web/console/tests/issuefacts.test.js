@@ -1,7 +1,7 @@
 // Tests of an issue's properties as its page shows them (lib/issue.js issueFacts): each value beside its icon, for a
 // viewer who may change it and for a reader, and the icons of its menu's choices; of moving an issue to another repository; of the same menus in the issues
-// table's cells (lib/issuetable.js cellOf); of the icons of the values a view's filter offers (lib/viewbar.js
-// valueChoices), and of the button that picks the view (viewsButton) with its menu; and of where a table's row and a board's card link to, where they say the issue's agent stands, and the branches a card names. Run with
+// table's cells (lib/issuetable.js cellOf); of the icons of the values a view's filter offers (lib/viewconditions.js
+// valueChoices); and of where a table's row and a board's card link to, where they say the issue's agent stands, and the branches a card names. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -23,10 +23,11 @@ globalThis.setInterval = () => 0;
 let artifacts = null; // what the API lists of the files of an issue, null for a list it doesn't answer
 globalThis.fetch = async (url) => ({ ok: !!artifacts && String(url).endsWith("/issues/2/artifacts"), status: artifacts ? 200 : 404, headers: { get: () => null }, json: async () => ({ artifacts }) });
 const { issueFacts } = await import("../public/assets/lib/issue.js");
-const { issueCan } = await import("../public/assets/lib/issues.js");
+const { blockedByMark, issueCan } = await import("../public/assets/lib/issues.js");
 const { cellOf, issueRow } = await import("../public/assets/lib/issuetable.js");
-const { issueCard } = await import("../public/assets/lib/issueboard.js");
-const { valueChoices, viewsButton } = await import("../public/assets/lib/viewbar.js");
+const { cardOf } = await import("../public/assets/lib/issueboard.js");
+const { propertyWords } = await import("../public/assets/lib/issueviews.js");
+const { valueChoices } = await import("../public/assets/lib/viewconditions.js");
 const { icon } = await import("../public/assets/lib/icons.js");
 const { setMe } = await import("../public/assets/lib/state.js");
 setMe({ id: "u1" });
@@ -35,7 +36,7 @@ const choices = { members: [{ userID: "u1", displayName: "Alice" }], agents: [],
   epics: [{ number: 7, identifier: "ACME-7", title: "Billing", open: true }, { number: 3, identifier: "ACME-3", title: "Dark mode", open: false }],
   repositories: [{ id: "r1", slug: "website", viewerPermissions: [], summary: { icon: "app-window" } }, { id: "r2", slug: "infra", viewerPermissions: [], summary: {} }] };
 const org = { id: "o1", slug: "acme" };
-const issue = { id: "i2", identifier: "ACME-2", number: 2, kind: "issue", title: "Fix the footer", status: "in_review", priority: "high", estimate: "m", assignee: null,
+const issue = { id: "i2", identifier: "ACME-2", number: 2, kind: "issue", title: "Fix the footer", status: "in_review", priority: "high", estimate: "m", assignee: null, branches: [],
   repository: null, labels: [], createdAt: "2026-12-01T10:00:00Z", version: 1 };
 // factsOf are the issue's Facts by their label, for a viewer who holds permissions.
 const factsOf = (permissions, changes = {}, { repositories = choices.repositories } = {}) => {
@@ -62,8 +63,8 @@ test("each property's value follows its icon", async (t) => {
     { name: "status", label: "Status", icon: "eye", text: "In review" },
     { name: "priority", label: "Priority", icon: "signal-high", text: "High" },
     { name: "no priority", label: "Priority", changes: { priority: "none" }, icon: "minus", text: "No priority" },
-    { name: "estimate", label: "Estimate", icon: "ruler", text: "M" },
-    { name: "no estimate", label: "Estimate", changes: { estimate: "none" }, icon: "ruler", text: "No estimate" },
+    { name: "estimate", label: "Size", icon: "ruler", text: "M" },
+    { name: "no estimate", label: "Size", changes: { estimate: "none" }, icon: "ruler", text: "No size" },
     { name: "assignee", label: "Assignee", changes: { assignee: { id: "u1", displayName: "Alice", username: "alice" } }, icon: "A", text: "Alice", avatar: "avatar avatar-20 avatar-person" },
     { name: "nobody", label: "Assignee", icon: "user", text: "Nobody yet", avatar: "avatar avatar-20 avatar-unclaimed" },
     { name: "an epic", label: "Epic", changes: { epic: { number: 7, identifier: "ACME-7", title: "Billing" } }, icon: "boxes", text: "Billing" },
@@ -89,7 +90,7 @@ test("a property's menu offers each choice with its icon, and shows the one pick
   const cases = [
     { label: "Status", icons: ["circle-dashed", "circle", "loader-circle", "octagon-alert", "eye", "git-merge", "circle-check", "circle-slash", "copy"], pick: 1, patch: { status: "todo" } },
     { label: "Priority", icons: ["triangle-alert", "signal-high", "signal-medium", "signal-low", "minus"], pick: 0, patch: { priority: "urgent" } },
-    { label: "Estimate", icons: ["ruler", "ruler", "ruler", "ruler", "ruler", "ruler"], pick: 5, patch: { estimate: "xl" } },
+    { label: "Size", icons: ["ruler", "ruler", "ruler", "ruler", "ruler", "ruler"], pick: 5, patch: { estimate: "xl" } },
     { label: "Assignee", icons: ["user", "A"], pick: 1, patch: { assigneeID: "u1" } },
     { label: "Epic", icons: ["boxes", "boxes"], pick: 1, patch: { epicNumber: 7 } },
   ];
@@ -155,8 +156,7 @@ test("a table cell's menu offers the choices of the issue's page", async (t) => 
         return opened(el.children[0]).map((item) => [item.textContent, leadOf(item), item.getAttribute("aria-checked")]);
       };
       const cell = cellOf({ org, choices, can: (permission) => permissions.includes(permission) }, issue, p);
-      const label = p[0].toUpperCase() + p.slice(1);
-      assert.deepEqual(choicesOf(cell), choicesOf(factsOf(permissions).rows.get(label)));
+      assert.deepEqual(choicesOf(cell), choicesOf(factsOf(permissions).rows.get(propertyWords[p])));
     });
   }
 });
@@ -178,30 +178,8 @@ test("a filter's values each lead with their icon", async (t) => {
   }
 });
 
-test("the views button and its menu say what a view is", async (t) => {
-  const builtIn = { id: "epics", name: "Epics", builtIn: true };
-  const shared = { id: "v1", name: "Bugs this week", builtIn: false, shared: true };
-  const personal = { id: "v2", name: "Agent work", builtIn: false, shared: false };
-  const note = "A view sets which issues show and how they are laid out.";
-  const cases = [
-    { name: "a built-in view", view: builtIn, views: [builtIn], label: "View: Epics", menu: ["Built in", "Epics", "", note] },
-    { name: "a saved view", view: personal, views: [builtIn, shared, personal], label: "View: Agent work",
-      menu: ["Built in", "Epics", "Shared with Acme", "Bugs this week", "Yours", "Agent work", "", note] },
-    { name: "a view whose list can't be read", view: shared, views: [], label: "View: Bugs this week", menu: ["Shared with Acme", "Bugs this week", "", note] },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, () => {
-      const button = viewsButton({ org: { ...org, name: "Acme" }, repository: null, view: c.view, views: c.views });
-      assert.equal(button.textContent, c.label);
-      body.replaceChildren(button);
-      button.click();
-      assert.deepEqual(body.querySelectorAll(".menu-heading, .menu-item, .menu-divider, .menu-note").map((x) => x.textContent), c.menu);
-    });
-  }
-});
-
 test("an issue's key opens its page, and nothing else of its row or card does", async (t) => {
-  const layouts = { "table's row": issueRow, "board's card": issueCard };
+  const layouts = { "table's row": issueRow, "board's card": cardOf };
   const cases = [
     { name: "with its key", properties: ["identifier", "priority"], want: [["ACME-2", "/acme/issues/ACME-2"]] },
     { name: "without its key", properties: ["priority"], want: [] },
@@ -218,21 +196,64 @@ test("an issue's key opens its page, and nothing else of its row or card does", 
 });
 
 test("a table's row and a board's card say where the issue's agent stands", async (t) => {
-  const layouts = { "table's row": issueRow, "board's card": issueCard };
+  const layouts = { "table's row": issueRow, "board's card": cardOf };
   const cases = [
-    { name: "no agent", drive: undefined, state: [], needsYou: 0 },
-    { name: "one that writes its plan", drive: { state: "planning", paused: false }, state: ["Planning"], needsYou: 0 },
-    { name: "one that waits for a person", drive: { state: "needs_you", needs: "approval", paused: false }, state: ["Needs you"], needsYou: 1 },
-    { name: "one that waited when it was paused", drive: { state: "needs_you", needs: "approval", paused: true }, state: ["Paused"], needsYou: 0 },
+    { name: "no agent", drive: undefined, state: [], title: null },
+    { name: "one that writes its plan", drive: { state: "planning", paused: false }, state: ["Planning"], title: "Its agent writes a plan" },
+    { name: "one that waits for a person", drive: { state: "needs_you", needs: "approval", paused: false }, state: ["Needs you"], title: "Its agent waits for a person" },
+    { name: "one that waited when it was paused", drive: { state: "needs_you", needs: "approval", paused: true }, state: ["Paused"], title: "Its agent is paused" },
+    { name: "one whose work ended", drive: { state: "ended", paused: false }, state: [], title: null },
   ];
   for (const c of cases) {
     for (const [layout, draw] of Object.entries(layouts)) {
       await t.test(layout + ": " + c.name, () => {
-        const shows = (properties) => all(draw({ org, choices, shown: { properties }, can: () => true }, { ...issue, drive: c.drive }));
-        assert.deepEqual(shows(["agent"]).filter((x) => x.className.startsWith("status-word ")).map((x) => x.textContent), c.state, "property Agent");
-        assert.equal(shows([]).filter((x) => x.getAttribute("title") === "Its agent waits for a person").length, c.needsYou, "the mark, whichever properties show");
+        const shows = (properties) => draw({ org, choices, shown: { properties }, can: () => true }, { ...issue, drive: c.drive });
+        const marks = (el) => el.querySelectorAll(".issue-mark").map((x) => [x.textContent, x.getAttribute("title")]);
+        const shown = shows(["agent"]), said = shown.querySelectorAll(".cell-led").map((x) => x.textContent), mark = c.state.map((word) => [word, c.title]);
+        assert.deepEqual([said, marks(shown)], layout === "table's row" ? [c.state, []] : [[], mark], "a table's column says it alone");
+        assert.deepEqual(marks(shows([])), mark, "a mark, without one");
       });
     }
+  }
+});
+
+test("what blocks an issue is a red mark that names it, or names it in its title where there is no room", async (t) => {
+  const cases = [
+    { name: "one", blockedBy: ["ACME-5"], want: ["Blocked by ACME-5", "Blocked by ACME-5"] },
+    { name: "several", blockedBy: ["ACME-5", "ACME-6"], want: ["Blocked by ACME-5 +1", "Blocked by ACME-5, ACME-6"] },
+    { name: "several, briefly", blockedBy: ["ACME-5", "ACME-6"], brief: true, want: ["Blocked", "Blocked by ACME-5, ACME-6"] },
+  ];
+  for (const { name, blockedBy, brief, want } of cases) {
+    await t.test(name, () => {
+      const mark = blockedByMark({ blockedBy }, { brief });
+      assert.deepEqual([mark.textContent, mark.getAttribute("title")], want);
+      assert.deepEqual([mark.classList.contains("pill-danger"), leadOf(mark)], [true, drawing("octagon-alert")]);
+    });
+  }
+});
+
+test("a table's row says which epic an issue is in, and what blocks it, where no column does", async (t) => {
+  const held = { ...issue, epic: { number: 7, identifier: "ACME-7", title: "Billing" }, blockedBy: ["ACME-5", "ACME-6"], drive: { state: "working" } };
+  const cases = [
+    { name: "no column does", properties: ["blocked_by"], epics: ["In epic ACME-7 Billing"], marks: ["Blocked", "Working"], status: true },
+    { name: "columns do", properties: ["epic", "agent", "status"], epics: [], marks: [], status: false },
+    { name: "on the epic's page", epic: { number: 7 }, sort: [], properties: ["identifier"], epics: [], marks: ["Working"], status: true },
+  ];
+  for (const { name, epic, sort, properties, epics, marks, status } of cases) {
+    await t.test(name, () => {
+      const [, cell] = issueRow({ org, choices, epic, shown: { properties, sort }, can: () => true }, held).children;
+      assert.deepEqual([cell.querySelectorAll(".issue-epic-link").map((x) => x.getAttribute("title")), cell.querySelectorAll(".issue-mark").map((x) => x.textContent), Boolean(cell.querySelector(".status-icon"))], [epics, marks, status]);
+    });
+  }
+});
+
+test("a table's cells say what an issue lacks", async (t) => {
+  const cases = [
+    { property: "assignee", want: "Unassigned" }, { property: "branches", want: "No branch yet" }, { property: "branches", of: { kind: "epic" }, want: "–" }, { property: "agent", want: "–" },
+    { property: "closed", want: "–" }, { property: "priority", of: { priority: "none" }, want: "No priority" }, { property: "estimate", of: { estimate: "none" }, want: "–" },
+  ];
+  for (const { property, of, want } of cases) {
+    await t.test(property + (of ? " " + Object.values(of) : ""), () => assert.equal(cellOf({ org, choices, shown: { properties: [property] }, can: () => true }, { ...issue, ...of }, property).textContent, want));
   }
 });
 
@@ -240,9 +261,9 @@ test("a board's card names three branches, then says how many more there are", a
   for (const c of [{ count: 3, want: "" }, { count: 4, want: "+1 more branch" }, { count: 5, want: "+2 more branches" }]) {
     await t.test(String(c.count), () => {
       const branches = Array.from({ length: c.count }, (_, n) => ({ name: "b" + n, repository: { slug: "website" }, stage: "active", deleted: false }));
-      const card = issueCard({ org, choices, shown: { properties: ["branches"] }, can: () => true }, { ...issue, branches });
+      const card = cardOf({ org, choices, shown: { properties: ["branches"], groupBy: [] }, can: () => true }, { ...issue, branches });
       assert.equal(all(card).filter((x) => x.className === "issue-card-branch").length, 3);
-      assert.equal(all(card).filter((x) => x.className === "issue-card-properties").map((x) => x.textContent).join(), c.want);
+      assert.equal(all(card).filter((x) => x.className === "issue-card-more").map((x) => x.textContent).join(), c.want);
     });
   }
 });
@@ -250,7 +271,7 @@ test("a board's card names three branches, then says how many more there are", a
 test("an epic shows its icon and its progress where an issue shows its epic", async (t) => {
   const billing = { ...issue, epic: { number: 7, identifier: "ACME-7", title: "Billing" } };
   const epic = { ...issue, kind: "epic", progress: { deliveredCount: 2, issueCount: 5 } };
-  const layouts = { "table's row": issueRow, "board's card": issueCard };
+  const layouts = { "table's row": issueRow, "board's card": cardOf };
   const cases = [
     { name: "an issue in an epic", of: billing, icon: false, says: "Billing", width: undefined },
     { name: "an epic", of: epic, icon: true, says: "2 of 5", width: "width: 40.0%" },
@@ -263,6 +284,7 @@ test("an epic shows its icon and its progress where an issue shows its epic", as
         assert.equal(els.some((x) => x.className.includes("epic-icon")), c.icon);
         assert.equal(els.find((x) => x.className === "meter-bar")?.getAttribute("style"), c.width);
         if (c.says) assert.ok(els[0].textContent.includes(c.says), els[0].textContent);
+        assert.equal(els.some((x) => x.className === "issue-epic-link"), false);
       });
     }
   }

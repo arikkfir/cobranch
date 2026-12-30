@@ -1,25 +1,25 @@
 /* Actions: what a person presses, as Figma's Components page draws it. Each component is one class named after it: Button,
-   Icon button, Link, Segmented control, Segment, Facet, Facets, Tile and Filter chip. The builders of lib/ui/actions.js write
-   these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
+   Icon button, Title menu, Setting button, Link, Segmented control, Segment, Facet, Facets, Tile, Filter chip and Change
+   note. The builders of lib/ui/actions.js write these classes, and no page does. Heights, paddings and icons are each component's own measures, from Figma. */
 
 /* What they share. A type names its grounds: --action-ground at rest, --action-ground-hovered under the pointer, or
    --action-veil-hovered where bg/veil lies over the ground instead. A press lays one more veil. On a tinted ground,
    --fill-bg takes the place of bg/sunken, which wouldn't show there. A button whose menu or panel is open stays hovered,
    which weighs no more than a hover does, or no press would show. */
-.button, .icon-button, .segment, .facet, .tile {
+.button, .icon-button, .title-menu, .segment, .facet, .tile {
   --action-ground: transparent; --action-veil: var(--color-bg-veil);
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border: 0;
   background: var(--action-ground); color: var(--color-fg-default); text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-:is(.button, .icon-button, .segment, .facet, .tile):is(:hover, :where([aria-haspopup][aria-expanded="true"])):not(:disabled, [aria-busy="true"]) {
+:is(.button, .icon-button, .title-menu, .segment, .facet, .tile):is(:hover, :where([aria-haspopup][aria-expanded="true"])):not(:disabled, [aria-busy="true"]) {
   background: linear-gradient(var(--action-veil-hovered, transparent) 0 0) var(--action-ground-hovered, var(--action-ground));
 }
-:is(.button, .icon-button, .segment, .facet, .tile):active:not(:disabled, [aria-busy="true"]) {
+:is(.button, .icon-button, .title-menu, .segment, .facet, .tile):active:not(:disabled, [aria-busy="true"]) {
   background: linear-gradient(var(--action-veil) 0 0), linear-gradient(var(--action-veil-hovered, transparent) 0 0) var(--action-ground-hovered, var(--action-ground));
 }
 /* An icon's lines are 1/12 of its size, as Figma scales them. */
 :is(.button, .icon-button, .segment, .facet, .filter-chip) .icon { color: inherit; }
-:is(.button, .icon-button, .segment, .facet) > .icon svg { width: var(--action-icon); height: var(--action-icon); stroke-width: calc(var(--action-icon) / 12); }
+:is(.button, .icon-button, .title-menu, .segment, .facet) > .icon svg { width: var(--action-icon); height: var(--action-icon); stroke-width: calc(var(--action-icon) / 12); }
 
 /* Button. Its border lies inside its height and its padding, as Figma's strokes do. */
 .button { border: 1px solid transparent; border-radius: var(--radius-full); }
@@ -37,6 +37,22 @@
 .icon-button-32 { --action-icon: var(--size-icon-sm); width: var(--size-control-sm); height: var(--size-control-sm); }
 .icon-button-28 { --action-icon: var(--space-14); width: var(--size-control-xs); height: var(--size-control-xs); }
 .icon-button-24 { --action-icon: var(--space-12); width: var(--space-24); height: var(--space-24); }
+
+/* Title menu: a title that opens a menu. It stands its own padding further out, so that its words line up with what is
+   under it. On a phone a page's title is as large as a part's. */
+.title-menu { --action-ground-hovered: var(--color-bg-sunken); min-width: 0; text-align: start; white-space: normal; }
+.title-menu:focus-visible { --action-ground: var(--color-bg-canvas); }
+.title-menu > .icon { flex: none; color: var(--color-fg-muted); }
+.title-menu-words { min-width: 0; overflow-wrap: anywhere; }
+.title-menu-l { --action-icon: 18px; gap: var(--space-10); margin-left: calc(-1 * var(--space-12)); padding: var(--space-4) var(--space-12); border-radius: var(--radius-xl); font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
+.title-menu-m { --action-icon: var(--size-icon-sm); gap: var(--space-8); margin-left: calc(-1 * var(--space-10)); padding: var(--space-2) var(--space-10); border-radius: var(--radius-lg); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+@media screen and (max-width: 767px) {
+  .title-menu-l { --action-icon: var(--size-icon-sm); gap: var(--space-8); margin-left: calc(-1 * var(--space-10)); padding: var(--space-2) var(--space-10); border-radius: var(--radius-lg); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+}
+
+/* Setting button: a Ghost button that says what is set, and in ink, to what. */
+.setting-name { font: var(--text-small-regular); }
+.setting-value { color: var(--color-fg-default); font: var(--text-small-semibold); }
 
 /* The types of a Button and of an Icon button. */
 .button-primary, .icon-button-primary { --action-ground: var(--color-action-primary-bg); --action-ground-hovered: var(--color-action-primary-bg-hover); color: var(--color-action-primary-fg); }
@@ -147,3 +163,8 @@ button.filter-chip-words:focus-visible { box-shadow: none; }
 .filter-chip:has(> button.filter-chip-words:hover) { background-image: linear-gradient(var(--color-bg-veil) 0 0); }
 .filter-chip:has(> button.filter-chip-words:active) { background-image: linear-gradient(var(--color-bg-veil) 0 0), linear-gradient(var(--color-bg-veil) 0 0); }
 .filter-chip:has(> button.filter-chip-words:focus-visible) { box-shadow: var(--shadow-focus-ring); }
+
+/* Change note: what is changed and not kept, and what can be done about it, in one ink. */
+.change-note { --fill-bg: var(--color-bg-surface); display: inline-flex; flex: none; align-items: center; gap: var(--space-2); box-sizing: border-box; height: var(--size-control-sm); padding: 0 var(--space-2) 0 var(--space-12); border-radius: var(--radius-full); background: var(--color-status-info-bg); }
+.change-note, .change-note > .button { color: var(--color-status-info-fg); }
+.change-note-words { font: var(--text-small-medium); }
