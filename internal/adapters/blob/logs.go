@@ -89,7 +89,7 @@ func (l Logs) Walk(ctx context.Context, repoID uuid.UUID, maxSize int64, visit f
 		if err != nil {
 			return err
 		}
-		readings = readings[1:]
+		readings = slices.Delete(readings, 0, 1) // which, unlike reslicing, lets go of the log
 		return visit(log)
 	}
 	prefix := logsPrefix + repoID.String() + "/"
