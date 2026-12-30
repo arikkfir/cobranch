@@ -80,7 +80,7 @@ async function workOf(org, p, pageCount) {
 function topOf(p, works, isViewer) {
   const needCount = works.reduce((sum, work) => sum + work.needCount, 0), needs = works.flatMap(({ branches }) => branches.map(({ need }) => need).filter(Boolean));
   return hero(p.displayName, h("code", {}, "@" + p.username), { lead: personAvatar(p.displayName, { size: 88 }), under: [rolesHeld(p.organizations), isViewer ? ownPage : null].filter(Boolean).join(" ") || null,
-    underWaits: !isViewer && needCount ? waitingBranches(p.displayName, needCount, needs) : null, end: isViewer ? secondaryButton("Edit your profile", { size: "l", glyph: "settings", href: base + "settings", "data-nav": "" }) : null });
+    underWaits: !isViewer && needCount ? waitingBranches(p.displayName, needCount, needs) : null, end: isViewer ? secondaryButton("Edit your profile", { size: "l", glyph: "settings", href: base + "settings/profile", "data-nav": "" }) : null });
 }
 
 // needOrder is the order of the branches that wait for the viewer, by why, before those that wait for nobody.

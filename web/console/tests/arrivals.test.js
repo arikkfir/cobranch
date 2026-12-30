@@ -128,7 +128,7 @@ test("whoever belongs nowhere keeps or picks their username once, then says wher
     await showWelcome();
     type("username", "dana");
     await submit();
-    assert.deepEqual([title(), calls, all(".form-field-error")], ["Pick your name here", [], ["dana is taken. Pick another."]]);
+    assert.deepEqual([title(), calls, all(".form-field-error")], ["Pick your name here", [], ["Someone has it."]]);
   });
 });
 

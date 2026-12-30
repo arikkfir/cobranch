@@ -87,8 +87,8 @@ const newOrganization = () => menuItem("Create or join an organization", { glyph
 const viewerRows = () => [
   menuHeading([me.displayName, me.emails?.[0]?.email].filter(Boolean).join(" · ")),
   menuItem("Account", { glyph: "user", ...leadsTo(base + "settings", { exact: true }) }),
-  menuItem("Connected apps", { glyph: "plug", href: base + "settings#connected-apps", "data-nav": "" }),
-  menuItem("SSH keys and tokens", { glyph: "key-round", href: base + "settings#ssh-keys", "data-nav": "" }),
+  menuItem("Connected apps", { glyph: "plug", ...leadsTo(base + "settings/connected-apps") }),
+  menuItem("SSH keys and tokens", { glyph: "key-round", ...leadsTo(base + "settings/ssh-keys") }),
   menuItem("Preferences", { glyph: "settings", ...leadsTo(base + "settings/preferences") }),
   menuDivider(), menuSetting("Theme", themeSwitch({ size: "s", isNamed: false })), menuDivider(),
   menuItem("Your page", { glyph: "user", tail: "@" + me.username, ...leadsTo(base + "@" + me.username) }),
