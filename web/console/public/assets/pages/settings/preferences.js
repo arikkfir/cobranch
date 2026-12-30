@@ -7,6 +7,7 @@ import { failure, settingsCard } from "../../lib/ui/containers.js";
 import { editableWord, sentence, sentences } from "../../lib/ui/forms.js";
 
 export const tab = { label: "Preferences", order: 10, glyph: "sun" };
+export const view = "settings";
 
 // looks are what each theme is called in the menu, then its sentence, before, by and after its word, then what a theme that
 // couldn't be saved does here.
