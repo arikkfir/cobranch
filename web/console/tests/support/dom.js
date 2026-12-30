@@ -100,6 +100,8 @@ class Element extends Listening {
     };
   }
   get children() { return this.childNodes.filter((node) => node instanceof Element); }
+  get nodeName() { return this.tagName; }
+  get parentNode() { return this.parentElement; }
   get firstChild() { return this.childNodes[0] ?? null; }
   get firstElementChild() { return this.children[0] ?? null; }
   get lastElementChild() { return this.children.at(-1) ?? null; }
@@ -149,6 +151,12 @@ class Element extends Listening {
   append(...nodes) { this.insert(this.childNodes.length, nodes); }
   prepend(...nodes) { this.insert(0, nodes); }
   insertBefore(node, next) { this.insert(next ? this.childNodes.indexOf(next) : this.childNodes.length, [node]); }
+  // moveBefore moves node without taking it out of the page, so what has the focus in it keeps it.
+  moveBefore(node, next) {
+    const focused = document.activeElement;
+    this.insertBefore(node, next);
+    document.activeElement = focused;
+  }
   before(...nodes) { this.parentElement?.insert(this.parentElement.childNodes.indexOf(this), nodes); }
   after(...nodes) { this.parentElement?.insert(this.parentElement.childNodes.indexOf(this) + 1, nodes); }
   replaceWith(...nodes) { this.before(...nodes); this.remove(); }

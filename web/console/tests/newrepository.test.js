@@ -103,11 +103,14 @@ test("the form stays as the list draws again", async (t) => {
   const done = async (millis = 0) => { t.mock.timers.tick(millis); for (let i = 0; i < 40; i++) await Promise.resolve(); };
   await draw();
   await done();
-  // lib/keepstate.js keeps an element that both draws mark the same (keepstate.test.js).
-  const markOf = () => ["data-key", "data-keep"].map((name) => main.querySelector("form").closest("[data-keep]").getAttribute(name)), mark = markOf();
+  const form = main.querySelector("form");
+  field("slug").value = "billing";
+  field("slug").focus();
   Object.assign(answers, listed("api", "web"));
   assert.ok(change(repos), "a read waits for the list to change");
   await done();
   await done(250);
-  assert.deepEqual([main.querySelectorAll(".rail-row").length, markOf()], [2, mark]);
+  assert.deepEqual([main.querySelectorAll(".rail-row").length, field("slug").value], [2, "billing"]);
+  assert.ok(main.querySelector("form") === form, "the form is the one that was there");
+  assert.ok(document.activeElement === field("slug"), "the name keeps the focus");
 });
