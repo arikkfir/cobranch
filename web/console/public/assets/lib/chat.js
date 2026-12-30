@@ -238,6 +238,14 @@ export function threadBoard(s, o) {
   const agentsToAsk = () => roster || (roster = api("GET", "/orgs/" + org + "/agents").then((d) => (agentRoster = d.agents.filter(worksHere)),
     (err) => { roster = null; throw Object.assign(err, { message: "The agents couldn’t be read: " + err.message }); }));
 
+  // holdEnd makes change, which draws what was read after the messages, and keeps the newest in view for a viewer who
+  // reads them.
+  const holdEnd = (change) => {
+    const was = atBottom();
+    change();
+    keepDown(was);
+  };
+
   // The tasks the conversation's messages asked for, by number: each task as last read, the states on its asked rows
   // that show its state, and the threads whose status follows it. A task that has yet to end is read again every few
   // seconds while its row shows, until it ends or the conversation stops.
@@ -248,8 +256,10 @@ export function threadBoard(s, o) {
     const changed = !e.task || e.task.version !== t.version || e.task.state !== t.state;
     e.task = t;
     if (!changed) return;
-    e.askedStates.forEach((asked) => taskState(asked, t));
-    e.threads.forEach(settle);
+    holdEnd(() => {
+      e.askedStates.forEach((asked) => taskState(asked, t));
+      e.threads.forEach(settle);
+    });
   }, () => {});
   const follow = (n, v) => {
     let e = askedTasks.get(n);
@@ -400,7 +410,7 @@ export function threadBoard(s, o) {
       if (t.state !== "succeeded" || !ms.slice(at + 1).some(byAgent)) return statusReply(t.state, ending(t), t.endedAt ? timeOf(t.endedAt) : null);
     }
     if (byAgent(last) || !s.alone || last.askedTaskNumber || !last.author || last.author.id !== me.id) return null;
-    if (s.ask && !agentRoster) agentsToAsk().then(() => settle(v), () => {});
+    if (s.ask && !agentRoster) agentsToAsk().then(() => holdEnd(() => settle(v)), () => {});
     const why = nobody();
     return why ? statusReply("unasked", why) : null;
   };
