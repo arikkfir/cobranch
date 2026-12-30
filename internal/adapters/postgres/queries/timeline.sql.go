@@ -92,6 +92,103 @@ func (q *Queries) ChangedTimelineEntries(ctx context.Context, arg ChangedTimelin
 	return items, nil
 }
 
+const selectiveTimelineEntries = `-- name: SelectiveTimelineEntries :many
+SELECT e.id, e.type, e.at, e.actor_id, e.thread_id, e.review_id, e.event, p.display_name AS actor_name, p.username AS actor_username
+FROM (SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE issue_id = $1::uuid
+    UNION ALL
+    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE branch_id = $2::uuid
+    UNION ALL
+    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE delivery_id = $3::uuid) e
+LEFT JOIN principals p ON p.id = e.actor_id
+WHERE e.review_id IS NOT NULL OR e.event ->> 'kind' LIKE 'issue.%'
+`
+
+type SelectiveTimelineEntriesRow struct {
+	ID            uuid.UUID
+	Type          string
+	At            time.Time
+	ActorID       *uuid.UUID
+	ThreadID      *uuid.UUID
+	ReviewID      *uuid.UUID
+	Event         []byte
+	ActorName     *string
+	ActorUsername *string
+}
+
+// SelectiveTimelineEntries lists the entries of one issue's, branch's or delivery's timeline that not everyone who reads it
+// may see: what happened to an issue, a branch's links to issues, and reviews.
+func (q *Queries) SelectiveTimelineEntries(ctx context.Context, issueID *uuid.UUID, branchID *uuid.UUID, deliveryID *uuid.UUID) ([]SelectiveTimelineEntriesRow, error) {
+	rows, err := q.db.Query(ctx, selectiveTimelineEntries, issueID, branchID, deliveryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SelectiveTimelineEntriesRow
+	for rows.Next() {
+		var i SelectiveTimelineEntriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.At,
+			&i.ActorID,
+			&i.ThreadID,
+			&i.ReviewID,
+			&i.Event,
+			&i.ActorName,
+			&i.ActorUsername,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const timelineAuthors = `-- name: TimelineAuthors :many
+SELECT p.id, p.display_name, p.username, count(DISTINCT m.thread_id) AS thread_count
+FROM chat_threads t JOIN chat_messages m ON m.thread_id = t.id JOIN principals p ON p.id = m.author_id
+WHERE (t.issue_id = $1::uuid OR t.branch_id = $2::uuid OR t.delivery_id = $3::uuid)
+  AND m.deleted_at IS NULL
+GROUP BY p.id
+`
+
+type TimelineAuthorsRow struct {
+	ID          uuid.UUID
+	DisplayName string
+	Username    *string
+	ThreadCount int64
+}
+
+// TimelineAuthors lists who wrote the messages of one issue's, branch's or delivery's timeline, each with how many of its
+// threads they have a message in.
+func (q *Queries) TimelineAuthors(ctx context.Context, issueID *uuid.UUID, branchID *uuid.UUID, deliveryID *uuid.UUID) ([]TimelineAuthorsRow, error) {
+	rows, err := q.db.Query(ctx, timelineAuthors, issueID, branchID, deliveryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TimelineAuthorsRow
+	for rows.Next() {
+		var i TimelineAuthorsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.Username,
+			&i.ThreadCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const timelineChecks = `-- name: TimelineChecks :many
 SELECT id, name FROM annotations WHERE id = ANY ($1::uuid[])
 `
@@ -112,6 +209,74 @@ func (q *Queries) TimelineChecks(ctx context.Context, ids []uuid.UUID) ([]Timeli
 	for rows.Next() {
 		var i TimelineChecksRow
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const timelineCounts = `-- name: TimelineCounts :many
+SELECT e.type, count(*) AS entry_count, count(*) FILTER (WHERE e.is_open_comment)::bigint AS open_comment_count,
+    count(*) FILTER (WHERE (cardinality($1::text[]) = 0 OR e.type = ANY ($1::text[]))
+        AND (cardinality($2::uuid[]) = 0 OR (e.type = 'review' AND e.actor_id = ANY ($2::uuid[]))
+            OR e.thread_id IN (SELECT m.thread_id FROM chat_threads t JOIN chat_messages m ON m.thread_id = t.id
+                WHERE (t.issue_id = $3::uuid OR t.branch_id = $4::uuid OR t.delivery_id = $5::uuid)
+                  AND m.author_id = ANY ($2::uuid[]) AND m.deleted_at IS NULL))
+        AND (NOT $6::boolean OR e.type <> 'review_comment' OR e.is_open_comment))::bigint AS kept_count
+FROM (SELECT a.type, a.actor_id, a.thread_id, a.type = 'review_comment'
+        AND a.thread_id IN (SELECT t.id FROM chat_threads t WHERE t.branch_id = $4::uuid AND t.resolved_at IS NULL) AS is_open_comment
+    FROM (SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE issue_id = $3::uuid
+        UNION ALL
+        SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE branch_id = $4::uuid
+        UNION ALL
+        SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE delivery_id = $5::uuid) a) e
+GROUP BY e.type
+`
+
+type TimelineCountsParams struct {
+	Types      []string
+	Authors    []uuid.UUID
+	IssueID    *uuid.UUID
+	BranchID   *uuid.UUID
+	DeliveryID *uuid.UUID
+	OpenOnly   bool
+}
+
+type TimelineCountsRow struct {
+	Type             string
+	EntryCount       int64
+	OpenCommentCount int64
+	KeptCount        int64
+}
+
+// TimelineCounts counts the entries of each type of one issue's, branch's or delivery's timeline: all of them, those that
+// the filters of TimelineEntries keep, and those that are review comments still open.
+func (q *Queries) TimelineCounts(ctx context.Context, arg TimelineCountsParams) ([]TimelineCountsRow, error) {
+	rows, err := q.db.Query(ctx, timelineCounts,
+		arg.Types,
+		arg.Authors,
+		arg.IssueID,
+		arg.BranchID,
+		arg.DeliveryID,
+		arg.OpenOnly,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TimelineCountsRow
+	for rows.Next() {
+		var i TimelineCountsRow
+		if err := rows.Scan(
+			&i.Type,
+			&i.EntryCount,
+			&i.OpenCommentCount,
+			&i.KeptCount,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

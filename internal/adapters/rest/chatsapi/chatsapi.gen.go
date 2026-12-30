@@ -302,6 +302,13 @@ type ChatUpdate struct {
 // ChatUpdateKind defines model for ChatUpdate.Kind.
 type ChatUpdateKind string
 
+// TimelineAuthorCount How many entries of an activity an author wrote in: the threads that hold a message of theirs, and their reviews.
+type TimelineAuthorCount struct {
+	// Author Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
+	Author     externalRef0.Principal `json:"author"`
+	EntryCount int64                  `json:"entryCount"`
+}
+
 // TimelineAutoMerge What an auto_merge.changed did to the branch's auto-merge. The entry is left out for a visitor, who reads no auto-merge.
 type TimelineAutoMerge struct {
 	Action TimelineAutoMergeAction `json:"action"`
@@ -328,6 +335,21 @@ type TimelineCheck struct {
 
 	// Status Where an annotation stands, in any order its principal sets them.
 	Status externalRef0.AnnotationStatus `json:"status"`
+}
+
+// TimelineCounts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+type TimelineCounts struct {
+	// Authors Who wrote its messages, review comments and reviews, by name.
+	Authors []TimelineAuthorCount `json:"authors"`
+
+	// KeptCount How many entries types, authors and open keep together.
+	KeptCount int64 `json:"keptCount"`
+
+	// OpenCommentCount How many of its review comments are open.
+	OpenCommentCount int64 `json:"openCommentCount"`
+
+	// Types How many it has of each type that it has any of.
+	Types []TimelineTypeCount `json:"types"`
 }
 
 // TimelineDelivery The delivery that was queued, started or ended. The entry's actor is its target, or who asked for it.
@@ -488,8 +510,19 @@ type TimelineRun struct {
 	State externalRef0.RunState `json:"state"`
 }
 
+// TimelineTypeCount defines model for TimelineTypeCount.
+type TimelineTypeCount struct {
+	EntryCount int64 `json:"entryCount"`
+
+	// Type What an entry is: an action, something done to the issue, the branch or the delivery; a change of its fields or its links; a message, which is a thread of the chat; a review_comment, which is a thread on lines of a file; or a review.
+	Type TimelineEntryType `json:"type"`
+}
+
 // Authors defines model for authors.
 type Authors = []openapi_types.UUID
+
+// Counts defines model for counts.
+type Counts = bool
 
 // IfMatchChat defines model for ifMatchChat.
 type IfMatchChat = string
@@ -661,6 +694,9 @@ type ListIssueTimelineParams struct {
 	// Open Whether to leave out the review comments that are resolved. The other entries stay, unless types leaves them out.
 	Open *Open `form:"open,omitempty" json:"open,omitempty"`
 
+	// Counts Whether to count the activity's entries too, in counts. The next page's Link doesn't ask again.
+	Counts *Counts `form:"counts,omitempty" json:"counts,omitempty"`
+
 	// Cursor Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 
@@ -736,6 +772,9 @@ type ListArchivedBranchTimelineParams struct {
 	// Open Whether to leave out the review comments that are resolved. The other entries stay, unless types leaves them out.
 	Open *Open `form:"open,omitempty" json:"open,omitempty"`
 
+	// Counts Whether to count the activity's entries too, in counts. The next page's Link doesn't ask again.
+	Counts *Counts `form:"counts,omitempty" json:"counts,omitempty"`
+
 	// Cursor Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 
@@ -810,6 +849,9 @@ type ListBranchTimelineParams struct {
 
 	// Open Whether to leave out the review comments that are resolved. The other entries stay, unless types leaves them out.
 	Open *Open `form:"open,omitempty" json:"open,omitempty"`
+
+	// Counts Whether to count the activity's entries too, in counts. The next page's Link doesn't ask again.
+	Counts *Counts `form:"counts,omitempty" json:"counts,omitempty"`
 
 	// Cursor Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -909,6 +951,9 @@ type ListDeliveryTimelineParams struct {
 
 	// Open Whether to leave out the review comments that are resolved. The other entries stay, unless types leaves them out.
 	Open *Open `form:"open,omitempty" json:"open,omitempty"`
+
+	// Counts Whether to count the activity's entries too, in counts. The next page's Link doesn't ask again.
+	Counts *Counts `form:"counts,omitempty" json:"counts,omitempty"`
 
 	// Cursor Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -2931,6 +2976,19 @@ func (siw *ServerInterfaceWrapper) ListIssueTimeline(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "counts" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "counts", r.URL.Query(), &params.Counts, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "counts"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "counts", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -3758,6 +3816,19 @@ func (siw *ServerInterfaceWrapper) ListArchivedBranchTimeline(w http.ResponseWri
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "open"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "open", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "counts" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "counts", r.URL.Query(), &params.Counts, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "counts"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "counts", Err: err})
 		}
 		return
 	}
@@ -4598,6 +4669,19 @@ func (siw *ServerInterfaceWrapper) ListBranchTimeline(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "open"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "open", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "counts" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "counts", r.URL.Query(), &params.Counts, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "counts"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "counts", Err: err})
 		}
 		return
 	}
@@ -5789,6 +5873,19 @@ func (siw *ServerInterfaceWrapper) ListDeliveryTimeline(w http.ResponseWriter, r
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "open"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "open", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "counts" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "counts", r.URL.Query(), &params.Counts, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "counts"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "counts", Err: err})
 		}
 		return
 	}
@@ -9356,6 +9453,8 @@ type ListIssueTimeline200ResponseHeaders struct {
 
 type ListIssueTimeline200JSONResponse struct {
 	Body struct {
+		// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+		Counts  *TimelineCounts `json:"counts,omitempty"`
 		Entries []TimelineEntry `json:"entries"`
 
 		// UpdatesCursor Where the activity's updates stood when the page was read, as listIssueTimelineUpdates takes it. Opaque.
@@ -10608,6 +10707,8 @@ type ListArchivedBranchTimeline200ResponseHeaders struct {
 
 type ListArchivedBranchTimeline200JSONResponse struct {
 	Body struct {
+		// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+		Counts  *TimelineCounts `json:"counts,omitempty"`
 		Entries []TimelineEntry `json:"entries"`
 
 		// UpdatesCursor Where the activity's updates stood when the page was read, as listArchivedBranchTimelineUpdates takes it. Opaque.
@@ -11833,6 +11934,8 @@ type ListBranchTimeline200ResponseHeaders struct {
 
 type ListBranchTimeline200JSONResponse struct {
 	Body struct {
+		// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+		Counts  *TimelineCounts `json:"counts,omitempty"`
 		Entries []TimelineEntry `json:"entries"`
 
 		// UpdatesCursor Where the activity's updates stood when the page was read, as listBranchTimelineUpdates takes it. Opaque.
@@ -13836,6 +13939,8 @@ type ListDeliveryTimeline200ResponseHeaders struct {
 
 type ListDeliveryTimeline200JSONResponse struct {
 	Body struct {
+		// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+		Counts  *TimelineCounts `json:"counts,omitempty"`
 		Entries []TimelineEntry `json:"entries"`
 
 		// UpdatesCursor Where the activity's updates stood when the page was read, as listDeliveryTimelineUpdates takes it. Opaque.

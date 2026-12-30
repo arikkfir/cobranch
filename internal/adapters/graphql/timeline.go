@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/99designs/gqlgen/graphql"
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/adapters/graphql/models"
@@ -62,7 +63,7 @@ func (r *Resolver) timelinePage(ctx context.Context, v chats.Viewer, subj chats.
 	if r.Timeline == nil {
 		return nil, activityMissing(ctx)
 	}
-	q := timeline.Query{OpenOnly: filters.open, Limit: first}
+	q := timeline.Query{OpenOnly: filters.open, Limit: first, Counted: graphql.FieldRequested(ctx, "counts")}
 	if after != nil {
 		q.Cursor = *after
 	}
@@ -80,7 +81,24 @@ func (r *Resolver) timelinePage(ctx context.Context, v chats.Viewer, subj chats.
 	if err != nil {
 		return nil, fail(ctx, err, subjectKind(subj), "reading the activity")
 	}
-	return &models.TimelinePage{Entries: mapAll(page.Entries, timelineEntry), NextCursor: optional(page.NextCursor), UpdatesCursor: page.UpdatesCursor}, nil
+	return &models.TimelinePage{Entries: mapAll(page.Entries, timelineEntry), NextCursor: optional(page.NextCursor), UpdatesCursor: page.UpdatesCursor, Counts: timelineCounts(page.Counts)}, nil
+}
+
+// timelineCounts is c as the API shows it, by type in the types' order; nil for none.
+func timelineCounts(c *timeline.Counts) *models.TimelineCounts {
+	if c == nil {
+		return nil
+	}
+	out := &models.TimelineCounts{Types: []*models.TimelineTypeCount{}, OpenCommentCount: int(c.OpenCommentCount), KeptCount: int(c.KeptCount),
+		Authors: mapAll(c.Authors, func(a timeline.AuthorCount) *models.TimelineAuthorCount {
+			return &models.TimelineAuthorCount{Author: commitPrincipal(&a.Author), EntryCount: int(a.EntryCount)}
+		})}
+	for _, t := range timeline.Types {
+		if count := c.Types[t]; count > 0 {
+			out.Types = append(out.Types, &models.TimelineTypeCount{Type: models.TimelineEntryType(upper(t)), EntryCount: int(count)})
+		}
+	}
+	return out
 }
 
 // followTimeline sends the subject's entries that are new or changed after cursor after as they come.

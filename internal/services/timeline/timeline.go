@@ -151,6 +151,14 @@ type Query struct {
 	// Cursor is where it starts, as the page before says; empty for the newest entry.
 	Cursor string
 	Limit  int
+	// Counted has the page count the timeline's entries too (Page.Counts).
+	Counted bool
+}
+
+// keeps is whether the filters keep an entry that isn't a thread, of type t and done by actor.
+func (q Query) keeps(t Type, actor *code.Principal) bool {
+	return (len(q.Types) == 0 || slices.Contains(q.Types, t)) &&
+		(len(q.Authors) == 0 || (t == TypeReview && actor != nil && slices.Contains(q.Authors, actor.ID)))
 }
 
 // Page is a page of a timeline, newest first.
@@ -161,6 +169,24 @@ type Page struct {
 	NextCursor string
 	// UpdatesCursor is where the timeline's updates stood when the page was read.
 	UpdatesCursor string
+	// Counts are how many entries the timeline has; nil unless the query asks for them.
+	Counts *Counts
+}
+
+// Counts are how many entries a timeline has that its viewer sees, whichever a query's filters keep.
+type Counts struct {
+	// Types are the counts of each type that it has.
+	Types map[Type]int64
+	// OpenCommentCount is how many of its review comments are open, and KeptCount how many entries the filters keep.
+	OpenCommentCount, KeptCount int64
+	// Authors are those who wrote its messages, review comments and reviews, by name.
+	Authors []AuthorCount
+}
+
+// AuthorCount is how many entries of a timeline are Author's: the threads they have a message in, and their reviews.
+type AuthorCount struct {
+	Author     code.Principal
+	EntryCount int64
 }
 
 // Update is an entry that is new or changed, as it is now. Cursor is where the updates after it start.

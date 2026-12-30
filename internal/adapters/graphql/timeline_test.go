@@ -81,6 +81,21 @@ func TestTimelines(t *testing.T) {
 	}
 }
 
+// TestTimelineCounts checks that the entries are counted for whoever reads the counts alone.
+func TestTimelineCounts(t *testing.T) {
+	f := newOrgFixture()
+	fake := &timelineFake{page: timeline.Page{Counts: &timeline.Counts{Types: map[timeline.Type]int64{timeline.TypeReview: 1, timeline.TypeAction: 5}, OpenCommentCount: 2, KeptCount: 3,
+		Authors: []timeline.AuthorCount{{Author: code.Principal{ID: uuid.New(), DisplayName: "Ada"}, EntryCount: 2}}}}}
+	f.timeline = fake
+	body := f.query(&f.olivia, website(`timeline(branch: "feature/login") { counts { types { type entryCount } openCommentCount keptCount authors { author { displayName } entryCount } } }`))
+	if want := `"counts":{"types":[{"type":"ACTION","entryCount":5},{"type":"REVIEW","entryCount":1}],"openCommentCount":2,"keptCount":3,"authors":[{"author":{"displayName":"Ada"},"entryCount":2}]}`; !fake.query.Counted || !strings.Contains(body, want) {
+		t.Errorf("counts = %s, want %s", body, want)
+	}
+	if f.query(&f.olivia, website(`timeline(branch: "feature/login") { updatesCursor }`)); fake.query.Counted {
+		t.Error("a page whose counts nobody reads counts the entries")
+	}
+}
+
 func TestTimelineRefusals(t *testing.T) {
 	const page = `{ updatesCursor }`
 	failing := func(err error) func(f *orgFixture) {

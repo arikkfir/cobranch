@@ -1,10 +1,14 @@
 package timeline
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -29,6 +33,9 @@ type Store interface {
 	Horizon(ctx context.Context, orgID uuid.UUID) (int64, error)
 	// Records lists at most limit of the subject's entries that q's filters keep, newest first, from before place.
 	Records(ctx context.Context, subj chats.Subject, q Query, before Place, limit int) ([]Record, error)
+	// Counts counts the subject's entries, and those that q's filters keep, with the authors of its threads alone, and
+	// lists the entries among them that not every reader of the subject may see.
+	Counts(ctx context.Context, subj chats.Subject, q Query) (Counts, []Record, error)
 	// Changes lists at most limit of the subject's entries that changed after a position, in the order they did: the
 	// settled ones, then the others.
 	Changes(ctx context.Context, subj chats.Subject, after Position, limit int) ([]Change, error)
@@ -121,7 +128,44 @@ func (s *Service) page(ctx context.Context, v Viewer, subj chats.Subject, q Quer
 			page.Entries = append(page.Entries, e)
 		}
 	}
-	return page, nil
+	if q.Counted {
+		page.Counts, err = s.counts(ctx, v, subj, q)
+	}
+	return page, err
+}
+
+// counts counts the subject's entries as v sees them, so that no count gives away an entry they may not see.
+func (s *Service) counts(ctx context.Context, v Viewer, subj chats.Subject, q Query) (*Counts, error) {
+	counts, selective, err := s.store.Counts(ctx, subj, q)
+	if err != nil {
+		return nil, fmt.Errorf("counting the entries: %w", err)
+	}
+	entries, err := s.show(ctx, v, subj, selective)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range selective {
+		if _, visible := entries[r.ID]; !visible {
+			counts.Types[r.Type]--
+			if q.keeps(r.Type, r.Actor) {
+				counts.KeptCount--
+			}
+			continue
+		}
+		if r.Type != TypeReview || r.Actor == nil {
+			continue
+		}
+		i := slices.IndexFunc(counts.Authors, func(a AuthorCount) bool { return a.Author.ID == r.Actor.ID })
+		if i < 0 {
+			i, counts.Authors = len(counts.Authors), append(counts.Authors, AuthorCount{Author: *r.Actor})
+		}
+		counts.Authors[i].EntryCount++
+	}
+	maps.DeleteFunc(counts.Types, func(_ Type, count int64) bool { return count == 0 })
+	slices.SortFunc(counts.Authors, func(a, b AuthorCount) int {
+		return cmp.Or(strings.Compare(strings.ToLower(a.Author.DisplayName), strings.ToLower(b.Author.DisplayName)), strings.Compare(a.Author.ID.String(), b.Author.ID.String()))
+	})
+	return &counts, nil
 }
 
 // Updates lists at most MaxUpdates of the subject's entries that are new or changed since the cursor after, each once,

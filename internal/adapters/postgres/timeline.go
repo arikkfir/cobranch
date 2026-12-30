@@ -44,14 +44,7 @@ func (s *TimelineStore) Horizon(ctx context.Context, orgID uuid.UUID) (int64, er
 // Records lists at most limit of the subject's entries that q's filters keep, newest first, from before place
 // (timeline.Store).
 func (s *TimelineStore) Records(ctx context.Context, subj chats.Subject, q timeline.Query, before timeline.Place, limit int) ([]timeline.Record, error) {
-	types := make([]string, len(q.Types))
-	for i, t := range q.Types {
-		types[i] = string(t)
-	}
-	authors := q.Authors
-	if authors == nil {
-		authors = []uuid.UUID{}
-	}
+	types, authors := filtersOf(q)
 	rows, err := s.db.In(subj.OrgID).TimelineEntries(ctx, queries.TimelineEntriesParams{IssueID: idOrNil(subj.IssueID), BranchID: idOrNil(subj.BranchID),
 		DeliveryID: idOrNil(subj.DeliveryID), BeforeAt: before.At, BeforeID: before.ID, Types: types, Authors: authors, OpenOnly: q.OpenOnly,
 		Lim: int32(limit)}) //nolint:gosec // a page is at most timeline.MaxPage + 1
@@ -59,6 +52,49 @@ func (s *TimelineStore) Records(ctx context.Context, subj chats.Subject, q timel
 		return nil, fmt.Errorf("listing the entries: %w", err)
 	}
 	return s.recordsOf(ctx, subj, rows)
+}
+
+// filtersOf are the types and the authors that q's filters keep, as the queries take them: none for all of them.
+func filtersOf(q timeline.Query) ([]string, []uuid.UUID) {
+	types := make([]string, len(q.Types))
+	for i, t := range q.Types {
+		types[i] = string(t)
+	}
+	return types, append([]uuid.UUID{}, q.Authors...)
+}
+
+// Counts counts the subject's entries, and lists those that not every reader of the subject may see (timeline.Store).
+func (s *TimelineStore) Counts(ctx context.Context, subj chats.Subject, q timeline.Query) (timeline.Counts, []timeline.Record, error) {
+	types, authors := filtersOf(q)
+	issueID, branchID, deliveryID := idOrNil(subj.IssueID), idOrNil(subj.BranchID), idOrNil(subj.DeliveryID)
+	rows, err := s.db.In(subj.OrgID).TimelineCounts(ctx, queries.TimelineCountsParams{IssueID: issueID, BranchID: branchID, DeliveryID: deliveryID, Types: types,
+		Authors: authors, OpenOnly: q.OpenOnly})
+	if err != nil {
+		return timeline.Counts{}, nil, fmt.Errorf("counting the entries: %w", err)
+	}
+	counts := timeline.Counts{Types: make(map[timeline.Type]int64, len(rows))}
+	for _, r := range rows {
+		counts.Types[timeline.Type(r.Type)] = r.EntryCount
+		counts.OpenCommentCount += r.OpenCommentCount
+		counts.KeptCount += r.KeptCount
+	}
+	writers, err := s.db.In(subj.OrgID).TimelineAuthors(ctx, issueID, branchID, deliveryID)
+	if err != nil {
+		return timeline.Counts{}, nil, fmt.Errorf("counting what each author wrote: %w", err)
+	}
+	for _, w := range writers {
+		counts.Authors = append(counts.Authors, timeline.AuthorCount{Author: code.Principal{ID: w.ID, DisplayName: w.DisplayName, Username: orEmpty(w.Username)}, EntryCount: w.ThreadCount})
+	}
+	selective, err := s.db.In(subj.OrgID).SelectiveTimelineEntries(ctx, issueID, branchID, deliveryID)
+	if err != nil {
+		return timeline.Counts{}, nil, fmt.Errorf("listing the entries that not everyone sees: %w", err)
+	}
+	entries := make([]queries.TimelineEntriesRow, len(selective))
+	for i, r := range selective {
+		entries[i] = queries.TimelineEntriesRow(r)
+	}
+	records, err := s.recordsOf(ctx, subj, entries)
+	return counts, records, err
 }
 
 // Changes lists at most limit of the subject's entries that changed after a position, the settled ones first

@@ -1115,6 +1115,7 @@ paths:
         - $ref: "#/components/parameters/types"
         - $ref: "#/components/parameters/authors"
         - $ref: "#/components/parameters/open"
+        - $ref: "#/components/parameters/counts"
         - name: cursor
           in: query
           description: Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
@@ -1146,6 +1147,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/TimelineEntry"
+                  counts:
+                    $ref: "#/components/schemas/TimelineCounts"
                   updatesCursor:
                     type: string
                     description: Where the activity's updates stood when the page was read, as listIssueTimelineUpdates takes it. Opaque.
@@ -1593,6 +1596,7 @@ paths:
         - $ref: "#/components/parameters/types"
         - $ref: "#/components/parameters/authors"
         - $ref: "#/components/parameters/open"
+        - $ref: "#/components/parameters/counts"
         - name: cursor
           in: query
           description: Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
@@ -1624,6 +1628,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/TimelineEntry"
+                  counts:
+                    $ref: "#/components/schemas/TimelineCounts"
                   updatesCursor:
                     type: string
                     description: Where the activity's updates stood when the page was read, as listArchivedBranchTimelineUpdates takes it. Opaque.
@@ -2068,6 +2074,7 @@ paths:
         - $ref: "#/components/parameters/types"
         - $ref: "#/components/parameters/authors"
         - $ref: "#/components/parameters/open"
+        - $ref: "#/components/parameters/counts"
         - name: cursor
           in: query
           description: Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
@@ -2099,6 +2106,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/TimelineEntry"
+                  counts:
+                    $ref: "#/components/schemas/TimelineCounts"
                   updatesCursor:
                     type: string
                     description: Where the activity's updates stood when the page was read, as listBranchTimelineUpdates takes it. Opaque.
@@ -2770,6 +2779,7 @@ paths:
         - $ref: "#/components/parameters/types"
         - $ref: "#/components/parameters/authors"
         - $ref: "#/components/parameters/open"
+        - $ref: "#/components/parameters/counts"
         - name: cursor
           in: query
           description: Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
@@ -2801,6 +2811,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/TimelineEntry"
+                  counts:
+                    $ref: "#/components/schemas/TimelineCounts"
                   updatesCursor:
                     type: string
                     description: Where the activity's updates stood when the page was read, as listDeliveryTimelineUpdates takes it. Opaque.
@@ -2916,6 +2928,13 @@ components:
       name: open
       in: query
       description: Whether to leave out the review comments that are resolved. The other entries stay, unless types leaves them out.
+      schema:
+        type: boolean
+        default: false
+    counts:
+      name: counts
+      in: query
+      description: Whether to count the activity's entries too, in counts. The next page's Link doesn't ask again.
       schema:
         type: boolean
         default: false
@@ -3176,6 +3195,51 @@ components:
         its links; a message, which is a thread of the chat; a review_comment, which is a thread on lines of a file; or a
         review.
       enum: [action, change, message, review_comment, review]
+    TimelineCounts:
+      type: object
+      description: >-
+        How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts
+        asks for it.
+      required: [types, openCommentCount, keptCount, authors]
+      properties:
+        types:
+          type: array
+          description: How many it has of each type that it has any of.
+          items:
+            $ref: "#/components/schemas/TimelineTypeCount"
+        openCommentCount:
+          type: integer
+          format: int64
+          description: How many of its review comments are open.
+        keptCount:
+          type: integer
+          format: int64
+          description: How many entries types, authors and open keep together.
+        authors:
+          type: array
+          description: Who wrote its messages, review comments and reviews, by name.
+          items:
+            $ref: "#/components/schemas/TimelineAuthorCount"
+    TimelineTypeCount:
+      type: object
+      required: [type, entryCount]
+      properties:
+        type:
+          $ref: "#/components/schemas/TimelineEntryType"
+        entryCount:
+          type: integer
+          format: int64
+    TimelineAuthorCount:
+      type: object
+      description: >-
+        How many entries of an activity an author wrote in: the threads that hold a message of theirs, and their reviews.
+      required: [author, entryCount]
+      properties:
+        author:
+          $ref: "common.yaml#/components/schemas/Principal"
+        entryCount:
+          type: integer
+          format: int64
     TimelineEntry:
       type: object
       description: >-
