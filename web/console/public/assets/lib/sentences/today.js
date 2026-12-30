@@ -5,6 +5,7 @@ import { hiddenTask } from "../agent.js";
 import { branchStatuses } from "../branchdata.js";
 import { andList, capitalized, clock, money, plural } from "../format.js";
 import { shownStatus } from "../mergequeue.js";
+import { latestReviews } from "../reviewerdata.js";
 import { plainSubject } from "../subjectline.js";
 import { firstLine, needWords, planTask, workTitle } from "./agents.js";
 import { stopsLine } from "./stops.js";
@@ -43,8 +44,8 @@ export function todayNow({ needCount, workingCount, movingCount }, standing) {
   return [now, standing ? [works + ", and ", standing, "."] : [works + "."]];
 }
 
-// approvers are the names of those who approved a branch's head.
-const approvers = ({ commit }) => [...new Set((commit?.reviews ?? []).filter((review) => review.state === "approved" && review.reviewer).map((review) => review.reviewer.displayName))];
+// approvers are the names of those who approve a branch's head, by the latest review of each.
+const approvers = ({ commit }) => latestReviews(commit?.reviews).filter((review) => review.state === "approved" && review.reviewer).map((review) => review.reviewer.displayName);
 
 // readyWords say why a branch that is ready may merge: its checks, then who approves it.
 function readyWords(b) {
