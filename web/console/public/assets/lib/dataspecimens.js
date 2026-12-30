@@ -39,6 +39,16 @@ const linked = (stops, index, more = { selected: true }) => stops.map((stop, i) 
 // upTo are the stops of a branch's line, done up to the one at index, which is in state.
 const upTo = (index, state) => ["Push", "Checks", "Preview", "Review", "Queue", "Live"].map((word, i) => ({ word, state: i < index ? "done" : i === index ? state : "next" }));
 
+// toMain are branches on their way to main, one of which waits for the viewer.
+const branchStops = ["Push", "Checks", "Preview", "Review", "Queue", h("code", {}, "main")];
+const goneTo = (index, state) => branchStops.map((word, i) => ({ word: i === 5 ? "Live" : word, state: i < index ? "done" : i === index ? state : "next" }));
+const more = () => iconButton("ellipsis", "More");
+const toMain = (attrs = {}) => stopRows("Branches", branchStops, [
+  stopRow({ lead: personAvatar("Noa Levi", { size: 28 }), tone: "info", title: "fix/webhook-retries", number: "#417", href: "#", meta: "3 commits \u00b7 9 minutes ago", stops: goneTo(4, "now"), words: statusWord("info", "list-ordered", "In queue"), says: "First in line", ends: [more()] }),
+  stopRow({ lead: agentAvatar("Builder", { size: 28 }), tone: "success", title: "agent/kf-57-annotation-api", number: "#418", href: "#", meta: "6 commits \u00b7 20 minutes ago", stops: goneTo(4, "ready"), words: statusWord("success", "circle-check", "Ready"), says: "Every requirement is met", waits: true, ends: [secondaryButton("Merge", { size: "m", glyph: "git-merge" }), more()], ...attrs }),
+  stopRow({ lead: personAvatar("Dana Cohen", { size: 28 }), tone: "info", title: "eng-431-usage-export", number: "#423", href: "#", meta: "3 commits \u00b7 just now", stops: goneTo(1, "now"), words: statusWord("info", "loader-circle", "Processing"), says: "Checks running, 1 of 3", ends: [more()] })],
+  { toMain: { caption: ["Sorted by how close each branch is to ", h("code", {}, "main")], others: "Moving without you" } });
+
 // deliveries is a list of Rows of stops for environments, with more on the first of them, or only that one with alone.
 const deliveryStops = ["Commit", "Images", "Objects", "Checks", "Live"];
 const wentTo = (index, state) => deliveryStops.map((word, i) => ({ word, state: i < index ? "done" : i === index ? state : "next" }));
@@ -174,6 +184,9 @@ export const dataSpecimens = () => [
     [["Row of stops", "stopRows() stopRow()"], ["Line stop in a row", "lineOfStops({ size: \"row\" })"]],
     () => states(["Default", deliveries()], ["Hover", deliveries({ "data-held": "hover" }, { alone: true })], ["Selected", deliveries({ selected: true }, { alone: true, pickedOnPhone: true })], ["Focus", deliveries({ "data-held": "focus" }, { alone: true })],
       ["Narrow", h("div", { class: "specimens-fields" }, deliveries({ selected: true }))])),
+  section("Rows of stops to main", "Branches go to main, a line down their list, each with who wrote its head, what it waits for and what can be done about it at its end. On a phone those that wait for the viewer are cards, ahead of the others.",
+    [["Row of stops to main", "stopRows() stopRow()"]],
+    () => states(["Default", toMain()], ["Hover", toMain({ "data-held": "hover" })], ["Focus", toMain({ "data-held": "focus" })], ["Narrow", h("div", { class: "specimens-fields" }, toMain())])),
   section("Parts and history", "Part is one of the things that something is made of, such as a workload of an environment: what it is, how much of it there is and how it stands, with the reason under it while it is unwell. History step is one time that something went through a change, newest first: a dot in the colour of how it went, on a line, with the commit that it brought and how long it took.",
     [["Part", "partsOf() part()"], ["History step", "historyOf() historyStep()"]],
     () => states(["Parts", ground(partsOf([

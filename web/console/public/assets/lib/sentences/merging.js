@@ -41,7 +41,7 @@ export function mergeWords(requirements, policy) {
 }
 
 // waitSaid is how long a policy waits, as the file has it: in days, or in hours where they aren't whole days.
-const waitSaid = (seconds) => (seconds % 86400 ? plural(seconds / 3600, "hour") : plural(seconds / 86400, "day"));
+export const waitSaid = (seconds) => (seconds % 86400 ? plural(seconds / 3600, "hour") : plural(seconds / 86400, "day"));
 
 // archiveWords says what becomes of a branch by the repository's archive policy, none where the API answered none, then who
 // decides that and what a merge needs: file, a link to main's file, where that is known to say so.

@@ -97,14 +97,15 @@ export const statusSentence = (tone, glyph, standing, why, ...actions) => h("div
 // leadSentence is a Lead sentence, how what a page lists stands, under its title: lead, what is true first, then rest, the
 // muted words after it. A part of them is words, an element or { words, key, href, waits, code }: one with an href, and a
 // key that tells it from the others, is a link that narrows the list to what it stands for, or opens it. One that waits
-// for a person is in the warning's ink, and one in code names what is wrong, in danger's. tag is h2 where the sentence is
-// its section's title. showLead has el, one of them, say something else, and the link that has the focus keeps it.
+// for a person is in the warning's ink, one in code names what is wrong, in danger's, and one of a tone is in its. lead may be
+// such parts too. tag is h2 where the sentence is its section's title. showLead has el, one of them, say something else, and
+// the link that has the focus keeps it.
 export const leadSentence = (lead, rest = [], { tag = "p" } = {}) => h(tag, { class: "lead-sentence" }, leadParts(lead, rest));
 export const showLead = (el, lead, rest = []) => replaceKeeping(el, leadParts(lead, rest));
-const leadParts = (lead, rest) => [h("strong", { class: "lead-sentence-lead" }, lead), ...(rest.length ? [h("span", {}, " ", [rest].flat().map(leadPart))] : [])];
+const leadParts = (lead, rest) => [h("strong", { class: "lead-sentence-lead" }, [lead].flat().map(leadPart)), ...(rest.length ? [h("span", {}, " ", [rest].flat().map(leadPart))] : [])];
 const leadPart = (part) => {
-  const { words, key, href, waits = false, code = false, ...attrs } = part;
-  const classes = [href ? "lead-sentence-part" : "", waits ? "lead-sentence-waits" : "", code ? "lead-sentence-key" : ""].filter(Boolean).join(" ");
+  const { words, key, href, tone, waits = false, code = false, ...attrs } = part;
+  const classes = [href ? "lead-sentence-part" : "", waits ? "lead-sentence-waits" : "", tone ? "lead-sentence-toned tone-" + tone : "", code ? "lead-sentence-key" : ""].filter(Boolean).join(" ");
   return words === undefined ? part : classes ? h(href ? "a" : "span", { class: classes, "data-key": key, href, ...attrs }, words) : words;
 };
 

@@ -14,6 +14,9 @@ const shownState = (name, state) => ({
   waiting: name === "queue" ? { state: "ready" } : { state: "needs-you", says: "Waits for a person" },
   failed: { state: "failed" }, not_started: { state: "next" }, skipped: { state: "next", glyph: "minus", says: "Skipped" } }[state]);
 
+// branchStopStates are a branch's stops as a Row of stops takes them, each its word and its state alone.
+export const branchStopStates = (stops) => Object.entries(stopWords).map(([name, word]) => ({ word, ...shownState(name, stops[name]?.state ?? "not_started") }));
+
 // branchStops is the line of a branch's stops, which label names, such as its number: dots for a row of a list, unless
 // size is another of lineOfStops, whose stops say more under their words, or in a slim one the stop it stands at alone.
 // linkOf is each stop's link by its name, none for a line that leads nowhere, and selected the name of the one its page

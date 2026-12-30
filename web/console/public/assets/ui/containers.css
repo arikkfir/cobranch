@@ -136,6 +136,7 @@
 .lead-sentence-part { border-radius: var(--radius-xs); color: inherit; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
 .lead-sentence-part:hover { text-decoration-style: solid; }
 .lead-sentence-waits { color: var(--color-status-warning-fg); }
+.lead-sentence-toned { color: var(--tone-fg); }
 .lead-sentence-key { color: var(--color-status-danger-fg); font: var(--text-code-heading-medium); letter-spacing: var(--text-code-heading-medium-tracking); }
 @media screen and (max-width: 767px) {
   .lead-sentence { font: var(--text-title-medium); letter-spacing: var(--text-title-medium-tracking); }

@@ -58,17 +58,25 @@ export const columnsOfStops = (label, columns, { class: layoutClass } = {}) => h
 
 // stopRows is a list of Rows of stops (stopRow), which label names, for things that go the same way: stopNames, over them,
 // are what the stops of each are, in their order, or null where none shows any. Where the list is narrow its rows show dots,
-// and no names. With pickedOnPhone, a phone shows its picked row alone, for a list that another page has whole.
-export const stopRows = (label, stopNames, rows, { pickedOnPhone = false } = {}) => h("div", { class: classes("stop-rows", pickedOnPhone && "stop-rows-picked-on-phone") },
-  stopNames ? h("div", { class: "stop-rows-names", "aria-hidden": "true" }, h("div", {}, stopNames.map((name) => h("span", {}, name)))) : null, h("ul", { "aria-label": label }, rows));
+// and no names. With pickedOnPhone, a phone shows its picked row alone, for a list that another page has whole. toMain is for
+// branches: main, their last stop, is a line down the list that they all go to. Its caption says over them how they are
+// sorted, and others is the title that a phone gives those that wait for nobody, under the cards of those that do.
+export const stopRows = (label, stopNames, rows, { pickedOnPhone = false, toMain } = {}) => h("div", { class: classes("stop-rows", pickedOnPhone && "stop-rows-picked-on-phone", toMain && "stop-rows-to-main") },
+  stopNames ? h("div", { class: "stop-rows-names", "aria-hidden": "true" }, toMain ? h("span", {}, toMain.caption) : null, h("div", {}, stopNames.map((name) => h("span", {}, name)))) : null,
+  h("ul", { "aria-label": label }, toMain?.others ? h("li", { class: "stop-rows-others" }, toMain.others) : null, rows));
 
-// stopRow is a Row of stops: what a thing is, by the icon glyph names, its title, which href makes a link that takes a press
-// anywhere on the row, and meta, where it comes from; how far it is, stops as a Line of stops takes them; and how it stands,
-// words in tone. The one that the page is about is selected.
-export const stopRow = ({ glyph, tone, title, href, meta, stops, words, selected = false, ...attrs }) => h("li", { class: "stop-row tone-" + tone, "aria-current": selected ? "true" : null, ...attrs },
-  h("div", { class: "stop-row-thing" }, h("span", { class: "stop-row-tile stop-row-tile-" + tone }, icon(glyph)),
-    h("div", { class: "stop-row-text" }, h("a", { class: "stop-row-name", href, "data-nav": "" }, title), h("span", { class: "stop-row-meta", title: meta }, meta))),
-  stops ? lineOfStops(title, stops, { size: "row" }) : null, h("span", { class: "stop-row-words" }, words));
+// stopRow is a Row of stops: what a thing is, by the icon glyph names, or by lead, such as the avatar of who is behind it, its
+// title, which href makes a link that takes a press anywhere on the row, with its number after it, and meta, where it comes
+// from; how far it is, stops as a Line of stops takes them; and how it stands, words in tone, over says, what it waits for.
+// ends are what can be done about it. One that waits for the viewer (waits) is a card on a phone, ahead of the others. The one
+// that the page is about is selected.
+export const stopRow = ({ glyph, lead, tone, title, number, href, meta, stops, words, says, ends = [], waits = false, selected = false, ...attrs }) => h("li", { class: classes("stop-row tone-" + tone, waits && "stop-row-waits"), "aria-current": selected ? "true" : null, ...attrs },
+  h("div", { class: "stop-row-thing" }, lead ? h("span", { class: "stop-row-lead" }, lead) : h("span", { class: "stop-row-tile stop-row-tile-" + tone }, icon(glyph)),
+    h("div", { class: "stop-row-text" }, number ? h("div", { class: "stop-row-title" }, rowName(title, href, says), " ", h("span", { class: "stop-row-number" }, number)) : rowName(title, href, says), h("span", { class: "stop-row-meta", title: meta }, meta))),
+  stops ? lineOfStops(title, stops, { size: "row" }) : null, h("span", { class: "stop-row-words" }, words, says ? [" ", h("span", { class: "stop-row-says" }, says)] : null),
+  ends.length ? h("div", { class: "stop-row-ends" }, ends) : null);
+// rowName is the title of a Row of stops, whose link lies over all of the row, so its tooltip says all that the row may cut.
+const rowName = (title, href, says = null) => h("a", { class: "stop-row-name", href, "data-nav": "", title: says ? title + ": " + says : null }, title);
 
 // partsOf is what a thing is made of, each a Part (part), and part is one: the icon glyph names, its name, a link where it has an
 // href, what kind of thing it is, with mark after that, such as a button that opens its notes, why it is unwell, amount, how

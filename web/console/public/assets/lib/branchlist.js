@@ -1,175 +1,135 @@
-import { annotationIcons } from "./annotations.js";
+// The repository's branches, which Branches lists (pages/repo/branches.js): each a request to merge into main, on its way there.
+
 import { api } from "./api.js";
-import { archivedCount, archivedList, stateSwitch } from "./archived.js";
-import { autoMergedFor, autoMergedHow } from "./automerge.js";
-import { mergeCard } from "./branchmerge.js";
-import { archiveDialog, branchNumber, branchPill, checkShort, mayArchive, processingWhat } from "./branches.js";
-import { copyBranchName, copyTagName } from "./code.js";
+import { archivedCount, archivedPart } from "./archived.js";
+import { archiveDialog, mayArchive } from "./branches.js";
+import { branchStatuses } from "./branchdata.js";
+import { firstPush } from "./clone.js";
 import { h } from "./dom.js";
-import { commitLink, fromNow, plural } from "./format.js";
+import { replaceKeeping } from "./keepstate.js";
+import { keepInAddress, listPath } from "./listpath.js";
 import { readTagged } from "./live.js";
-import { branchCount, candidateAnnotations, candidateFor, candidateName, candidateWords, ordinal, shownStatus } from "./mergequeue.js";
-import { authorFace, authorParts, principalFace, principalParts } from "./principal.js";
+import { shownStatus } from "./mergequeue.js";
 import { visiting } from "./organization.js";
-import { render } from "./router.js";
-import { me } from "./state.js";
-import { chooseFacet, facet, iconButton, link } from "./ui/actions.js";
-import { card, cardHeader, cardNote, emptyCard, listOf, listRow } from "./ui/containers.js";
+import { authorFace } from "./principal.js";
+import { go, render } from "./router.js";
+import { archivedCaption, branchBrings, branchWords, branchesNow, hideQuiet, noBranchMatches, queueLimit, quietBranches } from "./sentences/branches.js";
+import { archiveWords, mergeWords } from "./sentences/merging.js";
+import { base, me } from "./state.js";
+import { branchStopStates } from "./stops.js";
+import { ghostButton, link, secondaryButton, segmentedControl } from "./ui/actions.js";
+import { emptyCard, hint, leadSentence, showLead } from "./ui/containers.js";
+import { stopRow, stopRows } from "./ui/data.js";
 import { searchField } from "./ui/forms.js";
-import { pill, statusWord } from "./ui/status.js";
+import { menuButton, menuDivider, menuItem, moreButton } from "./ui/overlay.js";
+import { statusWord } from "./ui/status.js";
+import { actionsOf, waitingBranch } from "./waitingcards.js";
 
-// The repository's branches, which Branches lists (pages/repo/branches.js), each a request to merge into main.
+const quietMillis = 7 * 24 * 60 * 60 * 1000;
 
-// repositoryBranches is the repository's Branches page, as the Repository screen draws it: the switch between its active
-// branches and its archived ones, with how many each has; its branches, filtered by
-// name and by what they are, main above the rest, each but main with Archive for a viewer who may archive it, and beside
-// them what a merge into main needs and the environments branches deliver to. A repository nothing was pushed to says how to push its first commit. It follows the branches,
-// which it draws in the API's order, as they change, and the archived branches' count. With state=archived in its
-// address it shows the archived branches in their place (lib/archived.js).
-// The merge queue's card sits between main and the other branches. The page follows the queue too.
+// repositoryBranches is the repository's Branches page: a sentence that says how main stands and what is on its way to it; which
+// branches it lists, with how many each choice has; the branches, the nearest to main first, each on its line of stops with
+// what the viewer may do about it; and what a merge into main needs. With state=archived in its address it lists the
+// archived branches in their place (lib/archived.js). A repository that nothing was pushed to shows how to push instead. The
+// page follows its branches, and how the repository stands.
 export async function repositoryBranches(ctx) {
-  const { at, root, path, follow } = ctx;
-  const archivedShown = new URLSearchParams(location.search).get("state") === "archived";
-  const [{ data: { branches }, tag }, environments, archived] = await Promise.all([readTagged(path + "/branches"),
-    api("GET", path + "/environments").then((d) => d.environments, () => []), archivedShown ? null : archivedCount(path)]);
+  const { org, repo, path, can, fail, follow, standing } = ctx, isArchive = new URLSearchParams(location.search).get("state") === "archived";
+  const [{ data, tag }, { data: stands, tag: standsTag }, needs] = await Promise.all([readTagged(path + "/branches"), standing.read(), needsOf(org, repo)]);
   follow(path + "/branches", tag);
-  if (archivedShown) {
-    const main = branches.find((b) => !b.status);
-    return [h("div", { class: "branches-page" }, h("div", { class: "branches-main" }, await archivedList(ctx, branches.filter((b) => b.status).length)),
-      h("div", { class: "branches-side" }, main ? mergeCard(ctx, main) : null, environmentsCard(at, root, environments)))];
-  }
-  if (archived.tag) follow(path + "/archived-branches?limit=1", archived.tag);
-  // A repository with no live branch may still have archived ones: the switch keeps them in reach.
-  if (!branches.length) return [archived.archivedCount ? h("div", { class: "branch-filters" }, stateSwitch(root, false, 0, archived.archivedCount)) : null,
-    emptyCard("git-branch", archived.archivedCount ? "No active branches" : "No branches yet",
-      archived.archivedCount ? "Every branch of this repository is archived. Push main: every other branch is then a request to merge into it."
-        : "Nothing has been pushed to this repository. Clone it and push main: every other branch is then a request to merge into it.")];
-  const main = branches.find((b) => !b.status);
-  const others = branches.filter((b) => b.status);
-  // A queue that fails to arrive leaves its card out, and so does a visitor's: the API shows them no queued branch.
-  const queueAnswer = main && !visiting(ctx.org) ? await readTagged(path + "/merge-queue").catch(() => null) : null;
-  if (queueAnswer) follow(path + "/merge-queue", queueAnswer.tag);
-  const rows = others.map((b) => [b, branchRow(ctx, b)]);
-  const none = cardNote("No branches match.");
-  none.hidden = true;
-  const list = others.length ? [listOf(rows.map(([, el]) => el)), none]
-    : cardNote("No branches besides main yet. Push one, and it shows here as a request to merge into main.");
-  return [h("div", { class: "branches-page" },
-    h("div", { class: "branches-main" }, branchFilters(rows, none, stateSwitch(root, false, others.length, archived.archivedCount)),
-      main ? card({}, listOf(branchRow(ctx, main))) : null,
-      queueAnswer ? queueCard(at, main, queueAnswer.data) : null,
-      card({ title: "Branches", meta: "Into main" }, list)),
-    h("div", { class: "branches-side" }, main ? mergeCard(ctx, main) : null, environmentsCard(at, root, environments)))];
+  const main = data.branches.find((b) => !b.status), listed = { branches: data.branches.filter((b) => b.status).sort(nearestFirst), needs };
+  const archived = isArchive ? await archivedPart(ctx, main?.archivePolicy) : { count: await archivedCount(path) };
+  if (!data.branches.length && !archived.count && !isArchive) return firstPush(org, repo, can("repo.push"));
+  const lead = leadSentence(...branchesNow(stands), { tag: "h2" });
+  if (!isArchive) follow(standing.path, standsTag, (now) => (showLead(lead, ...branchesNow(now)), true));
+  const shown = isArchive ? { filters: [], parts: archived.parts } : branchesPart(ctx, listed, archived.count);
+  return [h("div", { class: "branches-page" }, h("div", { class: "branches-now" }, lead), h("div", { class: "filters branches-filters" }, choices(listed, isArchive, shown.draw), shown.filters, archiveChoice(archived.count, isArchive)),
+    shown.parts, main?.requirements && !isArchive ? rules(ctx, main) : null)];
 }
 
-// branchFilters filters rows, each a branch and its row, by a part of its name and by what it is: all, Ready, Blocked,
-// or the signed-in viewer's own, those whose head they wrote; none shows when no row is left. states, the switch to the
-// archived branches, leads them.
-function branchFilters(rows, none, states) {
-  const groups = [["All", () => true], ["Ready", (b) => b.status === "ready"], ["Blocked", (b) => b.status === "blocked"],
-    me ? ["Mine", (b) => !!(b.commit && b.commit.author.principal && b.commit.author.principal.id === me.id)] : null].filter(Boolean);
-  let group = groups[0], text = "";
-  const apply = () => {
-    let visibleCount = 0;
-    for (const [b, el] of rows) {
-      el.hidden = !(group[1](b) && b.name.toLowerCase().includes(text));
-      if (!el.hidden) visibleCount++;
-    }
-    none.hidden = visibleCount > 0 || !rows.length;
+// needsOf reads why branches of repo wait for the viewer, by their IDs: to fix, review or merge them. The organization's list
+// leaves out those that nobody waits for, and a visitor, for whom nothing waits, reads none.
+const needsOf = async (org, repo) => new Map(visiting(org) ? [] : await api("GET", "/orgs/" + org.slug + "/attention").then(({ branches }) => branches
+  .filter(({ repository, need }) => repository === repo.slug && need !== "watch").map(({ branch, need }) => [branch.id, need]), () => []));
+
+// nearestFirst sorts branches by how close each is to main: those in it, those in its merge queue, in their order, then by the
+// stop that each stands at, the latest moved first.
+const stopNames = ["push", "checks", "preview", "review", "queue", "live"];
+const placeOf = ({ stops }) => stops.queue?.position ?? Number.MAX_SAFE_INTEGER;
+const nearestFirst = (a, b) => stopNames.indexOf(b.stops.at) - stopNames.indexOf(a.stops.at) || placeOf(a) - placeOf(b) || Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+
+// choicesOf are the kinds of branches that the page lists, each by the name its address has for it, its words and which it
+// keeps: all, those that wait for the viewer, those whose head an agent wrote and those whose head the viewer did.
+const headWriter = (b) => b.commit?.author.principal;
+const choicesOf = (needs) => [["", "All", () => true], me ? ["needs", "Need you", (b) => needs.has(b.id)] : null, ["agents", "By agents", (b) => headWriter(b)?.kind === "agent"],
+  me ? ["yours", "Yours", (b) => headWriter(b)?.id === me.id] : null].filter(Boolean);
+
+// choices is the control that picks one of them, with how many branches each has, for the list that shows (draw), or, on the
+// archived ones' page, to leave for it. archiveChoice leads to the archived ones.
+function choices({ branches, needs }, isArchive, draw) {
+  const current = isArchive ? null : new URLSearchParams(location.search).get("show") || "";
+  return segmentedControl("Branches shown", choicesOf(needs).map(([value, words, keeps]) => ({ value, words, count: branches.filter(keeps).length })), current, (show) => {
+    if (isArchive) return go(listPath({ ...Object.fromEntries([...new URLSearchParams(location.search).keys()].map((name) => [name, ""])), show }));
+    keepInAddress({ show });
+    draw();
+  });
+}
+const archiveChoice = (count, isArchive) => segmentedControl("Archived branches", [{ value: "archived", words: archivedCaption(count), glyph: "archive" }], isArchive ? "archived" : null,
+  () => go("/" + location.pathname.slice(base.length) + "?state=archived"));
+
+// branchesPart is the list of the branches that its filters keep, a part of a name and a status besides what choices picks, all in
+// the page's address: filters, their fields, parts, what stands under them, and draw, which lists what they keep now. Those that
+// nobody pushed to for a week are folded away under the others until the viewer opens them, or looks for one.
+function branchesPart(ctx, { branches, needs }, archivedCount) {
+  if (!branches.length) return { filters: [], parts: noBranches(archivedCount) };
+  const list = h("div", { class: "branches-list" }), filterOf = (name) => new URLSearchParams(location.search).get(name) || "", isQuiet = (b) => !needs.has(b.id) && !b.stops.queue?.position && Date.now() - Date.parse(b.stops.push.pushedAt) > quietMillis;
+  const keep = (changes) => { keepInAddress(changes); draw(); };
+  const draw = () => {
+    const show = filterOf("show"), status = filterOf("status"), words = filterOf("q"), keeps = choicesOf(needs).find(([value]) => value === show)?.[2] ?? (() => true);
+    const found = branches.filter((b) => keeps(b) && (!status || shownStatus(b) === status) && b.name.toLowerCase().includes(words.toLowerCase()));
+    const isFolding = !status && !words && found.some((b) => !isQuiet(b)), quietCount = isFolding ? found.filter(isQuiet).length : 0, isOpen = filterOf("quiet") === "shown";
+    const rows = quietCount ? [...found.filter((b) => !isQuiet(b)), ...(isOpen ? found.filter(isQuiet) : [])] : found;
+    replaceKeeping(list, !found.length ? [emptyCard("search", "No branch matches", noBranchMatches({ show, status: branchStatuses[status]?.word ?? status, words }), secondaryButton("Show all", { size: "m", onclick: () => go(listPath({ show: "", status: "", q: "" }), true) }))]
+      : [rowsOf(ctx, rows, needs), quietCount ? ghostButton(isOpen ? hideQuiet : quietBranches(quietCount), { size: "m", glyph: isOpen ? "chevron-down" : "chevron-right", "data-key": "quiet", "aria-expanded": String(isOpen), onclick: () => keep({ quiet: isOpen ? "" : "shown" }) }) : null].filter(Boolean));
   };
-  const facets = groups.map((g, i) => facet(g[0], { count: rows.filter(([b]) => g[1](b)).length, chosen: g === group, onclick: () => {
-    group = g;
-    chooseFacet(facets, facets[i]);
-    apply();
-  } }));
-  return h("div", { class: "branch-filters" }, states,
-    searchField("Filter branches", (words) => { text = words.toLowerCase(); apply(); }, { class: "branch-filter" }),
-    h("div", { class: "branch-groups", role: "group", "aria-label": "Show branches" }, facets));
+  draw();
+  return { filters: [searchField("Find a branch", (q) => keep({ q }), { size: "m", value: filterOf("q"), class: "filters-search" }), statusFilter(branches, filterOf("status"))], parts: list, draw };
 }
 
-// branchRow is a branch as a Branch row: its name, over its number, what it would merge, when it moved and by whose head, and
-// where it stands; its place in the merge queue while its auto-merge is on, its status, the avatar of its head's
-// author, and Archive for a viewer who may archive it, which asks as the branch's page does and leaves the repository's
-// branches drawn without it.
-// Copy branch name follows the name.
-function branchRow({ org, path, at, can }, b) {
-  const author = b.commit && b.commit.author;
-  const label = "Archive " + b.name;
-  return listRow({ glyph: "git-branch", title: b.name, href: at.branchPage(b.name), code: true, mark: copyBranchName(b.name), meta: [branchNumber(b), branchMeta(at, b)] },
-    autoMergeWord(b), b.status ? branchPill(shownStatus(b)) : null, author ? authorFace(author) : null,
-    mayArchive(b, can) ? iconButton("archive", label, { onclick: () => archiveDialog({ org, path }, b, render) }) : null);
+// statusFilter is the button that opens a menu of the statuses that branches have, and reads as the one that the list keeps.
+function statusFilter(branches, current) {
+  const item = ([value, word]) => menuItem(word, { checked: value === current, onclick: () => go(listPath({ status: value }), true) });
+  const statuses = Object.entries(branchStatuses).filter(([status]) => status === current || branches.some((b) => shownStatus(b) === status)).map(([status, { word }]) => [status, word]);
+  return menuButton(secondaryButton(branchStatuses[current]?.word ?? "Any status", { size: "m", menu: true }), () => [item(["", "Any status"]), menuDivider(), statuses.map(item)], { name: "Status" });
 }
 
-// autoMergeWord is the Status word a branch's row shows while its auto-merge is on: its place in the merge queue,
-// or that it joins the queue once Ready. It is null while the auto-merge is off.
-function autoMergeWord(b) {
-  const a = b.autoMerge;
-  if (!a) return null;
-  const word = (title, label) => statusWord("info", "list-ordered", label, { title: title + ", for " + a.holder.displayName });
-  if (a.queue) return word("In the merge queue, " + ordinal(a.queue.position), "Queued " + ordinal(a.queue.position));
-  return word("Joins the merge queue once Ready", "Queues once Ready");
+// rowsOf is branches as Rows of stops on their way to main. The first of them that the viewer may merge has the page's primary
+// button.
+function rowsOf(ctx, branches, needs) {
+  const first = branches.find((b) => needs.get(b.id) === "merge"), waitingCount = branches.filter((b) => needs.has(b.id)).length;
+  return stopRows("Branches", ["Push", "Checks", "Preview", "Review", "Queue", h("code", {}, "main")], branches.map((b) => branchRow(ctx, b, needs.get(b.id), b === first)),
+    { toMain: { caption: ["Sorted by how close each branch is to ", h("code", {}, "main")], others: waitingCount && waitingCount < branches.length ? "Moving without you" : null } });
 }
 
-// queueCard is main's merge queue, as Repository · Merge queue draws it: a row for each branch in the queue, in order.
-// Each row shows the branch's place, its name, how it stands and for whom it merges. While the queue tests the first
-// branch, its row names the candidate and shows how the annotations main requires stand on it. An empty queue says how
-// a branch joins it.
-function queueCard(at, main, { branches, candidate }) {
-  const header = (meta) => cardHeader({ title: "Merge queue", meta });
-  if (!branches.length) return card({}, header("One branch at a time"), cardNote("No branch is in the queue. A Ready branch joins it from its page, with Queue when ready."));
-  const required = (main.requirements && main.requirements.annotations) || [];
-  const row = (q) => {
-    const tested = candidate && candidate.queued === q.name ? candidate : null;
-    const standing = tested ? ["Being tested as " + candidateWords(tested) + " · built " + fromNow(tested.since) + " with " + main.name + " at ", commitLink(at, tested.base)]
-      : (q.position === 1 ? "Next in line" : "Waits its turn") + " · added " + fromNow(q.queuedAt);
-    const icons = tested ? annotationIcons(candidateAnnotations(tested.annotations || [], required).filter((c) => c.required && c.annotation.status).map((c) => c.annotation)) : null;
-    return listRow({ lead: h("span", { class: "queue-place" }, String(q.position)), title: q.name, href: at.branchPage(q.name), code: true, meta: [standing, " · for ", principalParts(q.holder).name] }, icons, principalFace(q.holder));
-  };
-  return card({}, header(branchCount(branches.length) + " · one at a time"), listOf(branches.map(row)));
+// branchRow is branch b in a row: who wrote its head, its name and number over what it brings, how far it is, how it stands and
+// what it waits for; what settles that, where it waits for the viewer; and a menu that copies its name, opens its previews
+// and archives it, for a viewer who may.
+function branchRow({ org, repo, path, at, can, fail }, b, need, isFirst) {
+  const { word, tone, glyph, says } = branchWords(b, need), author = b.commit?.author;
+  const previews = b.stops.preview.environments.filter(({ url }) => url), menu = () => [
+    menuItem("Copy the name", { glyph: "copy", onclick: () => navigator.clipboard.writeText(b.name).catch(fail) }),
+    previews.map(({ name, url }) => menuItem(previews.length > 1 ? "Open " + name : "Open its preview", { glyph: "external-link", href: url, target: "_blank", rel: "noopener noreferrer" })),
+    mayArchive(b, can) ? menuItem("Archive", { glyph: "archive", danger: true, onclick: () => archiveDialog({ org, path }, b, render) }) : null];
+  return stopRow({ lead: author ? authorFace(author, { size: 28 }) : null, glyph: "git-branch", tone, title: b.name, number: "#" + b.number, href: at.branchPage(b.name), meta: branchBrings(b), stops: branchStopStates(b.stops), words: statusWord(tone, glyph, word), says, waits: Boolean(need), "data-key": b.id,
+    ends: [...(need ? actionsOf(waitingBranch(org, { repository: repo.slug, branch: b, need }), isFirst, render, fail, { size: "m" }) : []), moreButton("More about " + b.name, menu)] });
 }
 
-// branchMeta is the line under a branch's name in its row: main's head, linking its commit, or what a branch would
-// merge, when it moved and by whose head, and what holds it back or how it stands.
-function branchMeta(at, b) {
-  const author = b.commit && b.commit.author;
-  const by = author ? [" by ", authorParts(author).name] : "";
-  if (!b.status) return ["Default branch · ", commitLink(at, b.head), " · updated " + fromNow(b.updatedAt), by];
-  if (b.status === "merged") {
-    const holder = autoMergedFor(b);
-    return ["Merged", holder ? [" " + autoMergedHow(b) + ", for ", principalParts(holder).name] : b.merge && b.merge.by ? [" by ", principalParts(b.merge.by).name] : "", " " +
-      fromNow(b.merge ? b.merge.at : b.updatedAt) + " · archive it to tear down its environments"];
-  }
-  if (b.ahead === undefined) return ["Pushed " + fromNow(b.updatedAt), by, " · working out what it would merge"];
-  if (!b.ahead) return "No commits ahead of " + b.base + " · created " + fromNow(b.createdAt);
-  const notes = { blocked: () => { const c = b.checks.find((c) => !c.met); return c ? checkShort(c) : null; }, processing: () => processingWhat(b),
-    ready: () => { const a = b.checks.find((c) => c.kind === "approvals"); return a && a.count ? plural(a.count, "approval") : null; } };
-  const note = notes[b.status] && notes[b.status]();
-  return [plural(b.ahead, "commit") + " · updated " + fromNow(b.updatedAt), by, note ? " · " + note : ""];
-}
+// noBranches is what stands in place of the list while main is alone, with the way to the archived branches, if there are any.
+const noBranches = (archivedCount) => (archivedCount
+  ? emptyCard("archive", "Every branch is archived", "Push one, and it shows here on its way to main. The archived ones keep all they had.", secondaryButton("See the archive", { size: "m", href: base + listPath({ state: "archived" }).slice(1), "data-nav": "" }))
+  : emptyCard("git-branch", "Only main", "Push another branch, and it shows here on its way to main.", null, { tone: "success" }));
 
-// environmentsCard lists the environments the repository's branches deliver to, each its branch's name and how it
-// stands, with a link to Delivery. A merge queue candidate's
-// environment names the queued branch and the candidate, and an environment of tags the tag it was last given, or its
-// target alone before its first tag. Copy branch name follows each name, but not a candidate's, and Copy tag name each
-// tag.
-export function environmentsCard(at, root, environments) {
-  const targets = new Set(environments.map((e) => e.target.id)).size;
-  return card({ title: "Environments", actions: link("Delivery", root + "/environments", { "data-nav": "" }) }, environments.length ? listOf(environments.map((e) => {
-    const candidate = candidateFor(e.candidate, e.branch);
-    const ref = candidate ? candidateName(candidate) : e.branch || e.tag;
-    const name = !ref ? e.target.displayName : targets > 1 ? e.target.displayName + " · " + ref : ref;
-    return listRow({ title: h("span", { title: ref ? e.target.displayName + " · " + ref : name }, name), href: at.environment(e.id), code: true, line: true,
-      mark: candidate ? null : e.branch ? copyBranchName(e.branch) : e.tag ? copyTagName(e.tag) : null }, environmentPill(e));
-  }))
-    : cardNote("None yet. Each target main's /cobranch.yaml declares under delivery makes one for every branch it matches, or one for the tags it matches."));
-}
-
-// environmentPill is how an environment stands, as a Pill: Paused, its health when it is degraded or missing, Syncing
-// while a delivery runs, else Synced, Error once the controller gave up, or Drift.
-function environmentPill(e) {
-  const [tone, glyph, word] = e.paused ? ["neutral", "circle-pause", "Paused"] : e.health === "degraded" ? ["danger", "circle-x", "Degraded"]
-    : e.health === "missing" ? ["danger", "circle-slash", "Missing"]
-      : e.latestDelivery && ["queued", "rendering", "applying"].includes(e.latestDelivery.state) ? ["info", "loader-circle", "Syncing"]
-        : e.state === "sync" ? ["success", "circle-check", "Synced"] : e.state === "error" ? ["danger", "circle-x", "Error"] : ["neutral", "triangle-alert", "Drift"];
-  return pill(word, { tone, glyph });
+// rules says what a merge into main needs, what becomes of a branch after it, and which file on main says so.
+function rules({ at }, { requirements, archivePolicy }) {
+  const file = link(h("code", {}, "cobranch.yaml"), at.blob("main", "cobranch.yaml"), { inSentence: true, "data-nav": "" });
+  return hint("shield-check", [mergeWords(requirements, archivePolicy), queueLimit(requirements), archiveWords(requirements, archivePolicy, file)].filter(Boolean).flatMap((words) => [words, " "]));
 }

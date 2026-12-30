@@ -64,21 +64,26 @@ export function waitingIssue(org, waiting) {
 }
 
 // pressButton does what press says at once: settled follows, once Cobranch did it, and fail says why it couldn't.
-function pressButton({ words, glyph, send }, build, settled, fail) {
-  const button = build(words, { size: "l", glyph, onclick: () => {
+function pressButton({ words, glyph, send }, build, size, settled, fail) {
+  const button = build(words, { size, glyph, onclick: () => {
     showBusy(button);
     send().then(settled).catch((err) => { showReady(button); fail(err); });
   } });
   return button;
 }
 
+// actionsOf are the buttons of a thing that waits: what one press settles, the page's one primary button for the first of them,
+// and what leads to where it is done.
+export const actionsOf = ({ press, lead }, isFirst, settled, fail, { size = "l" } = {}) => [press ? pressButton(press, isFirst ? primaryButton : secondaryButton, size, settled, fail) : null,
+  lead ? secondaryButton(lead.words, { size, href: lead.href, "data-nav": "" }) : null].filter(Boolean);
+
 // cardsOf are the Waiting cards of things: the first that a press settles has the page's one primary button.
 export function cardsOf(things, settled, fail) {
   const first = things.find(({ press }) => press);
   return things.map((thing) => {
-    const { name, href, number, repository, subject, needs, tone, press, lead } = thing;
+    const { name, href, number, repository, subject, needs, tone } = thing;
     return waitingCard({ face: thing.face(36), name, href, about: number ? [h("code", {}, number), h("code", {}, repository)] : [subjectLine(subject)], needs, tone, more: thing.more(), stops: thing.stops("slim"), "data-key": href,
-      actions: [press ? pressButton(press, thing === first ? primaryButton : secondaryButton, settled, fail) : null, lead ? secondaryButton(lead.words, { size: "l", href: lead.href, "data-nav": "" }) : null].filter(Boolean) });
+      actions: actionsOf(thing, thing === first, settled, fail) });
   });
 }
 

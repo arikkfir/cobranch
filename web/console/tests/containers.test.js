@@ -202,6 +202,8 @@ for (const { name, drawn, markup } of [
   { name: "a Status sentence without a why, and an action", drawn: statusSentence("success", "circle-check", "Ready.", null, null, retry()),
     markup: `<div class="status-sentence status-sentence-success">${statusDisc("success", "circle-check").outerHTML}<p class="status-sentence-words"><strong class="status-sentence-standing">Ready.</strong></p>${retry().outerHTML}</div>` },
   { name: "a Lead sentence of its lead alone", drawn: leadSentence("Two issues are open."), markup: `<p class="lead-sentence"><strong class="lead-sentence-lead">Two issues are open.</strong></p>` },
+  { name: "a Lead sentence with a state in its tone", drawn: leadSentence(["main is ", { words: "live", tone: "success" }, "."]),
+    markup: `<p class="lead-sentence"><strong class="lead-sentence-lead">main is <span class="lead-sentence-toned tone-success">live</span>.</strong></p>` },
   { name: "a Lead sentence with its rest, its section's title", drawn: leadSentence("Two people belong here.", "One was invited.", { tag: "h2" }),
     markup: `<h2 class="lead-sentence"><strong class="lead-sentence-lead">Two people belong here.</strong><span> One was invited.</span></h2>` },
   { name: "a Lead sentence with parts that narrow its list, one that waits for a person and a key",

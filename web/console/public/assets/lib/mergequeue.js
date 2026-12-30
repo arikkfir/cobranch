@@ -51,9 +51,6 @@ export function ejectedWhy(ended) {
   return ended.message || "the queue could not merge it";
 }
 
-// branchCount is how many branches the queue holds, in words: 1 branch, 2 branches.
-export const branchCount = (count) => count + (count === 1 ? " branch" : " branches");
-
 // candidateWords names a candidate: candidate #17.
 export const candidateWords = (candidate) => "candidate #" + candidate.number;
 

@@ -1,7 +1,6 @@
 // Tests of a repository's home (pages/repo/index.js): main's README, or what Cobranch wrote in its place or main's files
 // where it has none (lib/writtenoverview.js), how the repository stands and what it did beside it (lib/repositoryaside.js), the first push of a repository whose main has no commits
-// (lib/clone.js), and what it follows; and of its branches at their own address (pages/repo/branches.js). Run with
-// `node --test web/console/tests/`.
+// (lib/clone.js), and what it follows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -33,7 +32,6 @@ const { repoLinks } = await import("../public/assets/lib/repository.js");
 const { standingReader } = await import("../public/assets/lib/repositoryheading.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 const home = (await import("../public/assets/pages/repo/index.js")).default;
-const branchesPage = (await import("../public/assets/pages/repo/branches.js")).default;
 
 const org = { slug: "acme", name: "Acme", viewerPermissions: ["org.read"] }, repo = { slug: "web", name: "Web" };
 const main = { name: "main", head: "c0" }, feature = { name: "feature/x", head: "c9", status: "ready" };
@@ -286,23 +284,4 @@ test("beside the README, a tag leaves with the figures that no longer have it", 
   const tags = ({ el }) => rowsOf(el).map(([title]) => title).filter((title) => title === "v0.0.2");
   assert.deepEqual(tags(await homeWith({ latestTag: { name: "v0.0.2", createdAt: new Date().toISOString() } })), ["v0.0.2"]);
   assert.deepEqual(tags(await homeWith({}, true)), []);
-});
-
-test("the Branches page switches between the active branches and the archived ones", async (t) => {
-  const branches = [{ ...feature, status: "empty", commit: { message: "Find it", author: ada } }];
-  const answered = { "/branches": { branches }, "/archived-branches": { archivedCount: 3, branches: [] }, "/environments": { environments: [] } };
-  const active = ["Active1", "/acme/web/branches"], archived = ["Archived3", "/acme/web/branches?state=archived"];
-  const cases = [
-    { name: "at its own address", search: "", shown: active, other: archived },
-    { name: "at the archived ones'", search: "?state=archived", shown: archived, other: active },
-  ];
-  for (const { name, search, shown, other } of cases) {
-    await t.test(name, async () => {
-      location.search = search;
-      const { el } = await homeOf(answered, { draw: branchesPage, fail: assert.fail });
-      location.search = "";
-      const segments = (pressed) => el.querySelectorAll(".segment").filter((segment) => segment.getAttribute("aria-pressed") === pressed).map((segment) => [segment.textContent, segment.getAttribute("value")]);
-      assert.deepEqual([segments("true"), segments("false")], [[shown], [other]]);
-    });
-  }
 });

@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 // lib/dom.js, which lib/format.js imports, looks the page's root up as it loads.
 globalThis.document = { getElementById: () => null };
-const { branchCount, candidateAnnotations, candidateFor, candidateName, candidateWords, ejectedWhy, newestRuns, ordinal, queueNext, queueStanding, shownStatus, timeoutWords } =
+const { candidateAnnotations, candidateFor, candidateName, candidateWords, ejectedWhy, newestRuns, ordinal, queueNext, queueStanding, shownStatus, timeoutWords } =
   await import("../public/assets/lib/mergequeue.js");
 
 const dana = { id: "p-dana", displayName: "Dana" };
@@ -45,9 +45,7 @@ test("ejectedWhy says why the queue ejected a branch", () => {
   for (const c of cases) assert.equal(ejectedWhy(c.ended), c.want, c.name);
 });
 
-test("branchCount and candidateWords name the queue's size and a candidate", () => {
-  assert.equal(branchCount(1), "1 branch");
-  assert.equal(branchCount(2), "2 branches");
+test("candidateWords names a candidate", () => {
   assert.equal(candidateWords({ number: 17 }), "candidate #17");
 });
 

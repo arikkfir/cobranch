@@ -144,7 +144,8 @@ li:last-child > .line-stop::after { content: none; }
 
 /* Row of stops: what a thing is, how far it is, and how it stands, in columns that a list of them shares with the names of
    the stops over it. The row pointed at, and the one that the page is about, rise off the page's ground; its title's link takes
-   a press anywhere on it. Where the list is narrow, the stops are dots under how the thing stands. */
+   a press anywhere on it, but on what can be done, at its end. Where the list is narrow, the stops are dots under how the
+   thing stands. */
 .stop-rows { container-type: inline-size; }
 .stop-rows > ul { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
 .stop-row, .stop-rows-names { display: grid; grid-template-columns: minmax(0, 330fr) minmax(0, 616fr) minmax(0, 230fr); align-items: center; padding: var(--space-16) var(--space-20); }
@@ -170,6 +171,12 @@ li:last-child > .line-stop::after { content: none; }
 .stop-row-meta { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
 .stop-row-words { grid-column: 3; color: var(--tone-fg); font: var(--text-small-semibold); letter-spacing: var(--text-small-semibold-tracking); text-align: right; }
 .stop-row:not(:has(> .line-of-stops)) > .stop-row-thing { grid-column: 1 / 3; }
+.stop-row-lead { display: flex; flex: none; }
+.stop-row-title { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
+.stop-row-number { flex: none; color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
+.stop-row-says { overflow: hidden; color: var(--color-fg-subtle); font: var(--text-caption-regular); letter-spacing: normal; text-overflow: ellipsis; white-space: nowrap; }
+.stop-row-ends { position: relative; z-index: var(--layer-part); display: flex; flex: none; align-items: center; gap: var(--space-8); }
+.stop-rows-others { display: none; }
 @container (max-width: 900px) {
   .stop-rows-names { display: none; }
   .stop-row { grid-template-columns: minmax(0, 1fr) fit-content(50%); row-gap: var(--space-6); padding: var(--space-12) var(--space-16); }
@@ -182,6 +189,60 @@ li:last-child > .line-stop::after { content: none; }
   .stop-row :is(.line-stop-done, .line-stop-next) { --stop-size: 7px; }
   .stop-row .line-stop-disc > .icon { display: none; }
   .stop-row .line-stop-row::after { flex: none; width: var(--space-8); margin: 0 var(--space-2) 0 0; }
+}
+/* To main: each stop stands under the middle of its name, and the line of main, the last, runs down through them all. A stop
+   is larger where its branch stands, and main has a disc once the branch is in it. */
+.stop-rows-to-main > ul { position: relative; }
+.stop-rows-to-main .stop-row-thing { gap: var(--space-12); }
+.stop-rows-to-main .stop-row-name { font: var(--text-code-bold); letter-spacing: normal; }
+.stop-rows-to-main .stop-row-meta { font: var(--text-small-regular); }
+.stop-rows-to-main .stop-row-words { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+@container (min-width: 901px) {
+  .stop-rows-to-main > ul::before { content: ""; position: absolute; z-index: var(--layer-part); top: 0; bottom: 0; left: calc(var(--space-16) + (100% - var(--space-32)) * 827 / 1184 - 1.5px); width: 3px; border-radius: var(--radius-full); background: var(--color-bg-inverse); pointer-events: none; }
+  .stop-rows-to-main :is(.stop-row, .stop-rows-names) { grid-template-columns: calc(100% * 310 / 1184) calc(100% * 564 / 1184) minmax(0, 1fr) auto; padding-inline: var(--space-16); }
+  .stop-rows-to-main .stop-rows-names > div > span { text-align: center; }
+  .stop-rows-to-main .stop-rows-names code { color: inherit; font: var(--text-code-small-bold); letter-spacing: normal; }
+  .stop-rows-to-main .stop-rows-names > div > span:last-child { color: var(--color-fg-default); }
+  .stop-rows-to-main .stop-row { min-height: 61px; padding-block: var(--space-8); box-sizing: border-box; }
+  .stop-rows-to-main .stop-row-words { padding-left: var(--space-20); }
+  .stop-rows-to-main .stop-row-ends { grid-row: 1; grid-column: 4; justify-content: flex-end; padding-left: var(--space-12); }
+  .stop-rows-to-main .line-stop-row { --stop-size: 22px; justify-content: center; }
+  .stop-rows-to-main :is(.line-stop-done, .line-stop-live) { --stop-size: var(--space-16); }
+  .stop-rows-to-main .line-stop-next { --stop-size: var(--space-8); }
+  .stop-rows-to-main .line-stop-row > .line-stop-disc > .icon svg { width: var(--space-10); height: var(--space-10); stroke-width: 1px; }
+  .stop-rows-to-main .line-stop-row:not(.line-stop-done, .line-stop-live) > .line-stop-disc > .icon { display: none; }
+  .stop-rows-to-main .line-stop-row:last-child > .line-stop-disc { position: relative; z-index: var(--layer-part); }
+  .stop-rows-to-main .line-stop-next:last-child > .line-stop-disc { visibility: hidden; }
+  .stop-rows-to-main .line-stop-row::after { position: absolute; right: calc(-50% + var(--space-16)); left: calc(50% + var(--space-16)); margin: 0; }
+}
+/* Where it is narrow, each row says what its branch waits for, in the colour of how it stands, in place of what it brings. */
+@container (max-width: 900px) {
+  .stop-rows-to-main .stop-row { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--space-2) var(--space-12); }
+  .stop-rows-to-main :is(.stop-row-thing, .stop-row-text) { display: contents; }
+  .stop-rows-to-main .stop-row-lead { grid-row: 1 / span 2; }
+  .stop-rows-to-main .stop-row-title { grid-area: 1 / 2; }
+  .stop-rows-to-main .stop-row-meta { display: none; }
+  .stop-rows-to-main .stop-row > .stop-row-words { grid-area: 2 / 2; flex-direction: row; align-items: center; align-self: start; gap: var(--space-8); }
+  .stop-rows-to-main .stop-row > .line-of-stops { grid-area: 1 / 3 / span 2; align-self: center; }
+  .stop-rows-to-main .stop-row-ends { grid-area: 1 / 4 / span 2; }
+}
+@media screen and (max-width: 767px) {
+  .stop-rows-to-main > ul { gap: 0; }
+  .stop-rows-others { display: list-item; order: -1; padding: var(--space-8) 0 var(--space-4); color: var(--color-fg-muted); font: var(--text-small-semibold); }
+  .stop-rows-to-main .stop-row { padding: var(--space-12) var(--space-2); border-radius: 0; }
+  .stop-rows-to-main .stop-row:not(:last-child) { border-bottom: 1px solid var(--color-border-default); }
+  .stop-rows-to-main .stop-row-words > :first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stop-rows-to-main .stop-row-says { color: var(--tone-fg); }
+  .stop-rows-to-main .stop-row-ends > .icon-button { display: none; }
+  /* One that waits for the viewer is a card, ahead of the others, its line across it and what settles it under that. */
+  .stop-rows-to-main .stop-row-waits { order: -2; margin-bottom: var(--space-12); padding: var(--space-16); border-radius: var(--radius-3xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+  .stop-rows-to-main .stop-row-waits:not(:last-child) { border-bottom: 0; }
+  .stop-rows-to-main .stop-row-waits > .line-of-stops { grid-area: 3 / 1 / auto / -1; justify-self: stretch; margin: var(--space-10) 0; }
+  .stop-rows-to-main .stop-row-waits .line-stop-row { flex: 1; }
+  .stop-rows-to-main .stop-row-waits .line-stop-row:last-child { flex: none; }
+  .stop-rows-to-main .stop-row-waits .line-stop-row::after { flex: 1; }
+  .stop-rows-to-main .stop-row-waits > .stop-row-ends { grid-area: 4 / 1 / auto / -1; }
+  .stop-rows-to-main .stop-row-waits > .stop-row-ends > .button { flex: 1; }
 }
 @media screen and (max-width: 767px) {
   .stop-rows-picked-on-phone > ul > .stop-row { display: none; }
