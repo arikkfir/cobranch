@@ -1,7 +1,7 @@
 // What a repository says of itself: how it stands now, on its home and under its tabs, and what it did in the last 30
 // days (docs/cobranch/designs/repository-home.mdx). Each function takes a part of what the API answers.
 
-import { andList, capitalized, dayLabel, fromNow, percentOf, shortSHA, sinceDay, size } from "../format.js";
+import { andList, capitalized, clock, dayLabel, fromNow, percentOf, shortSHA, sinceDay, size } from "../format.js";
 import { inFigures } from "./words.js";
 
 // placesOf names environments by their targets, up to two of them, and counts more.
@@ -172,3 +172,6 @@ export function licenseLines({ facts }) {
     return { words: names.length > 1 ? andList(names) + " Licenses" : /licen[sc]e/i.test(names[0]) ? names[0] : names[0] + " License", path };
   });
 }
+
+// passwordMade is what a Git password for one repository does, by its access, read or write, and until when.
+export const passwordMade = (access, expiresAt) => `Copy it now: nothing shows it again. It ${access === "write" ? "clones, pulls and pushes" : "clones and pulls"} this repository alone, until ${clock(expiresAt)}.`;

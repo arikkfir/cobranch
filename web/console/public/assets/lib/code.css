@@ -40,5 +40,7 @@
   .file-aside { position: static; }
 }
 
-/* The Clone popover, wide enough for a URL. */
+/* The Clone popover, wide enough for its command: each way's command over how Git signs in there. */
 .clone-ways { --popover-width: 420px; }
+.clone-way, .clone-password { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-12); }
+.clone-password-kinds { display: flex; flex-wrap: wrap; gap: var(--space-8); }
