@@ -343,7 +343,7 @@ A page draws itself again when what it follows changes. It must not do that unde
 - **The question is asked in one place.** Two modules ask the document themselves today: `writing()` in `lib/live.js`, for every page, and `idle()` in `lib/issuegroups.js`, for every table and board of issues. With the first changed alone, the lists of issues would stand still behind an open menu of the island. Both call one function.
 - **Each menu says where it opened from.** One function sets the class, and keeps what it opened from: `showPopover` in `lib/popovers.js`. What a button opens, the @ menu, Go to file and the card behind a name all open through it.
 - **The shell's own parts live outside `main.page`:** the island, the conversation host, the bar, the palette. No page draws them again, and none of them holds a page back.
-- **`keepingFilter` looks inside `main.page`** for the filter being typed in, not for the first search field of the document, which would be the island's or the bar's.
+- **`keepingFilters` looks inside `main.page`** for the filters being typed in, told apart by their names, not for the first search field of the document, which would be the island's or the bar's.
 
 ### The conversation host
 

@@ -49,7 +49,7 @@ async function showAgents(org, main, can) {
 
 // repositoryAgents is the card of the agents that the organization's repositories declare.
 function repositoryAgents(declared, drawn) {
-  const { listing, search } = filteredList(declared.map((a) => agentRow(a, repositoryAgentLine(a, drawn), drawn)), "Filter agents", "No agent matches.", "Look for another name, a model or a repository.");
+  const { listing, search } = filteredList(declared.map((a) => agentRow(a, repositoryAgentLine(a, drawn), drawn)), "Filter agents of repositories", "No agent matches.", "Look for another name, a model or a repository.");
   return settingsCard({ title: "Agents of repositories", about: "Each is declared in its repository’s cobranch.yaml, works there alone, and changes only by a push to main.", actions: search }, ...listing);
 }
 
