@@ -15344,6 +15344,195 @@ components:
           $ref: "#/components/schemas/AutoMerge"
         autoMergeEnded:
           $ref: "#/components/schemas/AutoMergeEnded"
+        stops:
+          $ref: "#/components/schemas/BranchStops"
+    BranchStops:
+      type: object
+      description: >-
+        How far a branch got on its way from its push to where its merge runs, in six stops: its push, its checks, its
+        preview, its review, the merge queue, and live. Checks, a preview and a review run side by side: the order is the
+        one they are told in. main has none, and a visitor reads none of an archived branch whose head main doesn't hold.
+      required: [at, push, checks, preview, review, live]
+      properties:
+        at:
+          type: string
+          enum: [push, checks, preview, review, queue, live]
+          description: >-
+            The stop it stands at: the first with a requirement it doesn't meet, queue once it is Ready, and live once it
+            merged.
+        push:
+          $ref: "#/components/schemas/PushStop"
+        checks:
+          $ref: "#/components/schemas/ChecksStop"
+        preview:
+          $ref: "#/components/schemas/PreviewStop"
+        review:
+          $ref: "#/components/schemas/ReviewStop"
+        queue:
+          $ref: "#/components/schemas/QueueStop"
+        live:
+          $ref: "#/components/schemas/LiveStop"
+    StopState:
+      type: string
+      description: >-
+        How one of a branch's stops stands: nothing happened at it yet, a machine or an agent is at work on it, it waits
+        for a person, it went wrong, the branch passed it, or the branch doesn't go through it.
+      enum: [not_started, running, waiting, failed, done, skipped]
+    PushStop:
+      type: object
+      description: >-
+        What a branch brings. It is done once the branch has a commit its base lacks, running until Cobranch works a push
+        out, and waiting while its base requires a linked issue it doesn't have.
+      required: [state, pushedAt, issueMissing]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        commitCount:
+          type: integer
+          description: >-
+            How many commits its base lacks, or lacked when it merged; left out until a push works it out, and for a merge
+            Cobranch recorded before it counted them.
+        pushedAt:
+          type: string
+          format: date-time
+          description: When a push last moved it, which archiving or restoring it doesn't.
+        issueMissing:
+          type: boolean
+          description: Whether its base requires a linked issue and it has none.
+    ChecksStop:
+      type: object
+      description: >-
+        The annotations on a branch's head and those its base requires, the deliveries' left out. While its base requires
+        any, they alone decide the state: a failed one it doesn't require is named, and holds nothing back.
+      required: [state, count, passedCount, runningCount, requiredCount, requiredPassedCount, failedNames]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        count:
+          type: integer
+          description: How many there are, a required one that hasn't reported included.
+        passedCount:
+          type: integer
+        runningCount:
+          type: integer
+          description: How many run, or wait to.
+        requiredCount:
+          type: integer
+        requiredPassedCount:
+          type: integer
+        failedNames:
+          type: array
+          items:
+            type: string
+          description: Which failed, such as ci/test, the required ones first, each by name.
+    StopEnvironment:
+      type: object
+      description: An environment a branch, or its merge, runs in.
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: The name of its target in /cobranch.yaml, such as production.
+        url:
+          type: string
+          description: Where it answers; left out when its target names no URL.
+    PreviewStop:
+      type: object
+      description: >-
+        The environments a branch is delivered to before it merges. It is done once each of them is at its head, waiting
+        while a member paused one before it, and skipped when it has none.
+      required: [state, environments, paused, tornDown]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        environments:
+          type: array
+          items:
+            $ref: "#/components/schemas/StopEnvironment"
+        paused:
+          type: boolean
+          description: Whether a member paused one that isn't at the branch's head.
+        tornDown:
+          type: boolean
+          description: Whether it had environments, and they are gone or going.
+    ReviewStop:
+      type: object
+      description: >-
+        What the reviews of a branch's head say. It is done once what its base requires of them is met, failed when
+        someone asked for changes, running while an agent reads it, waiting for a review or for its comments to be
+        resolved, and skipped when its base requires no review and nobody reviewed it.
+      required: [state, approvalCount, requiredCount, openThreadCount]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        approvalCount:
+          type: integer
+          description: How many approvals count, its author's and its pusher's left out.
+        requiredCount:
+          type: integer
+          description: How many its base requires.
+        openThreadCount:
+          type: integer
+          description: How many of its review comments wait to be resolved; 0 while its base doesn't require it.
+        by:
+          description: >-
+            Who its state is about, the latest of them: who approved it once it is done, who asked for changes once it
+            failed, and the agent that reads it while it runs, which a visitor doesn't read. Left out otherwise.
+          allOf:
+            - $ref: "#/components/schemas/Principal"
+    QueueStop:
+      type: object
+      description: >-
+        A branch's way through its base's merge queue. It is running in the queue, waiting while the branch is Ready and
+        its auto-merge is off, failed when the queue took it out at the head it is at, done once it merged, and skipped
+        when it was archived without a merge. Left out for a visitor until the branch merged.
+      required: [state, autoMergeOn, testing]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        autoMergeOn:
+          type: boolean
+        position:
+          type: integer
+          description: Its place in the queue, from 1; left out outside it.
+        since:
+          type: string
+          format: date-time
+          description: When it entered the queue; left out outside it.
+        testing:
+          type: boolean
+          description: Whether the queue runs its jobs on main with it now.
+        message:
+          type: string
+          description: Why the queue took it out; left out unless it failed.
+        mergedBy:
+          $ref: "#/components/schemas/Principal"
+        mergedAt:
+          type: string
+          format: date-time
+          description: When it merged; left out before.
+    LiveStop:
+      type: object
+      description: >-
+        The environments that follow a branch's base, where its merge runs. Not started until it merges, it is then
+        running until each of them held the merge, waiting while a member paused one that doesn't, failed when a delivery
+        to one gave up or its workloads fail, and done from then on. It is skipped when no environment follows its base.
+      required: [state, environments, paused]
+      properties:
+        state:
+          $ref: "#/components/schemas/StopState"
+        environments:
+          type: array
+          items:
+            $ref: "#/components/schemas/StopEnvironment"
+        paused:
+          type: boolean
+          description: Whether a member paused one of them before it held the merge.
+        since:
+          type: string
+          format: date-time
+          description: >-
+            When each of them held its merge; left out before, and for a branch that merged before Cobranch recorded it.
     AutoMerge:
       type: object
       description: >-
@@ -15640,9 +15829,13 @@ components:
       type: object
       description: >-
         A branch linked to an issue, of a repository the viewer reads: the commit it is at, its status as a request to
-        merge while a push has worked it out, its stage, and its link. A deleted branch stays linked.
-      required: [repository, name, head, deleted, stage, verb, linkOrigin, verbOrigin, linkedAt]
+        merge while a push has worked it out, its stage and its stops, and its link. A deleted branch stays linked.
+      required: [number, repository, name, head, deleted, stage, verb, linkOrigin, verbOrigin, linkedAt]
       properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in its repository, which it keeps for good, deleted too.
         repository:
           $ref: "#/components/schemas/IssueRepository"
         name:
@@ -15657,6 +15850,8 @@ components:
           type: boolean
         stage:
           $ref: "#/components/schemas/BranchStage"
+        stops:
+          $ref: "#/components/schemas/BranchStops"
         verb:
           $ref: "#/components/schemas/LinkVerb"
         linkOrigin:
@@ -15768,6 +15963,8 @@ components:
           $ref: "#/components/schemas/BranchDescription"
         autoMergeEnded:
           $ref: "#/components/schemas/AutoMergeEnded"
+        stops:
+          $ref: "#/components/schemas/BranchStops"
     BranchDescription:
       type: object
       description: >-
@@ -16054,6 +16251,53 @@ components:
           $ref: "#/components/schemas/Push"
         branch:
           $ref: "#/components/schemas/CommitBranch"
+        landing:
+          $ref: "#/components/schemas/CommitLanding"
+    CommitLanding:
+      type: object
+      description: >-
+        How a commit came into main: with the push that moved main to commitSHA, as part of its branch's merge. Its
+        branch needn't be the one that held the commit first. A commit read by itself, in a history or in a blame has
+        it, while main holds the commit.
+      required: [at, commitSHA, commitCount, approvals]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: When main moved.
+        by:
+          description: Who merged it, or pushed it to main; absent once they are gone.
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+        commitSHA:
+          type: string
+          description: The commit main came to, the merge commit, or the branch's head when it merged by a fast-forward.
+        branch:
+          description: The branch whose merge brought it; absent for a commit pushed to main itself, for one a push of several merges doesn't tell the branch of, and once the branch was deleted for good.
+          allOf:
+            - $ref: "#/components/schemas/CommitBranch"
+        commitCount:
+          type: integer
+          description: How many of main's commits came with that push, the merge commits of the branches it merged left out.
+        approvals:
+          type: array
+          description: The approvals that counted at the head merged, the oldest first; none when the push merged no branch, and for a visitor once main no longer holds that head.
+          items:
+            $ref: "#/components/schemas/CommitApproval"
+        liveSince:
+          type: string
+          format: date-time
+          description: Since when every environment that follows main holds the merge; absent until one does, for a merge nobody recorded the delivery of, and once the branch was deleted for good.
+    CommitApproval:
+      type: object
+      description: A review that approved a merge's head, with who submitted it and when.
+      required: [by, at]
+      properties:
+        by:
+          $ref: "#/components/schemas/Actor"
+        at:
+          type: string
+          format: date-time
     NumberedBranch:
       type: object
       description: >-
@@ -16078,12 +16322,17 @@ components:
     CommitBranch:
       type: object
       description: >-
-        The branch that brought a commit, live or archived: the one the push that first brought the commit brought it
-        to, where the conversation and the reviews behind it are. A live one is read at branches/{name}, an archived
-        one at archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a tag's
-        commits, or when the branch was deleted for good.
-      required: [id, name, archived]
+        The branch that brought a commit, live or archived, where the conversation and the reviews behind it are. A
+        commit's branch is the one the push that first brought the commit brought it to, and its landing's the one
+        whose merge brought it into main. A live one is read at branches/{name}, an archived one at
+        archived-branches/{archivedBranchID}. A commit leaves it out when its first push moved no branch to it, as a
+        tag's commits, or when the branch was deleted for good.
+      required: [number, id, name, archived]
       properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in the repository.
         id:
           type: string
           format: uuid
@@ -16094,6 +16343,13 @@ components:
         archived:
           type: boolean
           description: Whether it is archived.
+        issues:
+          type: array
+          description: >-
+            The issues it works on that the viewer reads, those it fixes first, each by number. Only the branches of a
+            commit read by itself, in a history or in a blame have them.
+          items:
+            $ref: "#/components/schemas/RelatedIssue"
     Person:
       type: object
       description: A commit's author or committer as the commit writes them.
@@ -16292,7 +16548,7 @@ components:
           description: Whether everyone who can read the issue may open it.
     RelatedIssue:
       type: object
-      description: The other issue of a relation.
+      description: An issue that something else names, the other issue of a relation, or one that the branch behind a commit works on.
       required: [number, identifier, title, status]
       properties:
         number:
@@ -16691,8 +16947,12 @@ components:
     IssueBranchSummary:
       type: object
       description: A branch linked to an issue, as the issue shows it, with how far it got. A deleted branch stays linked.
-      required: [repository, name, deleted, stage]
+      required: [number, repository, name, deleted, stage]
       properties:
+        number:
+          type: integer
+          format: int32
+          description: Its running number in its repository, which it keeps for good, deleted too.
         repository:
           type: object
           required: [id, slug]
@@ -16704,10 +16964,14 @@ components:
               type: string
         name:
           type: string
+        status:
+          $ref: "#/components/schemas/BranchStatus"
         deleted:
           type: boolean
         stage:
           $ref: "#/components/schemas/BranchStage"
+        stops:
+          $ref: "#/components/schemas/BranchStops"
     IssueFilter:
       type: object
       description: >-

@@ -145,6 +145,66 @@ func sameError(err, want error) bool {
 	return errors.Is(err, want) || strings.Contains(err.Error(), want.Error())
 }
 
+// TestCommitsLandings checks that a commit read by itself, in a history and in a blame says how it came into the default
+// branch, and one that the branch doesn't hold nothing.
+func TestCommitsLandings(t *testing.T) {
+	f := withLogs(newFixture())
+	landingPushID := uuid.New()
+	f.store.Landed[landingPushID] = code.LandingFacts{PushID: landingPushID, At: now, CommitSHA: sha(5), CommitCount: 2}
+	landed := f.store.Commits[f.repo][sha(2)]
+	landed.LandingPushID = landingPushID
+	f.store.Commits[f.repo][sha(2)] = landed
+	f.objects.Commit(sha(5), map[string]string{"README.md": "# Hi\n"})
+	f.objects.Blamed(sha(5), "README.md", []code.BlameRange{{SHA: sha(2), Start: 1, Lines: 1}, {SHA: sha(3), Start: 2, Lines: 1}})
+	// ok fails the test for a read that failed.
+	ok := func(t *testing.T, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	reads := map[string]func(t *testing.T) []code.Commit{
+		"by itself": func(t *testing.T) []code.Commit {
+			two, _, err := f.service.Commit(t.Context(), f.max, f.repo, sha(2))
+			ok(t, err)
+			return []code.Commit{two}
+		},
+		"in a history": func(t *testing.T) []code.Commit {
+			page, err := f.service.History(t.Context(), f.max, f.repo, code.HistoryQuery{Branch: "main"})
+			ok(t, err)
+			return page.Commits
+		},
+		"in the history of every parent": func(t *testing.T) []code.Commit {
+			page, err := f.service.History(t.Context(), f.max, f.repo, code.HistoryQuery{Branch: "main", Parents: code.ParentsAll})
+			ok(t, err)
+			return page.Commits
+		},
+		"in a blame": func(t *testing.T) []code.Commit {
+			blame, err := f.service.Blame(t.Context(), f.max, f.repo, "main", "README.md")
+			ok(t, err)
+			return blame.Commits
+		},
+	}
+	for name, read := range reads {
+		t.Run(name, func(t *testing.T) {
+			commits := read(t)
+			var landedSHAs []string
+			for _, c := range commits {
+				if c.Landing != nil {
+					landedSHAs = append(landedSHAs, c.SHA)
+				}
+			}
+			if !slices.Equal(landedSHAs, []string{sha(2)}) {
+				t.Errorf("the commits with a landing are %v of %v, want 2 alone", landedSHAs, shas(commits))
+			}
+		})
+	}
+	f.store.Fail = errors.New("down")
+	if _, _, err := f.service.Commit(t.Context(), f.max, f.repo, sha(2)); err == nil {
+		t.Error("the store's failure is no error")
+	}
+}
+
 func TestCommit(t *testing.T) {
 	tests := []struct {
 		name     string
