@@ -6,7 +6,7 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { answeringDots } from "./conversation.js";
-import { pill } from "./status.js";
+import { pill, statusWord } from "./status.js";
 
 // initialsOf are the initials of name: the first letter or digit of its first word and of its last, or of its one word,
 // as an email's.
@@ -88,3 +88,15 @@ export const agentCard = ({ avatar, name, href, stands, about, now, facts, actio
 // (place), a line on it (about), and how it stands, a Pill. The whole of it leads to its page.
 export const smallAgentCard = ({ avatar, name, place, about, stands, ...attrs }) => h("a", { class: "agent-card-small", "data-nav": "", ...attrs }, avatar,
   h("span", { class: "agent-card-small-text" }, h("span", { class: "agent-card-small-name" }, name, place ? [" ", h("code", {}, place)] : null), h("span", { class: "agent-card-small-about", title: about }, about)), stands);
+
+// agentChips are Agent chips (agentChip), how an organization's agents stand, in a line that wraps; label names them, and end
+// is what stands after them, such as the way to the others.
+export const agentChips = (label, chips, end) => h("div", { class: "agent-chips", role: "group", "aria-label": label }, chips, end);
+// agentChip is an Agent chip: an agent's avatar, its name and a few words on what it is on, a button that opens more of it
+// (agentGlance).
+export const agentChip = ({ avatar, name, words, ...attrs }) => h("button", { class: "agent-chip", type: "button", ...attrs }, avatar, h("span", { class: "agent-chip-name" }, name), " ", h("span", { class: "agent-chip-words" }, words));
+
+// agentGlance is what an agent is on, up close, in the Popover of its chip: title, what it works on, over how it stands with
+// what it may spend, spent and its track, what else it has (besides), and links to more.
+export const agentGlance = ({ title, spent, track, besides, links }) => h("div", { class: "agent-glance" }, statusWord("ai", "sparkles", "Agent", { size: "s" }), h("p", { class: "agent-glance-title" }, title), spent ? h("p", { class: "agent-glance-spent" }, spent) : null, track,
+  besides ? h("p", { class: "agent-glance-besides" }, besides) : null, h("p", { class: "agent-glance-links" }, links));

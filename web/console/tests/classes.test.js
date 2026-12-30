@@ -10,8 +10,8 @@ import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardPart, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, eventSubject, fact, factsAcross, factsHeader, factsOf, failure, figuresOf, hero, hint, inkTile,
-  invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, reportCard, rowAside,
-  sectionHeader, settingsCard, sideAside, sideCard, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
+  invitation, invitations, leadSentence, listOf, listRow, listTitle, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, reportCard, rowAside, rowStanding,
+  sectionHeader, settingsCard, sideAside, sideCard, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, waitingCard, waitingCards, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { askBar, askBarNotice, askBarSearch, askButton } from "../public/assets/lib/ui/askbar.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
@@ -19,7 +19,7 @@ import { checkbox, copyField, editableWord, fieldRow, formField, option, options
   wordPanel } from "../public/assets/lib/ui/forms.js";
 import * as overlay from "../public/assets/lib/ui/overlay.js";
 import { palette, paletteBranchRow, paletteRow, paletteWorkRow } from "../public/assets/lib/ui/palette.js";
-import { agentAvatar, agentCard, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, smallAgentCard, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
+import { agentAvatar, agentCard, agentChip, agentChips, agentGlance, avatarStack, machineAvatar, personAvatar, principal, principalCard, principalFace, smallAgentCard, unclaimedAvatar } from "../public/assets/lib/ui/people.js";
 import * as shell from "../public/assets/lib/ui/shell.js";
 import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "../public/assets/lib/ui/status.js";
 import { ruledIn } from "./support/stylesheet.js";
@@ -176,15 +176,18 @@ function drawnStatusAndPeople() {
   const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
   const faces = [20, 24, 28, 32, 36, 40, 64, 88].map((size) => personAvatar("Noa Levi", { size }));
   return [...[...tones, "quiet", "merged"].map((tone) => pill("Passed", { tone })), ...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))), statusWord("success", null, "Passed"),
-    ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 32, 40, 64].flatMap((size) => tones.map((tone) => statusDisc(tone, "check", { size }))),
+    ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 32, 40, 64].flatMap((size) => [...tones, "merged"].map((tone) => statusDisc(tone, "check", { size }))),
     codeChip("main"), key("⌘K"), ...["present", "working", "free", "retired"].map((state) => agentAvatar("Builder", { state })), machineAvatar("ci/test"), unclaimedAvatar(), ...[24, 28].map((size) => avatarStack("Who works on it", faces, { size })),
     principal(null, "Noa Levi"), principalFace(faces[0]), principalCard(faces[0], "Noa Levi", { username: "noa", words: "What it does." }),
     agentCard({ name: "Builder", about: "Builds", now: { title: "KF-1", line: "for 6 min", working: true, ask: { words: "Answer it" } }, facts: [["Runs on", h("code", {}, "small")], ["Runs on", "No model yet", true], ["May", ["repo.read"]]], actions: ["Open"] }),
-    smallAgentCard({ name: "Link checker", place: "docs", about: "Reads every page" })];
+    smallAgentCard({ name: "Link checker", place: "docs", about: "Reads every page" }),
+    agentChips("1 agent", [agentChip({ name: "Builder", words: "on KF-65" })]), agentGlance({ title: "Show what a run cost", spent: "$1.20 spent, with no cap", besides: "It holds one issue.", links: ["Watch it work"] })];
 }
 function drawnContainers() {
   const { table, tableBody } = data;
   return [...["neutral", "info", "success", "warning", "danger", "ai"].flatMap((tone) => [notice(tone, "Not saved", "Try again."), card({}, statusSentence(tone, "check", "Ready.", "Every check passed."))]), failure().el,
+    hero("Two things need you.", "Main is live.", { greeting: "Good morning, Noa", waits: true }), listTitle("In flight", 3), listOf(listRow({ title: "feature/search", meta: rowStanding("info", "Processing", "Checks run"), dots: "Stops" }), { onPage: true, moving: true }),
+    waitingCards("What needs you", [waitingCard({ name: "feature/search", about: ["#421"], needs: "It waits for your review.", tone: "warning", more: "2 commits.", stops: "Stops", actions: ["Review"] })]),
     noticeWith({ tone: "ai", title: "It waits", beneath: well("a: b", { code: true }) }), hero("Two branches wait.", "The rest waits too.", { over: "Today", waits: true, actions: "Review" }), hero("main", "is behind.", { size: "m", tone: "warning", under: "Two others are live." }), hero("Builder is free.", null, { lead: agentAvatar("Builder", { size: 64 }), under: "It holds no issue.", underWaits: "It asks." }), leadSentence("Two are open.", [{ words: "One waits", href: "/", waits: true, code: true }]), hint("lightbulb", "Without it."), pageHero("Nothing is here.", "It was moved.", "Back", "Next try"),
     pageHeader({ lead: personAvatar("Noa Levi", { size: 40 }), title: "feature/push-worker", code: true, description: "4 commits", cut: true, actions: "Merge" }), pageHeader({ title: "website", large: true, standing: "main is live." }), pageHeader({ title: "Speed up checkout", story: "It worked for 9 minutes." }), factsHeader({ title: "Load test", marks: ["Report"], facts: ["By the hour"], actions: ["Share"] }), hero("Two artifacts.", "Both are new.", { end: "Add", leadTone: "danger" }),
     sideSection({ title: "Now", meta: "1 branch", action: "Change" }, standings(standing("rocket", "main is live", "Since 14:20", { tone: "success", href: "/" })), sideLines(sideLine("git-branch", "main", { byAgent: true, before: "Blocked by", danger: true, key: "ACME-5", more: "x", end: sideAside("2 KiB") })), sideNote("None yet.")), sectionHeader("Webhooks", "Who hears.", "Add"), panel({ title: "Sign in", centred: true }, panelForm({}, panelSection("Ask to join", { meta: "1 of 3" }, panelButtons("Ask"))), panelOr(),
@@ -222,9 +225,9 @@ function drawnData() {
     cellSays, cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell,
     noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody,
     tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
-  const states = ["done", "live", "now", "agent", "needs-you", "failed", "dry", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
+  const states = ["done", "live", "now", "agent", "needs-you", "ready", "failed", "dry", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
   const went = ["Push", "Live"].map((word, i) => ({ state: i ? "next" : "done", word }));
-  return [...["large", "medium", "numbered", "vertical", "small", "mini", "row"].map((size) => lineOfStops("Steps", states, { size })), ...[[states, went], [states]].map((columns) => columnsOfStops("Roots", columns.map((stops) => ({ caption: "First", went: true, stops })))),
+  return [...["large", "medium", "slim", "numbered", "vertical", "small", "mini", "row"].map((size) => lineOfStops("Steps", states, { size })), ...[[states, went], [states]].map((columns) => columnsOfStops("Roots", columns.map((stops) => ({ caption: "First", went: true, stops })))),
     objectChanges("What it holds", ["neutral", "info", "success", "warning", "danger"].map((tone) => objectChange({ tone, glyph: "x", name: "worker", detail: "1 of 2 ready", word: "Unwell", error: "It ran out of memory." }))),
     rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" }), numberedSteps(["Push"]), outcomes("Runs", ["success", "danger", "info", "neutral"].map((tone) => ({ tone, says: "#7", selected: tone === "info", href: "/7" }))),
     stopRows("Environments", ["Push", "Live"], [...["neutral", "info", "success", "warning", "danger"].map((tone) => stopRow({ glyph: "box", tone, title: "main", href: "/", meta: "main", stops: went, words: "Live" }))], { pickedOnPhone: true }),

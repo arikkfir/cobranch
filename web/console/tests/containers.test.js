@@ -2,9 +2,9 @@
 // title, a text, actions and what lies beneath, and what assistive technology hears of it, and that of a Card and its
 // parts, a List's rows, an Event, Facts, a Hint, a Well, an Empty state, the headers of a page and of a section, a Hero, a
 // Status sentence, a Lead sentence, which says something else in place, a Cover card, a Settings card, a Panel with
-// what it asks, and an Arrival around it; that a line which is cut says the whole of it in its tooltip, and shows a
-// link in it that the keyboard reaches; and what a form's failure shows of an error, in which tone, and that the
-// element its page placed stays the one it shows. Run with `node --test web/console/tests/`.
+// what it asks, an Arrival around it, a List title and Waiting cards; that a line which is cut says the whole of it in its
+// tooltip, and shows a link in it that the keyboard reaches; and what a form's failure shows of an error, in which tone,
+// and that the element its page placed stays the one it shows. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
@@ -13,9 +13,9 @@ import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf, figuresOf,
-  failure, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
-  panelViewer, reportCard, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideAside, sideCard, sideFacts, sideHeader, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward,
-  waysIn, well } from "../public/assets/lib/ui/containers.js";
+  failure, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, listTitle, mixedValue, notice, noticeWith, noValue, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
+  panelViewer, reportCard, rowAside, rowStanding, sectionHeader, sectionTitle, settingsCard, showLead, sideAside, sideCard, sideFacts, sideHeader, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, waitingCard, waitingCards, wayIn,
+  waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
 import { statusDisc } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -77,6 +77,17 @@ for (const { name, drawn, markup } of [
   { name: "a List that its page holds", drawn: listOf(h("li"), { onPage: true }), markup: `<ul class="list list-on-page"><li></li></ul>` },
   { name: "a List row on its page, with words between its title and its end", drawn: listRow({ title: "Load test", href: "/a", words: "By the hour" }, rowAside("now", { width: "time" })),
     markup: `<li class="list-row"><div class="list-row-text"><div class="list-row-title"><a class="list-row-name" href="/a" data-nav="">Load test</a></div></div><div class="list-row-words">By the hour</div><div class="list-row-ends"><span class="list-row-aside list-row-aside-time">now</span></div></li>` },
+  { name: "a List of what moves", drawn: listOf(h("li"), { onPage: true, moving: true }), markup: `<ul class="list list-on-page list-moving"><li></li></ul>` },
+  { name: "a List title, over how many there are", drawn: listTitle("In flight", 1200), markup: `<h2 class="list-title">In flight <span class="list-title-count">1,200</span></h2>` },
+  { name: "a List title without a count", drawn: listTitle("In flight"), markup: `<h2 class="list-title">In flight</h2>` },
+  { name: "how the thing of a row stands, and why", drawn: h("p", {}, rowStanding("danger", "Blocked", "Changes requested")), markup: `<p><strong class="row-standing tone-danger">Blocked</strong> · Changes requested</p>` },
+  { name: "how the thing of a row stands, alone", drawn: h("p", {}, rowStanding("info", "Processing")), markup: `<p><strong class="row-standing tone-info">Processing</strong></p>` },
+  { name: "Waiting cards, one that says all it can and one that says the least", drawn: waitingCards("What needs you", [waitingCard({ face: h("i"), name: "feature/keys", href: "/b", about: ["#423", "web"], needs: "Yours to merge.", tone: "success", more: "One approves.", stops: h("b"), actions: [retry(), null] }),
+    waitingCard({ name: "KF-61", href: "/i", needs: "It stopped.", tone: "warning", more: "" })]), markup: `<ul class="waiting-cards" aria-label="What needs you"><li class="waiting-card tone-success"><div class="waiting-card-face"><i></i></div><div class="waiting-card-text">` +
+    `<div class="waiting-card-line"><h3 class="waiting-card-name"><a href="/b" data-nav="">feature/keys</a></h3> <span class="waiting-card-about">#423</span> <span class="waiting-card-about">web</span></div>` +
+    `<p class="waiting-card-says"><span class="waiting-card-needs">Yours to merge.</span> <span class="waiting-card-more">One approves.</span></p></div><div class="waiting-card-actions">${retry().outerHTML}</div><div class="waiting-card-stops"><b></b></div></li>` +
+    `<li class="waiting-card tone-warning"><div class="waiting-card-face"></div><div class="waiting-card-text"><div class="waiting-card-line"><h3 class="waiting-card-name"><a href="/i" data-nav="">KF-61</a></h3></div>` +
+    `<p class="waiting-card-says"><span class="waiting-card-needs">It stopped.</span></p></div><div class="waiting-card-actions"></div></li></ul>` },
   { name: "a List that stacks where it is narrow", drawn: listOf(h("li"), { onPage: true, stacks: true }), markup: `<ul class="list list-on-page list-stacks"><li></li></ul>` },
   { name: "a List row on its page, with dots in its middle", drawn: listRow({ title: "main", dots: h("i") }), markup: '<li class="list-row"><div class="list-row-text"><div class="list-row-title"><span class="list-row-name">main</span></div></div><div class="list-row-dots"><i></i></div></li>' },
   { name: "a List row whose words someone is behind, and its thing's number", drawn: listRow({ title: "ci/test", number: "#7", href: "/7", face: h("i"), words: "Noa pushed" }, rowAside([h("span", {}, "41s"), h("span", {}, "waited 9s")], { width: "times" })),
@@ -172,6 +183,10 @@ for (const { name, drawn, markup } of [
     markup: `<header class="hero hero-m"><h1 class="hero-title"><span class="hero-lead-toned tone-danger">test failed.</span> <span class="hero-rest">Exited 1.</span></h1></header>` },
   { name: "a Hero of a person, some of whose work waits for the viewer", drawn: hero("Noa Levi", h("code", {}, "@noa"), { lead: h("i"), under: "A Developer.", underWaits: "One branch waits." }),
     markup: '<header class="hero hero-led"><div class="hero-line"><i></i><div class="hero-text"><h1 class="hero-title">Noa Levi <span class="hero-rest"><code>@noa</code></span></h1><p class="hero-under">A Developer. <strong class="hero-under-waits">One branch waits.</strong></p></div></div></header>' },
+  { name: "a Hero that greets the viewer", drawn: hero("Nothing needs you.", "Nothing moves.", { greeting: "Good morning, Noa" }),
+    markup: `<header class="hero hero-greeting"><p class="hero-over">Good morning, Noa</p><h1 class="hero-title">Nothing needs you. <span class="hero-rest">Nothing moves.</span></h1></header>` },
+  { name: "a Hero that greets the viewer, for whom something waits", drawn: hero("One thing needs you.", "Nothing else moves.", { greeting: "Good morning, Noa", waits: true }),
+    markup: `<header class="hero hero-greeting hero-greeting-waits"><p class="hero-over">Good morning, Noa</p><h1 class="hero-title">One thing needs you. <span class="hero-rest">Nothing else moves.</span></h1></header>` },
   { name: "a Hero whose rest waits for the viewer, under a line, with actions", drawn: hero("Production runs.", "Its next delivery waits.", { over: "storefront", waits: true, actions: [retry(), null] }),
     markup: `<header class="hero"><p class="hero-over">storefront</p><h1 class="hero-title">Production runs. <span class="hero-rest hero-rest-waits">Its next delivery waits.</span></h1><div class="hero-actions">${retry().outerHTML}</div></header>` },
   { name: "a Cover of what its viewer can't open", drawn: cover("listed"), markup: `<div class="cover cover-listed" aria-hidden="true"><span class="cover-lock">${glyph("lock")}</span></div>` },

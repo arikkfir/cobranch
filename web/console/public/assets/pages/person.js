@@ -1,9 +1,9 @@
-import { api, apiPage, apiPathOf } from "../lib/api.js";
+import { api } from "../lib/api.js";
 import { h } from "../lib/dom.js";
 import { separated } from "../lib/format.js";
 import { branchHref, closedStatuses, issuePath, issuesPath } from "../lib/issues.js";
 import { replaceKeeping } from "../lib/keepstate.js";
-import { drawAgain, followLists } from "../lib/live.js";
+import { drawAgain, followLists, readPages } from "../lib/live.js";
 import { redirect, unlessLeft } from "../lib/router.js";
 import { branchStanding, commitsBrought, issueStanding, movingTitle, nobodyBy, nothingMoving, ownPage, readersNote, rolesHeld, waitingBranches } from "../lib/sentences/person.js";
 import { base, me } from "../lib/state.js";
@@ -68,24 +68,11 @@ async function worksOf(p, shown) {
 // who reads none; needCount is how many of their branches wait for the viewer.
 async function workOf(org, p, pageCount) {
   const openIssues = { filter: { conditions: [{ property: "assignee", operator: "any_of", values: [p.id] }, { property: "status", operator: "none_of", values: closedStatuses }] }, sort: "-status,-updated" };
-  const [today, assigned] = await Promise.all([pagesOf("/orgs/" + org.slug + "/today?" + new URLSearchParams({ principal: p.id }), pageCount),
-    pagesOf(issuesPath(org, openIssues), pageCount).catch((err) => { if (err.status !== 403) throw err; return null; })]);
+  const [today, assigned] = await Promise.all([readPages("/orgs/" + org.slug + "/today?" + new URLSearchParams({ principal: p.id }), pageCount),
+    readPages(issuesPath(org, openIssues), pageCount).catch((err) => { if (err.status !== 403) throw err; return null; })]);
   const reads = [today, assigned].filter(Boolean);
   return { org, branches: today.pages.flatMap((page) => page.moving.branches), needCount: today.pages[0].moving.needsViewerCount, issues: assigned && assigned.pages.flatMap((page) => page.issues),
     hasMore: reads.some((read) => read.hasMore), follow: reads.flatMap((read) => read.follow) };
-}
-
-// pagesOf reads the first pageCount pages of the list at path, and says whether it has more, and what follows them.
-async function pagesOf(path, pageCount) {
-  const pages = [], follow = [];
-  let next = path;
-  while (next && pages.length < pageCount) {
-    const page = await apiPage(next);
-    pages.push(page.data);
-    follow.push([apiPathOf(next), page.tag]);
-    next = page.next;
-  }
-  return { pages, hasMore: Boolean(next), follow };
 }
 
 // topOf says who p is, what they are in the organizations that the viewer reads, and how many of their branches wait for the
