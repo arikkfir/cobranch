@@ -8,6 +8,7 @@ import { linesAnchor } from "./chat.js";
 import { colouredLines } from "./codecolours.js";
 import { unreadable } from "./directory.js";
 import { h } from "./dom.js";
+import { imageFile, kindOf, language } from "./filekind.js";
 import { fileThreads, readFileThreads } from "./filethreads.js";
 import { fromNow, plural, shortSHA, size, subject, whenExactly } from "./format.js";
 import { replaceKeeping } from "./keepstate.js";
@@ -17,7 +18,7 @@ import { settle } from "./place.js";
 import { authorFace, authorParts } from "./principal.js";
 import { redirect, show } from "./router.js";
 import { reveal } from "./scroll.js";
-import { commitNote, fileChanged, fileKind, lineRange, linesLeft } from "./sentences/files.js";
+import { commitNote, fileChanged, lineRange, linesLeft } from "./sentences/files.js";
 import { base } from "./state.js";
 import { chooseSegment, chooseTile, copyingButton, ghostButton, primaryButton, secondaryButton, segmentedControl, tiles } from "./ui/actions.js";
 import { blameCell, codeLines, commitStop, commitStops, fileCard, fileDocument, fileLink, filePicture, pickCommitStop } from "./ui/code.js";
@@ -43,7 +44,7 @@ export async function repositoryFile(ctx, ref, file, branch) {
     if (err.code === "path.directory") return redirect(at.tree(ref, file).slice(base.length - 1)), [];
     return [card({}, unreadable(err, repo, at, ref, file, true))];
   }
-  const { kind, el, lines } = await shownFile(ctx, ref, f);
+  const kind = kindOf(f), { el, lines } = await shownFile(ctx, ref, f);
   const commitsURL = at.history(ref, false, file);
   const found = await (again ? reading : Promise.race([reading, new Promise((resolve) => setTimeout(resolve, commitsTimeout))]));
   const opening = ({ commits: [last] = [] } = {}) => hero(...fileChanged(f.name, last, kind), { size: "m" });
@@ -62,35 +63,20 @@ export async function repositoryFile(ctx, ref, file, branch) {
     h("div", { class: "file-column" }, blame?.failed, el, threads ? await fileThreads(ctx, branch, f, lines, await threads) : null), stops.el)];
 }
 
-// imageFile reports whether a file's name is an image's, which its page shows from its bytes.
-const imageFile = (name) => /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i.test(name);
-
-// languages names a file's language by its whole name, else by its extension, for the facts beside its name.
-const languages = new Map(Object.entries({ go: "Go", js: "JavaScript", mjs: "JavaScript", cjs: "JavaScript", jsx: "JavaScript", ts: "TypeScript",
-  tsx: "TypeScript", py: "Python", rb: "Ruby", rs: "Rust", java: "Java", kt: "Kotlin", swift: "Swift", c: "C", h: "C", cc: "C++", cpp: "C++",
-  hpp: "C++", cs: "C#", php: "PHP", sh: "Shell", bash: "Shell", zsh: "Shell", sql: "SQL", html: "HTML", css: "CSS", scss: "SCSS", json: "JSON",
-  yaml: "YAML", yml: "YAML", toml: "TOML", xml: "XML", md: "Markdown", markdown: "Markdown", mdx: "MDX", proto: "Protocol Buffers", tf: "Terraform",
-  lua: "Lua", graphql: "GraphQL", svg: "SVG", txt: "Text", dockerfile: "Dockerfile", makefile: "Makefile", "go.mod": "Go module", "go.sum": "Go checksums" }));
-const language = (name) => {
-  const lower = name.toLowerCase();
-  return languages.get(lower) || (lower.includes(".") ? languages.get(lower.split(".").pop()) : undefined);
-};
-
 // joined are a file's facts, as its card says them beside its name.
 const joined = (facts) => facts.filter(Boolean).join(" · ");
 
 // copyAddress copies the address of the page, with the lines that its reader picked.
 const copyAddress = () => navigator.clipboard.writeText(location.href);
 
-// shownFile is file f of ref as its page shows it: its kind in a few words, for its Tile, its card, el, and for a text
-// file with lines, those (fileLines).
+// shownFile is file f of ref as its page shows it: its card, el, and for a text file with lines, those (fileLines).
 async function shownFile(ctx, ref, f) {
   const { at } = ctx, bytes = size(f.size);
   const cardOf = (glyph, facts, actions, ...body) => fileCard(glyph, f.name, facts, actions, ...body);
   const copyLink = () => copyingButton("Copy link", copyAddress, { glyph: "link" });
   if (f.kind === "symlink") {
     const target = f.path.split("/").slice(0, -1).concat(f.text.split("/")).reduce((p, n) => (n === ".." ? p.slice(0, -1) : n === "." || !n ? p : [...p, n]), []).join("/");
-    return { kind: fileKind({ isLink: true }), el: cardOf("link", joined(["symlink", plural(f.size, "byte")]), [copyingButton("Copy its target", () => navigator.clipboard.writeText(f.text)), copyLink()],
+    return { el: cardOf("link", joined(["symlink", plural(f.size, "byte")]), [copyingButton("Copy its target", () => navigator.clipboard.writeText(f.text)), copyLink()],
       fileLink(at.blob(f.commitSHA, target), f.text, "Links to this file in the same commit")) };
   }
   const fileAddress = at.raw(f.commitSHA, f.path, true);
@@ -100,22 +86,21 @@ async function shownFile(ctx, ref, f) {
     img.addEventListener("load", () => {
       if (img.naturalWidth) facts.textContent = joined([img.naturalWidth + " × " + img.naturalHeight, bytes, type]);
     });
-    return { kind: fileKind({ isPicture: true, size: bytes }), el: cardOf("file-code", facts, [copyLink(), ghostButton("Download", { href: fileAddress })], filePicture(img)) };
+    return { el: cardOf("file-code", facts, [copyLink(), ghostButton("Download", { href: fileAddress })], filePicture(img)) };
   }
   if (f.binary || f.truncated) {
-    return { kind: fileKind({ size: bytes, language: f.binary ? undefined : language(f.name) }), el: cardOf("file-code", joined([bytes, f.binary ? "binary" : language(f.name)]), copyLink(),
+    return { el: cardOf("file-code", joined([bytes, f.binary ? "binary" : language(f.name)]), copyLink(),
       emptyState("file", "Not shown", "Files over 1 MiB, and binary files of any size, aren’t shown. Download it, or clone the repository.", primaryButton("Download " + bytes, { size: "m", href: fileAddress }))) };
   }
   const raw = ghostButton("Raw", { href: at.raw(f.commitSHA, f.path), target: "_blank", rel: "noopener" });
   const lines = f.text === "" ? null : fileLines(ctx, f), lineCount = lines ? lines.rows.length : 0;
   const facts = joined([plural(lineCount, "line"), bytes, language(f.name), f.mode === "100755" ? "executable" : null]);
-  const kind = fileKind({ lineCount, language: language(f.name) });
-  if (!lines) return { kind, el: cardOf("file-code", facts, [copyLink(), raw], cardNote("This file is empty.")) };
+  if (!lines) return { el: cardOf("file-code", facts, [copyLink(), raw], cardNote("This file is empty.")) };
   const copyLines = copyLink();
   lines.onPick((range) => { copyLines.lastElementChild.textContent = "Copy a link to " + lineRange(range); });
   const preview = f.html !== undefined ? fileDocument(renderedFrame(f.html)) : /\.mdx$/i.test(f.name) ? await mdxPreview(ctx, ref, f) : null;
   const views = preview ? renderedViews(preview, lines, ctx.again) : null;
-  return { kind, lines, el: cardOf("file-code", facts, [views, copyingButton("Copy", () => navigator.clipboard.writeText(f.text)), copyLines, raw], preview, lines.el) };
+  return { lines, el: cardOf("file-code", facts, [views, copyingButton("Copy", () => navigator.clipboard.writeText(f.text)), copyLines, raw], preview, lines.el) };
 }
 
 // mdxPreview is an MDX page's document. It says so, and is busy, until its page is rendered, and says why where it can't
@@ -217,7 +202,7 @@ function annotate(rows, blame, at) {
   for (const run of blame.ranges) {
     const c = commits.get(run.sha);
     const title = { href: at.commit(run.sha), words: c ? subject(c.message) : shortSHA(run.sha) };
-    const first = c ? { title, face: authorFace(c.author, { size: 20 }), branch: c.branch && run.lines === 1 ? broughtByLink(at, c.branch, false) : null,
+    const first = c ? { title, face: authorFace(c.author, { size: 20 }), branch: c.branch && run.lines === 1 ? broughtByLink(at, c.branch, null) : null,
       when: { words: fromNow(c.author.at), exactly: whenExactly(c.author.at) } } : { title };
     for (let i = 0; i < run.lines; i++) rows[run.start - 1 + i]?.prepend(blameCell(strength(c), i === 0 ? first : i === 1 && c?.branch ? { branch: broughtByLink(at, c.branch) } : {}));
   }
