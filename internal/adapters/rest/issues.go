@@ -498,7 +498,7 @@ func issueEvent(e issues.Event) issuesapi.IssueEvent {
 		out.StatusOrigin = &origin
 	}
 	if c := e.Cause; c != nil {
-		out.Cause = &issuesapi.IssueEventCause{Event: issuesapi.IssueEventCauseEvent(c.Event)}
+		out.Cause = &commonapi.IssueEventCause{Event: commonapi.IssueEventCauseEvent(c.Event)}
 		if c.Branch != "" {
 			out.Cause.Repository, out.Cause.Branch = &c.RepositorySlug, &c.Branch
 		}
@@ -508,31 +508,31 @@ func issueEvent(e issues.Event) issuesapi.IssueEvent {
 		}
 	}
 	if b := e.Branch; b != nil {
-		out.Branch = &issuesapi.IssueEventBranch{Origin: commonapi.LinkOrigin(b.Origin), Verb: optionalVerb(b.Verb), PreviousVerb: optionalVerb(b.PreviousVerb)}
+		out.Branch = &commonapi.IssueEventBranch{Origin: commonapi.LinkOrigin(b.Origin), Verb: optionalVerb(b.Verb), PreviousVerb: optionalVerb(b.PreviousVerb)}
 		if b.Name != "" {
 			out.Branch.Repository, out.Branch.Name = &b.RepositorySlug, &b.Name
 		}
 	}
 	if t := e.Task; t != nil {
-		out.Task = &issuesapi.IssueEventTask{Number: t.Number}
+		out.Task = &commonapi.IssueEventTask{Number: t.Number}
 		if t.Branch != "" {
 			out.Task.Branch = &t.Branch
 		}
 	}
 	if d := e.Drive; d != nil {
-		out.Drive = &issuesapi.IssueEventDrive{AgentName: d.AgentName, Needs: unlessZero(commonapi.DriveNeed(d.Needs)), Plan: unlessZero(d.PlanNumber)}
+		out.Drive = &commonapi.IssueEventDrive{AgentName: d.AgentName, Needs: unlessZero(commonapi.DriveNeed(d.Needs)), Plan: unlessZero(d.PlanNumber)}
 	}
 	if r := e.Relation; r != nil {
-		out.Relation = &issuesapi.IssueEventRelation{Kind: issuesapi.IssueRelationKind(r.Kind), Number: r.Issue.Number, Identifier: r.Issue.Identifier(), Deleted: r.IssueDeleted}
+		out.Relation = &commonapi.IssueEventRelation{Kind: commonapi.IssueRelationKind(r.Kind), Number: r.Issue.Number, Identifier: r.Issue.Identifier(), Deleted: r.IssueDeleted}
 	}
 	if e.Artifact != nil {
-		out.Artifact = &issuesapi.IssueEventArtifact{Id: e.Artifact.ID, Title: optional(e.Artifact.Title)}
+		out.Artifact = &commonapi.IssueEventArtifact{Id: e.Artifact.ID, Title: optional(e.Artifact.Title)}
 	}
 	return out
 }
 
-func issueChange(c issues.Change) issuesapi.IssueChange {
-	out := issuesapi.IssueChange{Field: issuesapi.IssueChangeField(c.Field)}
+func issueChange(c issues.Change) commonapi.IssueChange {
+	out := commonapi.IssueChange{Field: commonapi.IssueChangeField(c.Field)}
 	if c.From != "" {
 		out.From = &c.From
 	}
@@ -699,7 +699,7 @@ func relatedIssue(i issues.RelatedIssue) commonapi.RelatedIssue {
 
 // issueRelation is one of an issue's relations as the API shows it.
 func issueRelation(r issues.Relation) issuesapi.IssueRelation {
-	out := issuesapi.IssueRelation{Kind: issuesapi.IssueRelationKind(r.Kind), CreatedAt: r.CreatedAt.UTC(), Issue: relatedIssue(r.Issue)}
+	out := issuesapi.IssueRelation{Kind: commonapi.IssueRelationKind(r.Kind), CreatedAt: r.CreatedAt.UTC(), Issue: relatedIssue(r.Issue)}
 	if r.CreatedBy != nil {
 		out.CreatedBy = &commonapi.Principal{Id: r.CreatedBy.ID, DisplayName: r.CreatedBy.DisplayName, Username: optional(r.CreatedBy.Username)}
 	}

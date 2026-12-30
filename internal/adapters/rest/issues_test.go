@@ -598,8 +598,8 @@ func TestIssueActivityAPIBranchMoves(t *testing.T) {
 				}
 				for i, want := range []struct {
 					repository, branch *string
-					event              issuesapi.IssueEventCauseEvent
-				}{{new("website"), new("acme-1-login"), issuesapi.IssueEventCauseEventReviewed}, {nil, nil, issuesapi.IssueEventCauseEventMerged}} {
+					event              commonapi.IssueEventCauseEvent
+				}{{new("website"), new("acme-1-login"), commonapi.IssueEventCauseEventReviewed}, {nil, nil, commonapi.IssueEventCauseEventMerged}} {
 					e := events[i+1]
 					if e.StatusOrigin == nil || *e.StatusOrigin != commonapi.IssueStatusOriginBranches || e.Cause == nil || e.Cause.Event != want.event ||
 						!equalPtr(e.Cause.Repository, want.repository) || !equalPtr(e.Cause.Branch, want.branch) {

@@ -331,12 +331,9 @@ func (a api) chatUpdates(ctx context.Context, v chats.Viewer, subj chats.Subject
 	if err != nil || from < 0 {
 		return nil, "", refuse(http.StatusBadRequest, "cursor.invalid", "after names no place among this chat's updates.")
 	}
-	waits := time.Duration(0)
-	if wait != nil {
-		if *wait < 0 || time.Duration(*wait)*time.Second > maxWait {
-			return nil, "", refuse(http.StatusBadRequest, "wait.invalid", "A read waits 0 to 15 seconds for an update.")
-		}
-		waits = time.Duration(*wait) * time.Second
+	waits, err := updatesWait(wait)
+	if err != nil {
+		return nil, "", err
 	}
 	list, err := a.chats.Updates(ctx, v, subj, from, waits)
 	if err != nil {

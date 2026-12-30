@@ -1100,6 +1100,117 @@ paths:
           $ref: "common.yaml#/components/responses/Problem"
         default:
           $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/timeline:
+    get:
+      operationId: listIssueTimeline
+      x-visitor: true
+      summary: >-
+        A page of the issue's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes
+        issues.read, on the issue, its repository or the organization. types, authors and open filter it together. A thread of messages is one entry, which stands where its
+        latest message was posted. updatesCursor is where the activity's updates stood when the page was read:
+        listIssueTimelineUpdates after it answers every change the page may lack.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - $ref: "#/components/parameters/types"
+        - $ref: "#/components/parameters/authors"
+        - $ref: "#/components/parameters/open"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many entries the page holds at most. It leaves out those the viewer may not see, so it may hold fewer though another page follows.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+      responses:
+        "200":
+          description: The page's entries, newest first.
+          headers:
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, updatesCursor]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TimelineEntry"
+                  updatesCursor:
+                    type: string
+                    description: Where the activity's updates stood when the page was read, as listIssueTimelineUpdates takes it. Opaque.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/issues/{number}/timeline/updates:
+    get:
+      operationId: listIssueTimelineUpdates
+      x-visitor: true
+      summary: >-
+        The entries of the issue's activity that are new or changed since a cursor, each once, as it is now, in the order of
+        their last changes; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to waitSeconds for one, so
+        a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry
+        says all that the page's filters go by.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/number"
+        - name: updatesCursor
+          in: query
+          required: true
+          description: Where the updates start, as listIssueTimeline's updatesCursor or a previous answer's names it. Opaque.
+          schema:
+            type: string
+        - name: waitSeconds
+          in: query
+          description: How many seconds to wait for an update when there is none yet; at most 15, so a server that stops lets every wait end first.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 15
+            default: 0
+      responses:
+        "200":
+          description: The entries, at most 100, in the order of their last changes. Replacing entries by ID, and sorting by at, holds the activity as it is.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, updatesCursor]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TimelineEntry"
+                  updatesCursor:
+                    type: string
+                    description: Where the next read starts. Opaque.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
   /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat:
     get:
       operationId: listArchivedChatThreads
@@ -1466,6 +1577,115 @@ paths:
           $ref: "common.yaml#/components/responses/Problem"
         default:
           $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline:
+    get:
+      operationId: listArchivedBranchTimeline
+      x-visitor: true
+      summary: >-
+        A page of the archived branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes
+        repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its
+        latest message was posted. updatesCursor is where the activity's updates stood when the page was read:
+        listArchivedBranchTimelineUpdates after it answers every change the page may lack.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/archivedBranchID"
+        - $ref: "#/components/parameters/types"
+        - $ref: "#/components/parameters/authors"
+        - $ref: "#/components/parameters/open"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many entries the page holds at most. It leaves out those the viewer may not see, so it may hold fewer though another page follows.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+      responses:
+        "200":
+          description: The page's entries, newest first.
+          headers:
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, updatesCursor]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TimelineEntry"
+                  updatesCursor:
+                    type: string
+                    description: Where the activity's updates stood when the page was read, as listArchivedBranchTimelineUpdates takes it. Opaque.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline/updates:
+    get:
+      operationId: listArchivedBranchTimelineUpdates
+      x-visitor: true
+      summary: >-
+        The entries of the archived branch's activity that are new or changed since a cursor, each once, as it is now, in the order of
+        their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so
+        a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry
+        says all that the page's filters go by.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/archivedBranchID"
+        - name: updatesCursor
+          in: query
+          required: true
+          description: Where the updates start, as listArchivedBranchTimeline's updatesCursor or a previous answer's names it. Opaque.
+          schema:
+            type: string
+        - name: waitSeconds
+          in: query
+          description: How many seconds to wait for an update when there is none yet; at most 15, so a server that stops lets every wait end first.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 15
+            default: 0
+      responses:
+        "200":
+          description: The entries, at most 100, in the order of their last changes. Replacing entries by ID, and sorting by at, holds the activity as it is.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, updatesCursor]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TimelineEntry"
+                  updatesCursor:
+                    type: string
+                    description: Where the next read starts. Opaque.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
   /orgs/{org}/repos/{repo}/branches/{branch}/chat:
     get:
       operationId: listChatThreads
@@ -1824,6 +2044,115 @@ paths:
                   updatesCursor:
                     type: string
                     description: Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/timeline:
+    get:
+      operationId: listBranchTimeline
+      x-visitor: true
+      summary: >-
+        A page of the branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes
+        repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its
+        latest message was posted. updatesCursor is where the activity's updates stood when the page was read:
+        listBranchTimelineUpdates after it answers every change the page may lack.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - $ref: "#/components/parameters/types"
+        - $ref: "#/components/parameters/authors"
+        - $ref: "#/components/parameters/open"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many entries the page holds at most. It leaves out those the viewer may not see, so it may hold fewer though another page follows.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+      responses:
+        "200":
+          description: The page's entries, newest first.
+          headers:
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, updatesCursor]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TimelineEntry"
+                  updatesCursor:
+                    type: string
+                    description: Where the activity's updates stood when the page was read, as listBranchTimelineUpdates takes it. Opaque.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/branches/{branch}/timeline/updates:
+    get:
+      operationId: listBranchTimelineUpdates
+      x-visitor: true
+      summary: >-
+        The entries of the branch's activity that are new or changed since a cursor, each once, as it is now, in the order of
+        their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so
+        a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry
+        says all that the page's filters go by.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/branchName"
+        - name: updatesCursor
+          in: query
+          required: true
+          description: Where the updates start, as listBranchTimeline's updatesCursor or a previous answer's names it. Opaque.
+          schema:
+            type: string
+        - name: waitSeconds
+          in: query
+          description: How many seconds to wait for an update when there is none yet; at most 15, so a server that stops lets every wait end first.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 15
+            default: 0
+      responses:
+        "200":
+          description: The entries, at most 100, in the order of their last changes. Replacing entries by ID, and sorting by at, holds the activity as it is.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, updatesCursor]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TimelineEntry"
+                  updatesCursor:
+                    type: string
+                    description: Where the next read starts. Opaque.
         "400":
           $ref: "common.yaml#/components/responses/Problem"
         "401":
@@ -2425,6 +2754,115 @@ paths:
           $ref: "common.yaml#/components/responses/Problem"
         default:
           $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/timeline:
+    get:
+      operationId: listDeliveryTimeline
+      x-visitor: true
+      summary: >-
+        A page of the delivery's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes
+        repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its
+        latest message was posted. updatesCursor is where the activity's updates stood when the page was read:
+        listDeliveryTimelineUpdates after it answers every change the page may lack.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
+        - $ref: "#/components/parameters/types"
+        - $ref: "#/components/parameters/authors"
+        - $ref: "#/components/parameters/open"
+        - name: cursor
+          in: query
+          description: Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: How many entries the page holds at most. It leaves out those the viewer may not see, so it may hold fewer though another page follows.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+      responses:
+        "200":
+          description: The page's entries, newest first.
+          headers:
+            Link:
+              description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, updatesCursor]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TimelineEntry"
+                  updatesCursor:
+                    type: string
+                    description: Where the activity's updates stood when the page was read, as listDeliveryTimelineUpdates takes it. Opaque.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/repos/{repo}/deliveries/{number}/timeline/updates:
+    get:
+      operationId: listDeliveryTimelineUpdates
+      x-visitor: true
+      summary: >-
+        The entries of the delivery's activity that are new or changed since a cursor, each once, as it is now, in the order of
+        their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so
+        a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry
+        says all that the page's filters go by.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - $ref: "common.yaml#/components/parameters/repo"
+        - $ref: "common.yaml#/components/parameters/deliveryNumber"
+        - name: updatesCursor
+          in: query
+          required: true
+          description: Where the updates start, as listDeliveryTimeline's updatesCursor or a previous answer's names it. Opaque.
+          schema:
+            type: string
+        - name: waitSeconds
+          in: query
+          description: How many seconds to wait for an update when there is none yet; at most 15, so a server that stops lets every wait end first.
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 15
+            default: 0
+      responses:
+        "200":
+          description: The entries, at most 100, in the order of their last changes. Replacing entries by ID, and sorting by at, holds the activity as it is.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, updatesCursor]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TimelineEntry"
+                  updatesCursor:
+                    type: string
+                    description: Where the next read starts. Opaque.
+        "400":
+          $ref: "common.yaml#/components/responses/Problem"
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
 components:
   parameters:
     thread:
@@ -2451,6 +2889,36 @@ components:
       description: The ETag of the thread or the message the change was made from, which refuses with 412 one made meanwhile; * names whichever is there.
       schema:
         type: string
+    types:
+      name: types
+      in: query
+      description: Only the entries of these types; repeat it for each. Left out, all of them.
+      explode: true
+      schema:
+        type: array
+        maxItems: 5
+        items:
+          $ref: "#/components/schemas/TimelineEntryType"
+    authors:
+      name: authors
+      in: query
+      description: >-
+        Only what one of these principals wrote, by ID; repeat it for each. That is the messages and review comments whose
+        thread holds a message of theirs, and their reviews, so no action and no change.
+      explode: true
+      schema:
+        type: array
+        maxItems: 100
+        items:
+          type: string
+          format: uuid
+    open:
+      name: open
+      in: query
+      description: Whether to leave out the review comments that are resolved. The other entries stay, unless types leaves them out.
+      schema:
+        type: boolean
+        default: false
   schemas:
     ChatPosition:
       type: object
@@ -2701,3 +3169,222 @@ components:
           $ref: "#/components/schemas/ChatThread"
         message:
           $ref: "#/components/schemas/ChatMessage"
+    TimelineEntryType:
+      type: string
+      description: >-
+        What an entry is: an action, something done to the issue, the branch or the delivery; a change of its fields or
+        its links; a message, which is a thread of the chat; a review_comment, which is a thread on lines of a file; or a
+        review.
+      enum: [action, change, message, review_comment, review]
+    TimelineEntry:
+      type: object
+      description: >-
+        One entry of the activity of an issue, a branch or a delivery. An action and a change carry event, a message and a
+        review_comment thread, and a review its review. A review's comments are entries of their own, whose thread names
+        the review as reviewID.
+      required: [id, type, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/TimelineEntryType"
+        at:
+          type: string
+          format: date-time
+          description: When it happened, or when a thread's latest message was posted, by which the entries are sorted.
+        actor:
+          description: Who did it, or who started the thread; absent once they are gone, and when nobody did.
+          allOf:
+            - $ref: "common.yaml#/components/schemas/Principal"
+        app:
+          $ref: "common.yaml#/components/schemas/App"
+        event:
+          $ref: "#/components/schemas/TimelineEvent"
+        thread:
+          $ref: "#/components/schemas/ChatThread"
+        review:
+          $ref: "common.yaml#/components/schemas/Review"
+    TimelineEvent:
+      type: object
+      description: >-
+        What an action or a change was. kind names it, and says which of the other fields it has. An issue's events have
+        those of IssueEvent. Clients show a kind they don't know by its name.
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          description: >-
+            On an issue, a kind of IssueEvent. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed,
+            branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived,
+            branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended,
+            check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved,
+            delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due.
+        changes:
+          type: array
+          description: The fields an issue.changed changed.
+          items:
+            $ref: "common.yaml#/components/schemas/IssueChange"
+        statusOrigin:
+          $ref: "common.yaml#/components/schemas/IssueStatusOrigin"
+        cause:
+          $ref: "common.yaml#/components/schemas/IssueEventCause"
+        branch:
+          $ref: "common.yaml#/components/schemas/IssueEventBranch"
+        task:
+          $ref: "common.yaml#/components/schemas/IssueEventTask"
+        relation:
+          $ref: "common.yaml#/components/schemas/IssueEventRelation"
+        artifact:
+          $ref: "common.yaml#/components/schemas/IssueEventArtifact"
+        drive:
+          $ref: "common.yaml#/components/schemas/IssueEventDrive"
+        issueLink:
+          $ref: "#/components/schemas/TimelineIssueLink"
+        sha:
+          type: string
+          description: >-
+            The commit it is about: the one a push brought the branch to; the branch's head as it was merged, delivered,
+            in conflict, archived or restored; or the one a run, a check or a delivery was of.
+        push:
+          $ref: "#/components/schemas/TimelinePush"
+        archiveCause:
+          $ref: "common.yaml#/components/schemas/ArchiveCause"
+        archivedName:
+          type: string
+          description: The name a branch.restored had when it was archived.
+        brokenRequirements:
+          type: array
+          description: What main requires that a branch.bypassed went past, in words.
+          items:
+            type: string
+        autoMerge:
+          $ref: "#/components/schemas/TimelineAutoMerge"
+        run:
+          $ref: "#/components/schemas/TimelineRun"
+        check:
+          $ref: "#/components/schemas/TimelineCheck"
+        delivery:
+          $ref: "#/components/schemas/TimelineDelivery"
+        root:
+          $ref: "#/components/schemas/TimelineRoot"
+        retryAt:
+          type: string
+          format: date-time
+          description: When a delivery.retry_due tries the delivery again.
+    TimelineIssueLink:
+      type: object
+      description: >-
+        The issue that a branch was linked to or unlinked from, as it is now, and how, as IssueEventBranch says it on the
+        issue. The entry is left out for a viewer who doesn't read the issue.
+      required: [issue, origin]
+      properties:
+        issue:
+          $ref: "common.yaml#/components/schemas/RelatedIssue"
+        origin:
+          $ref: "common.yaml#/components/schemas/LinkOrigin"
+        verb:
+          $ref: "common.yaml#/components/schemas/LinkVerb"
+        previousVerb:
+          $ref: "common.yaml#/components/schemas/LinkVerb"
+    TimelinePush:
+      type: object
+      description: What a branch.pushed did to the branch.
+      required: [commitCount]
+      properties:
+        previousSHA:
+          type: string
+          description: The commit the branch was at before; absent for a new branch.
+        commitCount:
+          type: integer
+          format: int64
+          description: How many commits the push was the first to bring to the repository.
+    TimelineAutoMerge:
+      type: object
+      description: >-
+        What an auto_merge.changed did to the branch's auto-merge. The entry is left out for a visitor, who reads no
+        auto-merge.
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: ["on", taken_over, queued, unqueued, "off"]
+        method:
+          $ref: "common.yaml#/components/schemas/MergeMethod"
+        reason:
+          type: string
+          description: Why it went off, as AutoMergeEnded's reason says it.
+        message:
+          type: string
+          description: What refused the merge, or why the merge queue ejected the branch; absent otherwise.
+    TimelineRun:
+      type: object
+      description: The job's run a run.ended is of. The entry's actor is the job.
+      required: [id, number, state]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        state:
+          $ref: "common.yaml#/components/schemas/RunState"
+    TimelineCheck:
+      type: object
+      description: The annotation a check.ended is of, which a person, an agent or an API key set.
+      required: [id, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Its name; absent once it is gone.
+        status:
+          $ref: "common.yaml#/components/schemas/AnnotationStatus"
+    TimelineDelivery:
+      type: object
+      description: The delivery that was queued, started or ended. The entry's actor is its target, or who asked for it.
+      required: [id, number, kind, trigger, dryRun, environmentID]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        kind:
+          $ref: "common.yaml#/components/schemas/DeliveryKind"
+        trigger:
+          type: string
+          description: What queued it, as Delivery's trigger says it.
+        dryRun:
+          type: boolean
+        state:
+          description: How it ended; absent before.
+          allOf:
+            - $ref: "common.yaml#/components/schemas/DeliveryState"
+        environmentID:
+          type: string
+          format: uuid
+        branch:
+          type: string
+          description: The branch its environment delivers; absent for one that delivers tags.
+    TimelineRoot:
+      type: object
+      description: The delivery's root a delivery.root_ended is of. The entry is left out for a visitor, who reads no roots.
+      required: [id, name, state]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        state:
+          type: string
+          description: How it ended, as DeliveryRoot's state says it.
+        startedAt:
+          type: string
+          format: date-time
+          description: When it started; absent when it ended without starting.

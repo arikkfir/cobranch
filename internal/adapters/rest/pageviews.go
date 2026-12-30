@@ -39,6 +39,7 @@ type options struct {
 	meter     metric.MeterProvider
 	idTokens  IDTokens
 	webhooks  Webhooks
+	timeline  Timeline
 	reviewers Reviewers
 	gitURL    *url.URL
 	// consoleURL and gitSSHURL are where the installation's Console and its Git server over SSH answer, which

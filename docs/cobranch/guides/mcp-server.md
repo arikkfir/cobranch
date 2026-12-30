@@ -160,6 +160,8 @@ A branch's chat is its review comments and discussion, an issue's chat is its co
 | `…_issue_…` | The same for an issue's chat, by its `number` |
 | `start_delivery_thread`, `get_delivery_thread`, `post_delivery_message`, `get_delivery_message`, `edit_delivery_message`, `delete_delivery_message` | The same for a delivery's messages, by its `number`: they point at no lines and ask no agent |
 | `…_repository_conversation_…`, `…_organization_conversation_…`, `…_agent_conversation_…` | The same for the caller's own conversations; a thread with an agent asks it |
+| `list_branch_timeline`, `list_archived_branch_timeline`, `list_issue_timeline`, `list_delivery_timeline` | The activity of a branch, an archived branch, an issue or a delivery, a page newest first: what happened to it, its messages and its reviews. `types`, `authors` and `open` filter it |
+| `…_timeline_updates` | The entries of an activity that are new or changed after `updatesCursor`, which its page answers, to follow it |
 | `list_reviews`, `get_review` | The reviews of a commit, such as a branch's head; one review |
 | `submit_review` | Reviews a commit: approved, changes_requested or neutral, with comments on lines that open threads on the branch's chat, and replies to threads already open there, posted with it |
 | `request_review` | Asks one of the agents reviewing a branch's head, by username or the only one, to review it again |

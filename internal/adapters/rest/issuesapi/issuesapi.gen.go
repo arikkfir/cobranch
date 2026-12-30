@@ -66,45 +66,6 @@ func (e DrivePlanState) Valid() bool {
 	}
 }
 
-// Defines values for IssueChangeField.
-const (
-	IssueChangeFieldAssignee    IssueChangeField = "assignee"
-	IssueChangeFieldDescription IssueChangeField = "description"
-	IssueChangeFieldEpic        IssueChangeField = "epic"
-	IssueChangeFieldEstimate    IssueChangeField = "estimate"
-	IssueChangeFieldLabels      IssueChangeField = "labels"
-	IssueChangeFieldPriority    IssueChangeField = "priority"
-	IssueChangeFieldRepository  IssueChangeField = "repository"
-	IssueChangeFieldStatus      IssueChangeField = "status"
-	IssueChangeFieldTitle       IssueChangeField = "title"
-)
-
-// Valid indicates whether the value is a known member of the IssueChangeField enum.
-func (e IssueChangeField) Valid() bool {
-	switch e {
-	case IssueChangeFieldAssignee:
-		return true
-	case IssueChangeFieldDescription:
-		return true
-	case IssueChangeFieldEpic:
-		return true
-	case IssueChangeFieldEstimate:
-		return true
-	case IssueChangeFieldLabels:
-		return true
-	case IssueChangeFieldPriority:
-		return true
-	case IssueChangeFieldRepository:
-		return true
-	case IssueChangeFieldStatus:
-		return true
-	case IssueChangeFieldTitle:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for IssueConditionOperator.
 const (
 	IssueConditionOperatorAfter    IssueConditionOperator = "after"
@@ -207,57 +168,6 @@ func (e IssueConditionProperty) Valid() bool {
 	}
 }
 
-// Defines values for IssueEventCauseEvent.
-const (
-	IssueEventCauseEventArchived      IssueEventCauseEvent = "archived"
-	IssueEventCauseEventDeleted       IssueEventCauseEvent = "deleted"
-	IssueEventCauseEventDelivered     IssueEventCauseEvent = "delivered"
-	IssueEventCauseEventJoined        IssueEventCauseEvent = "joined"
-	IssueEventCauseEventLeft          IssueEventCauseEvent = "left"
-	IssueEventCauseEventLinked        IssueEventCauseEvent = "linked"
-	IssueEventCauseEventMerged        IssueEventCauseEvent = "merged"
-	IssueEventCauseEventPushed        IssueEventCauseEvent = "pushed"
-	IssueEventCauseEventRestored      IssueEventCauseEvent = "restored"
-	IssueEventCauseEventReviewed      IssueEventCauseEvent = "reviewed"
-	IssueEventCauseEventStatusChanged IssueEventCauseEvent = "status_changed"
-	IssueEventCauseEventUnlinked      IssueEventCauseEvent = "unlinked"
-	IssueEventCauseEventVerbChanged   IssueEventCauseEvent = "verb_changed"
-)
-
-// Valid indicates whether the value is a known member of the IssueEventCauseEvent enum.
-func (e IssueEventCauseEvent) Valid() bool {
-	switch e {
-	case IssueEventCauseEventArchived:
-		return true
-	case IssueEventCauseEventDeleted:
-		return true
-	case IssueEventCauseEventDelivered:
-		return true
-	case IssueEventCauseEventJoined:
-		return true
-	case IssueEventCauseEventLeft:
-		return true
-	case IssueEventCauseEventLinked:
-		return true
-	case IssueEventCauseEventMerged:
-		return true
-	case IssueEventCauseEventPushed:
-		return true
-	case IssueEventCauseEventRestored:
-		return true
-	case IssueEventCauseEventReviewed:
-		return true
-	case IssueEventCauseEventStatusChanged:
-		return true
-	case IssueEventCauseEventUnlinked:
-		return true
-	case IssueEventCauseEventVerbChanged:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for IssueFilterMatch.
 const (
 	IssueFilterMatchAll IssueFilterMatch = "all"
@@ -330,33 +240,6 @@ func (e IssueGroupProperty) Valid() bool {
 	case IssueGroupPropertyRepository:
 		return true
 	case IssueGroupPropertyStatus:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for IssueRelationKind.
-const (
-	IssueRelationKindBlockedBy    IssueRelationKind = "blocked_by"
-	IssueRelationKindBlocks       IssueRelationKind = "blocks"
-	IssueRelationKindDuplicatedBy IssueRelationKind = "duplicated_by"
-	IssueRelationKindDuplicates   IssueRelationKind = "duplicates"
-	IssueRelationKindRelated      IssueRelationKind = "related"
-)
-
-// Valid indicates whether the value is a known member of the IssueRelationKind enum.
-func (e IssueRelationKind) Valid() bool {
-	switch e {
-	case IssueRelationKindBlockedBy:
-		return true
-	case IssueRelationKindBlocks:
-		return true
-	case IssueRelationKindDuplicatedBy:
-		return true
-	case IssueRelationKindDuplicates:
-		return true
-	case IssueRelationKindRelated:
 		return true
 	default:
 		return false
@@ -691,16 +574,6 @@ type IssueBranch struct {
 	VerbOrigin externalRef0.VerbOrigin `json:"verbOrigin"`
 }
 
-// IssueChange A field a change changed, with its values as people read them, a labels' change their names by name, comma-separated; an epic's its identifier; a description's change names no values, and a repository's and an epic's only those the viewer reads.
-type IssueChange struct {
-	Field IssueChangeField `json:"field"`
-	From  *string          `json:"from,omitempty"`
-	To    *string          `json:"to,omitempty"`
-}
-
-// IssueChangeField defines model for IssueChange.Field.
-type IssueChangeField string
-
 // IssueCondition One test of a filter. Identifier takes is, is_not, any_of and none_of, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. Kind, status, priority and estimate take those four, and priority and estimate also is_set and is_not_set, with the API's names, none for not set. Epic takes those six, with epics' identifiers or numbers, or none, for the issues in an epic. Assignee, creator, labels, repository, branches and relations take those six, with IDs, or none; assignee and creator also take me, the viewer. Agent takes those six, with where the agent that works on the issue stands: needs_you, planning, working, asleep or paused, or none for an issue no agent works on. Relations are the other issues, whichever way each relation points. Created and updated take before and after; closed also takes is_set and is_not_set. The times are in RFC 3339. Text takes contains, with the text to look for in the subject line or the description, or an identifier such as ACME-42. is, is_not, before, after and contains take one value, any_of and none_of one or more, is_set and is_not_set none. A filter holds at most 100 values in all.
 type IssueCondition struct {
 	Operator IssueConditionOperator `json:"operator"`
@@ -738,114 +611,33 @@ type IssueEvent struct {
 	App *externalRef0.App `json:"app,omitempty"`
 
 	// Artifact The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names. The event is left out for a visitor who may not open the artifact through the issue now.
-	Artifact *IssueEventArtifact `json:"artifact,omitempty"`
-	At       time.Time           `json:"at"`
+	Artifact *externalRef0.IssueEventArtifact `json:"artifact,omitempty"`
+	At       time.Time                        `json:"at"`
 
 	// Branch The branch an issue.branch_linked or issue.branch_unlinked names, and how. An issue.branch_linked records a new link, or a change of a link's verb, which previousVerb then names. Its repository and name are left out for a viewer who doesn't read the repository.
-	Branch *IssueEventBranch `json:"branch,omitempty"`
+	Branch *externalRef0.IssueEventBranch `json:"branch,omitempty"`
 
 	// Cause What is behind an issue.changed that the branches made, or that an epic's issues made, and what happened to it; absent on other events. A branch's repository and name are left out for a viewer who doesn't read the repository, and an issue for a viewer who doesn't read the issue.
-	Cause *IssueEventCause `json:"cause,omitempty"`
+	Cause *externalRef0.IssueEventCause `json:"cause,omitempty"`
 
 	// Changes The fields an issue.changed changed.
-	Changes []IssueChange `json:"changes"`
+	Changes []externalRef0.IssueChange `json:"changes"`
 
 	// Drive What an issue.drive_* names of the drive it is about. The event is left out for a visitor, who reads no agent's work.
-	Drive *IssueEventDrive   `json:"drive,omitempty"`
-	Id    openapi_types.UUID `json:"id"`
+	Drive *externalRef0.IssueEventDrive `json:"drive,omitempty"`
+	Id    openapi_types.UUID            `json:"id"`
 
 	// Kind issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started.
 	Kind string `json:"kind"`
 
 	// Relation The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue. The event is left out for a viewer who doesn't read the other issue. An issue deleted since shows only to viewers who read every issue of the organization.
-	Relation *IssueEventRelation `json:"relation,omitempty"`
+	Relation *externalRef0.IssueEventRelation `json:"relation,omitempty"`
 
 	// StatusOrigin Who set an issue's status last: a person by hand, its branches, or an epic's issues. Only Cobranch sets it: a change that sends status sets it to hand, and a change that sends statusOrigin is refused with 400 statusOrigin.read_only. A status set by hand holds until a branch linked to the issue changes stage, or a link changes. An epic's holds until one of its issues changes status, joins it or leaves it. Canceled set by hand holds for good.
 	StatusOrigin *externalRef0.IssueStatusOrigin `json:"statusOrigin,omitempty"`
 
 	// Task The task an issue.task_started names, which its agent assignee started on it; the event is left out for a viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work.
-	Task *IssueEventTask `json:"task,omitempty"`
-}
-
-// IssueEventArtifact The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names. The event is left out for a visitor who may not open the artifact through the issue now.
-type IssueEventArtifact struct {
-	// Id The artifact's ID.
-	Id openapi_types.UUID `json:"id"`
-
-	// Title Its title now; absent once it isn't on the issue.
-	Title *string `json:"title,omitempty"`
-}
-
-// IssueEventBranch The branch an issue.branch_linked or issue.branch_unlinked names, and how. An issue.branch_linked records a new link, or a change of a link's verb, which previousVerb then names. Its repository and name are left out for a viewer who doesn't read the repository.
-type IssueEventBranch struct {
-	// Name Its name, without refs/heads/.
-	Name *string `json:"name,omitempty"`
-
-	// Origin What made a branch's link to an issue: its name, its description, or a person by hand. A link by the description goes when the description stops naming the issue. A link by hand stands.
-	Origin externalRef0.LinkOrigin `json:"origin"`
-
-	// PreviousVerb What a branch does for an issue it works on: it fixes the issue, or it is part of the work on it, which more branches finish. Only a branch that fixes an issue takes it to merged and delivered.
-	PreviousVerb *externalRef0.LinkVerb `json:"previousVerb,omitempty"`
-
-	// Repository Its repository's slug.
-	Repository *string `json:"repository,omitempty"`
-
-	// Verb What a branch does for an issue it works on: it fixes the issue, or it is part of the work on it, which more branches finish. Only a branch that fixes an issue takes it to merged and delivered.
-	Verb *externalRef0.LinkVerb `json:"verb,omitempty"`
-}
-
-// IssueEventCause What is behind an issue.changed that the branches made, or that an epic's issues made, and what happened to it; absent on other events. A branch's repository and name are left out for a viewer who doesn't read the repository, and an issue for a viewer who doesn't read the issue.
-type IssueEventCause struct {
-	// Branch The branch's name, without refs/heads/.
-	Branch *string `json:"branch,omitempty"`
-
-	// Event What happened to the branch: linked, unlinked or verb_changed for its link, or a change of its stage. pushed is a merged branch that got new commits. reviewed, merged, delivered, archived and restored say what they name. What happened to the issue: joined or left its epic, deleted or status_changed.
-	Event IssueEventCauseEvent `json:"event"`
-
-	// Issue The identifier of the issue that moved its epic, such as ACME-42.
-	Issue *string `json:"issue,omitempty"`
-
-	// Repository The branch's repository's slug.
-	Repository *string `json:"repository,omitempty"`
-}
-
-// IssueEventCauseEvent What happened to the branch: linked, unlinked or verb_changed for its link, or a change of its stage. pushed is a merged branch that got new commits. reviewed, merged, delivered, archived and restored say what they name. What happened to the issue: joined or left its epic, deleted or status_changed.
-type IssueEventCauseEvent string
-
-// IssueEventDrive What an issue.drive_* names of the drive it is about. The event is left out for a visitor, who reads no agent's work.
-type IssueEventDrive struct {
-	// AgentName The drive's agent's name, as it was then.
-	AgentName string `json:"agentName"`
-
-	// Needs What a drive in needs_you waits for: approval of its plan, or the changes a person wants; the answer to a question its task asked in its thread; or for a person to resume it, after its task ended before its work did.
-	Needs *externalRef0.DriveNeed `json:"needs,omitempty"`
-
-	// Plan The number of the plan it posted, or that a person answered; absent for none.
-	Plan *int `json:"plan,omitempty"`
-}
-
-// IssueEventRelation The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue. The event is left out for a viewer who doesn't read the other issue. An issue deleted since shows only to viewers who read every issue of the organization.
-type IssueEventRelation struct {
-	// Deleted Whether the other issue was deleted since.
-	Deleted bool `json:"deleted"`
-
-	// Identifier The other issue's identifier, such as ACME-17.
-	Identifier string `json:"identifier"`
-
-	// Kind How an issue relates to another, in its own words. related reads the same from both issues. The other issue names blocks as blocked_by, and duplicates as duplicated_by.
-	Kind IssueRelationKind `json:"kind"`
-
-	// Number The other issue's number.
-	Number int `json:"number"`
-}
-
-// IssueEventTask The task an issue.task_started names, which its agent assignee started on it; the event is left out for a viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work.
-type IssueEventTask struct {
-	// Branch The name of the branch it works on, without refs/heads/, once it has one.
-	Branch *string `json:"branch,omitempty"`
-
-	// Number Its number in the organization's tasks.
-	Number int64 `json:"number"`
+	Task *externalRef0.IssueEventTask `json:"task,omitempty"`
 }
 
 // IssueFileUpload An upload password, which adds one file to one issue, shown here and never again.
@@ -1064,11 +856,8 @@ type IssueRelation struct {
 	Issue externalRef0.RelatedIssue `json:"issue"`
 
 	// Kind How an issue relates to another, in its own words. related reads the same from both issues. The other issue names blocks as blocked_by, and duplicates as duplicated_by.
-	Kind IssueRelationKind `json:"kind"`
+	Kind externalRef0.IssueRelationKind `json:"kind"`
 }
-
-// IssueRelationKind How an issue relates to another, in its own words. related reads the same from both issues. The other issue names blocks as blocked_by, and duplicates as duplicated_by.
-type IssueRelationKind string
 
 // IssueRole A role on one issue. A reader reads it, its comments and its open files, and an editor changes it and comments too.
 type IssueRole string
@@ -1278,7 +1067,7 @@ type OtherIssue = int
 type Plan = int
 
 // RelationKind How an issue relates to another, in its own words. related reads the same from both issues. The other issue names blocks as blocked_by, and duplicates as duplicated_by.
-type RelationKind = IssueRelationKind
+type RelationKind = externalRef0.IssueRelationKind
 
 // UploadIssueFileParams defines parameters for UploadIssueFile.
 type UploadIssueFileParams struct {
