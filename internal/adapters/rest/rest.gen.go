@@ -3711,7 +3711,7 @@ type AgentSecrets struct {
 
 // AgentSpend What one of an organization's agents spent in a month, with the model it runs on and the cap it puts on each task now.
 type AgentSpend struct {
-	// Active Those of them still queued, running or waiting.
+	// Active Those of them still queued, running or waiting, as outcomes says too.
 	Active int64 `json:"active"`
 
 	// Agent Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
@@ -3723,11 +3723,14 @@ type AgentSpend struct {
 	// CostliestTask The task of an agent's queued in the month that spent most in all, of those the viewer sees.
 	CostliestTask *TaskCost `json:"costliestTask,omitempty"`
 
-	// FailedOnCap Those of them that failed having spent its cap.
+	// FailedOnCap Those of them that failed having spent its cap, as outcomes says too.
 	FailedOnCap int64 `json:"failedOnCap"`
 
 	// Model The model it runs on; absent while it runs on none.
 	Model *string `json:"model,omitempty"`
+
+	// Outcomes How those tasks stand now.
+	Outcomes TaskOutcomes `json:"outcomes"`
 
 	// Provider The model provider it runs on; absent while it runs on none.
 	Provider *string `json:"provider,omitempty"`
@@ -5177,6 +5180,9 @@ type Drive struct {
 	// Plans Its plans, the first first. Only the newest may wait for an answer.
 	Plans []DrivePlan `json:"plans"`
 
+	// SpentUSD What the calls of all of its tasks cost so far, ended ones too and those the viewer doesn't read, in US dollars such as 3.10.
+	SpentUSD string `json:"spentUSD"`
+
 	// State Where a drive stands: planning, while its agent writes a plan and can't push; needs_you, while it waits for a person; working on what its approved plan says; asleep, with nothing left to do now; or ended.
 	State DriveState `json:"state"`
 
@@ -5635,6 +5641,9 @@ type Installation struct {
 
 	// PublicAccess Whether organizations and repositories may turn public. While forbidden, none turns public, and those that are public stay so, counting for nothing: nobody reads them who couldn't without.
 	PublicAccess InstallationPublicAccess `json:"publicAccess"`
+
+	// TaskLimits What ends an agent's task that hasn't finished, whatever its agent's cap; absent when the installation doesn't say.
+	TaskLimits *TaskLimits `json:"taskLimits,omitempty"`
 }
 
 // InstallationPublicAccess Whether organizations and repositories may turn public. While forbidden, none turns public, and those that are public stay so, counting for nothing: nobody reads them who couldn't without.
@@ -7431,6 +7440,12 @@ type OrganizationOverview struct {
 	// BlockedBranches Those that are Blocked.
 	BlockedBranches int64 `json:"blockedBranches"`
 
+	// ByAgent The organization's agents that did anything in the period, the one with the most tasks first, but those that a repository the viewer doesn't read declares.
+	ByAgent []OverviewAgent `json:"byAgent"`
+
+	// ByJob The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest first, ten at most.
+	ByJob []OverviewJob `json:"byJob"`
+
 	// ByRepository The repositories the viewer reads that saw anything in the period, costliest first.
 	ByRepository []OverviewRepository `json:"byRepository"`
 
@@ -7445,6 +7460,9 @@ type OrganizationOverview struct {
 
 	// Members The organization's members.
 	Members int64 `json:"members"`
+
+	// Outcomes How the tasks that totals counts stand now.
+	Outcomes TaskOutcomes `json:"outcomes"`
 
 	// QueuedTasks The tasks waiting for their agent.
 	QueuedTasks int64 `json:"queuedTasks"`
@@ -7524,6 +7542,16 @@ type OrganizationUsage struct {
 	RunArtifacts Usage `json:"runArtifacts"`
 }
 
+// OverviewAgent One agent's share of the period's figures: its tasks queued, and what its tasks' calls cost.
+type OverviewAgent struct {
+	// Agent Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
+	Agent Principal `json:"agent"`
+
+	// SpentUSD In US dollars, such as 1.92.
+	SpentUSD string `json:"spentUSD"`
+	Tasks    int64  `json:"tasks"`
+}
+
 // OverviewDay One day of the period and its figures.
 type OverviewDay struct {
 	// Date The day, such as 2026-11-05.
@@ -7550,6 +7578,18 @@ type OverviewFigures struct {
 type OverviewIssues struct {
 	OpenCount   int64 `json:"openCount"`
 	OpenedCount int64 `json:"openedCount"`
+}
+
+// OverviewJob One job's share of the period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute.
+type OverviewJob struct {
+	JobMinutes int64 `json:"jobMinutes"`
+	Jobs       int64 `json:"jobs"`
+
+	// Name The job's name.
+	Name string `json:"name"`
+
+	// Repository The slug of the repository that declares it.
+	Repository string `json:"repository"`
 }
 
 // OverviewRepository One repository's share of the period's figures, with the commits first pushed to it and the branches merged into its main.
@@ -8844,6 +8884,9 @@ type Task struct {
 	// BranchID The branch of that repository it works on; absent for none.
 	BranchID *openapi_types.UUID `json:"branchID,omitempty"`
 
+	// BranchNumber That branch's number in the repository; absent for none.
+	BranchNumber *int32 `json:"branchNumber,omitempty"`
+
 	// CacheReadTokens Those of its input tokens its model read from its provider's cache.
 	CacheReadTokens int64 `json:"cacheReadTokens"`
 
@@ -8854,14 +8897,20 @@ type Task struct {
 	CancelledBy *Principal `json:"cancelledBy,omitempty"`
 
 	// Cap The most it may spend, its agent's cap, in US dollars; absent for none. It fails once it reaches it.
-	Cap       *string            `json:"cap,omitempty"`
-	CreatedAt time.Time          `json:"createdAt"`
-	EndedAt   *time.Time         `json:"endedAt,omitempty"`
-	Id        openapi_types.UUID `json:"id"`
+	Cap *string `json:"cap,omitempty"`
+
+	// CapReached Whether it failed on spending the most its agent let it, whatever the cap is now; absent for one that didn't.
+	CapReached *bool              `json:"capReached,omitempty"`
+	CreatedAt  time.Time          `json:"createdAt"`
+	EndedAt    *time.Time         `json:"endedAt,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
 
 	// InputTokens The tokens its model read so far, those read from or written to its provider's cache included.
 	InputTokens  int64  `json:"inputTokens"`
 	Instructions string `json:"instructions"`
+
+	// Issue The issue a task is about, whether it works on it or talks in its chat; absent for none, and for an issue deleted since.
+	Issue *TaskIssue `json:"issue,omitempty"`
 
 	// Kind What it is for: assigned for a task a principal assigned, chat for one a message asked for in a branch's chat or a private conversation, issue_chat for one asked in an issue's, and job for a run of a job that names its agent.
 	Kind string `json:"kind"`
@@ -8943,6 +8992,42 @@ type TaskInput struct {
 
 	// Title 1 to 200 characters.
 	Title string `json:"title"`
+}
+
+// TaskIssue The issue a task is about, whether it works on it or talks in its chat; absent for none, and for an issue deleted since.
+type TaskIssue struct {
+	// Identifier Its organization's issue key and its number, such as ACME-42.
+	Identifier string `json:"identifier"`
+	Number     int    `json:"number"`
+
+	// TaskIndex Which of the issue's tasks this one is, by number: 1 for its first.
+	TaskIndex int64 `json:"taskIndex"`
+
+	// Title Its subject line, one line of Markdown.
+	Title string `json:"title"`
+}
+
+// TaskLimits What ends an agent's task that hasn't finished, whatever its agent's cap; absent when the installation doesn't say.
+type TaskLimits struct {
+	// TimeoutSeconds The longest a task lives, such as 86400 for a day.
+	TimeoutSeconds int64 `json:"timeoutSeconds"`
+
+	// TurnCount The most turns of its model a task takes, such as 200.
+	TurnCount int `json:"turnCount"`
+}
+
+// TaskOutcomes How a span's tasks stand now: each succeeded, failed, was cancelled or has yet to end.
+type TaskOutcomes struct {
+	// ActiveCount Those still queued, running or waiting.
+	ActiveCount    int64 `json:"activeCount"`
+	CancelledCount int64 `json:"cancelledCount"`
+
+	// CappedCount Those that failed on spending the most their agent let them.
+	CappedCount int64 `json:"cappedCount"`
+
+	// FailedCount Those that failed, cappedCount's among them.
+	FailedCount    int64 `json:"failedCount"`
+	SucceededCount int64 `json:"succeededCount"`
 }
 
 // TaskSpend What a task spent so far, the most it may spend, and whether it has ended, as it does once it reaches that.
@@ -11391,6 +11476,9 @@ type ListTasksParams struct {
 	// BranchID Only the tasks that work on this branch, live or archived, by its ID: with states queued, running and waiting, those that archiving it cancels. Like repositoryID, it leaves out the private tasks of others.
 	BranchID *openapi_types.UUID `form:"branchID,omitempty" json:"branchID,omitempty"`
 
+	// IssueID Only the tasks about this issue, by its ID, whether they work on it or talk in its chat; none for an issue the viewer doesn't read. Like repositoryID, it leaves out the private tasks of others.
+	IssueID *openapi_types.UUID `form:"issueID,omitempty" json:"issueID,omitempty"`
+
 	// Cursor Where the page starts, as the previous page's Link names it; the newest task when left out. Opaque.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 
@@ -11876,7 +11964,7 @@ type ServerInterface interface {
 	// GetHome The installation's home as the viewer sees it, in two groups, a page of 12 each: yours, the repositories the viewer reads through a grant of their own, and public, the public repositories of public organizations without those. Each is ordered by latest push, newest first, those never pushed to last, then by organization slug and repository slug. Open to visitors, who have none of their own; with no credential while the installation forbids public access, 401.
 	// (GET /home)
 	GetHome(w http.ResponseWriter, r *http.Request, params GetHomeParams)
-	// GetInstallation What the installation allows of public organizations and repositories, which its administrator sets in the Back-office, and where its Console and Git server answer; takes a signed-in caller.
+	// GetInstallation What the installation allows of public organizations and repositories, which its administrator sets in the Back-office, where its Console and Git server answer, and what ends its agents' tasks; takes a signed-in caller.
 	// (GET /installation)
 	GetInstallation(w http.ResponseWriter, r *http.Request, params GetInstallationParams)
 	// GetMe Who the request's credential signs in.
@@ -31944,6 +32032,19 @@ func (siw *ServerInterfaceWrapper) ListTasks(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "branchID"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchID", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "issueID" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "issueID", r.URL.Query(), &params.IssueID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "issueID"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issueID", Err: err})
 		}
 		return
 	}
@@ -72089,7 +72190,7 @@ type StrictServerInterface interface {
 	// GetHome The installation's home as the viewer sees it, in two groups, a page of 12 each: yours, the repositories the viewer reads through a grant of their own, and public, the public repositories of public organizations without those. Each is ordered by latest push, newest first, those never pushed to last, then by organization slug and repository slug. Open to visitors, who have none of their own; with no credential while the installation forbids public access, 401.
 	// (GET /home)
 	GetHome(ctx context.Context, request GetHomeRequestObject) (GetHomeResponseObject, error)
-	// GetInstallation What the installation allows of public organizations and repositories, which its administrator sets in the Back-office, and where its Console and Git server answer; takes a signed-in caller.
+	// GetInstallation What the installation allows of public organizations and repositories, which its administrator sets in the Back-office, where its Console and Git server answer, and what ends its agents' tasks; takes a signed-in caller.
 	// (GET /installation)
 	GetInstallation(ctx context.Context, request GetInstallationRequestObject) (GetInstallationResponseObject, error)
 	// GetMe Who the request's credential signs in.

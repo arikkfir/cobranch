@@ -82,6 +82,12 @@ type OrganizationOverview {
   totals: OverviewFigures!
   "Every day of the period, first to last."
   days: [OverviewDay!]!
+  "How the tasks that totals counts stand now."
+  outcomes: TaskOutcomes!
+  "The organization's agents that did anything in the period, the one with the most tasks first, but those that a repository the viewer doesn't read declares."
+  byAgent: [OverviewAgent!]!
+  "The jobs of the repositories the viewer reads whose runs took the most minutes in the period, the longest first, ten at most."
+  byJob: [OverviewJob!]!
   "The repositories the viewer reads that saw anything in the period, costliest first."
   byRepository: [OverviewRepository!]!
 }
@@ -108,6 +114,24 @@ type OverviewDay {
   tasks: Int64!
   "In US dollars, such as 1.92."
   spentUSD: String!
+  jobMinutes: Int64!
+  jobs: Int64!
+}
+
+"One agent's share of a period's figures: its tasks queued, and what its tasks' calls cost."
+type OverviewAgent {
+  agent: PrincipalRef!
+  tasks: Int64!
+  "In US dollars, such as 1.92."
+  spentUSD: String!
+}
+
+"One job's share of a period's figures: its runs that ended, with the minutes they ran, each rounded up to a minute."
+type OverviewJob {
+  "The slug of the repository that declares it."
+  repository: String!
+  "The job's name."
+  name: String!
   jobMinutes: Int64!
   jobs: Int64!
 }

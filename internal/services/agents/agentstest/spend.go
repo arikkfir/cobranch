@@ -225,11 +225,18 @@ func (s *Store) agentSpend(a agents.Agent, in func(time.Time) bool, shown func(a
 			continue
 		}
 		out.TaskCount++
-		switch {
-		case s.capped[t.ID]:
-			out.FailedOnCap++
-		case t.State.Active():
-			out.ActiveTaskCount++
+		switch t.State {
+		case agents.TaskSucceeded:
+			out.Outcomes.SucceededCount++
+		case agents.TaskFailed:
+			out.Outcomes.FailedCount++
+		case agents.TaskCancelled:
+			out.Outcomes.CancelledCount++
+		default:
+			out.Outcomes.ActiveCount++
+		}
+		if s.capped[t.ID] {
+			out.Outcomes.CappedCount++
 		}
 		if shown(t) && (out.Costliest == nil || t.Spent > out.Costliest.Spent || (t.Spent == out.Costliest.Spent && t.Number > out.Costliest.Number)) {
 			out.Costliest = &agents.TaskCost{Number: t.Number, Title: t.Title, Spent: t.Spent}

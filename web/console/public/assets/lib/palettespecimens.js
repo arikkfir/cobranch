@@ -3,7 +3,7 @@
 // side by side. A state that the palette needs and Figma lacks is drawn there first, then here.
 
 import { h } from "./dom.js";
-import { states } from "./specimens.js";
+import { section, states } from "./specimens.js";
 import { issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { palette, paletteBranchRow, paletteRow, paletteWorkRow } from "./ui/palette.js";
 import { agentAvatar } from "./ui/people.js";
@@ -34,11 +34,11 @@ const task = "compare queue times this month";
 const latelyRows = () => [blocked(), issue("KF-57", "Annotation API", "in_review"), issue("KF-61", "Rotate API keys without a sign-out"), row("Builder", "Agent", { lead: agentAvatar("Builder") }), row("Queue times, November", "Artifact", { glyph: "file" })];
 const onPhone = (specimen) => h("div", { class: "specimens-ask-phone" }, specimen);
 
-// paletteSpecimens are the sections of the palette on the page, each as section(title, says, names, ...specimens) lays one out.
-export const paletteSpecimens = (section) => [
+// paletteSpecimens are the sections of the palette on the page.
+export const paletteSpecimens = () => [
   section("Palette", "Jump to: a search field in the Ask bar’s place, over which the names that its words find stand. The island’s Search, a phone’s magnifier, the key at the Ask bar’s end and ⌘K open it, on every page of an organization. The arrows move through its rows while the field keeps the focus, Enter goes to the marked one, and nothing typed is sent. Issues come last, and go under the rest. Under the names, whoever may give work finds agents to give it to, the free ones first: that opens the agent’s dialog, with what is typed as the task.",
     [["Palette", "palette() paletteRow() paletteBranchRow() paletteWorkRow()"]],
-    states(["Before a word", lately(latelyRows())], ["Typing", jumpTo("push", [...named(), issue("KF-88", "Push events reach the console late")])], ["Issues on their way", jumpTo("push", named(), "Searching issues…")],
+    () => states(["Before a word", lately(latelyRows())], ["Typing", jumpTo("push", [...named(), issue("KF-88", "Push events reach the console late")])], ["Issues on their way", jumpTo("push", named(), "Searching issues…")],
       ["Give work", drawn("Jump to", task, [], [nothingCalled(task)], { workers: workers(task) })], ["Before a word, with Give work", lately(latelyRows(), { workers: workers("") })],
       ["Nothing matches", jumpTo("queue times", [], nothingCalled("queue times"))], ["Reading", jumpTo("", [], "Reading…")],
       ["A list not read", jumpTo("push", [repository(), blocked()], "Couldn’t read the artifacts.")],

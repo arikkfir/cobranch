@@ -57,13 +57,13 @@ func spendSteps(f *taskPodFixture, around, again, later agents.Task) []spendStep
 	now := time.Now()
 	hour, earlier := now.Add(-time.Hour), now.AddDate(0, 0, -40)
 	scout := agents.AgentSpend{Agent: agents.Principal{ID: f.scout.ID, DisplayName: "Scout", Username: "scout"}, Provider: "anthropic", Model: "test-model", Cap: 1_000_000,
-		TaskCount: 3, FailedOnCap: 1, ActiveTaskCount: 2, Spent: 1_800_000, Costliest: &agents.TaskCost{Number: again.Number, Title: "Look again", Spent: 1_200_000}}
+		TaskCount: 3, Outcomes: agents.TaskOutcomes{FailedCount: 1, CappedCount: 1, ActiveCount: 2}, Spent: 1_800_000, Costliest: &agents.TaskCost{Number: again.Number, Title: "Look again", Spent: 1_200_000}}
 	unread, unnamed := scout, scout
 	unread.Costliest, unnamed.Costliest = &agents.TaskCost{Number: around.Number, Title: "Look around", Spent: 600_000}, nil
 	models := []agents.ModelSpend{{Provider: "anthropic", Model: "other-model", TaskCount: 1, OutputTokens: 20_000, Spent: 300_000},
 		{Provider: "anthropic", Model: "test-model", TaskCount: 2, InputTokens: 500_000, CacheReadTokens: 300_000, CacheWriteTokens: 50_000,
 			Spent: 1_500_000}}
-	stayed := agents.AgentSpend{Agent: scout.Agent, Provider: "anthropic", Model: "test-model", Cap: 1_000_000, TaskCount: 2, FailedOnCap: 1, ActiveTaskCount: 1,
+	stayed := agents.AgentSpend{Agent: scout.Agent, Provider: "anthropic", Model: "test-model", Cap: 1_000_000, TaskCount: 2, Outcomes: agents.TaskOutcomes{FailedCount: 1, CappedCount: 1, ActiveCount: 1},
 		Spent: 1_500_000, Costliest: scout.Costliest}
 	raised := stayed
 	raised.Cap = 5_000_000
@@ -80,7 +80,7 @@ func spendSteps(f *taskPodFixture, around, again, later agents.Task) []spendStep
 			wantScout:  agents.AgentSpend{Agent: scout.Agent, Provider: "anthropic", Model: "test-model", Cap: 1_000_000},
 			wantModels: []agents.ModelSpend{{Provider: "anthropic", Model: "test-model"}}},
 		{name: "a call and a task moved back count there", since: earlier.Add(-time.Hour), until: earlier.Add(time.Hour), moved: true,
-			wantScout: agents.AgentSpend{Agent: scout.Agent, Provider: "anthropic", Model: "test-model", Cap: 1_000_000, TaskCount: 1, ActiveTaskCount: 1, Spent: 300_000,
+			wantScout: agents.AgentSpend{Agent: scout.Agent, Provider: "anthropic", Model: "test-model", Cap: 1_000_000, TaskCount: 1, Outcomes: agents.TaskOutcomes{ActiveCount: 1}, Spent: 300_000,
 				Costliest: &agents.TaskCost{Number: later.Number, Title: "Look later"}},
 			wantModels: []agents.ModelSpend{{Provider: "anthropic", Model: "other-model", TaskCount: 1, OutputTokens: 20_000, Spent: 300_000}, {Provider: "anthropic", Model: "test-model"}}},
 		{name: "and no longer here", since: hour, until: now.Add(time.Hour), readable: []uuid.UUID{f.website.ID}, moved: true, wantScout: stayed,

@@ -59,6 +59,7 @@ test("a filter in the page's address leaves the artifacts that pass it", async (
     { name: "filters without a value, which are none", search: "?kind=&by=&repository=&mine=&access=&q=", want: ["The plan", "Load test", "The queue", "Costs"] },
     { name: "a kind, beside filters without a value", search: "?by=&mine=&kind=report", want: ["Load test", "Costs"] },
     { name: "values that no control offers, which are none", search: "?kind=poem&repository=gone&mine=true&access=listed", want: ["The plan", "Load test", "The queue", "Costs"] },
+    { name: "by agents beside a kind, of which only one can be chosen", search: "?kind=document&by=agents", want: ["Load test"] },
     { name: "a parameter that is no filter", search: "?thread=7", want: ["The plan", "Load test", "The queue", "Costs"] },
   ];
   for (const { name, search, want } of cases) await t.test(name, () => assert.deepEqual(shownIn(listAt(search)), want));
