@@ -30,7 +30,7 @@ const objectPart = (o) => part({ glyph: objectGlyphs[o.kind] || "file-text", nam
   title: [(o.namespace ? o.namespace + "/" : "") + o.name, o.createdAt ? "created " + whenExactly(o.createdAt) : null].filter(Boolean).join(", ") });
 
 const releasePart = (r) => part({ glyph: "box", name: r.name, kind: "Helm release", amount: releaseAmount(r), standing: r.status ? releaseWord(r.status) : statusWord(...healths.unknown),
-  mark: r.notes ? ghostButton("Notes", { size: "xs", title: "Read the notes of " + r.name + "\u2019s chart", onclick: () => openNotes(r) }) : null, title: r.namespace + "/" + r.name });
+  mark: r.notes ? ghostButton("Notes", { size: "xs", title: "Read the notes of " + r.name + "'s chart", onclick: () => openNotes(r) }) : null, title: r.namespace + "/" + r.name });
 
 const rootPart = (at, e, held, r) => part({ glyph: rootParts[r.kind].glyph, name: r.name, href: at.delivery(e.id, held.number) + "?" + new URLSearchParams({ root: r.name }), kind: rootParts[r.kind].kind,
   standing: statusWord("success", "circle-check", rootParts[r.kind].did), title: capitalized(rootParts[r.kind].did.toLowerCase()) + " by delivery #" + held.number });

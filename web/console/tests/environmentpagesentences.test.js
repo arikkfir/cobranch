@@ -60,7 +60,7 @@ test("environmentNotices", async (t) => {
     { name: "failed, tried again soon", e: { state: "drift", retryAt: inMinutes(4), failureReason: failed.reason, latestDelivery: failed }, want: [["danger", "Delivery #9 failed", "Root dns: another run holds its state. It tries again in 4 minutes.", "opens 9"]] },
     { name: "failed, for good", e: { state: "error", failureReason: failed.reason, latestDelivery: failed }, want: [["danger", "Delivery #9 failed, and nothing tries it again", "Root dns: another run holds its state. Deliver again, or push a fix.", "opens 9"]] },
     { name: "failed, to a visitor, who isn't told why", e: { state: "error", latestDelivery: { ...failed, reason: "" } }, want: [["danger", "Delivery #9 failed, and nothing tries it again", "Deliver again, or push a fix.", "opens 9"]] },
-    { name: "can't start", e: { state: "drift", latestDelivery: going("queued", { startProblem: { stalled: true, reason: "no node has room for its pod" } }) }, want: [["warning", "Delivery #9 can’t start", "No node has room for its pod. Cobranch keeps trying.", "opens 9"]] },
+    { name: "can't start", e: { state: "drift", latestDelivery: going("queued", { startProblem: { stalled: true, reason: "no node has room for its pod" } }) }, want: [["warning", "Delivery #9 can't start", "No node has room for its pod. Cobranch keeps trying.", "opens 9"]] },
     { name: "queued behind its jobs", e: { state: "drift", latestDelivery: going("queued", { reason: "waits for jobs ci/build" }) }, want: [["info", "Delivery #9 waits", "Waits for jobs ci/build.", "opens 9"]] },
     { name: "queued for no reason told", e: { state: "drift", latestDelivery: going("queued") }, want: [] },
     { name: "paused, with a push that waits", e: { state: "paused", paused: true, sync: "out_of_sync" }, want: [["warning", "A push waits until it resumes", "Production takes no delivery until then."]] },
@@ -107,7 +107,7 @@ test("deliveryStep", async (t) => {
     { name: "cancelled", d: { ...ended, state: "cancelled", reason: "superseded by #9" }, want: ["never", "fix: the cart", "cancelled 1 hour ago · #8 · superseded by #9"] },
     { name: "waits for a member", d: { state: "waiting", startedAt: undefined, endedAt: undefined }, want: ["never", "fix: the cart", "waits for a member to start it · #8"] },
     { name: "queued", d: { state: "queued", reason: "waits for jobs ci/build", queuedAt: ago(3), startedAt: undefined, endedAt: undefined }, want: ["never", "fix: the cart", "queued 3 minutes ago · #8 · waits for jobs ci/build"] },
-    { name: "can't start", d: { state: "queued", startProblem: { stalled: true, reason: "no room" }, queuedAt: ago(3), startedAt: undefined, endedAt: undefined }, want: ["never", "fix: the cart", "queued 3 minutes ago · #8 · can’t start"] },
+    { name: "can't start", d: { state: "queued", startProblem: { stalled: true, reason: "no room" }, queuedAt: ago(3), startedAt: undefined, endedAt: undefined }, want: ["never", "fix: the cart", "queued 3 minutes ago · #8 · can't start"] },
     { name: "under way", d: { state: "rendering", reason: "copying images", startedAt: ago(1), endedAt: undefined }, want: ["now", "fix: the cart", "copying images · #8"] },
     { name: "a dry run", d: { ...ended, dryRun: true, reason: "dry run: 3 objects would change" }, want: ["past", "fix: the cart", "dry run 1 hour ago · #8 · 3 objects would change"] },
     { name: "a teardown under way", d: { ...teardown("deleting"), startedAt: ago(1) }, want: ["now", "Teardown", "deletes everything · #9"] },
@@ -131,7 +131,7 @@ test("firstWords", async (t) => {
   const cases = [
     { name: "a branch's", e: preview, want: "No deliveries yet. A push to feature/a delivers it." },
     { name: "one of tags", e: { ...tags, tag: undefined }, want: "No deliveries yet. A tag that its target matches delivers it." },
-    { name: "a candidate's", e: candidate, want: "No deliveries yet. The merge queue delivers the candidate’s commit here." },
+    { name: "a candidate's", e: candidate, want: "No deliveries yet. The merge queue delivers the candidate's commit here." },
   ];
   for (const c of cases) await t.test(c.name, () => assert.equal(firstWords({ ...production, ...c.e }), c.want));
 });

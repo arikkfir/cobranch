@@ -121,7 +121,7 @@ async function environmentsCard(ctx, e, { objects, deliveries, releases, perform
     opened ? secondaryButton("Open the delivery", { size: "s", href: at.delivery(e.id, opened.number), "data-nav": "" }) : started && may ? startDelivery(ctx, e, started, "Start it", "s") : null));
   return settingsCard({ title: environmentName(e), about: h("span", { class: "environment-about" }, address, h("span", {}, environmentAbout(e, performance))), actions: may ? cardActions(ctx, e, list) : [] }, notices,
     h("div", { class: "environment-columns" }, cardPart("What runs there", partsPart(at, e, parts)), cardPart("What it ran before", historyPart(ctx, e, deliveries))),
-    cardPart("Where it runs", factsAcross(refFact(at, e), member ? fact("Cluster", clusterName(e, "This installation\u2019s cluster")) : null, fact("Namespace", e.namespace, { code: true }),
+    cardPart("Where it runs", factsAcross(refFact(at, e), member ? fact("Cluster", clusterName(e, "This installation's cluster")) : null, fact("Namespace", e.namespace, { code: true }),
       fact("Renders", e.renders.length ? e.renders.map(rendered).join(" \u00b7 ") : "Nothing: no root renders for it", { code: e.renders.length > 0 }), fact("Torn down", tornDownWhen(e)))));
 }
 
@@ -129,7 +129,7 @@ async function environmentsCard(ctx, e, { objects, deliveries, releases, perform
 // a delivery that waits for the member comes before.
 function cardActions(ctx, e, list) {
   const candidate = candidateFor(e.candidate, e.branch), name = environmentName(e);
-  const head = candidate ? "the candidate\u2019s commit" : e.branch ? "the head of " + e.branch : e.tag ? "tag " + e.tag : "its last tag";
+  const head = candidate ? "the candidate's commit" : e.branch ? "the head of " + e.branch : e.tag ? "tag " + e.tag : "its last tag";
   if (e.paused) return primaryButton("Resume", { size: "l", glyph: "play", title: "Resume " + name + ", and deliver " + head, onclick: (ev) => act(ctx, e, "resume", ev.currentTarget) });
   const deliver = list.some(({ state }) => state === "waiting") ? secondaryButton : primaryButton;
   return [secondaryButton("Pause", { size: "l", glyph: "circle-pause", title: "Take no delivery to " + name + " until it is resumed", onclick: (ev) => act(ctx, e, "pause", ev.currentTarget) }),

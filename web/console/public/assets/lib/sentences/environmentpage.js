@@ -37,7 +37,7 @@ export function environmentNotices(e, list, live) {
   const minuteCount = tries(e);
   const said = {
     deleting: () => ({ tone: "info", title: named + " deletes everything it holds", text: capitalized(why(e, live)) + " " + fromNow(d.queuedAt) + ".", opened: d }),
-    cantStart: () => ({ tone: "warning", title: named + " can\u2019t start", text: sentences(sentence(d.startProblem.reason), "Cobranch keeps trying."), opened: d }),
+    cantStart: () => ({ tone: "warning", title: named + " can't start", text: sentences(sentence(d.startProblem.reason), "Cobranch keeps trying."), opened: d }),
     failed: () => ({ tone: "danger", title: named + (e.state === "error" ? " failed, and nothing tries it again" : " failed"), opened: d,
       text: sentences(sentence(e.failureReason || d.reason), e.state === "error" ? "Deliver again, or push a fix." : minuteCount === null ? null : "It tries again " + (minuteCount < 1 ? "now." : "in " + plural(minuteCount, "minute") + ".")) }),
     paused: () => (e.sync === "out_of_sync" ? { tone: "warning", title: "A push waits until it resumes", text: environmentName(e) + " takes no delivery until then." } : null),
@@ -73,7 +73,7 @@ export function deliveryStep(d, next) {
   if (d.state === "failed") return step("failed", "failed " + fromNow(d.endedAt || d.queuedAt), reason);
   if (d.state === "cancelled") return step("never", "cancelled " + fromNow(d.endedAt || d.queuedAt), reason);
   if (d.state === "waiting") return step("never", "waits for a member to start it");
-  if (d.state === "queued") return step("never", "queued " + fromNow(d.queuedAt), cantStart(d) ? "can\u2019t start" : reason);
+  if (d.state === "queued") return step("never", "queued " + fromNow(d.queuedAt), cantStart(d) ? "can't start" : reason);
   if (running(d)) return step("now", d.kind === "teardown" ? "deletes everything" : doingOrState(d), deliveryLeft(d));
   if (d.kind === "teardown") return step("past", "torn down " + fromNow(d.endedAt));
   if (d.dryRun) return step("past", "dry run " + fromNow(d.endedAt), wouldChange(d));
@@ -84,7 +84,7 @@ export function deliveryStep(d, next) {
 export const replaces = (d) => ended(d) && d.state === "succeeded" && !d.dryRun;
 
 // firstWords is what e's page says in place of deliveries while it has none.
-export const firstWords = (e) => (candidateFor(e.candidate, e.branch) ? "No deliveries yet. The merge queue delivers the candidate\u2019s commit here."
+export const firstWords = (e) => (candidateFor(e.candidate, e.branch) ? "No deliveries yet. The merge queue delivers the candidate's commit here."
   : "No deliveries yet. " + (e.branch ? "A push to " + e.branch : "A tag that its target matches") + " delivers it.");
 
 // objectAmount is how much of object o is there, for a kind that counts, "3 of 3 ready", or "1 of 1 done" for one that ends,
