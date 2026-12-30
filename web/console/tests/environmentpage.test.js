@@ -3,7 +3,7 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { answers, asked, sent, settled } from "./support/shell.js";
+import { answers, asked, sent, settled, statuses } from "./support/shell.js";
 
 const { default: page, heading } = await import("../public/assets/pages/repo/environments.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
@@ -24,9 +24,15 @@ function answer(environments, { objects = [], releases = [], deliveries = [envir
   Object.assign(answers, { [path + "/environments"]: { environments }, [base + "/objects"]: { objects }, [base + "/releases"]: { releases }, [base + "/deliveries"]: { deliveries } });
   for (const d of deliveries) Object.assign(answers, { [path + "/deliveries/" + d.number]: { ...d, performance: [{ days: 7, successCount: 3, waitSeconds: 2, runSeconds: 58 }] }, [path + "/deliveries/" + d.number + "/roots"]: { roots } });
 }
+// refuse has the API fail to answer at one path of the repository, or at none.
+function refuse(refused) {
+  for (const key of Object.keys(statuses)) delete statuses[key];
+  if (refused) statuses[path + refused] = 500;
+}
 beforeEach(() => {
   for (const held of [answers, asked, sent]) for (const key of Object.keys(held)) delete held[key];
   asked.length = sent.length = 0;
+  refuse();
 });
 
 // shown is the page of environment id, for a member who may deliver, unless permissions says otherwise, with what it follows
@@ -96,6 +102,34 @@ test("its row stands among those of at most five others, main's first", async (t
       if (all) assert.equal(all.classList.contains("environment-all-on-phone"), Boolean(c.onPhone));
     });
   }
+});
+
+test("what can't be read is left out, and the rest stands", async (t) => {
+  const objects = [object("Deployment", "api", { readiness: "2/2" })], releases = [{ name: "web", namespace: "acme-production", status: "deployed", chart: "web", chartVersion: "1.4.0", revision: 3 }];
+  const roots = [{ name: "images", kind: "image", state: "succeeded" }], looked = delivery(9, { kind: "resync", trigger: "schedule" });
+  const cases = [
+    { name: "everything can be", parts: ["api", "web", "images"], stops: 1, average: true },
+    { name: "its releases", refused: "/environments/production/releases", parts: ["api", "images"], stops: 1, average: true },
+    { name: "how its target's deliveries went", refused: "/deliveries/8", parts: ["api", "web", "images"], stops: 1, average: false },
+    { name: "its delivery's roots", refused: "/deliveries/8/roots", parts: ["api", "web"], stops: 0, average: true },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      answer([production], { objects, releases, roots });
+      refuse(c.refused);
+      const { el } = await shown("production");
+      assert.deepEqual(words(el, ".part-name"), c.parts);
+      assert.equal(el.querySelectorAll(".line-of-stops").length, c.stops);
+      assert.equal(el.querySelectorAll(".history-step").length, 1);
+      assert.equal(el.querySelector(".environment-about").textContent.includes("on average"), c.average);
+    });
+  }
+  await t.test("the delivery that a look came after", async () => {
+    answer([production, environment("a", "feature/a", { latestDelivery: looked })], { objects });
+    refuse("/environments/a/deliveries");
+    const { el } = await shown("production");
+    assert.deepEqual([...el.querySelectorAll(".stop-row")].map((row) => row.querySelectorAll(".line-of-stops").length), [1, 0]);
+  });
 });
 
 test("no such environment leads back to all of them", async () => {

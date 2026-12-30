@@ -65,12 +65,11 @@ function once(read) {
 }
 
 // broughtBy is the delivery that says how far e is: its newest, unless that looked at what an earlier one brought and found
-// nothing to do, or null without one.
+// nothing to do, or null without one or while it can't be read.
 async function broughtBy(path, e) {
   const d = e.latestDelivery;
   if (!d || d.kind === "deliver" || d.state !== "succeeded") return d || null;
-  const { deliveries } = await api("GET", path + "/environments/" + e.id + "/deliveries?kind=deliver&limit=1");
-  return deliveries[0] || null;
+  return api("GET", path + "/environments/" + e.id + "/deliveries?kind=deliver&limit=1").then(({ deliveries }) => deliveries[0] || null, () => null);
 }
 
 // stopsOf are the stops of e's row, or null for one that nothing was delivered to, that is being deleted, or whose delivery's
@@ -91,12 +90,14 @@ function whatRuns(e) {
 const coded = (text, known) => (known.length ? text.split(new RegExp("(" + known.join("|") + ")")).map((part) => (known.includes(part) ? h("code", {}, part) : part)) : text);
 
 // readOf reads what e's card says beside e itself: its objects and its deliveries, which the page follows, its Helm releases
-// for a member, how its target's deliveries went, and, while it is torn down, whether its branch still is.
+// for a member, how its target's deliveries went, and, while it is torn down, whether its branch still is. The page goes
+// without the releases and without how the deliveries went where they can't be read.
 async function readOf({ path, follow }, e, member, deliveryOf) {
   const base = path + "/environments/" + e.id, listed = base + "/deliveries?" + new URLSearchParams([["kind", "deliver"], ["kind", "teardown"]]);
   const timed = !e.dryRun && (e.branch === "main" || !e.branch) && e.latestDelivery;
   const [objects, deliveries, releases, performance, live] = await Promise.all([readTagged(base + "/objects"), apiPage(listed),
-    member ? api("GET", base + "/releases").then((answer) => answer.releases) : [], timed ? deliveryOf(e).then((d) => d && api("GET", path + "/deliveries/" + d.number)).then((d) => d && d.performance) : null,
+    member ? api("GET", base + "/releases").then((answer) => answer.releases, () => []) : [],
+    timed ? deliveryOf(e).then((d) => d && api("GET", path + "/deliveries/" + d.number)).then((d) => d && d.performance).catch(() => null) : null,
     isTornDown(e.latestDelivery) ? branchLives(path, e) : true]);
   follow(base + "/objects", objects.tag);
   follow(listed, deliveries.tag);
