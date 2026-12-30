@@ -3,10 +3,11 @@
 // of a page is, with its rows, facts, events and wells, a Notice over what it is about, and an Empty state in place of
 // what isn't there. Every page draws them here, so a change to their markup is one change.
 
-import { logo } from "../brand.js";
+import { logo, mark } from "../brand.js";
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { replaceKeeping } from "../keepstate.js";
+import { initialsOf } from "./people.js";
 import { statusDisc } from "./status.js";
 
 // classed is a component's class with layoutClass, which a page sets its layout by.
@@ -48,6 +49,14 @@ export const pageHeader = ({ lead, glyph, number, title, code, mark, description
     description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null),
   actions ? h("div", { class: "page-header-actions" }, actions) : null);
 
+// factsHeader is a Page header that holds facts, for the page of one thing to read, such as an artifact: its title, over
+// marks, which tell at a glance what it is, such as its kind, and facts, what is true of it, each a few words, with what can
+// be done with it at the end, as pageHeader has it. On a phone the marks stand over the title.
+export const factsHeader = ({ title, marks = [], facts = [], actions = [] }) => h("header", { class: "page-header page-header-facts" },
+  h("div", { class: "page-header-text" }, pageTitle(title), marks.filter(Boolean).map((mark) => h("span", { class: "page-header-mark" }, mark)),
+    facts.filter(Boolean).map((words) => h("span", { class: "page-header-fact" }, words))),
+  actions.some(Boolean) ? h("div", { class: "page-header-actions" }, actions) : null);
+
 // sectionTitle is the title of a section of a page, an h2, whose id names what the title labels.
 export const sectionTitle = (content, attrs) => h("h2", { class: "section-header-title", ...attrs }, content);
 
@@ -58,12 +67,12 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
 // it, muted, or with waits in the warning's ink, where the rest waits for the viewer, or in tone, where it says how the
-// thing that the page is about stands. over is the line over it, when and where, under a line on what else there is, and
-// actions are what can be done about it. One with nothing more to say has no rest. size is l, or m for the page of one thing
-// among others, such as an environment or a file.
-export const hero = (now, rest, { over, under, waits = false, tone, actions, size = "l" } = {}) => h("header", { class: size === "m" ? "hero hero-m" : "hero" }, over ? h("p", { class: "hero-over" }, over) : null,
+// thing that the page is about stands. over is the line over it, when and where, under a line on what else there is, actions
+// are what can be done about it, under it, and end what makes one more of what the page lists, at its end. One with nothing
+// more to say has no rest. size is l, or m for the page of one thing among others, such as an environment or a file.
+export const hero = (now, rest, { over, under, waits = false, tone, actions, end, size = "l" } = {}) => h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
   h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null),
-  under ? h("p", { class: "hero-under" }, under) : null, actions ? h("div", { class: "hero-actions" }, actions) : null);
+  under ? h("p", { class: "hero-under" }, under) : null, actions ? h("div", { class: "hero-actions" }, actions) : null, end);
 
 // pageHero is all that a page says when it has nothing else to show: a Hero, over what can be done about it, Buttons of
 // size l, with a note beside them.
@@ -89,16 +98,63 @@ const leadPart = (part) => {
   return words === undefined ? part : classes ? h(href ? "a" : "span", { class: classes, "data-key": key, href, ...attrs }, words) : words;
 };
 
-// panel is a Panel, the main of a page without a shell around it, such as signing in: the logo, with actions, what the
-// viewer's account can do, across from it, over the page's title and a text under it, then what the page asks.
-export const panel = ({ title, text, actions }, ...body) => h("main", { class: "panel" }, h("div", { class: "panel-lead" }, logo(), actions ? h("div", { class: "panel-actions" }, actions) : null),
-  h("div", { class: "panel-text" }, h("h1", { class: "panel-title" }, title), text ? h("p", {}, text) : null), body);
+// panel is a Panel, the main of a page without a shell around it, such as signing in: lead, the logo unless it is given
+// something else or null, over the page's title and a text under it, then what the page asks. With centred, the title and
+// its text stand under the middle of lead.
+export const panel = ({ title, text, lead = logo(), centred = false }, ...body) => h("main", { class: "panel" }, lead,
+  h("div", { class: "panel-text" + (centred ? " panel-text-centred" : "") }, h("h1", { class: "panel-title" }, title), text ? h("p", {}, text) : null), body);
 
-// panelSection is one of the things a panel asks, set off by a line, under a title when it has one.
-export const panelSection = (title, ...body) => h("section", { class: "panel-section" }, title ? h("h2", { class: "panel-section-title" }, title) : null, body);
+// panelForm is what a panel asks, as one form, its parts as far apart as the panel's own.
+export const panelForm = (attrs, ...body) => h("form", { class: "panel-form", ...attrs }, body);
 
-// panelButtons are the Buttons of size l that a panel, or one of the things it asks, ends with, each as wide as it.
+// panelSection is one of the things a panel asks, under a title, with a few words across from it, meta, if any. One that
+// is submitted is a form.
+export const panelSection = (title, { meta, ...attrs }, ...body) => h(attrs.onsubmit ? "form" : "section", { class: "panel-section", ...attrs },
+  h("div", { class: "panel-section-head" }, h("h2", { class: "panel-section-title" }, title), meta ? h("span", { class: "panel-section-meta" }, meta) : null), body);
+
+// panelButtons are the Buttons of size l that a panel, or one of the things it asks, ends with, primary first: side by
+// side, as wide as each other.
 export const panelButtons = (...buttons) => h("div", { class: "panel-buttons" }, buttons);
+
+// panelOr parts two things that a panel asks, of which its viewer does one.
+export const panelOr = () => h("p", { class: "panel-or" }, "or");
+
+// panelNote is a line under what a panel asks, on what comes of it; waits is for one on what waits for somebody else.
+export const panelNote = (words, { waits = false, centred = false } = {}) => h("p", { class: "panel-note" + (waits ? " panel-note-waits" : "") + (centred ? " panel-note-centred" : "") },
+  waits ? icon("clock") : null, h("span", {}, words));
+
+// panelViewer is a panel's foot, who is signed in, by face, their avatar, and name, with what they can do about it:
+// Buttons of size s.
+export const panelViewer = (face, name, ...actions) => h("div", { class: "panel-viewer" }, face, h("span", { class: "panel-viewer-name" }, name), actions);
+
+// waysIn are the Ways in of a panel, each a Way in: a link called name, led by lead, a person's avatar, or the name of an
+// identity provider, whose first letter stands for it, with end, a word on it, if any, at its end.
+export const waysIn = (ways) => h("ul", { class: "ways-in" }, ways.map((way) => h("li", {}, way)));
+export const wayIn = ({ lead, name, end, ...attrs }) => h("a", { class: "way-in", ...attrs },
+  typeof lead === "string" ? h("span", { class: "way-in-letter", "aria-hidden": "true" }, firstLetterOf(lead)) : lead, h("span", { class: "way-in-name" }, name), end);
+
+// inkTile is an Ink tile, what stands for a thing that has no picture: the icon that glyph names, or name's first letter.
+export const inkTile = ({ glyph, name }) => h("span", { class: "ink-tile", "aria-hidden": "true" }, glyph ? icon(glyph) : firstLetterOf(name));
+const firstLetterOf = (name) => initialsOf(name).slice(0, 1);
+
+// appAndPerson is an App and person, what an app that asks to act as someone is to them, at a glance: the app's tile, a line
+// that comes to a stop halfway, and face, that person's avatar of size 40.
+export const appAndPerson = (face) => h("div", { class: "app-and-person", "aria-hidden": "true" }, inkTile({ glyph: "square-terminal" }),
+  h("span", { class: "app-and-person-line" }), h("span", { class: "app-and-person-stop" }), h("span", { class: "app-and-person-line app-and-person-next" }), face);
+
+// invitations are the Invitations that wait for the viewer, in a Well under title, each an Invitation: name, the
+// organization that asks for them, over terms, as what it does, and their answers side by side, Buttons of size s.
+export const invitations = (title, rows) => h("section", { class: "well invitations" }, h("h2", { class: "invitations-title" }, title), h("ul", { class: "invitations-list" }, rows));
+export const invitation = (name, terms, ...answers) => h("li", { class: "invitation" }, inkTile({ name }),
+  h("div", { class: "invitation-text" }, h("h3", { class: "invitation-name" }, name), h("p", { class: "invitation-terms" }, terms)), h("div", { class: "invitation-answers" }, answers));
+
+// arrival is an Arrival, the page of whoever comes in: beside its panel, a Panel without a lead of its own, Cobranch's mark
+// over what it is for, lead and then rest, and line, a small Line of stops, which only pictures it; and foot, parts of the
+// line under both.
+export const arrival = ({ lead, rest, line }, panel, foot) => h("div", { class: "arrival" },
+  h("div", { class: "arrival-body" }, h("header", { class: "arrival-beside" }, h("div", { class: "arrival-brand" }, mark("Cobranch"), h("span", { class: "arrival-name", "aria-hidden": "true" }, "Cobranch")),
+    h("p", { class: "arrival-words" }, lead, " ", h("span", { class: "arrival-rest" }, rest)), h("div", { class: "arrival-line", "aria-hidden": "true" }, line)), panel),
+  h("footer", { class: "arrival-foot" }, foot.map((part) => h("span", {}, part))));
 
 // card is a Card: a surface of its own that holds one table, one list, one form or a few words, under a header when it
 // has a title (cardHeader). One that is submitted is a form, and tag names another element than a section.
@@ -183,6 +239,15 @@ export function listRow({ lead, glyph, picture, title, number, mark, href, exter
 // lines of them, an element each, the first of which leads.
 export const rowAside = (content, { code = false, width, class: layoutClass, ...attrs } = {}) =>
   h("span", { class: classed(["list-row-aside", code ? "list-row-aside-code" : null, width ? "list-row-aside-" + width : null].filter(Boolean).join(" "), layoutClass), ...attrs }, content);
+
+// sideSection is a Side section, one of the things to know that stand beside what a page holds, on the page's own ground: its
+// rows, such as a flush list (listOf) or Side lines, under a small title, with an action at the title's end.
+export const sideSection = (title, action, ...content) => h("section", { class: "side-section" }, h("header", { class: "side-section-header" }, h("h2", { class: "side-section-title" }, title), action), content);
+
+// sideLines are Side lines, what a Side section's thing belongs with, a line each (sideLine): the icon that glyph names,
+// then words, cut where they don't fit, and end, such as what copies them. With byAgent the icon is in an agent's violet.
+export const sideLines = (lines) => h("ul", { class: "side-lines" }, lines);
+export const sideLine = (glyph, words, { end, byAgent = false } = {}) => h("li", { class: "side-line" + (byAgent ? " side-line-by-agent" : "") }, icon(glyph), h("span", { class: "side-line-words", ...cutLine }, words), end);
 
 // eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given.
 export const eventsOf = (rows) => h("ol", { class: "events" }, rows);

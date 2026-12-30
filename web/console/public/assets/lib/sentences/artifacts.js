@@ -1,9 +1,9 @@
-// What the pages that list artifacts open with (lib/ui/containers.js hero): each function answers the sentence that says
-// how things stand, then the rest of it.
+// What the pages of artifacts say: what a list opens with (lib/ui/containers.js hero), where each function answers the
+// sentence that says how things stand, then the rest of it, and what one's own page says of its versions.
 
-import { capitalized, fromNow } from "../format.js";
+import { capitalized, fromNow, whenExactly } from "../format.js";
 import { shownPrincipal } from "../principaldata.js";
-import { inWords, opening } from "./words.js";
+import { countOf, inWords, opening } from "./words.js";
 
 const week = 7 * 24 * 60 * 60 * 1000;
 
@@ -59,3 +59,12 @@ export function noMatch({ kind = "artifact", byAgents, mine, repositoryName, aud
   const sought = kind + (mine ? " of yours" : "") + (byAgents ? " by an agent" : "") + (repositoryName ? " in " + repositoryName : words ? "" : " here") + (reads[audience] || "");
   return words ? "No " + sought + " says \u201c" + words + "\u201d." : "There is no " + sought + ".";
 }
+
+// versionName is what a version of an artifact is called: why it was written, where that was said, or its number.
+export const versionName = (v) => v.note || "Version " + v.number;
+
+// olderVersion is what an artifact's page says over a version of it that isn't its newest, of number head.
+export const olderVersion = (v, head) => "This is version " + v.number + ", written " + (v.author ? "by " + v.author.displayName + " " : "") + "on " + whenExactly(v.createdAt) + ". The artifact shows version " + head + ".";
+
+// deletion is what goes with an artifact that has versionCount versions.
+export const deletion = (versionCount) => (versionCount === 1 ? "It goes" : "Its " + countOf(versionCount, "version") + " go") + " for everyone it is shared with, and links to it stop working. This can\u2019t be undone.";

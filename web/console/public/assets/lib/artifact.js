@@ -1,28 +1,30 @@
-// An artifact's own page (Figma "Artifact"), at /<org>/artifacts/<id>: its title, kind, widest audience and where it
-// came from; Share, Download and Edit as the viewer's permissions on it allow; the version shown, the newest unless
-// the page's query names another, drawn so that it runs nothing in the Console's origin; and beside it what it is, who
-// reaches it and its versions. One that everyone reads shows Public as its widest audience. A visitor reads a public
-// one as Public, without who reaches it or the task it came from.
+// An artifact's own page (Figma "Artifacts", An artifact), at /<org>/artifacts/<id>: its title over its kind, the version shown,
+// who wrote it and its last change, with what the viewer's permissions on it allow, Edit, Share and the rest; its line of
+// versions, where it has several; the version shown, the newest unless the page's query names another, drawn so that it runs
+// nothing in the Console's origin; and beside it who sees it and what it belongs with. A visitor reads a public one, which
+// everyone sees, without who else does or the task it came from.
 
+import { taskPage } from "./agent.js";
 import { api } from "./api.js";
-import { artifactHref, formats, isPublic, kinds, privateAudience, readArtifact, updatedLabel } from "./artifacts.js";
+import { artifactPage, artifactPath, deleteArtifact, editArtifact, holdersOf, isAgent, reachWords, roleWords, shareArtifact } from "./artifactdialogs.js";
+import { artifactHref, isPublic, kinds, readArtifact, updatedLabel } from "./artifacts.js";
 import { privateSubject } from "./chat.js";
 import { copyBranchName } from "./code.js";
-import { markCode } from "./codemarks.js";
-import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { separated, when } from "./format.js";
+import { when, whenExactly } from "./format.js";
 import { recrumb } from "./layout.js";
 import { renderedFrame } from "./markdown.js";
+import { visiting } from "./organization.js";
 import { principal, principalParts } from "./principal.js";
 import { go, redirect } from "./router.js";
-import { visibilityPill, visiting } from "./organization.js";
 import { remember } from "./sections.js";
-import { agents, base, config } from "./state.js";
-import { ghostButton, iconButton, primaryButton, secondaryButton } from "./ui/actions.js";
-import { card, cardNote, cardSection, emptyCard, fact, factsOf, failure, listOf, listRow, notice, pageHeader, rowAside } from "./ui/containers.js";
-import { formField, select, textArea, textField } from "./ui/forms.js";
-import { pill, statusDisc, statusWord } from "./ui/status.js";
+import { olderVersion, versionName } from "./sentences/artifacts.js";
+import { base, config } from "./state.js";
+import { ghostButton, iconButton, link, primaryButton, secondaryButton, softButton } from "./ui/actions.js";
+import { card, cardBody, emptyCard, factsHeader, failure, listOf, listRow, notice, rowAside, sideLine, sideLines, sideSection, well } from "./ui/containers.js";
+import { lineOfStops } from "./ui/data.js";
+import { menuButton, menuDivider, menuItem, moreButton } from "./ui/overlay.js";
+import { pill, statusDisc } from "./ui/status.js";
 
 // artifactItem is artifact a as one of the section Artifacts (lib/sections.js).
 export const artifactItem = (org, a) => ({ key: a.id, title: a.title, href: artifactHref(org, a), updatedAt: a.updatedAt });
@@ -47,7 +49,7 @@ function read(org, id) {
   return { read: r, repo: r.then((a) => repoOf(org, a), () => null) };
 }
 
-// artifactSubject is the conversation the pane shows on an artifact's page: the viewer's own about its repository,
+// artifactSubject is the conversation beside an artifact's page: the viewer's own about its repository,
 // where they ask an agent to revise it, or about its organization for one attached to none or to a repository the
 // viewer doesn't read.
 export function artifactSubject(org, can, id) {
@@ -56,164 +58,110 @@ export function artifactSubject(org, can, id) {
     "/orgs/" + org.slug + "/repos/" + repo.slug + "/conversation", can) : null));
 }
 
-// reaches say how far an audience reaches an artifact: as its header's Status word, its Access card and Share say it.
-const reaches = { view: "can view", edit: "can edit" };
-const reachRoles = { view: "View", edit: "Edit" };
-const reachWords = { none: "No access", view: "Can view", edit: "Can edit" };
-
-// roles are the roles an artifact grants, as its Access card names them.
-const roles = { owner: "Owner", editor: "Editor", viewer: "Viewer", lister: "Lister" };
-
-// reachWord is an artifact's widest audience as a Status word: its organization's, its repository's, or nobody past
-// those it is shared with.
-function reachWord(a) {
-  if (a.organizationAccess && a.organizationAccess !== "none") return statusWord("success", "building-2", "Organization " + reaches[a.organizationAccess]);
-  if (a.repositoryAccess && a.repositoryAccess !== "none") return statusWord("info", "folder-git-2", "Repository " + reaches[a.repositoryAccess]);
-  return statusWord(...privateAudience(a));
-}
-
-// origin is the line under an artifact's title: who wrote it and from where (to a visitor, its branch alone), the
-// version shown and its last change.
-function origin(a, n, visitor) {
-  const writer = a.agent ? ["Generated by ", by(a, a.agent)] : a.createdBy ? ["Written by ", by(a, a.createdBy)] : null;
-  const where = [a.taskNumber && !visitor ? "from task #" + a.taskNumber : "", a.branch ? "on " + a.branch : ""].filter(Boolean).join(" ");
-  const version = n && n !== a.head ? "version " + n + " of " + a.head : "version " + a.head;
-  const change = a.updatedAt ? ["updated " + updatedLabel(a.updatedAt), a.updatedBy ? [" by ", by(a, a.updatedBy)] : null] : null;
-  return separated([writer || where ? [writer, writer && where ? " " : null, where || null] : null, version, change]);
-}
-
-// pathOf is the Console's path of an artifact's page, which go takes.
-const pathOf = (org, a) => "/" + org.slug + "/artifacts/" + a.id;
-
 // rawHref is the REST API's link to a version's body, which serves it sandboxed, as an attachment when download is set.
-const rawHref = (org, a, n, download) => config.restURL + "/v1/orgs/" + org.slug + "/artifacts/" + a.id + "/versions/" + n + "/raw" + (download ? "?download=true" : "");
+const rawHref = (org, a, n, download) => config.restURL + "/v1" + artifactPath(org, a) + "/versions/" + n + "/raw" + (download ? "?download=true" : "");
+
+// hasNoPreview is whether a version is a file that the page can't show.
+const hasNoPreview = (a, v) => a.kind === "file" && v.mediaType === "application/octet-stream";
 
 // body is a version as the page shows it, none of it running in the Console's origin: Markdown as the API rendered and
 // sanitized it, in a frame that runs nothing; an SVG as an image; an HTML page in a sandboxed frame, which the API also
 // serves under a policy that runs nothing and calls nowhere. A file is an image, or text in such a frame, or nothing the
 // page can show, which Download gets.
 function body(org, a, v) {
-  if (a.kind === "file" && v.mediaType === "application/octet-stream") return emptyCard("file", "No preview", "Cobranch shows images and text. Download the file to open it.");
-  if (v.mediaType === "text/markdown") return card({}, h("div", { class: "artifact-document" }, renderedFrame(v.html || "")));
-  if (v.mediaType.startsWith("image/")) return card({}, h("div", { class: "artifact-image" }, h("img", { src: rawHref(org, a, v.number), alt: a.title })));
+  if (hasNoPreview(a, v)) return emptyCard("file", "No preview", "Cobranch shows images and text. Download the file to open it.");
+  if (v.mediaType === "text/markdown") return card({ class: "artifact-document" }, renderedFrame(v.html || ""));
+  if (v.mediaType.startsWith("image/")) return card({ class: "artifact-image" }, h("img", { src: rawHref(org, a, v.number), alt: a.title }));
   return card({}, h("iframe", { class: "artifact-frame", sandbox: "", src: rawHref(org, a, v.number), title: a.title }));
 }
 
-// agentOf is whether a principal an artifact names is an agent: the one that wrote it, or one of the organization's.
-const agentOf = (a, p) => !!p && ((a.agent && a.agent.id === p.id) || agents.has(p.id));
+// by is a principal that a's page names, with its avatar unless faceless.
+const by = (a, p, { faceless = false } = {}) => (faceless ? principalParts(p, { agent: isAgent(a, p) }).name : principal(p, { agent: isAgent(a, p) }));
 
-// by is a principal a's page names (Principal), nested in a link when nested.
-const by = (a, p, nested = false) => principal(p, { agent: agentOf(a, p), nested });
+// happened is a moment, as words says it, exactly under the pointer.
+const happened = (at, words) => h("time", { datetime: at, title: whenExactly(at) }, words(at));
 
-// about is the About card: the artifact's repository, kind, who wrote it, from which task and branch (to a visitor,
-// whom the origin line tells its branch, a task's not at all), and when. A Branch fact has Copy branch name.
-function about(a, visitor) {
-  const from = a.taskNumber ? (visitor ? null : fact("From task", ["#" + a.taskNumber, a.branch].filter(Boolean).join(" · "), { code: true })) : a.branch ? fact("Branch", [a.branch, copyBranchName(a.branch)], { code: true }) : null;
-  return card({ title: "About" }, factsOf(a.repository ? fact("Repository", a.repository.slug, { code: true }) : fact("Repository", "None"), fact("Kind", kinds[a.kind].word),
-    a.agent || a.createdBy ? fact(a.agent ? "Generated by" : "Written by", by(a, a.agent || a.createdBy)) : null, from, a.createdAt ? fact("Created", when(a.createdAt)) : null));
+// lineLength is how many versions the line of them has room for.
+const lineLength = 5;
+
+// versionsOnLine are those of versions, newest first, that the line shows, oldest first: the newest, and n, the one shown, in
+// the place of the last of them where it is older.
+export function versionsOnLine(versions, n) {
+  const newest = versions.slice(0, lineLength), shown = versions.find((v) => v.number === n);
+  return (newest.includes(shown) ? newest : [...newest.slice(0, lineLength - 1), shown]).reverse();
 }
 
-// access is the Access card: the artifact's owner and those it is shared with, each with their role, which a viewer who
-// manages it takes back, or is told why not (fail); then how far its repository's and its organization's readers reach
-// it, and everyone, saying when that counts while its repository (repo, as the viewer read it) isn't public; Manage
-// opens Share.
-function access(org, a, who, repo, manage, share, refresh, fail) {
-  const person = (p, agent, role, unshare) => {
-    const named = principalParts(p, { agent, size: 24 });
-    return listRow({ lead: named.avatar, title: named.name }, rowAside(role),
-      unshare ? iconButton("x", "Stop sharing with " + p.displayName, { title: "Stop sharing", onclick: unshare }) : null);
+// versionHref is the page of an artifact at one of its versions: its own address for the newest.
+const versionHref = (org, a, number) => artifactHref(org, a, number === a.head ? 0 : number);
+
+// versionLine is an artifact's line of versions, oldest first, each leading to it, the newest in green and the one shown, v,
+// on a ground of its own. An older one says so under it, and leads to the newest. One version alone has no line, and a phone
+// has the button that opens them all in its place.
+function versionLine(org, a, versions, v) {
+  if (versions.length < 2) return null;
+  const stops = versionsOnLine(versions, v.number).map((x) => ({ number: x.number, state: x.number === a.head ? "live" : "done", says: "Version " + x.number + (x.number === a.head ? ", the newest" : ""),
+    word: versionName(x), note: [x.author ? x.author.displayName + ", " : null, updatedLabel(x.createdAt)], selected: x.number === v.number, href: versionHref(org, a, x.number), "data-nav": "", title: versionName(x) + "\n" + whenExactly(x.createdAt) }));
+  return card({ class: "artifact-versions" + (v.number === a.head ? "" : " artifact-versions-older") }, lineOfStops("Versions", stops, { size: "numbered" }),
+    v.number === a.head ? null : notice("warning", null, olderVersion(v, a.head), secondaryButton("Show the newest", { href: artifactHref(org, a), "data-nav": "" })));
+}
+
+// versionButton says which version is shown, and opens them all, newest first, each with why it was written and when; words
+// alone say it of the only one.
+function versionButton(org, a, versions, v) {
+  if (versions.length < 2) return "Version " + v.number;
+  return menuButton(softButton("Version " + v.number + " of " + a.head, { size: "xs", menu: true }), () => versions.map((x) => menuItem(versionName(x), { lead: h("code", { class: "artifact-version-number" }, String(x.number)),
+    tail: updatedLabel(x.createdAt), href: versionHref(org, a, x.number), "data-nav": "", "aria-current": x.number === v.number ? "page" : null })), { name: "Versions", class: "artifact-versions-menu" });
+}
+
+// readers are how far an artifact reaches past those it is shared with, a row for each audience that it has: everyone, saying
+// when that counts while its repository (repo, as the viewer read it) isn't public, then the readers of its organization and
+// of its repository.
+function readers(org, a, access, repo) {
+  const row = (reach, glyph, title, meta) => (reach && reach !== "none" ? listRow({ lead: statusDisc("neutral", glyph), title, meta }, rowAside(reachWords[reach])) : null);
+  const slug = () => h("code", {}, a.repository.slug);
+  return [a.repository ? row(access.publicAccess, "globe", "Everyone, signed in or not", [isPublic(access, repo) ? "While " : "Once ", slug(), " is public"]) : null,
+    row(access.organizationAccess, "building-2", "Everyone in " + org.name), a.repository ? row(access.repositoryAccess, "folder-git-2", ["Readers of ", slug()]) : null].filter(Boolean);
+}
+
+// whoSees is Who sees it: how far an artifact's readers reach it, then who holds a role on it, whom a viewer who manages it stops
+// sharing it with there, or is told why not (fail); Change opens Share. Everyone alone, to a visitor.
+function whoSees(org, a, access, repo, manage, { share, refresh, fail }) {
+  if (!access) return sideSection("Who sees it", null, listOf(listRow({ lead: statusDisc("neutral", "globe"), title: "Everyone, signed in or not" }, rowAside(reachWords.view)), { flush: true }));
+  const audiences = readers(org, a, access, repo), holders = holdersOf(a, access);
+  const holder = ({ principal: p, role, agent, granted }) => {
+    const { avatar, name } = principalParts(p, { agent: agent || isAgent(a, p), size: 32 });
+    return listRow({ lead: avatar, title: name, meta: !audiences.length && holders.length === 1 ? "Nobody else sees it" : null }, rowAside(roleWords[role]),
+      manage && granted ? iconButton("x", "Stop sharing with " + p.displayName, { title: "Stop sharing", onclick: () => api("DELETE", artifactPath(org, a) + "/access/" + p.id).then(refresh, fail) }) : null);
   };
-  const unshare = (g) => () => api("DELETE", "/orgs/" + org.slug + "/artifacts/" + a.id + "/access/" + g.principalID).then(refresh, fail);
-  const grants = who.grants.filter((g) => !a.owner || g.principalID !== a.owner.id)
-    .map((g) => person(g, g.kind === "agent", roles[g.role], manage ? unshare(g) : null));
-  const audience = (label, reach, glyph, meta) => reach && reach !== "none"
-    ? listRow({ lead: statusDisc("neutral", glyph, { size: 24 }), title: label, meta }, rowAside(reachRoles[reach])) : null;
-  const audiences = [a.repository ? audience(a.repository.slug + " · repository", who.repositoryAccess, "folder-git-2") : null,
-    audience(org.name + " · organization", who.organizationAccess, "users"),
-    a.repository ? audience("Everyone · public", who.publicAccess, "globe", isPublic(who, repo) ? null : "Counts while " + a.repository.slug + " is public") : null]
-    .filter(Boolean);
-  return card({ title: "Access", actions: manage ? ghostButton("Manage", { size: "xs", onclick: share }) : null },
-    a.owner || grants.length ? listOf([a.owner ? person(a.owner, agentOf(a, a.owner), "Owner") : null, ...grants]) : null,
-    cardSection("Audiences"), audiences.length ? listOf(audiences) : cardNote("Nobody else reaches it"));
+  return sideSection("Who sees it", manage ? ghostButton("Change", { size: "xs", onclick: share }) : null, listOf([...audiences, ...holders.map(holder)], { flush: true }));
 }
 
-// versions is the Versions card: the artifact's versions, newest first, each with why it was written, by whom and when,
-// opening it; the one shown is current.
-function versions(org, a, list, n) {
-  return card({ title: "Versions", meta: String(list.length) },
-    listOf(list.map((v) => listRow({ title: v.note || "Version " + v.number, href: artifactHref(org, a, v.number === a.head ? 0 : v.number), whole: true, selected: v.number === n,
-      meta: [v.author ? [by(a, v.author, true), " · "] : null, updatedLabel(v.createdAt)] }, rowAside("v" + v.number, { code: true })))));
+// belongsWith is It belongs with: the branch an artifact came from, its repository, which leads there for a viewer who reads it
+// (repo), and to anyone but a visitor the task it was written in. It is null for one that belongs with none.
+function belongsWith(org, a, repo, visitor) {
+  const slug = a.repository?.slug, lines = [
+    a.branch ? sideLine("git-branch", h("code", {}, a.branch), { byAgent: !!a.agent, end: copyBranchName(a.branch) }) : null,
+    slug ? sideLine("folder-git-2", repo ? h("a", { href: base + org.slug + "/" + slug, "data-nav": "" }, h("code", {}, slug)) : h("code", {}, slug)) : null,
+    a.taskNumber && a.agent && !visitor ? sideLine("bot", [link("Task #" + a.taskNumber, taskPage(org, { agent: a.agent, number: a.taskNumber }), { "data-nav": "" }), " of " + a.agent.displayName], { byAgent: true }) : null].filter(Boolean);
+  return lines.length ? sideSection("It belongs with", null, sideLines(lines)) : null;
 }
 
-// shareDialog is Share: how far the artifact's repository's and organization's readers reach it, whose Owners then manage
-// one of no repository, and everyone, who may only view one attached to a repository; and a member, an API key or an
-// agent to give a role on it; saving changes what changed, from the version shown.
-function shareDialog(org, a, who, people, refresh) {
-  const reach = (name, value, words = reachWords) => select(Object.entries(words), { name, value });
-  const repo = a.repository ? reach("repositoryAccess", who.repositoryAccess) : null;
-  const orgReach = reach("organizationAccess", who.organizationAccess);
-  const everyone = a.repository && who.publicAccess ? reach("publicAccess", who.publicAccess, { none: reachWords.none, view: reachWords.view }) : null;
-  const principal = select([["", "Nobody"], ...people.map((p) => [p.id, p.name + (p.agent ? " (agent)" : "")])], { name: "principalID" });
-  const role = select(["viewer", "editor", "owner"].map((r) => [r, roles[r]]), { name: "role" });
-  openDialog({
-    title: "Share " + a.title,
-    body: [repo ? formField("Readers of " + a.repository.slug, repo, "Everyone who reads the repository.") : null,
-      formField("Members of " + org.name, orgReach, "Everyone who reads the organization." + (a.repository ? "" : " Its Owners then manage it too.")),
-      everyone ? formField("Everyone", everyone, "Anyone, signed in or not, while " + a.repository.slug + " is public.") : null,
-      formField("Share with", principal, "A member or an agent, in place of any role they hold on it."), formField("As", role)],
-    action: "Save",
-    submit: async () => {
-      const patch = {};
-      if (repo && repo.value !== who.repositoryAccess) patch.repositoryAccess = repo.value;
-      if (orgReach.value !== who.organizationAccess) patch.organizationAccess = orgReach.value;
-      if (everyone && everyone.value !== who.publicAccess) patch.publicAccess = everyone.value;
-      if (Object.keys(patch).length) {
-        await api("PATCH", "/orgs/" + org.slug + "/artifacts/" + a.id, patch, { "Content-Type": "application/merge-patch+json", "If-Match": '"' + a.version + '"' })
-          .catch((err) => Promise.reject(err.status === 412 ? new Error("Someone changed it meanwhile. Close this and open Share again.") : err));
-      }
-      if (principal.value) await api("POST", "/orgs/" + org.slug + "/artifacts/" + a.id + "/access", { principalID: principal.value, role: role.value });
-      refresh();
-    },
-  });
+// actionsOf are what the viewer can do with an artifact, at version v: Edit; Open alone, for what a browser shows by itself; Share,
+// the one in blue; and in a menu what is asked for less, its source, for one in Markdown, Download and Delete. A menu of one
+// thing is that thing instead, as Download is for a file without a preview and for a visitor.
+function actionsOf(org, a, v, { visitor, manage, share, edit, remove, showSource }) {
+  const isMarkdown = v.mediaType === "text/markdown";
+  let isSource = false;
+  const source = () => menuItem(isSource ? "See it as a document" : "See its source", { glyph: isSource ? "file" : "file-code", onclick: () => showSource(isSource = !isSource) });
+  const download = { glyph: "external-link", href: rawHref(org, a, v.number, true), download: "" };
+  const rest = [isMarkdown && !visitor ? source : null, hasNoPreview(a, v) ? null : () => menuItem("Download", download), manage ? () => menuItem("Delete", { glyph: "trash-2", danger: true, onclick: remove }) : null].filter(Boolean);
+  const isAlone = rest.length === 1 && !manage;
+  return [a.permissions.includes("artifacts.write") ? secondaryButton("Edit", { size: "m", glyph: "pencil", onclick: edit }) : null,
+    isMarkdown || hasNoPreview(a, v) ? null : secondaryButton("Open alone", { size: "m", glyph: "external-link", href: rawHref(org, a, v.number), target: "_blank", rel: "noopener noreferrer" }),
+    hasNoPreview(a, v) || isAlone ? secondaryButton("Download", { size: "m", ...download }) : null,
+    manage ? primaryButton("Share", { size: "m", glyph: "users", onclick: share }) : null,
+    rest.length && !isAlone ? moreButton("What else can be done", () => rest.flatMap((row, i) => (manage && i && i === rest.length - 1 ? [menuDivider(), row()] : [row()])), { type: "outlined", size: 36 }) : null];
 }
-
-// editDialog is Edit: the artifact's title and the version shown's body, which saving writes as its next version, with
-// why, from the artifact as the page shows it; a file's title alone, since it has one version.
-function editDialog(org, a, v, refresh) {
-  const title = textField({ name: "title", required: true, maxlength: 200, value: a.title });
-  const isFile = a.kind === "file";
-  const text = textArea({ name: "body", value: v.body, required: true, rows: 18, spellcheck: false });
-  const note = textField({ name: "note", maxlength: 500, placeholder: "What changed" });
-  const path = "/orgs/" + org.slug + "/artifacts/" + a.id;
-  const rejectChanged = (err) => Promise.reject(err.status === 412 ? new Error("Someone changed it meanwhile. Close this to see their change, then edit it again.") : err);
-  // A Save retried after a failure keeps what the last one did: the title it changed, and the version's ID, which the
-  // API adds once however often it is sent.
-  const id = crypto.randomUUID();
-  let tag = '"' + a.version + '"';
-  let titled = a.title;
-  openDialog({
-    title: "Edit " + a.title,
-    body: isFile ? [formField("Title", title)] : [formField("Title", title), formField(formats[v.mediaType] || "Body", v.mediaType === "text/markdown" ? markCode(text) : text, "Saving writes it as version " + (a.head + 1) + "."), formField("Why", note)],
-    action: "Save",
-    submit: async () => {
-      if (title.value !== titled) {
-        const after = await api("PATCH", path, { title: title.value }, { "Content-Type": "application/merge-patch+json", "If-Match": tag }).catch(rejectChanged);
-        tag = '"' + after.version + '"';
-        titled = after.title;
-      }
-      if (!isFile && (text.value !== v.body || v.number !== a.head)) {
-        await api("POST", path + "/versions", { id, mediaType: v.mediaType, body: text.value, note: note.value }, { "If-Match": tag }).catch(rejectChanged);
-      }
-      refresh(true);
-    },
-  });
-}
-
-// people are the organization's members and agents, which Share offers, by name.
-const people = (org) => Promise.all([api("GET", "/orgs/" + org.slug + "/members").then((d) => d.members, () => []),
-  api("GET", "/orgs/" + org.slug + "/agents").then((d) => d.agents.filter((a) => !a.retiredAt), () => [])])
-  .then(([members, agents]) => [...members.map((m) => ({ id: m.userID, name: m.displayName })), ...agents.map((g) => ({ id: g.id, name: g.name, agent: true }))]
-    .sort((x, y) => x.name.localeCompare(y.name)));
 
 // gone is the page of an artifact that isn't there, or that the viewer may not read; a visitor goes back to the
 // organization's repositories, since they have no list of its artifacts.
@@ -238,27 +186,30 @@ export async function showArtifact(org, main, can, id) {
     : [orgCrumb, { label: "Artifacts", href: base + org.slug + "/artifacts" }, { label: a.title }]);
   const visitor = visiting(org);
   if (!visitor) remember(org, "artifacts", artifactItem(org, a));
-  const askedVersion = Number(new URLSearchParams(location.search).get("version")) || 0;
-  const path = "/orgs/" + org.slug + "/artifacts/" + a.id;
+  const askedVersion = Number(new URLSearchParams(location.search).get("version")) || 0, path = artifactPath(org, a);
   let v;
   try {
     v = await api("GET", path + "/versions/" + askedVersion);
   } catch (err) {
-    if (err.status === 404 && askedVersion) return redirect(pathOf(org, a), "version");
+    if (err.status === 404 && askedVersion) return redirect(artifactPage(org, a), "version");
     throw err;
   }
-  const [list, who] = await Promise.all([api("GET", path + "/versions").then((d) => d.versions), visitor ? null : api("GET", path + "/access")]);
-  const refresh = (newest) => (newest && askedVersion ? go(pathOf(org, a)) : showArtifact(org, main, can, a.id));
-  const manage = a.permissions.includes("artifacts.manage");
-  const share = () => people(org).then((p) => shareDialog(org, a, who, p, refresh));
-  const actions = [manage ? secondaryButton("Share", { size: "m", glyph: "users", onclick: share }) : null,
-    secondaryButton("Download", { size: "m", glyph: "external-link", href: rawHref(org, a, v.number, true), download: "" }),
-    a.permissions.includes("artifacts.write") ? primaryButton("Edit", { size: "m", glyph: "pencil", onclick: () => editDialog(org, a, v, refresh) }) : null];
-  const header = pageHeader({ glyph: kinds[a.kind].icon, title: a.title, mark: [pill(kinds[a.kind].word), visitor || isPublic(a, repo) ? visibilityPill("public") : reachWord(a)],
-    description: origin(a, v.number, visitor), cut: true, actions });
-  const older = v.number !== a.head ? notice("info", null, "This is version " + v.number + ". The artifact shows version " + a.head + ".",
-    secondaryButton("Show the newest", { href: artifactHref(org, a), "data-nav": "" })) : null;
-  const failureNotice = failure();
-  main.replaceChildren(...[header, failureNotice.el, older, h("div", { class: "artifact-columns" }, h("div", { class: "artifact-main" }, body(org, a, v)),
-    h("div", { class: "artifact-side" }, about(a, visitor), visitor ? null : access(org, a, who, repo, manage, share, () => refresh(), failureNotice.fail), versions(org, a, list, v.number)))].filter(Boolean));
+  const [versions, access] = await Promise.all([api("GET", path + "/versions").then((d) => d.versions), visitor ? null : api("GET", path + "/access")]);
+  const refresh = () => showArtifact(org, main, can, a.id), failureNotice = failure();
+  const manage = a.permissions.includes("artifacts.manage"), share = () => shareArtifact(org, a, access, refresh);
+  const writer = a.agent || a.createdBy, isChanged = a.updatedAt && a.updatedAt !== a.createdAt;
+  let shown = body(org, a, v);
+  const header = factsHeader({ title: a.title, marks: [pill(kinds[a.kind].word, { tone: kinds[a.kind].tone }), versionButton(org, a, versions, v)],
+    facts: [a.createdAt ? [writer ? by(a, writer) : "Someone since gone", " wrote it ", h("span", {}, "on ", happened(a.createdAt, when))] : null,
+      isChanged ? [a.updatedBy ? by(a, a.updatedBy, { faceless: true }) : "Someone since gone", " changed it ", happened(a.updatedAt, updatedLabel)] : null],
+    actions: actionsOf(org, a, v, { visitor, manage, share, edit: () => editArtifact(org, a, v, refresh, () => (askedVersion ? go(artifactPage(org, a)) : refresh())),
+      remove: () => deleteArtifact(org, a, refresh, () => go("/" + org.slug + (repo ? "/" + repo.slug : "") + "/artifacts", true)), showSource }) });
+  // showSource shows the version's Markdown as it is written, or the document it makes again.
+  function showSource(isSource) {
+    const next = isSource ? card({}, cardBody(well(v.body, { code: true }))) : body(org, a, v);
+    shown.replaceWith(next);
+    shown = next;
+  }
+  main.replaceChildren(...[header, failureNotice.el, versionLine(org, a, versions, v), h("div", { class: "artifact-columns" }, h("div", { class: "artifact-main" }, shown),
+    h("aside", { class: "artifact-side" }, whoSees(org, a, access, repo, manage, { share, refresh, fail: failureNotice.fail }), belongsWith(org, a, repo, visitor)))].filter(Boolean));
 }
