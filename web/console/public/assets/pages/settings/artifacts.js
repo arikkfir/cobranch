@@ -24,7 +24,7 @@ export default async ({ acting, refresh, fail }) => {
   const grants = await acting.grants, { known, isWhole } = grants.length ? await readKnown() : {};
   const share = ({ currentTarget: button }) => {
     showBusy(button);
-    return readKnown().then((read) => shareAll(read.known, grants, refresh)).catch(fail).finally(() => showReady(button));
+    return readKnown().then((read) => shareAll(read, grants, refresh)).catch(fail).finally(() => showReady(button));
   };
   const { listing, search } = filteredList(grants.map((grant) => granteeRow(grant, known.get(grant.principalID) ?? (isWhole ? { orgs: [] } : null), refresh, fail)), "Filter by name", "Nobody matches.", "Look for another name.");
   return settingsCard({ title: "Your artifacts", about: "Who lists or reads every artifact you own, in the organizations you share with them.",
@@ -61,11 +61,11 @@ function granteeRow(grant, who, refresh, fail) {
     moreButton("More for " + displayName, () => [menuItem("Stop sharing with them", { glyph: "x", danger: true, onclick: stop })]));
 }
 
-// shareAll asks whom among known, those whom grants leaves out, the viewer shares all their artifacts with, and what they see,
-// or says that nobody is left.
-function shareAll(known, grants, refresh) {
+// shareAll asks whom among known, as readKnown read them, those whom grants leaves out, the viewer shares all their artifacts
+// with, and what they see, or says that nobody is left, as far as could be read.
+function shareAll({ known, isWhole }, grants, refresh) {
   const left = [...known.values()].filter((one) => !one.record?.retiredAt && !grants.some((grant) => grant.principalID === one.principalID)).sort((a, b) => a.name.localeCompare(b.name));
-  if (!left.length) throw new Error("Nobody you can see in your organizations is left to share them with.");
+  if (!left.length) throw new Error(isWhole ? "Nobody in your organizations is left to share them with." : "Who is in your organizations couldn’t all be read, and nobody else is left to share them with.");
   const group = (label, kind, wordsOf) => ({ label, choices: left.filter((one) => one.kind === kind).map((one) => [one.principalID, wordsOf(one)]) });
   const who = select([["", "Pick someone"], group("Members", "user", (one) => one.name), group("Agents", "agent", (one) => one.name + ", of " + one.orgs[0].name)], { name: "principalID", size: "l", required: true });
   const role = select(Object.entries(roleWords).map(([value, [, , words]]) => [value, words]), { name: "role", size: "l", value: "viewer" });

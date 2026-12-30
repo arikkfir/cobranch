@@ -150,7 +150,7 @@ const classesOf = (el) => [...el.outerHTML.matchAll(/ class="([^"]*)"/g)].flatMa
 // drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays, drawnShell, drawnAskBar and drawnPalette are what the builders
 // of a family draw, in every type, size, tone and state that changes a class.
 function drawnActions() {
-  const { iconButton, link, segmentedControl, segmentedLinks, facet, facets, tile, tiles, settingsTiles, filterChip, changeNote, showBusy, titleMenu } = actions;
+  const { iconButton, link, segmentedControl, segmentedLinks, facet, facets, tile, tiles, settingsTiles, filterChip, changeNote, linkCards, showBusy, titleMenu } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
   const busy = buttons[0]("Save");
   showBusy(busy);
@@ -160,7 +160,7 @@ function drawnActions() {
     ...["m", "s"].map((size) => segmentedControl("State", [{ value: "active", words: "Active", count: 1 }], "active", () => {}, { size })),
     segmentedLinks("Whose conversation", [{ words: "Agent", note: "Builder", glyph: "bot", href: "/a" }]),
     ...["l", "m"].map((size) => titleMenu("All issues", { size })), changeNote("Changed"), facet("Ready", { count: 1 }), facets("Settings", [{ words: "General", href: "/" }]), tile("Changes", "6 files", { count: 6 }), tiles("The file", [{ words: "Blame", note: "Who last changed each line" }]),
-    settingsTiles("Settings", [{ words: "Webhooks", glyph: "webhook", note: "1 failing", waits: true, href: "/" }]),
+    settingsTiles("Settings", [{ words: "Webhooks", glyph: "webhook", note: "1 failing", waits: true, href: "/" }]), linkCards("Join an organization", ["Start one", "Join one"].map((title) => ({ glyph: "plus", title, text: "For your own", href: "/" }))),
     ...["neutral", "warning"].map((tone) => filterChip(["Status", "is", "Todo"], { tone, open() {}, remove() {} }))];
 }
 function drawnForms() {
@@ -223,13 +223,15 @@ function drawnConversation() {
 function drawnData() {
   const { actionsCell, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, columnsOfStops, cellBranch, cellIssue, cellLed, cellLines, cellNothing,
     cellSays, cellTags, codeCell, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, lineOfStops, lowBars, lowMeter, menuCell, meter, mutedCell,
-    noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody,
+    noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, part, partsOf, pickedCardClass, rail, railRow, railRows, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody,
     tableRow, takingCellClass, tickCell, tickColumn, timeCell } = data;
   const states = ["done", "live", "now", "agent", "needs-you", "ready", "failed", "dry", "next"].map((state) => ({ state, word: "Stop", note: "Now" }));
   const went = ["Push", "Live"].map((word, i) => ({ state: i ? "next" : "done", word }));
   return [...["large", "medium", "slim", "numbered", "vertical", "small", "mini", "wide", "row"].map((size) => lineOfStops("Steps", states, { size })), ...[[states, went], [states]].map((columns) => columnsOfStops("Roots", columns.map((stops) => ({ caption: "First", went: true, stops })))),
     objectChanges("What it holds", ["neutral", "info", "success", "warning", "danger"].map((tone) => objectChange({ tone, glyph: "x", name: "worker", detail: "1 of 2 ready", word: "Unwell", error: "It ran out of memory." }))),
-    rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", state: "ready", agent: true }] }], { state: "live", words: "Live" }), numberedSteps(["Push"]), outcomes("Runs", ["success", "danger", "info", "neutral"].map((tone) => ({ tone, says: "#7", selected: tone === "info", href: "/7" }))),
+    rail("Branches", [{ name: "Checks", branches: [{ name: "#1", reason: "Ready", tone: "success", agent: true }], more: { words: "+4", says: "4 more at Checks", href: "/" } }], { tone: "success", glyph: "circle-check", words: "Live" }, { size: "small" }),
+    ...["large", "small"].map((size) => railRows("Repositories", ["Push", "main"], ["info", "success", "warning", "ai"].map((tone) => railRow({ glyph: "folder-git-2", tone, owner: { words: "acme", href: "/acme" }, title: "api", href: "/acme/api", meta: "Serves", state: { tone: "neutral", glyph: "circle-dot", words: "No commits yet" }, moving: "2 moving", waits: "1 needs you", faces: "NL", note: "Pushed 4 min ago" })), { size, note: "Each dot is a branch" })),
+    numberedSteps(["Push"]), outcomes("Runs", ["success", "danger", "info", "neutral"].map((tone) => ({ tone, says: "#7", selected: tone === "info", href: "/7" }))),
     stopRows("Environments", ["Push", "Live"], [...["neutral", "info", "success", "warning", "danger"].map((tone) => stopRow({ glyph: "box", tone, title: "main", href: "/", meta: "main", stops: went, words: "Live" }))], { pickedOnPhone: true }),
     stopRows("Branches", ["Push", "Live"], [stopRow({ lead: "NL", tone: "success", title: "main", number: "#1", href: "/", meta: "main", stops: went, words: "Ready", says: "All is met", waits: true, ends: [actions.ghostButton("Merge")] })], { toMain: { caption: "Sorted", others: "The others" } }),
     partsOf(part({ glyph: "box", name: "api", href: "/", kind: "Deployment", mark: actions.ghostButton("Notes", { size: "xs" }), why: "It can't start.", amount: "1 of 2", standing: "Unwell" })),

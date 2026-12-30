@@ -12,10 +12,10 @@ import { ghostButton, iconButton, secondaryButton, valueButton } from "./ui/acti
 import { card, listOf, listRow } from "./ui/containers.js";
 import { actionsCell, actionsColumn, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays,
   cellTags, codeCell, columnsOfStops, draggedCardClass, draggedColumnClass, draggedRowClass, dropLineClasses, figure, groupRow, historyOf, historyStep, issueCard, limitTone, lineOfStops, lowBars, lowMeter, menuCell,
-  meter, mutedCell, noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, part, partsOf, pickedCardClass, rail, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody,
+  meter, mutedCell, noteRow, numberCell, numberedSteps, objectChange, objectChanges, outcomes, part, partsOf, pickedCardClass, rail, railRow, railRows, rowOfCounts, shareMeter, statistic, statistics, stopRow, stopRows, table, tableBody,
   tableRow, takingCellClass, tickCell, tickColumn, timeCell } from "./ui/data.js";
 import { checkbox } from "./ui/forms.js";
-import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
+import { agentAvatar, avatarStack, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusIcon, statusWord } from "./ui/status.js";
 
 // ground is the raised surface that a component stands on in Figma's section.
@@ -59,11 +59,21 @@ const deliveries = (more = {}, { alone = false, ...options } = {}) => stopRows("
     stopRow({ glyph: "git-branch", tone: "warning", title: "agent/kf-57-api", href: "#", meta: "#418", stops: wentTo(2, "needs-you"), words: "Waits for approval" }),
     stopRow({ glyph: "tag", tone: "neutral", title: "staging", href: "#", meta: "from tags v*", words: "Nothing delivered yet" })])], options);
 
-const branch = (name, state, reason, more = {}) => ({ name, state, reason, href: "#", ...more });
+const branch = (name, tone, reason, more = {}) => ({ name, tone, reason, href: "#", ...more });
 const agent = { agent: true };
-const stages = (...branches) => ["Pushed", "Checks", "Preview", "Review", "Queue"].map((name, i) => ({ name, branches: branches[i] || [] }));
-const moving = (more = {}) => stages([branch("#424 agent/kf-65-run-cost", "now", "Builder works on it", agent)], [branch("#412 feature/push-worker", "failed", "Blocked: ci/test failed", more)], [],
-  [branch("#421 noa/invites", "needs-you", "Waits for your review"), branch("#419 agent/kf-61-rotate", "needs-you", "Waits for your review", agent), branch("#418 agent/kf-57-api", "ready", "Ready to merge", agent)], [branch("#417 noa/webhooks", "now", "First in line")]);
+const stages = (...branches) => ["Push", "Checks", "Preview", "Review", "Queue"].map((name, i) => ({ name, branches: branches[i] || [] }));
+const moving = (more = {}) => stages([branch("#424 agent/kf-65-run-cost", "ai", "Builder works on it", agent)], [branch("#412 feature/push-worker", "danger", "Blocked: ci/test failed", more)], [],
+  [branch("#421 noa/invites", "warning", "Waits for your review"), branch("#419 agent/kf-61-rotate", "warning", "Waits for your review", agent), branch("#418 agent/kf-57-api", "success", "Ready to merge", agent)], [branch("#417 noa/webhooks", "info", "First in line")]);
+// mainIs are how a repository's main stands, as its rail or its row says it.
+const mainIs = { live: { tone: "success", glyph: "circle-check", words: "Live 1 h ago" }, delivering: { tone: "info", glyph: "loader-circle", words: "Delivering" }, failed: { tone: "danger", glyph: "circle-x", words: "Delivery failed" }, quiet: { tone: "neutral", glyph: "circle-dot", words: "No environments" } };
+const railOf = (name, itsStages, main, options) => rail("Open branches of " + name, itsStages, main, options);
+// crowded is a stage with more branches at it than a rail has room for.
+const crowded = () => stages([], [branch("#431 noa/labels", "info", "Checks run"), branch("#430 noa/icons", "info", "Checks run"), branch("#429 agent/kf-70-search", "ai", "Builder works on it", agent)]).map((stage, i) => (i === 1 ? { ...stage, more: { words: "+4", says: "4 more at Checks", href: "#" } } : stage));
+// repositoryRow is a Row of a rail of a repository, as a list of size shows it, with parts in place of its own.
+const repositoryRow = (size, parts = {}) => railRow({ glyph: "folder-git-2", tone: "info", title: "cobranch", href: "#", meta: "The platform itself: Git, jobs, delivery and agents", rail: railOf("cobranch", moving(), size === "large" ? mainIs.live : null, { size }), state: mainIs.live, moving: "7 moving,", waits: "2 wait for you",
+  movingTitle: "9 open branches", faces: avatarStack("Who works on cobranch", [personAvatar("Noa Levi", { size: 24 }), agentAvatar("Builder", { size: 24 })]), note: size === "small" ? "Pushed 4 min ago" : null, ...parts });
+const quietRow = (size) => repositoryRow(size, { tone: size === "large" ? "warning" : "success", title: "handbook", meta: null, rail: railOf("handbook", stages(), size === "large" ? mainIs.quiet : null, { size }), state: mainIs.quiet, moving: "Nothing is moving", waits: null, movingTitle: null, faces: null, note: size === "small" ? "Pushed 6 Dec" : null });
+const railColumns = () => ["Push", "Checks", "Preview", "Review", "Queue", h("code", {}, "main")];
 
 // meters are a Meter in each tone: its tone, label, amount, what that is out of, and its share.
 const meters = [[limitTone(0.42), "Job minutes", "8,412", " of 20,000", 0.42], ["ai", "Agents' spend", "$41.20", " of $120.00", 0.34], ["success", "Viewed", "7", " of 12 files", 7 / 12],
@@ -176,11 +186,17 @@ export const dataSpecimens = () => [
       ["In columns", ground(inColumns())], ["In columns, pointed at", ground(inColumns({ "data-held": "hover" }))], ["In columns, focused", ground(inColumns({ "data-held": "focus" }))],
       ["One column alone", ground(columnsOfStops("Roots", [{ caption: "First", stops: linked(roots.flatMap(([, stops]) => stops), 3) }]))],
       ["Small", ground(lineOfStops("#412", upTo(3, "now"), { size: "small" }))],
-  ["Mini", ground(h("div", { class: "specimens-stack" }, [[1, "failed"], [4, "now"], [2, "agent"], [3, "needs-you"], [4, "ready"], [5, "live"]].map(([index, state]) => lineOfStops("#412", upTo(index, state), { size: "mini" }))))],
-  ["Wide", ground(lineOfStops("#412", upTo(3, "now"), { size: "wide" }))]),
-    states(["Live", rail("Open branches of cobranch", moving(), { state: "live", words: "Live 1 h ago" })], ["Delivering", rail("Open branches of docs", stages([], [], [], [], [branch("#87 noa/typos", "now", "First in line")]), { state: "delivering", words: "Delivering" })],
-      ["Failed", rail("Open branches of cli", stages([], [branch("#12 agent/login", "now", "Checks run", agent)]), { state: "failed", words: "Delivery failed" })], ["Pointed at", h("div", { class: "specimens-tipped" }, rail("Open branches of cobranch", moving({ "data-held": "hover" }), { state: "live", words: "Live 1 h ago" }))],
-      ["Focused", h("div", { class: "specimens-tipped" }, rail("Open branches of cobranch", moving({ "data-held": "focus" }), { state: "live", words: "Live 1 h ago" }))])]),
+      ["Mini", ground(h("div", { class: "specimens-stack" }, [[1, "failed"], [4, "now"], [2, "agent"], [3, "needs-you"], [4, "ready"], [5, "live"]].map(([index, state]) => lineOfStops("#412", upTo(index, state), { size: "mini" }))))],
+      ["Wide", ground(lineOfStops("#412", upTo(3, "now"), { size: "wide" }))]),
+    states(["Live", railOf("cobranch", moving(), mainIs.live)], ["Delivering", railOf("docs", stages([], [], [], [], [branch("#87 noa/typos", "info", "First in line")]), mainIs.delivering)],
+      ["Failed", railOf("cli", stages([], [branch("#12 agent/login", "ai", "Checks run", agent)]), mainIs.failed)], ["More than fit", railOf("storefront", crowded(), mainIs.live)], ["Small", railOf("cobranch", moving(), null, { size: "small" })],
+      ["Pointed at", h("div", { class: "specimens-tipped" }, railOf("cobranch", moving({ "data-held": "hover" }), mainIs.live))], ["Focused", h("div", { class: "specimens-tipped" }, railOf("cobranch", moving({ "data-held": "focus" }), mainIs.live))])]),
+  section("Rows of a rail", "Things that much moves in at once, a row each: what the thing is, a dot for each branch on its way to main, and how main stands. A dot says which branch it is and why it stands there, to a pointer and to the keyboard, and opens the branch; a press anywhere else on a row opens the thing. The names of the stages stand once, over the rows, and a line under them says what a dot is. A small list, one among others on its page, does without both, and says at the end of a row how main stands. A narrow one has no rail: it says how much moves, and how main stands.",
+    [["Row of a rail", "railRows() railRow()"]],
+    () => [...[["Large", railRows("Repositories", railColumns(), [repositoryRow("large"), repositoryRow("large", { "data-held": "hover", title: "pointed-at" }), repositoryRow("large", { "data-held": "focus", title: "focused" }), quietRow("large")], { note: "Each dot is an open branch, at the stop it has reached." })],
+      ["Small", railRows("Yours", null, [repositoryRow("small", { faces: null, owner: { words: "acme", href: "#", title: "Acme" }, tone: "ai", mark: icon("lock", "Private") }), quietRow("small")], { size: "small" })]]
+      .flatMap(([size, list]) => [h("span", { class: "specimens-head" }, size), h("div", { class: "specimens-scrolled" }, h("div", { class: "specimens-1024" }, list))]),
+    states(["Narrow", railRows("Repositories", railColumns(), [repositoryRow("large"), quietRow("large")])])]),
   section("Rows of stops", "Things that go the same way, a row each: what the thing is, how far it is on its line, and how it stands, in words. The names of the stops stand once, over the rows. A row rises off the page under the pointer, and stays up where the page is about it; a press anywhere on it opens the thing. One that has no line to show says the rest without it. In a narrow list the line is dots, and a phone may show the picked row alone.",
     [["Row of stops", "stopRows() stopRow()"], ["Line stop in a row", "lineOfStops({ size: \"row\" })"]],
     () => states(["Default", deliveries()], ["Hover", deliveries({ "data-held": "hover" }, { alone: true })], ["Selected", deliveries({ selected: true }, { alone: true, pickedOnPhone: true })], ["Focus", deliveries({ "data-held": "focus" }, { alone: true })],

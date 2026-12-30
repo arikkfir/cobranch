@@ -164,6 +164,11 @@ test("an SSH key is added by its line, and named by its own comment unless the v
   dialog().querySelector("textarea").value = " ssh-ed25519 AAAA noa@laptop\n";
   await confirm();
   assert.deepEqual([sent, dialog()], [[["POST", "/me/ssh-keys", { name: "", publicKey: "ssh-ed25519 AAAA noa@laptop" }]], null]);
+  sent.length = 0;
+  button("Add a key").click();
+  dialog().querySelector("textarea").value = " \n";
+  await confirm();
+  assert.deepEqual([sent, dialog().querySelector(".notice").textContent], [[], "Paste a public key."]);
 });
 
 // tick has the box of each permission of toggled in the dialog say the other of the two.
@@ -173,14 +178,15 @@ test("a new token starts with what Git needs, ends when its maker says, and is s
   const cases = [
     { name: "as it opens", want: { name: "git", permissions: ["repo.read", "repo.push"] } },
     { name: "reading alone, for a week", toggled: ["repo.push"], ends: "7", want: { name: "git", permissions: ["repo.read"], expiresAt: "2027-01-06T12:00:00.000Z" } },
+    { name: "with a blank name", named: "  ", error: "Give the token a name." },
     { name: "with nothing picked", toggled: ["repo.push", "repo.read"], error: "Pick at least one permission for the token." },
   ];
-  for (const { name, toggled = [], ends, want, error } of cases) {
+  for (const { name, named = "git", toggled = [], ends, want, error } of cases) {
     await t.test(name, async () => {
       sent.length = 0;
       const { button } = await open("tokens");
       button("New token").click();
-      dialog().querySelector("input[name=name]").value = "git";
+      dialog().querySelector("input[name=name]").value = named;
       if (ends) dialog().querySelector("select").value = ends;
       tick(toggled);
       await confirm();
@@ -237,14 +243,23 @@ test("all the viewer's artifacts are shared with whoever isn't there yet, and wh
   assert.deepEqual(sent, [["POST", "/me/artifact-access", { principalID: "u2", role: "lister" }], ["POST", "/me/artifact-access", { principalID: "g1", role: "lister" }]]);
 });
 
-test("sharing them all says so where nobody is left to share with", async () => {
-  answers["/orgs/acme/members"] = { members: [{ userID: "u2", displayName: "Dan Cohen" }] };
-  answers["/orgs/acme/agents"] = { agents: [] };
-  const { button, main } = await open("artifacts");
-  button("Share them all").click();
-  await drawnAgain();
-  assert.equal(dialog(), null);
-  assert.ok(main.textContent.includes("Nobody you can see in your organizations is left to share them with."), main.textContent);
+test("sharing them all says so where nobody is left to share with, or nobody known", async (t) => {
+  const cases = [
+    { name: "nobody is left", want: "Nobody in your organizations is left to share them with." },
+    { name: "a list couldn't be read", refused: "/orgs/acme/agents", want: "Who is in your organizations couldn’t all be read, and nobody else is left to share them with." },
+  ];
+  for (const { name, refused, want } of cases) {
+    await t.test(name, async () => {
+      Object.assign(answers, { "/orgs/acme/members": { members: [{ userID: "u2", displayName: "Dan Cohen" }] }, "/orgs/acme/agents": { agents: [] } });
+      if (refused) statuses[refused] = 403;
+      const { button, main } = await open("artifacts");
+      button("Share them all").click();
+      await drawnAgain();
+      if (refused) delete statuses[refused];
+      assert.equal(dialog(), null);
+      assert.ok(main.textContent.includes(want), main.textContent);
+    });
+  }
 });
 
 test("whoever sees the viewer's artifacts is said to have left only where every organization's lists say so", async (t) => {
