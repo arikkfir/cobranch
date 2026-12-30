@@ -111,7 +111,7 @@ func stopFactsOf(r queries.BranchStopFactsRow) (code.StopFacts, error) {
 	if err != nil {
 		return code.StopFacts{}, err
 	}
-	f := code.StopFacts{Status: code.BranchStatus(orEmpty(r.Status)), Checks: checks, PushedAt: r.PushedAt, Head: r.Head, Archived: r.ArchivedAt != nil,
+	f := code.StopFacts{Status: code.BranchStatus(orEmpty(r.Status)), Checks: checks, PushPending: r.PushPending, PushedAt: r.PushedAt, Head: r.Head, Archived: r.ArchivedAt != nil,
 		Merged: r.Merged, DeliveredAt: r.DeliveredAt, DeliveredSomewhere: r.DeliveredSomewhere}
 	commitCount := r.Ahead
 	if r.Merged {
