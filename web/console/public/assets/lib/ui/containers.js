@@ -226,9 +226,10 @@ const rowLink = (href, external, download) => external ? { target: "_blank", rel
 // which a phone has no room for: its title's tooltip says cut words whole, since its link lies over them. face, the avatar of
 // whoever is behind them, stands before them. note, { words, tone }, stands under them, smaller, for what a row has to add,
 // such as why its thing failed, in danger's tone; without words, it stands in their place. number tells the thing from
-// others of its title, such as #1484, and stands after it, quieter.
-export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, note, face, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
-  const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
+// others of its title, such as #1484, and stands after it, quieter. menu, the More button of a row with one end, such as a
+// time, stands in that end's place while the row is pointed at or holds the focus, and beside it where nothing points.
+export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, note, face, wrapped = false, line = false, selected, menu, class: layoutClass, ...attrs }, ...ends) {
+  const classes = classed("list-row", [line ? "list-row-line" : null, menu ? "list-row-menued" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
   const ofLine = wrapped ? {} : cutLine;
   const said = words ? h(face ? "span" : "div", { class: face || note ? "list-row-said" : "list-row-words" }, words) : null;
   const noted = note ? h("div", { class: "list-row-note" + (note.tone ? " list-row-note-" + note.tone : "") }, note.words) : null;
@@ -238,7 +239,7 @@ export function listRow({ lead, glyph, picture, title, number, mark, href, exter
   const named = number ? [title, " ", h("span", { class: "list-row-number" }, number)] : title;
   const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
     h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, named) : h("span", name, named), mark),
-      meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), between, ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
+      meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), between, [ends, menu].flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends, menu) : null];
   const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
   return whole ? h("li", {}, h("a", { ...row, href, ...rowLink(href, external, attrs.download) }, parts)) : h("li", row, parts);
 }

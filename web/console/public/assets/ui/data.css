@@ -30,7 +30,7 @@ li:last-child > .line-stop::after { content: none; }
 .line-stop-large > .line-stop-disc { margin-left: var(--space-10); }
 .line-stop-large > .line-stop-word { margin-top: var(--space-8); padding: var(--space-2) var(--space-10); border-radius: var(--radius-full); font: var(--text-body-semibold); }
 .line-stop-large[aria-current="true"] > .line-stop-word { background: var(--color-bg-inverse); color: var(--color-fg-inverse); }
-.line-stop-large > .line-stop-note { padding: 0 var(--space-12) 0 var(--space-10); font: var(--text-small-regular); }
+.line-stop-large > .line-stop-note { padding: 0 var(--space-12) 0 var(--space-10); font: var(--text-small-regular); overflow-wrap: anywhere; white-space: normal; }
 .line-stop-large.line-stop-failed > .line-stop-note { color: var(--color-status-danger-fg); }
 .line-stop-large::after { top: 17px; right: 0; left: 56px; height: 2px; }
 .line-stop-medium { --stop-size: 32px; padding: var(--space-10) 0 var(--space-10) var(--space-12); border-radius: var(--radius-2xl); }

@@ -181,6 +181,9 @@ export function diffCard({ id, path, glyph = "file-code", href, lead, copy, thre
 }
 export const foldDiffCard = (card, folded) => card.classList.toggle("diff-card-folded", folded);
 
+// markInside has the lines in el, the holder of Diff cards, mark what changed inside each, or be tinted alone.
+export const markInside = (el, isMarked) => el.classList.toggle("diff-inside-unmarked", !isMarked);
+
 // wholeFileButton is the button that shows all of the file at path, or its changes alone again, as press does, for a
 // change that leaves some of it out. It answers the element, and show(isWhole), which says what a press shows next. Where
 // a card has no room for its words, its icon says it.
