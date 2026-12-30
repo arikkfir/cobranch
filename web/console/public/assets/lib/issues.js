@@ -6,7 +6,7 @@ import { icon } from "./icons.js";
 import { agentStateOf, agentStates, issueKinds, issueNumber, issuePriorities } from "./issueviews.js";
 import { visiting } from "./organization.js";
 import { base } from "./state.js";
-import { closedStatuses, issueIcon, issueStatuses } from "./statusicons.js";
+import { issueIcon, issueStatuses } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { link } from "./ui/actions.js";
 import { notice } from "./ui/containers.js";
@@ -108,6 +108,9 @@ export const progressWords = ({ deliveredCount, issueCount }) => deliveredCount 
 export const progressMeter = (progress, words = progressWords(progress), attrs = {}) =>
   shareMeter("Issues delivered", progress.deliveredCount / progress.issueCount, words, { tone: "success", fill: true, ...attrs });
 
+// closedStatuses are the statuses that close an issue: Delivered, Canceled and Duplicate.
+export const closedStatuses = ["delivered", "canceled", "duplicate"];
+
 // openFilter is the API's filter of the issues still open: those in no status that closes one.
 export const openFilter = { conditions: [{ property: "status", operator: "none_of", values: closedStatuses }] };
 // doneStatuses are the statuses whose issues the island's Issues menu lists after the open ones. Merged is one of them
@@ -131,7 +134,7 @@ export function latestIssueOrder(a, b) {
 }
 // issueItem is an issue as one of the latest of the section Issues (lib/sections.js), which its status and the time it last
 // changed order.
-export const issueItem = (org, i) => ({ key: String(i.number), identifier: i.identifier, title: i.title, href: base + issuePath(org, i).slice(1), status: i.status, updatedAt: i.updatedAt });
+export const issueItem = (org, i) => ({ key: String(i.number), kind: i.kind, identifier: i.identifier, title: i.title, href: base + issuePath(org, i).slice(1), status: i.status, updatedAt: i.updatedAt });
 // issuesPath is the API's path of an organization's issues, or with groups of how many there are by status, that
 // filter shows, with the query's other parameters.
 export function issuesPath(org, { filter, groups, ...query } = {}) {

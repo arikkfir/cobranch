@@ -34,9 +34,9 @@ export const nav = { label: "Repositories", order: 20, icon: "folder-git-2", sho
     can("repos.create") ? [menuDivider(), menuItem("New repository", { glyph: "plus", ...leadsTo(base + org.slug + "/new") })] : null] };
 
 // repoItem is repository r as one of the section Repositories (lib/sections.js): its icon, the one its organization's
-// default model picked from its README, or else a folder; who may read it, an icon and its word; and what its summary says
-// of how it stands (standsTail).
-export const repoItem = (org, r) => ({ key: r.slug, href: base + org.slug + "/" + r.slug, icon: r.summary?.icon || "folder-git-2",
+// default model picked from its README, or else a folder; who may read it, an icon and its word; what its summary says
+// of how it stands (standsTail); and its ID and its name.
+export const repoItem = (org, r) => ({ key: r.slug, id: r.id, name: r.name, href: base + org.slug + "/" + r.slug, icon: r.summary?.icon || "folder-git-2",
   visibility: [visibilityIcon(r.visibility), visibilities[r.visibility].name], mainStatus: r.summary?.mainStatus, working: !!r.summary?.working, lastPushAt: r.summary?.lastPushAt, createdAt: r.createdAt });
 
 // quietMillis is how long after its last push, or after it was made while it has none, a repository with no status counts

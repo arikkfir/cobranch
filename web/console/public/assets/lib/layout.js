@@ -1,13 +1,15 @@
 // The app shell every signed-in page sits in: the island, or on a phone its header and its bar of places, which stand as
-// the document scrolls the page under them, the breadcrumbs and the heading over the page, and the conversation's host; and
-// the Panel a page outside it draws (signing in, the welcome, a page that couldn't load).
+// the document scrolls the page under them, the breadcrumbs and the heading over the page, the ask bar, the
+// palette, and the conversation's host; and the Panel a page outside it draws (signing in, the welcome, a page that couldn't load).
 
+import { askBarButton, askBarElement, isWritingInAskBar, leaveAskBar } from "./askbar.js";
 import { credit } from "./brand.js";
 import { closeOverPage, conversationElement, conversationToggle, converse, leave, showGiven } from "./conversationhost.js";
 import { app, h } from "./dom.js";
 import { currentHref, shellOf } from "./island.js";
 import { replaceKeeping } from "./keepstate.js";
 import { closeMenu, closeMenuIn } from "./menu.js";
+import { close as closePalette, paletteElement, phoneSearchButton, searchButton, setPalettePage } from "./palette.js";
 import { arrival, openAtPlace } from "./place.js";
 import { previewNotice, previewing } from "./preview.js";
 import { endProgress } from "./progress.js";
@@ -28,6 +30,7 @@ let outsideArrival = null;
 export function showOutside({ class: className }, ...nodes) {
   leave();
   closeMenu();
+  closePalette(false);
   dropPendingPage();
   document.body.className = className;
   app.replaceChildren(...nodes);
@@ -65,7 +68,7 @@ export function themeSwitch({ size = "m", isNamed = true, onSaved = () => {} } =
 // (lib/tabs.js), each a link to its page.
 export const pageHeading = ({ facets, ...header }) => h("div", { class: "app-page-heading" }, pageHeader(header), facets);
 
-// The shell's elements, which every page shown in it keeps, the conversation's host above all: it keeps following its conversation
+// The shell's elements, which every page shown in it keeps, the ask bar and the palette among them, and the conversation's host above all: it keeps following its conversation
 // while the viewer moves between pages. island, header and bar show what they are told (lib/ui/shell.js).
 let shell = null;
 // latest is what the page that the shell drew last gave it: main, its main element, org, can, crumbs, its breadcrumbs,
@@ -97,10 +100,10 @@ function tellShell() {
 function build() {
   const { island: held, phone } = latest.held;
   const content = h("div", { class: "app-content" });
-  const parts = { island: island({ homeHref: base, conversation: conversationToggle(), ...held }), header: phoneHeader({ homeHref: base, conversation: conversationToggle(), ...phone }), bar: phoneBar(phone) };
+  const parts = { island: island({ homeHref: base, search: searchButton(), conversation: conversationToggle(), ...held }), header: phoneHeader({ homeHref: base, search: phoneSearchButton(), conversation: conversationToggle(), ...phone }), bar: phoneBar(phone) };
   const skip = secondaryButton("Skip to the page", { class: "app-skip", href: "#page", onclick: (e) => { e.preventDefault(); focusPage(); } });
-  const root = h("div", { class: me ? "app" : "app app-signed-out" }, skip, h("div", { class: "app-wide" }, parts.island.el), h("div", { class: "app-phone" }, parts.header.el, parts.bar.el),
-    h("div", { class: "app-body" }, content, me ? null : h("footer", { class: "app-credit" }, credit), conversationElement()));
+  const root = h("div", { class: me ? "app" : "app app-signed-out" }, skip, h("div", { class: "app-wide" }, parts.island.el), h("div", { class: "app-phone" }, parts.header.el, h("div", { class: "app-phone-foot" }, parts.bar.el, askBarButton())),
+    h("div", { class: "app-body" }, content, me ? null : h("footer", { class: "app-credit" }, credit), askBarElement(), paletteElement(), conversationElement()));
   return { root, content, ...parts };
 }
 
@@ -116,20 +119,23 @@ function focusPage(options) {
 }
 
 // showMove says at once that the viewer moves to the address shown, whose page is still to be read: what is open closes, a
-// conversation that covers the page too, and the place that the address is in becomes the current one.
+// conversation or an ask bar that covers the page too, and the place that the address is in becomes the current one.
 export function showMove() {
   movedFrom = document.activeElement;
   if (latest) latest.isLeft = true;
   closeMenu();
+  closePalette(false);
   closeOverPage();
+  leaveAskBar();
   if (shell?.root.isConnected) tellShell();
 }
 
 // takeFocus has a page that shows after a move take the focus, in the field that it says comes first (autofocus), which a
 // browser heeds only as the Console loads, or else at its head, unless its viewer put it elsewhere meanwhile, or writes in
-// the conversation, which stays as the page changes.
+// the conversation or in the ask bar, which stay as the page changes.
 function takeFocus() {
-  const focused = document.activeElement, isWriting = !conversationElement().hidden && conversationElement().contains(focused) && focused.matches("textarea, input");
+  const focused = document.activeElement;
+  const isWriting = isWritingInAskBar() || (!conversationElement().hidden && conversationElement().contains(focused) && focused.matches("textarea, input"));
   if (movedFrom && !isWriting && [movedFrom, document.body].includes(focused)) {
     const field = shown("main [autofocus]:enabled");
     if (field) field.focus();
@@ -190,6 +196,7 @@ export function frame({ org, can, crumbs, subject, head }) {
   showPage(shell.content, [latest.trail, head, header ? null : notice, main].filter(Boolean), main, isDrawn, { onShow: () => { showGiven(); takeFocus(); } });
   tellShell();
   nameWindow();
+  setPalettePage(org, can);
   openAtPlace(main);
   converse(subject, can("agents.assign"));
   return main;

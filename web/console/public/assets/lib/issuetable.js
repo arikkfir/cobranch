@@ -19,13 +19,13 @@ import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, drawItems, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, noteWords, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, stopGroups } from "./issuegroups.js";
-import { agentMark, blockedByMark, branchHref, epicIcon, epicItems, epicLink, issueKeyLink, issuePath, labelPill, progressMeter, propertyIcon, statusItems } from "./issues.js";
+import { agentMark, blockedByMark, branchHref, closedStatuses, epicIcon, epicItems, epicLink, issueKeyLink, issuePath, labelPill, progressMeter, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, agentStates, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
 import { principal, principalAvatar } from "./principal.js";
 import { go } from "./router.js";
 import { issueStanding } from "./sentences/issues.js";
 import { base, me } from "./state.js";
-import { branchStageIcon, closedStatuses, issueStatuses, issueStatusIcon } from "./statusicons.js";
+import { branchStageIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton, valueButton } from "./ui/actions.js";
 import { cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, dropLineClasses, groupRow, menuCell, noteRow,

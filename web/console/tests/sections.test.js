@@ -8,7 +8,7 @@ import { answers, asked, change, settled } from "./support/shell.js";
 const { orgPages } = await import("../public/assets/lib/assets.js");
 const { latestIssueOrder } = await import("../public/assets/lib/issues.js");
 const { readTagged } = await import("../public/assets/lib/live.js");
-const { followSection, latestItems, latestOf, readSection, remember, sectionEntry } = await import("../public/assets/lib/sections.js");
+const { followSection, latestItems, latestOf, openedKeys, readSection, remember, sectionEntry } = await import("../public/assets/lib/sections.js");
 
 const item = (key, title = "Item " + key) => ({ key, title, href: "/acme/things/" + key });
 const titles = (org) => latestItems(org, "things").map((i) => i.title);
@@ -33,6 +33,7 @@ test("remember puts what the viewer opens first among a section's items", async 
       const org = organization();
       opened.forEach((key) => remember(org, "things", item(key)));
       assert.deepEqual(titles(org), want);
+      assert.deepEqual(openedKeys(org, "things").slice(0, 5).map((key) => "Item " + key), want);
     });
   }
   await t.test("each organization's section has its own, ten at most", () => {

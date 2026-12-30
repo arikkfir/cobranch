@@ -18,11 +18,12 @@ import { viewHref, viewIcons } from "../../lib/viewchange.js";
 
 // nav is the island's Issues, whose menu holds the views, then five issues at most, from those the viewer opened last and
 // the open ones that changed last (lib/issues.js latestIssueOrder), then New issue. It follows the open ones; the views
-// have no ETag to follow, so the pages that pin, rename or delete one read the section again.
+// have no ETag to follow, so the pages that pin, rename or delete one read the section again. Views that couldn't be read are
+// null, and the menu shows without them.
 export const nav = { label: "Issues", order: 10, icon: "circle-dot", itemOrder: latestIssueOrder, items: readLatest, rows: issueRows };
 async function readLatest({ org, visited }) {
   const paths = latestIssuePaths(org, visited);
-  const views = visiting(org) ? Promise.resolve([]) : api("GET", "/orgs/" + org.slug + "/issue-views").then((d) => d.views).catch(() => []);
+  const views = visiting(org) ? Promise.resolve([]) : api("GET", "/orgs/" + org.slug + "/issue-views").then((d) => d.views.map((v) => viewItem(org, v))).catch(() => null);
   const lists = await Promise.all(paths.map((path) => readTagged(path)));
   const listed = new Map(lists.flatMap((l) => l.data.issues).map((i) => [i.number, issueItem(org, i)]));
   return { items: [...listed.values()], views: await views, sought: visited, follow: [paths[0], lists[0].tag] };
@@ -30,7 +31,7 @@ async function readLatest({ org, visited }) {
 function issueRows({ org, href, read, latest }) {
   return [
     menuGroup("Views", [menuItem("All issues", { glyph: viewIcons.all, ...leadsTo(href, { exact: true }) }), ...pinnedViews(read?.views ?? []).map((v) =>
-      menuItem(v.id === "mine" ? "My issues" : v.name, { glyph: viewIcons[v.id] ?? "pin", ...leadsTo(base + viewHref(org, {}, v.id).slice(1), { exact: true }) }))]),
+      menuItem(v.id === "mine" ? "My issues" : v.name, { glyph: v.glyph, ...leadsTo(v.href, { exact: true }) }))]),
     latest((i) => latestIssue(i.identifier, subjectLine(i.title), { lead: issueStatusIcon(issueStatuses[i.status]), ...leadsTo(i.href) }), { heading: "Lately", nothing: "No issue yet." }),
     holdsIssues(org, "issues.write") ? [menuDivider(), menuItem("New issue", { glyph: "plus", ...leadsTo(href + "/new") })] : null];
 }
@@ -52,6 +53,7 @@ export const crumbs = ({ org, sub }) => sub === "labels" ? [{ label: "Labels" }]
 // the viewer may do is what the issue says, unless they may do everything at the organization, or only visit it.
 export const visitorsSeeSubject = true;
 export const placement = "beside";
+export const hint = "Ask about these issues, or give an agent work";
 export const subject = ({ org, can, sub }) => {
   const number = sub && /^(?:[A-Za-z][A-Za-z0-9]*-)?(\d+)$/.exec(sub);
   if (!number) return null;
@@ -70,6 +72,8 @@ export const heading = ({ org, sub }) => {
 };
 export default ({ org, main, can, sub, rest, head }) => showIssues(org, main, can, sub, rest, head);
 
+// viewItem is view v of org's issues as one that the section holds: with its icon, and where it shows.
+const viewItem = (org, v) => ({ ...v, glyph: viewIcons[v.id] ?? (v.pinned ? "pin" : "layers"), href: base + viewHref(org, {}, v.id).slice(1) });
 // showIssues is the Issues page's: a view of the issues, the form that creates one, the labels, or an issue's page,
 // by what follows issues/. Its address alone shows view All issues, and views/<id> another, as an epic's page does.
 async function showIssues(org, main, can, sub, rest, head) {

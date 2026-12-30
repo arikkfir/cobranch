@@ -4,8 +4,8 @@
 // instead. This module draws nothing, so its tests run in Node (web/console/tests/issuesentences.test.js).
 
 import { capitalized, since } from "../format.js";
+import { closedStatuses } from "../issues.js";
 import { agentStateOf, agentStates } from "../issueviews.js";
-import { closedStatuses } from "../statusicons.js";
 import { inWords, opening } from "./words.js";
 
 // standingGroups are the properties that the counts behind the sentence group by. A visitor reads no agent's work.

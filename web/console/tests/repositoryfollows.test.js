@@ -17,6 +17,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 globalThis.requestAnimationFrame = () => 0;
 globalThis.IntersectionObserver = globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+globalThis.HTMLTextAreaElement = class { get value() { return this.text ?? ""; } set value(text) { this.text = text; } }; // as lib/codemarks.js reads it
 globalThis.MutationObserver = class { observe() {} disconnect() {} };
 // lib/router.js reports page views every 30 seconds, and the timer would keep this test running.
 globalThis.setInterval = () => 0;
