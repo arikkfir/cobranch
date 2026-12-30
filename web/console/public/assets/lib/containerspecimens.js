@@ -8,10 +8,10 @@ import { renderedFrame } from "./markdown.js";
 import { section, states } from "./specimens.js";
 import { aiButton, dangerButton, destructiveButton, ghostButton, iconButton, link, primaryButton, secondaryButton, segmentedControl, softButton, valueButton } from "./ui/actions.js";
 import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardPart, cardSection, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsAcross, factsHeader,
-  factsOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
-  panelViewer, reportCard, rowAside, sectionHeader, settingsCard, sideAside, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
+  factsOf, figuresOf, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection,
+  panelViewer, reportCard, rowAside, sectionHeader, settingsCard, sideAside, sideCard, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn, well } from "./ui/containers.js";
 import { fileDocument } from "./ui/code.js";
-import { cell, historyOf, historyStep, lineOfStops, numberCell, objectChange, objectChanges, table, tableBody, tableRow } from "./ui/data.js";
+import { cell, historyOf, historyStep, lineOfStops, numberCell, objectChange, objectChanges, shareMeter, table, tableBody, tableRow } from "./ui/data.js";
 import { editableWord, formField, searchField, sentence, sentences, textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar, principal, principalFace } from "./ui/people.js";
 import { codeChip, pill, statusDisc, statusIcon, statusWord } from "./ui/status.js";
@@ -154,11 +154,13 @@ export const containerSpecimens = () => [
         standing("git-branch", "Only main", "No branch is open", { href: "#" }), standing("circle-dot", "No issues open", null, { href: "#" }))))],
       ["A Standing that leads nowhere", h("div", { class: "specimens-aside" }, sideSection({ title: "Now" }, standings(standing("rocket", "main is on its way", "8d10c4e goes to production", { tone: "info" }))))],
       ["None yet", sideSection({ title: "Fixed by" }, sideNote("No branch yet. Push one whose name holds acme-7."))])),
-  section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, Mixed where several things differ, and in grey what the thing lacks. In a panel or a side column they stand on its own ground, closer to each other.",
-    [["Fact", "factsOf() sideFacts() fact() mixedValue() noValue()"]],
+  section("Facts", "Fact is one property of a card's thing: its name, then its value, which wraps beside it. The names share a column, as wide as the widest. A value is words, code, whoever it is, or the button that changes it, Mixed where several things differ, and in grey what the thing lacks. In a panel or a side column they stand on its own ground, closer to each other. Side card holds a few of them beside what its page is about, or figures, which stand under one another at its end.",
+    [["Fact", "factsOf() sideFacts() fact() mixedValue() noValue()"], ["Side card", "sideCard() figuresOf()"]],
     () => states(["Default", card({}, factsOf(facts(),
       fact("Priority", valueButton("High", { size: "xs", menu: true, "aria-label": "Priority: change it" })), fact("Status", mixedValue())))],
-      ["In a panel", sideFacts(fact("Status", valueButton([statusIcon("info", "eye", null, { size: 14 }), "In review"], { size: "xs", "aria-label": "Status: change it" })), fact("Size", noValue("No size")), fact("Priority", mixedValue()), fact("Namespace", "storefront-main", { code: true }), fact("Opened", "Dec 29 by Noa Levi", { muted: true }))])),
+      ["In a panel", sideFacts(fact("Status", valueButton([statusIcon("info", "eye", null, { size: 14 }), "In review"], { size: "xs", "aria-label": "Status: change it" })), fact("Size", noValue("No size")), fact("Priority", mixedValue()), fact("Namespace", "storefront-main", { code: true }), fact("Opened", "Dec 29 by Noa Levi", { muted: true }))],
+      ["Side card", h("div", { class: "specimens-aside" }, sideCard("Task #231", null, factsOf(fact("Agent", principal(agentAvatar("Builder"), "Builder")), fact("Branch", [icon("git-branch"), link(h("code", {}, "#424"), "#"), iconButton("copy", "Copy branch name")]), fact("Started", "6 minutes ago"))))],
+      ["Side card, of figures", h("div", { class: "specimens-aside" }, sideCard("Spend", [h("strong", {}, "$0.74"), " of $8.00"], shareMeter("Spent of its cap", 0.09, null, { tone: "ai", fill: true }), figuresOf(fact("Input tokens", "412,806"), fact("Tool calls", "7"))))])),
   section("Hints", "Words on the page itself that help whoever looks for what isn’t there, such as which condition of a filter to take away. What is wrong, or waits, is a notice instead.",
     [["Hint", "hint()"]],
     () => states(["Hint", hint("lightbulb", "Without ", h("strong", {}, "Status is Blocked"), ", four issues match.")])),
@@ -175,12 +177,13 @@ export const containerSpecimens = () => [
       ["Led by a person", noticeWith({ tone: "info", lead: personAvatar("Maya Peretz", { size: 32 }), title: "Maya Peretz asked to join Acme", text: "maya@example.com, 2 hours ago" }, secondaryButton("Decline"), secondaryButton("Accept"))],
       ["Led by an agent", noticeWith({ tone: "ai", lead: agentAvatar("Builder", { size: 32 }), title: "Builder’s plan waits for a yes",
         text: "Move the search’s index into a table of its own, in two branches. The plan binds Builder: for more, it posts a new one.", beneath: [primaryButton("Approve"), secondaryButton("Ask for changes")] })])),
-  section("Empty states", "What a list, a page or a pane shows with nothing in it: what is missing, what would fill it, and the action that does. It stands in a card, from the left as everything else reads, and its disc is neutral unless it is good news or a failure. Ways forward are the few things a first visit can do, a card each, one of them primary.",
+  section("Empty states", "What a list, a page or a pane shows with nothing in it: what is missing, what would fill it, and the action that does. It stands in a card, from the left as everything else reads, or in the middle of a wide card that it has to itself, such as a transcript’s, and its disc is neutral unless it is good news or a failure. Ways forward are the few things a first visit can do, a card each, one of them primary.",
     [["Empty state", "emptyState() emptyCard()"], ["Ways forward", "waysForward()"]],
     () => states(["Nothing yet", emptyCard("circle-dot", "No issues yet", "An issue says what will be true once it is done. Branches link to it, and their merge closes it.", primaryButton("New issue", { size: "m" }))],
       ["All clear", card({}, emptyState("circle-check", "You’re all caught up", "Reviews, plans and findings that wait for you show here.", null, { tone: "success" }))],
       ["A failure", card({},
         emptyState("triangle-alert", "This page can’t be shown", "Cobranch didn’t answer. What you wrote is still here.", secondaryButton("Try again", { size: "m" }), { tone: "danger" }))],
+      ["Centred", card({}, emptyState("clock", "Nothing yet", "Each step shows here as it works.", null, { centred: true }))],
       ["Under a header", card({ title: "Queue" }, emptyState("clock", "No tasks queued", "Tasks wait here until Builder starts them."))],
       ["Ways forward", waysForward(emptyState("plus", "Create a repository", "Start empty, or with a README that says what it is for.", primaryButton("New repository", { size: "m" }), { tone: "info" }),
       emptyState("bot", "Bring an agent in", "It clones, writes and opens branches like anyone else here.", secondaryButton("New agent", { size: "m" }), { tone: "ai" }),
@@ -196,7 +199,7 @@ export const containerSpecimens = () => [
       " is blocked, and ", { words: "two wait for a person", key: "needs_you", href: "#", waits: true }, "."])],
       ["All of it in one part", leadSentence("Two issues are open.", [{ words: "Both wait for a person", waits: true }, "."])],
       ["Alone, a section's title", leadSentence("No issue is open.", [], { tag: "h2" })])),
-  section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut and shows whole under the pointer, a branch's name is in code type, Large is for a place that holds pages of its own, such as a repository, whose name leads them all and gives way on a phone to a sentence on how it stands, and a task's number stands ahead of its title. The page of one thing to read, such as an artifact, has its facts under a larger title instead: what it is, which on a phone stands over the title, then who wrote it and when. Its buttons are of size m. A Hero whose page lists things may end in the button that makes one more. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it, under the logo, and its buttons are of size l, as wide as it.",
+  section("Headers", "Page header is the one title of a page, with a line on what the page holds or where it stands, and what can be done here, primary last. The avatar of whom the page is about leads it, a line that is too long for its room is cut and shows whole under the pointer, a branch's name is in code type, Large is for a place that holds pages of its own, such as a repository, whose name leads them all and gives way on a phone to a sentence on how it stands, and a task's page tells under a larger title where it came from and how long it worked. The page of one thing to read, such as an artifact, has its facts under a larger title instead: what it is, which on a phone stands over the title, then who wrote it and when. Its buttons are of size m, or l under a task's larger title. A Hero whose page lists things may end in the button that makes one more. Section header is the same for a group of cards. Panel is the whole of a page without a shell around it, under the logo, and its buttons are of size l, as wide as it.",
     [["Hero", "hero() pageHero()"], ["Page header", "pageHeader() factsHeader() pageTitle()"], ["Section header", "sectionHeader() sectionTitle()"]],
     () => states(["Hero", hero("Two branches wait for your review.", "Everything else moves by itself.", { over: "Good morning, Noa · Friday, 26 June" })],
       ["Hero, the rest waits", hero("Production runs 8d10c4e.", "Its next delivery waits for a yes.", { over: "storefront · main", waits: true, actions: [primaryButton("Review the plan", { size: "m" }), secondaryButton("Open the delivery", { size: "m" })] })],
@@ -215,8 +218,8 @@ export const containerSpecimens = () => [
         description: "#412 · into main · 4 commits · updated 2 minutes ago by Noa Levi", actions: [secondaryButton("Environment", { size: "m" }), primaryButton("Merge", { size: "m" })] })],
       ["Large, a repository", pageHeader({ large: true, title: "website", code: true, mark: pill("Private", { glyph: "lock" }), description: "The shop's pages, and the service that serves them.",
         standing: [h("strong", { class: "tone-success" }, "main is live"), ". 8d10c4e runs in production since 14:20."], actions: [secondaryButton("Clone", { size: "m", menu: true }), iconButton("settings", "Settings", { size: 36 })] })],
-      ["A task", pageHeader({ number: 9, title: "Speed up checkout", mark: statusWord("ai", "loader-circle", "Working"), description: "Builder · on feature/push-worker · 12 turns",
-        actions: [secondaryButton("Open branch", { size: "m", glyph: "git-branch" }), dangerButton("Cancel task", { size: "m", glyph: "x" })] })],
+      ["A task, told", pageHeader({ title: "Speed up checkout", mark: pill("Working", { tone: "ai" }), story: ["Its second task on ", link(h("code", {}, "KF-65"), "#", { inSentence: true }), ", which Noa Levi assigned. It has worked for 6 minutes."],
+        actions: [secondaryButton("Open branch", { size: "l", glyph: "git-branch" }), dangerButton("End this task", { size: "l" })] })],
       ["An artifact", factsHeader({ title: "Push worker design", marks: [pill("Document", { tone: "info" }), softButton("Version 3 of 3", { size: "xs", menu: true })], facts: [[principal(agentAvatar("Builder"), "Builder"), " wrote it on Jun 24"], "Noa Levi changed it 40 minutes ago"],
         actions: [secondaryButton("Edit", { size: "m", glyph: "pencil" }), primaryButton("Share", { size: "m", glyph: "users" })] })],
       ["Section", sectionHeader("Deleted branches")],
