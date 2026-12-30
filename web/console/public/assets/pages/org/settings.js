@@ -29,7 +29,7 @@ export const heading = ({ org, sub }) => h("div", { class: "app-page-heading " +
 
 // The part that the route names draws under what Settings open with, given the slot over it that takes its actions, where
 // its own card doesn't hold them; one that the viewer may not open, or none, opens General. Whatever has a part draw
-// itself again may have changed how it stands, which is read again then.
+// itself again may have changed how it stands, which is read again then, unless the viewer has left.
 export default async function show({ org, main, can, sub, rest, head }) {
   const part = partOf(sub), root = "/" + org.slug + "/settings", tabs = tabsOf("org/settings", can);
   const shown = tabs.find(([p]) => p === part)?.[1];
@@ -41,6 +41,6 @@ export default async function show({ org, main, can, sub, rest, head }) {
   await busyUntil(head, standing.settled, [standing.read()]);
   if (!main.isConnected) return undefined;
   const drawn = await shown.default({ org, main, can, rest, actions });
-  new MutationObserver(() => standing.read()).observe(main, { childList: true });
+  new MutationObserver(() => main.isConnected && standing.read()).observe(main, { childList: true });
   return drawn;
 }

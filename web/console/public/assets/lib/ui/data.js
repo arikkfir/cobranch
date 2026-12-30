@@ -18,6 +18,7 @@ const stopStates = {
   agent: { glyph: "bot", says: "An agent works on it" },
   "needs-you": { glyph: "user", says: "Needs you" },
   failed: { glyph: "x", says: "Failed" },
+  dry: { glyph: "eye", says: "Only compared" },
   next: { glyph: "circle", says: "Not started" },
 };
 
@@ -45,6 +46,13 @@ export function lineOfStops(label, stops, { size = "large", class: layoutClass }
     h("ol", {}, stops.map((stop) => h("li", {}, lineStop(size, stop)))));
 }
 
+// columnsOfStops are Columns of stops, for steps that go side by side: label names them all, and each of columns has the
+// steps that start together, stops as a Line of stops takes them, under a caption, and whether all of them went, which draws
+// the line that leads on from it in ink. A column alone leads nowhere, and its stops stand in a grid.
+export const columnsOfStops = (label, columns, { class: layoutClass } = {}) => h("nav", { class: classes("columns-of-stops", columns.length === 1 && "columns-of-stops-one", layoutClass), "aria-label": label },
+  columns.map(({ caption, went = false, stops }) => h("div", { class: classes("stop-column", went && "stop-column-went") }, h("span", { class: "stop-column-name", "aria-hidden": "true" }, caption),
+    h("ul", { "aria-label": caption }, stops.map((stop) => h("li", {}, lineStop("compact", stop)))))));
+
 // stopRows is a list of Rows of stops (stopRow), which label names, for things that go the same way: stopNames, over them,
 // are what the stops of each are, in their order, or null where none shows any. Where the list is narrow its rows show dots,
 // and no names. With pickedOnPhone, a phone shows its picked row alone, for a list that another page has whole.
@@ -66,6 +74,19 @@ export const partsOf = (rows) => h("ul", { class: "parts" }, rows);
 export const part = ({ glyph, name, href, kind, mark, why, amount, standing, ...attrs }) => h("li", { class: "part", ...attrs }, icon(glyph),
   h("div", {}, h("div", { class: "part-line" }, h(href ? "a" : "span", { class: "part-name", href, "data-nav": href ? "" : null }, name), h("span", { class: "part-kind" }, kind), mark), why ? h("p", { class: "part-why" }, why) : null),
   amount ? h("span", { class: "part-amount" }, amount) : null, h("span", { class: "part-standing" }, standing));
+
+// objectChanges is what was done to each of the things that label names, each an Object change (objectChange), in tone: the icon
+// glyph names, the name of the thing, detail, how it stands or what else there is to know of it, word, what was done to it,
+// and error, why that failed, under it.
+export const objectChanges = (label, rows) => h("ul", { class: "object-changes", "aria-label": label }, rows);
+export const objectChange = ({ tone, glyph, name, detail, word, error, ...attrs }) => h("li", { class: "object-change object-change-" + tone + " tone-" + tone, ...attrs }, h("span", { class: "object-change-tile" }, icon(glyph)),
+  h("div", { class: "object-change-text" }, h("span", { class: "object-change-name" }, name), detail ? [" ", h("span", { class: "object-change-detail" }, detail)] : null, error ? h("p", { class: "object-change-error" }, error) : null),
+  h("span", { class: "object-change-word" }, word));
+
+// outcomes are how the latest of what label names went, oldest first, an Outcome each, a link in the tone of how it went:
+// says is all that it says, and the one that the page is about is selected, and taller.
+export const outcomes = (label, marks, { class: layoutClass } = {}) => h("ol", { class: classes("outcomes", layoutClass), "aria-label": label }, marks.map(({ tone, says, selected = false, ...attrs }) =>
+  h("li", {}, h("a", { class: "outcome outcome-" + tone, "aria-label": says, title: says, "aria-current": selected ? "true" : null, "data-nav": "", ...attrs }))));
 
 // historyOf is what a thing went through, newest first, each a History step (historyStep), on a line. label names it.
 export const historyOf = (label, steps) => h("ol", { class: "history", "aria-label": label }, steps);

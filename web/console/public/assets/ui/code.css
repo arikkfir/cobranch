@@ -2,9 +2,9 @@
    page of the design's Figma file (docs/cobranch/designs/flow.mdx), which the builders of lib/ui/code.js draw. Each block
    names its Figma component. Written documents are ui/document.css's. */
 
-/* File card: a file on a page of its own, on the raised surface that a Diff card shares: its header, then its lines, its
-   picture, its document or what its link leads to. */
-.file-card, .diff-card { min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
+/* File card: a file on a page of its own, on the raised surface that a Diff card and a Log card share: its header, then its
+   lines, its picture, its document or what its link leads to. */
+.file-card, .diff-card, .log-card { min-width: 0; border-radius: var(--radius-4xl); background: var(--color-bg-surface); box-shadow: var(--shadow-raised); }
 .file-card { overflow: hidden; }
 .file-card-header {
   display: flex; align-items: center; gap: var(--space-8); min-width: 0; min-height: 52px; box-sizing: border-box;
@@ -224,6 +224,7 @@ a.diff-card-path:hover { text-decoration: underline; }
 .diff-change { border-radius: var(--radius-2xs); }
 :is(.diff-line-added, .diff-half-added) .diff-change { background: var(--color-status-success-mark); }
 :is(.diff-line-removed, .diff-half-removed) .diff-change { background: var(--color-status-danger-mark); }
+.diff-inside-unmarked .diff-change { background: none; }
 .diff-no-newline { padding-left: var(--space-16); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 /* On a phone a line has one number: the one after the change, or before it for a line that it removes. */
 @media screen and (max-width: 767px) { .diff-line > .diff-number:is(:empty, :has(+ .diff-number:not(:empty))) { display: none; } }
@@ -291,6 +292,20 @@ a.diff-card-path:hover { text-decoration: underline; }
 
 /* Log line: a line of a log, after how long its step had run or its number, in the colours its own codes give it, black
    and white excepted, so that it reads in both themes. A long line wraps. */
+.log-card { overflow: clip; }
+.log-card-header { position: sticky; top: var(--inset-top); z-index: var(--layer-part-header); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-10); box-sizing: border-box; min-height: var(--space-56); padding: var(--space-8) var(--space-16); border-bottom: 1px solid var(--color-border-default); border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; background: var(--color-bg-surface); }
+.log-card-name { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-code-bold); overflow-wrap: anywhere; }
+.log-card-words { color: var(--color-fg-muted); font: var(--text-small-regular); }
+.log-card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); margin-left: auto; }
+/* A line that is found shows between the header and the window's end. */
+.log-card .log-line { scroll-margin-top: calc(var(--inset-top) + var(--space-56)); }
+.log-find { display: flex; align-items: center; gap: var(--space-4); }
+.log-find-field { --search-ground: var(--color-bg-canvas); width: 176px; }
+.log-find-count { color: var(--color-fg-subtle); font: var(--text-caption-regular); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media screen and (max-width: 767px) {
+  .log-card-tools, .log-find { flex: 1 0 100%; }
+  .log-find-field { flex: 1; order: -1; width: auto; }
+}
 .log { padding: var(--space-10) 0; }
 .log-line { display: flex; min-height: 18px; padding-right: var(--space-16); color: var(--color-fg-default); font: var(--text-code-small-regular); }
 .log-label { flex: none; box-sizing: border-box; min-width: 52px; padding-right: var(--space-14); color: var(--color-fg-subtle); font: var(--text-code-micro-regular); line-height: 18px; text-align: right; font-variant-numeric: tabular-nums; user-select: none; }
@@ -300,19 +315,25 @@ a.diff-card-path:hover { text-decoration: underline; }
 .log-bold { font: var(--text-code-small-bold); }
 .log-italic { font-style: italic; }
 .log-underline { text-decoration: underline; }
+.log-line-found { background: var(--color-status-warning-bg); }
+.log-line-found > .log-label { color: var(--color-status-warning-fg); }
+.log-line-found[aria-current="true"] { box-shadow: inset 3px 0 0 var(--color-status-warning-solid); }
+.log-fold { display: flex; align-items: center; gap: var(--space-8); box-sizing: border-box; width: 100%; min-height: 30px; padding: 0 var(--space-16) 0 52px; border: 0; background: var(--color-bg-canvas); color: var(--color-fg-subtle); font: var(--text-caption-regular); text-align: left; cursor: pointer; }
+.log:has(> .log-fold) { padding-top: 0; }
+.log-fold:hover { color: var(--color-fg-default); }
+.log-fold > .icon svg { width: 13px; height: 13px; }
 .log-note { margin: 0; padding: var(--space-4) var(--space-16); color: var(--color-fg-muted); font: var(--text-small-regular); }
 
 /* Terminal step: what an agent did in its task, after how long the task had run: a command, or anything else between
-   them. A subagent's steps stand further in, along a line. */
-.terminal { margin: 0; padding: var(--space-10) 0; list-style: none; }
-.terminal-step { padding: var(--space-4) var(--space-16); }
-.terminal-inner { margin-left: var(--space-16); padding-left: var(--space-20); border-left: 2px solid var(--color-status-ai-bg); }
+   them. A subagent's steps stand further in, along a line. What stands without a box lines up with what a box holds. */
+.terminal { margin: 0; padding: calc(var(--space-14) / 2) 0; list-style: none; }
+.terminal-step { padding: calc(var(--space-14) / 2) 0; }
+.terminal-step > .terminal-row { padding: 0 var(--space-16); }
+.terminal-inner { margin-left: var(--space-24); padding-block: calc(var(--space-10) / 2); border-left: 2px solid var(--color-status-ai-bg); }
 .terminal-row { display: flex; align-items: flex-start; gap: var(--space-12); min-height: 18px; }
 .terminal-time { flex: none; min-width: 40px; color: var(--color-fg-subtle); font: var(--text-code-small-regular); line-height: 20px; font-variant-numeric: tabular-nums; user-select: none; }
-/* In step with the first line of what it came with. */
-:is(.terminal-said, .terminal-call) .terminal-time { margin-top: var(--space-12); }
 .terminal-icon { flex: none; display: flex; align-items: center; height: 20px; color: var(--tone-fg, var(--color-fg-subtle)); }
-:is(.terminal-thought, .terminal-subagent) .terminal-icon svg { width: var(--space-14); height: var(--space-14); }
+.terminal-thought .terminal-icon svg { width: var(--space-14); height: var(--space-14); }
 /* Kind=Command, Running, Failed and No answer: the prompt, then what the command printed. */
 .terminal-prompt { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-code-bold); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 .terminal-sign { color: var(--color-status-ai-fg); user-select: none; }
@@ -322,26 +343,23 @@ a.diff-card-path:hover { text-decoration: underline; }
 .terminal-command .log-text { color: var(--color-fg-muted); font: var(--text-code-small-regular); }
 .terminal-note { color: var(--color-fg-subtle); font: var(--text-code-small-regular); }
 .terminal-note-failed { color: var(--color-status-danger-fg); }
-.terminal-more { padding: 0; border: 0; background: none; color: var(--color-status-info-fg); font: var(--text-code-small-regular); text-align: left; cursor: pointer; }
+.terminal-more { padding: 0; border: 0; background: none; color: var(--color-status-info-fg); font: var(--text-caption-medium); text-align: left; cursor: pointer; }
 .terminal-more:hover { text-decoration: underline; }
 .terminal-more:focus-visible { border-radius: var(--radius-2xs); }
 /* Kind=Thought and Kind=Subagent. */
 .terminal-thoughts { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--space-2); min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .terminal-thoughts-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.terminal-thoughts > .terminal-more { font: var(--text-caption-medium); }
 .terminal-thoughts > .terminal-note { font: var(--text-caption-regular); }
 .terminal-subagent-name { min-width: 0; color: var(--color-fg-default); font: var(--text-small-semibold); overflow-wrap: anywhere; }
 .terminal-subagent-name > span { margin-left: var(--space-6); color: var(--color-fg-subtle); font: var(--text-small-regular); }
 /* Kind=Said, Tool and Opened: a box between the commands. */
-.terminal-box { flex: 1; box-sizing: border-box; min-width: 0; padding: var(--space-12) var(--space-16); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); }
-.terminal-box[open] { padding-bottom: var(--space-16); }
-.terminal-said > .terminal-row > .terminal-box { display: flex; gap: var(--space-10); }
+.terminal-box { padding: var(--space-12) var(--space-16); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); }
 .terminal-said-text { flex: 1; min-width: 0; color: var(--color-fg-default); font: var(--text-body-regular); white-space: pre-wrap; overflow-wrap: anywhere; }
 .terminal-said-text > div:not(.terminal-said-who) { font: inherit; white-space: normal; }
 .terminal-said-text ul { list-style-type: disc; }
 .terminal-said-who { display: flex; align-items: center; gap: var(--space-6); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .terminal-said-who > strong { color: var(--color-fg-default); font: var(--text-small-semibold); }
-.terminal-call-line { display: flex; align-items: center; gap: var(--space-10); list-style: none; }
+.terminal-call-line { align-items: center; list-style: none; }
 summary.terminal-call-line { cursor: pointer; }
 summary.terminal-call-line::-webkit-details-marker { display: none; }
 summary.terminal-call-line:focus-visible { border-radius: var(--radius-sm); }
@@ -349,12 +367,25 @@ summary.terminal-call-line:focus-visible { border-radius: var(--radius-sm); }
 .terminal-call-line > .icon svg { width: var(--space-14); height: var(--space-14); }
 .terminal-box[open] > .terminal-call-line > .icon { rotate: 90deg; }
 .terminal-call-name { flex: none; color: var(--color-fg-default); font: var(--text-code-bold); }
-.terminal-call-asked { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: nowrap; }
+.terminal-call-asked { flex: 1; min-width: 0; overflow: hidden; color: var(--color-fg-muted); font: var(--text-small-regular); text-overflow: ellipsis; white-space: nowrap; }
 .terminal-call-went { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .terminal-call-failed { color: var(--color-status-danger-fg); }
-.terminal-answer { max-height: 480px; margin: var(--space-10) 0 0; padding: var(--space-8) var(--space-14); overflow: auto; border-radius: var(--radius-xl); background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-code-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+/* What a box opens to, under the tool's name: what it asked or answered as it was written, the words it writes, or the lines
+   that it changes. */
+.terminal-came { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-10); padding: var(--space-10) 0 0 52px; }
+.terminal-answer { max-height: 480px; margin: 0; padding: var(--space-8) var(--space-14); overflow: auto; border-radius: var(--radius-xl); background: var(--color-bg-surface); color: var(--color-fg-default); font: var(--text-code-small-regular); white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 @media print { .terminal-answer { max-height: none; overflow: visible; } }
-.terminal-answer + .terminal-note { display: block; margin-top: var(--space-8); font: var(--text-caption-regular); }
+.terminal-came > .terminal-note { font: var(--text-caption-regular); }
+.terminal-words { padding-block: var(--space-10); font: var(--text-small-regular); }
+.terminal-words > p { margin: 0; }
+.terminal-words > p + p { margin-top: var(--space-4); }
+.terminal-change { padding-inline: 0; }
+.terminal-change > .terminal-change-context { color: var(--color-fg-muted); }
+.terminal-change > div { padding: 0 var(--space-14); }
+.terminal-change > .terminal-change-added { background: var(--color-status-success-bg); color: var(--color-status-success-fg); }
+.terminal-change > .terminal-change-removed { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); }
+.terminal-change > .terminal-change-place { color: var(--color-fg-subtle); }
+@media screen and (max-width: 767px) { .terminal-came { padding-left: 0; } }
 /* Deed: a thing an agent did, in words, in a list of its latest. Its face is the icon of what it did, on an agent's ground,
    and filled while it is doing it. One that opens shows what came of it, under its words. */
 .deeds { margin: 0; padding: var(--space-8) 0; list-style: none; }

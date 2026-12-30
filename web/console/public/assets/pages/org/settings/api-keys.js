@@ -9,11 +9,11 @@ import { expiryField } from "../../../lib/expiry.js";
 import { andList, when } from "../../../lib/format.js";
 import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
 import { changeRoles, rolesMenu } from "../../../lib/organization.js";
-import { rowSearch } from "../../../lib/rowsearch.js";
+import { filteredList } from "../../../lib/rowsearch.js";
 import { hinted, keyStanding, keyWords, works } from "../../../lib/sentences/keys.js";
 import { roles } from "../../../lib/state.js";
 import { ghostButton, primaryButton } from "../../../lib/ui/actions.js";
-import { failure, listOf, listRow, rowAside, settingsCard, statusSentence } from "../../../lib/ui/containers.js";
+import { failure, listRow, rowAside, settingsCard, statusSentence } from "../../../lib/ui/containers.js";
 import { checkbox, formField, option, optionsField, textField } from "../../../lib/ui/forms.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
 import { statusWord } from "../../../lib/ui/status.js";
@@ -22,9 +22,6 @@ export const tab = { label: "API keys", order: 30, glyph: "key-round" };
 export const allowed = (can) => can("org.principals.manage");
 export const view = "organization.api-keys";
 export default ({ org, main, can }) => showAPIKeys(org, main, can);
-
-// readAtOnce is how many rows are read at a glance: a longer list has a filter.
-const readAtOnce = 9;
 
 // expiryChoices are when a key's secret may end: the API gives it a year when nothing is said.
 const expiryChoices = [30, 90, 365, "never", "date"];
@@ -48,13 +45,11 @@ async function showAPIKeys(org, main, can, failed = null) {
   // The keys that work come first: the rest wait to be deleted.
   const [working, gone] = [true, false].map((isWorking) => apiKeys.filter((k) => k.secrets.some(works) === isWorking));
   const rows = [...working, ...gone].map((k) => keyRow(k, { path, grants: can("org.grants.manage"), saveRoles, refresh }));
-  const listing = listOf(rows, { flush: true });
-  const none = statusSentence("neutral", "search", "No key matches.", "Look for another name.");
-  none.hidden = true;
+  const { listing, search } = filteredList(rows, "Filter keys", "No key matches.", "Look for another name.");
   main.replaceChildren(error.el, settingsCard({ title: "API keys", about: "For programs that reach Cobranch without a person. A key shows its secret once.",
-    actions: [rows.length > readAtOnce ? rowSearch("Filter keys", rows, listing, none) : null, primaryButton("New key", { size: "l", glyph: "plus", onclick: () => makeKey(path, refresh) })],
+    actions: [search, primaryButton("New key", { size: "l", glyph: "plus", onclick: () => makeKey(path, refresh) })],
     foot: working.length ? "Rotating a key gives it a second secret, and both work until you revoke the old one, so nothing signs out." : null },
-  ...(rows.length ? [listing, none] : [statusSentence("neutral", "key-round", "No API keys yet.", "Make one for a script that calls " + org.name + "’s API as itself.")])));
+  ...(rows.length ? listing : [statusSentence("neutral", "key-round", "No API keys yet.", "Make one for a script that calls " + org.name + "’s API as itself.")])));
   followLists([[path, list.tag]], still, () => drawAgain(refresh, still));
 }
 

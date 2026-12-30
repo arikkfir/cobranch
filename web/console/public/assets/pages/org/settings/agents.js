@@ -1,16 +1,20 @@
-import { agentCell, declaredIn, heldCell, mayEdit, setupPage, spendReport } from "../../../lib/agent.js";
+// Settings · Agents of an organization (Figma "Settings", Agents): what each agent thinks with, what a task of it may cost and
+// what it may touch, and which of them can't work; then those that its repositories declare, which only their files change.
+// How an agent is set up is on its page (lib/agentsetup.js), which its row leads to.
+
+import { agentPage, declaredIn, mayEdit, setupPage, spendReport } from "../../../lib/agent.js";
 import { deleteAgent } from "../../../lib/agentchanges.js";
 import { newAgent } from "../../../lib/agentdialogs.js";
-import { h } from "../../../lib/dom.js";
-import { followLists, readTagged } from "../../../lib/live.js";
-import { inCatalog } from "../../../lib/modeldata.js";
-import { go, redirect } from "../../../lib/router.js";
-import { base } from "../../../lib/state.js";
+import { api } from "../../../lib/api.js";
+import { drawAgain, followLists, readTagged } from "../../../lib/live.js";
+import { principalParts } from "../../../lib/principal.js";
+import { redirect } from "../../../lib/router.js";
+import { filteredList } from "../../../lib/rowsearch.js";
+import { agentLine, repositoryAgentLine, tasksWords, thinking } from "../../../lib/sentences/agentlist.js";
 import { primaryButton } from "../../../lib/ui/actions.js";
-import { emptyCard, failure, sectionHeader } from "../../../lib/ui/containers.js";
-import { actionsCell, actionsColumn, cell, cellNothing, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
+import { failure, listRow, rowAside, settingsCard, statusSentence } from "../../../lib/ui/containers.js";
 import { menuItem, moreButton } from "../../../lib/ui/overlay.js";
-import { pill } from "../../../lib/ui/status.js";
+import { statusWord } from "../../../lib/ui/status.js";
 
 export const tab = { label: "Agents", order: 55, glyph: "bot" };
 export const allowed = (can) => can("agents.create") || can("org.principals.manage");
@@ -21,65 +25,43 @@ export default ({ org, main, can }) => {
   return id ? redirect("/" + org.slug + "/agents/" + encodeURIComponent(id) + "/setup", "agent") : showAgents(org, main, can);
 };
 
-// grantName names a grant as a list of them does: the role, and the repository it holds it on.
-const grantName = (g) => g.repositorySlug ? g.repositorySlug + " · " + g.roleName : g.roleName;
-// showAgents lists the organization's agents (Settings · Agents): the model each runs on, marked when the installation's
-// catalog lacks it, its cap, the secrets its tasks receive, its grants and its tasks this month, each with a menu, then
-// its repositories' agents, which only their files change. It follows the agents and the models while they show, and draws
-// itself again once they change, here or elsewhere.
+// showAgents draws the page from the agents, the models and their providers, which it follows while it shows, and again once
+// one changes, here or elsewhere. The month's tasks are read once: they change with each task that somebody gives.
 async function showAgents(org, main, can) {
-  const path = "/orgs/" + org.slug + "/agents";
-  const modelsPath = "/orgs/" + org.slug + "/models";
-  const [list, modelList, report] = await Promise.all([readTagged(path), readTagged(modelsPath).catch(() => null), spendReport(org).catch(() => null)]);
-  const models = modelList ? modelList.data.models : null;
-  const agents = list.data.agents.filter((a) => !a.repositoryID);
-  const declared = list.data.agents.filter((a) => a.repositoryID && !a.retiredAt);
-  const monthly = new Map((report ? report.agents : []).map((s) => [s.agent.id, s.tasks]));
-  const error = failure();
-  const row = (a) => tableRow([
-    agentCell(org, a, a.description),
-    modelCell(models, a),
-    numberCell(a.cap ? "$" + a.cap : cellNothing()),
-    heldCell(Object.keys(a.secrets).join(", ")),
-    cell(a.grants.map(grantName).join(", ") || cellNothing("None")),
-    numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
-    actionsCell(rowMenu(org, a, can))]);
-  const listing = agents.length ? table("Agents", ["Agent", "Model", { name: "Cap per task", number: true }, "Secrets", "Grants", { name: "Tasks", number: true }, actionsColumn], tableBody(agents.map(row)))
-    : emptyCard("bot", "No agents yet", "An agent takes the tasks it is given. Make one with New agent.");
-  main.replaceChildren(error.el,
-    sectionHeader("Agents", "Each agent runs on one model with its own instructions, the secrets it may use, an optional cap, and the grants that say what it may touch.",
-      can("agents.create") ? primaryButton("New agent", { glyph: "plus", onclick: () => newAgent(org, can).catch(error.fail) }) : ""),
-    listing, ...(declared.length ? repositoryAgents(org, declared, models, report, monthly) : []));
-  followLists([[path, list.tag], ...(modelList ? [[modelsPath, modelList.tag]] : [])], () => error.el.isConnected, () => showAgents(org, main, can).catch(error.fail));
+  const inOrg = "/orgs/" + org.slug, error = failure(), refresh = () => showAgents(org, main, can);
+  const lists = [inOrg + "/agents", inOrg + "/models", inOrg + "/model-providers"];
+  const [agentList, modelList, providerList, report] = await Promise.all([...lists.map((list, i) => (i ? readTagged(list).catch(() => null) : readTagged(list))), spendReport(org).catch(() => null)]);
+  const own = agentList.data.agents.filter((a) => !a.repositoryID), declared = agentList.data.agents.filter((a) => a.repositoryID && !a.retiredAt);
+  const labels = declared.some((a) => a.permissions?.length) ? await api("GET", "/permissions?scope=organization").then((d) => d.labels, () => []) : [];
+  const counts = report && new Map(report.agents.map((spent) => [spent.agent.id, spent.tasks]));
+  const drawn = { org, can, refresh, counts, labels, models: modelList?.data.models ?? null, providers: providerList?.data.modelProviders ?? null };
+
+  const rows = own.map((a) => agentRow(a, agentLine(a, drawn), drawn));
+  const { listing, search } = filteredList(rows, "Filter agents", "No agent matches.", "Look for another name, a model, a role or a repository.");
+  main.replaceChildren(error.el, settingsCard({ title: "Agents", about: "What each agent thinks with, what a task of it may cost and what it may touch.",
+    actions: [search, can("agents.create") ? primaryButton("New agent", { size: "l", glyph: "plus", onclick: () => newAgent(org, can).catch(error.fail) }) : null],
+    foot: rows.length ? "The rest of an agent is on its page. A repository declares its own agents in cobranch.yaml." : null },
+  ...(rows.length ? listing : [statusSentence("neutral", "bot", "No agents yet.", "An agent takes the tasks it is given, and does no more than whoever gave them may.")])),
+  ...(declared.length ? [repositoryAgents(declared, drawn)] : []));
+  const still = () => error.el.isConnected, tags = [agentList, modelList, providerList].map((list) => list?.tag);
+  followLists(lists.map((list, i) => [list, tags[i]]).filter(([, tag]) => tag), still, () => drawAgain(refresh, still));
 }
 
-// modelCell is the model agent a runs on, as a list of agents shows it: Not set without one, and beside a mark when the
-// organization's models, which the installation's catalog brings, lack it, as its tasks fail until it gets another.
-const modelCell = (models, a) => !a.model ? cell(h("span", { class: "settings-agents-unset" }, "Not set"))
-  : inCatalog(models, a) ? heldCell(a.model)
-    : heldCell(h("span", { class: "settings-agents-model" }, h("span", {}, a.model), pill("Not in the catalog", { tone: "warning", glyph: "triangle-alert" })));
-
-// repositoryAgents lists the agents the organization's repositories declare (Settings · Agents, Repository agents),
-// read-only: the repository of each, linking to it, the model it runs on, marked when models lack it, its image, the
-// permissions it declares and its tasks this month, each with a menu.
-function repositoryAgents(org, declared, models, report, monthly) {
-  const row = (a) => tableRow([
-    agentCell(org, a, a.description),
-    cell(h("a", { href: base + org.slug + "/" + a.repositorySlug, "data-nav": "" }, a.repositorySlug)),
-    a.model ? modelCell(models, a) : heldCell("", "Not set"),
-    heldCell(a.image, "The installation's"),
-    heldCell(a.permissions.join(", "), "None"),
-    numberCell(report ? String(monthly.get(a.id) || 0) : cellNothing()),
-    actionsCell(rowMenu(org, a, () => false))]);
-  return [sectionHeader("Repository agents", "Declared in each repository's main /cobranch.yaml, and changed only by a push to its main. Each works in its repository alone."),
-    table("Repository agents", ["Agent", "Repository", "Model", "Image", "Permissions", { name: "Tasks", number: true }, actionsColumn], tableBody(declared.map(row)))];
+// repositoryAgents is the card of the agents that the organization's repositories declare.
+function repositoryAgents(declared, drawn) {
+  const { listing, search } = filteredList(declared.map((a) => agentRow(a, repositoryAgentLine(a, drawn), drawn)), "Filter agents of repositories", "No agent matches.", "Look for another name, a model or a repository.");
+  return settingsCard({ title: "Agents of repositories", about: "Each is declared in its repository’s cobranch.yaml, works there alone, and changes only by a push to main.", actions: search }, ...listing);
 }
 
-// rowMenu is an agent's menu: how it is set up, for a viewer who may change it, its page, and Delete, for one who manages
-// the organization's principals, unless Cobranch made it; a repository's agent's opens its lines of main's /cobranch.yaml
-// instead.
-const rowMenu = (org, a, can) => moreButton("More for " + a.name, () => [
-  mayEdit(a, can) ? menuItem("Change how it is set up", { glyph: "pencil", href: setupPage(org, a.id), "data-nav": "" }) : null,
-  menuItem("Open its page", { glyph: "bot", href: base + org.slug + "/agents/" + a.id, "data-nav": "" }),
-  a.repositoryID ? menuItem("Open its lines", { glyph: "file", href: declaredIn(org, a), "data-nav": "" }) : null,
-  can("org.principals.manage") && !a.builtIn && !a.repositoryID ? menuItem("Delete " + a.name, { glyph: "trash-2", danger: true, onclick: () => deleteAgent(org, a, () => go("/" + org.slug + "/settings/agents", true)) }) : null]);
+// agentRow is an agent, line saying the most of it, with what stops it from working, or else its tasks this month, and what
+// can be done with it. Its filter finds it by the names of its secrets too, which its page alone lists.
+function agentRow(a, line, { org, can, refresh, counts, models, providers }) {
+  const { avatar, name } = principalParts(a, { agent: true, org, size: 32 }), { stop } = thinking(a, models, providers);
+  return listRow({ lead: avatar, title: name, meta: line, wrapped: true, "data-filter": [a.name, a.username, a.description, line, ...Object.keys(a.secrets)].filter(Boolean).join(" ").toLowerCase() },
+    stop ? statusWord("warning", "triangle-alert", stop) : counts ? rowAside(tasksWords(counts.get(a.id) ?? 0)) : null,
+    moreButton("More for " + a.name, () => [
+      menuItem("Open its page", { glyph: "bot", href: agentPage(org, a.id), "data-nav": "" }),
+      mayEdit(a, can) ? menuItem("Change it", { glyph: "pencil", href: setupPage(org, a.id), "data-nav": "" }) : null,
+      a.repositoryID ? menuItem("Open its lines in cobranch.yaml", { glyph: "file", href: declaredIn(org, a), "data-nav": "" }) : null,
+      !a.repositoryID && can("org.principals.manage") ? menuItem("Delete it", { glyph: "trash-2", danger: true, why: a.builtIn ? "It is built in. Without a model it takes no tasks." : null, onclick: () => deleteAgent(org, a, refresh) }) : null]));
+}

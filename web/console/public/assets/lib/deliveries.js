@@ -3,10 +3,9 @@
 // it waited, ran and has left.
 
 import { plainText } from "./ansi.js";
-import { copyTagName } from "./code.js";
 import { queuedNote } from "./deliverywaits.js";
 import { h } from "./dom.js";
-import { cantStart, commitLink, doingOrState, fromNow, shortSHA, timeLeft } from "./format.js";
+import { cantStart, commitLink, doingOrState, fromNow, shortSHA, spelledUnits, timeLeft } from "./format.js";
 import { link } from "./ui/actions.js";
 import { statusWord } from "./ui/status.js";
 
@@ -43,7 +42,7 @@ export function took(from, to) {
 
 // deliveryLeft says how long a delivery has until it ends, if it goes as its target's deliveries usually do
 // (timeLeft): "about 20 s left". It is null once the delivery ended, while it can't start, and without an estimate.
-export const deliveryLeft = (d) => (ended(d) || cantStart(d) ? null : timeLeft(d.estimate, d.queuedAt, d.startedAt, [" s", " min", " h"]));
+export const deliveryLeft = (d) => (ended(d) || cantStart(d) ? null : timeLeft(d.estimate, d.queuedAt, d.startedAt, spelledUnits));
 
 // deliveryWaitedThenRan says how long a delivery waited before it started, how long it ran once it did, and how long
 // it has left while it hasn't ended: "waited 1 min · ran 31 s · about 20 s left". A delivery waits in its queue: for
@@ -73,6 +72,3 @@ export function standing(at, d) {
 
 // andLeft is deliveryLeft after a dot, where a line says it after other words; nothing when deliveryLeft is null.
 export const andLeft = (d) => (deliveryLeft(d) ? " · " + deliveryLeft(d) : "");
-
-// tagLink is the tag an environment or a delivery runs, linking to its history, then Copy tag name.
-export const tagLink = (at, tag) => [link(tag, at.history(tag), { class: "environment-branch", "data-nav": "", title: "Tag " + tag }), copyTagName(tag)];

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"cobranch.dev/internal/services/agents"
 )
 
 // Retries of a provider's request.
@@ -117,7 +119,8 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// refusal is the failure of a request the provider answered with status and answer, with its message.
+// refusal is the failure of a request the provider answered with status and answer, with its message:
+// agents.ErrKeyRefused, wrapped, when it is the key that it refuses.
 func (c caller) refusal(status int, answer []byte) error {
 	var problem struct {
 		Error struct {
@@ -128,8 +131,11 @@ func (c caller) refusal(status int, answer []byte) error {
 	if json.Unmarshal(answer, &problem) == nil && problem.Error.Message != "" {
 		message = problem.Error.Message
 	}
-	if Retryable(status) {
+	switch {
+	case Retryable(status):
 		return fmt.Errorf("%s answered %d: %s", c.provider, status, message)
+	case status == http.StatusUnauthorized, status == http.StatusForbidden:
+		return fmt.Errorf("%w (%s, %d): %s", agents.ErrKeyRefused, c.provider, status, message)
 	}
 	return fmt.Errorf("the model's provider refused the request (%s, %d): %s", c.provider, status, message)
 }

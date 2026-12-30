@@ -1,12 +1,8 @@
-/* Settings · Reviewers, an organization's and a repository's (lib/reviewers.js): the table's columns at the widths the
-   screens draw them, a reviewer's name over its instructions, the patterns that narrow what it reviews, label beside
-   value, the line under its name and the repositories it takes, which wrap, and the Add and Change dialog's fields.
-   Layout only: the table is ui/data.css's, the pills are ui/status-and-people.css's, and card and dialog are
-   components.css's. */
+/* Settings · Reviewers of a repository (lib/reviewers.js): the table's columns at the widths the screens draw them, a
+   reviewer's name over its instructions, the patterns that narrow what it reviews, label beside value, and the line under
+   its name, which wraps. Layout only: the table is ui/data.css's, and the pills are ui/status-and-people.css's. */
 .reviewers-table th:first-child { width: 336px; }
-.reviewers-table-org th:nth-child(2) { width: 376px; }
-.reviewers-table-org th:nth-child(3):not(:last-child) { width: 266px; }
-.reviewers-table-repo th:nth-child(2) { width: 416px; }
+.reviewers-table th:nth-child(2) { width: 416px; }
 .reviewers-table td { vertical-align: top; padding-block: var(--space-10); }
 .reviewer-name { display: flex; align-items: center; gap: var(--space-8); }
 /* A reviewer's line under its name wraps, to two lines at most. */
@@ -14,8 +10,3 @@
 .reviewer-patterns { display: grid; grid-template-columns: 88px minmax(6rem, 1fr); gap: var(--space-4) var(--space-8); margin: 0; }
 .reviewer-patterns dt { color: var(--color-fg-muted); font: var(--text-small-regular); }
 .reviewer-patterns dd { min-width: 0; margin: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-regular); text-overflow: ellipsis; white-space: pre; }
-
-/* The Add and Change dialog: the three lists of patterns side by side under their help, and Include beside Max diff
-   lines. */
-.reviewer-pushes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-12); }
-.reviewer-include { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); }

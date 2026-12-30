@@ -5,11 +5,14 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
-  fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, pickCommitStop, relabelLog, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
-  terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow, wholeFileButton } from "../public/assets/lib/ui/code.js";
+import { blameCell, changedFile, changedFiles, changedFilesHeading, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat,
+  diffThread, diffThreads, fileCard, fileDocument, fileLink, filePicture, fileText, findLine, foldDiffCard, logBlock, logCard, logFind, logFold, logLine, logNote, pickCommitStop, relabelLine, terminal, terminalAnswer,
+  terminalCall, terminalChange, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, terminalWords, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow,
+  wholeFileButton } from "../public/assets/lib/ui/code.js";
+import { searchField } from "../public/assets/lib/ui/forms.js";
 
 const glyph = (name, label) => icon(name, label).outerHTML;
+const found = (line, isCurrent) => { findLine(line, true, isCurrent); return line; };
 const face = () => h("span", { class: "avatar" }, "NL");
 const branch = () => h("a", { href: "/b" }, "rotate-keys");
 const button = (label = "Raw") => h("button", { type: "button" }, label);
@@ -41,10 +44,11 @@ const gapWords = `<span class="diff-gap-text">@@ -31,8 +31,8 @@</span>`;
 const at = { words: "0:14", exactly: "Dec 28, 2026" };
 const row = (parts, came = ` title="Dec 28, 2026"`, when = "0:14") => `<div class="terminal-row"><span class="terminal-time"${came}>${when}</span>${parts}</div>`;
 const step = (kind, parts) => `<li class="terminal-step terminal-${kind}">${row(parts)}</li>`;
+const boxed = (kind, parts) => `<li class="terminal-step terminal-${kind}"><div class="terminal-box">${row(parts)}</div></li>`;
 const stepIcon = (name, tone, label) => `<span class="terminal-icon${tone === "neutral" ? "" : " tone-" + tone}">${icon(name, label).outerHTML}</span>`;
 const thoughts = (inner, ...shown) => { const thought = terminalThought({ ...at, inner }); thought.show(...shown); return thought.el; };
-const tool = { name: "get_branch_thread", asked: "number: 419", went: "12 lines" };
-const callLine = (went = `<span class="terminal-call-went">12 lines</span>`) => `${stepIcon("command", "neutral")}<span class="terminal-call-name">get_branch_thread</span><span class="terminal-call-asked">number: 419</span>${went}`;
+const tool = { glyph: "file-text", name: "get_branch_thread", asked: "number: 419", went: "12 lines" };
+const callLine = (went = `<span class="terminal-call-went">12 lines</span>`) => `<span class="terminal-time" title="Dec 28, 2026">0:14</span>${stepIcon("file-text", "neutral")}<span class="terminal-call-name">get_branch_thread</span><span class="terminal-call-asked">number: 419</span>${went}`;
 // folded is a changed file's card after each of turns, which fold it or unfold it.
 const folded = (...turns) => {
   const el = cardOf();
@@ -152,6 +156,13 @@ for (const { name, drawn, markup } of [
     markup: `<div class="log"><div class="log-line"><span class="log-label" title="Dec 28, 2026">0:27</span><span class="log-text"><span class="tone-success">ok</span>  auth <span class="log-muted log-italic">(cached)</span></span></div></div>` },
   { name: "a log's line, numbered", drawn: logLine(128, [{ text: "FAIL", style: { tone: "danger", bold: true, underline: true } }]),
     markup: `<div class="log-line"><span class="log-label">128</span><span class="log-text"><span class="tone-danger log-bold log-underline">FAIL</span></span></div>` },
+  { name: "a log without its first lines, whose last holds what its reader looks for", drawn: logBlock(logFold("Show the 88 lines before these", () => {}), found(logLine(89, [{ text: "ok" }]), false), found(logLine(90, [{ text: "FAIL" }]), true)),
+    markup: `<div class="log"><button class="log-fold" type="button">${glyph("chevron-right")}Show the 88 lines before these</button><div class="log-line log-line-found"><span class="log-label">89</span><span class="log-text">ok</span></div>` +
+      `<div class="log-line log-line-found" aria-current="true"><span class="log-label">90</span><span class="log-text">FAIL</span></div></div>` },
+  { name: "the card of a step's log", drawn: logCard("test", "Exited 1", [button("Times")], logBlock(logNote("It logged nothing."))),
+    markup: `<section class="log-card"><header class="log-card-header"><h2 class="log-card-name">test</h2><span class="log-card-words">Exited 1</span><div class="log-card-tools">${button("Times").outerHTML}</div></header><div class="log"><p class="log-note">It logged nothing.</p></div></section>` },
+  { name: "what finds words in a log", drawn: logFind("1 of 2", [button("Next")], () => {}, { value: "FAIL" }),
+    markup: `<div class="log-find"><span class="log-find-count" role="status">1 of 2</span>${button("Next").outerHTML}${searchField("Find in the log", () => {}, { class: "log-find-field", value: "FAIL" }).outerHTML}</div>` },
   { name: "a step without a log", drawn: logBlock(logNote("It logged nothing.")), markup: `<div class="log"><p class="log-note">It logged nothing.</p></div>` },
   { name: "a terminal", drawn: terminal(), markup: `<ol class="terminal"></ol>` },
   { name: "a command", drawn: terminalCommand(at, "go vet ./..."), markup: step("command", `<span class="terminal-prompt"><span class="terminal-sign">$ </span>go vet ./...</span>`) },
@@ -165,15 +176,18 @@ for (const { name, drawn, markup } of [
     markup: step("thought", `${stepIcon("brain", "ai", "Thought")}<div class="terminal-thoughts"><div class="terminal-thoughts-text">Small.</div><span class="terminal-note">Cut.</span></div>`).replace("terminal-thought\"", "terminal-thought terminal-inner\"") },
   { name: "a subagent's name", drawn: terminalSubagent(at, "Look around"), markup: step("subagent", `${stepIcon("bot", "ai")}<span class="terminal-subagent-name">Look around<span>subagent</span></span>`) },
   { name: "what the agent says", drawn: terminalSaid(at, { glyph: "sparkles", tone: "ai", label: "Builder" }, null, "Done."),
-    markup: step("said", `<div class="terminal-box">${stepIcon("sparkles", "ai", "Builder")}<div class="terminal-said-text">Done.</div></div>`) },
+    markup: boxed("said", `${stepIcon("sparkles", "ai", "Builder")}<div class="terminal-said-text">Done.</div>`) },
   { name: "what someone else says", drawn: terminalSaid(at, { glyph: "user", tone: "neutral" }, { name: "Ines", note: "assigned" }, "Fix it."),
-    markup: step("said", `<div class="terminal-box">${stepIcon("user", "neutral")}<div class="terminal-said-text"><div class="terminal-said-who"><strong>Ines</strong>assigned</div>Fix it.</div></div>`) },
-  { name: "a call without an answer", drawn: terminalCall(at, tool), markup: step("call", `<div class="terminal-box"><div class="terminal-call-line">${callLine()}</div></div>`) },
-  { name: "a call that answered", drawn: terminalCall(at, tool, { texts: ["{}"], toggle() {} }),
-    markup: step("call", `<details class="terminal-box"><summary class="terminal-call-line">${callLine()}${glyph("chevron-right")}</summary><pre class="terminal-answer">{}</pre></details>`) },
-  { name: "a call that failed, opened", drawn: terminalCall(at, { ...tool, went: "failed", failed: true }, { open: true, texts: ["number: 419", "none"], note: "Cut.", toggle() {} }),
-    markup: step("call", `<details class="terminal-box" open="true"><summary class="terminal-call-line">${callLine(`<span class="terminal-call-went terminal-call-failed">failed</span>`)}${glyph("chevron-right")}</summary>` +
-      `<pre class="terminal-answer">number: 419</pre><pre class="terminal-answer">none</pre><span class="terminal-note">Cut.</span></details>`) },
+    markup: boxed("said", `${stepIcon("user", "neutral")}<div class="terminal-said-text"><div class="terminal-said-who"><strong>Ines</strong>assigned</div>Fix it.</div>`) },
+  { name: "a call without an answer", drawn: terminalCall(at, tool), markup: `<li class="terminal-step terminal-call"><div class="terminal-box"><div class="terminal-row terminal-call-line">${callLine()}</div></div></li>` },
+  { name: "a call that answered", drawn: terminalCall(at, tool, { content: terminalAnswer("{}"), toggle() {} }),
+    markup: `<li class="terminal-step terminal-call"><details class="terminal-box"><summary class="terminal-row terminal-call-line">${callLine()}${glyph("chevron-right")}</summary><div class="terminal-came"><pre class="terminal-answer">{}</pre></div></details></li>` },
+  { name: "a call that failed, opened", drawn: terminalCall(at, { ...tool, went: "failed", failed: true }, { open: true, content: [terminalAnswer("number: 419"), terminalAnswer("none")], note: "Cut.", toggle() {} }),
+    markup: `<li class="terminal-step terminal-call"><details class="terminal-box" open="true"><summary class="terminal-row terminal-call-line">${callLine(`<span class="terminal-call-went terminal-call-failed">failed</span>`)}${glyph("chevron-right")}</summary>` +
+      `<div class="terminal-came"><pre class="terminal-answer">number: 419</pre><pre class="terminal-answer">none</pre><span class="terminal-note">Cut.</span></div></details></li>` },
+  { name: "the words a call writes", drawn: terminalWords([[h("strong", {}, "Did."), " The cost."], "Next."]), markup: `<div class="terminal-answer terminal-words"><p><strong>Did.</strong> The cost.</p><p>Next.</p></div>` },
+  { name: "what a call changes in a file", drawn: terminalChange([["place", "Update File: a.go"], ["context", "a"], ["removed", "b"], ["removed", "c"], ["added", "d"], ["context", ""]].map(([kind, text]) => ({ kind, text }))),
+    markup: `<div class="terminal-answer terminal-change"><div class="terminal-change-place">Update File: a.go</div><div class="terminal-change-context">  a</div><div class="terminal-change-removed">− b\n− c</div><div class="terminal-change-added">+ d</div><div class="terminal-change-context">  </div></div>` },
   { name: "a thread's drafted replies", drawn: threadDrafts(), markup: `<div class="diff-thread-drafts"></div>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
@@ -268,12 +282,27 @@ test("a line's comment button hands over the row its box goes under", () => {
   assert.deepEqual(pressed, [unified, split]);
 });
 
+test("a log's line that no longer holds what its reader looks for shows as any other", () => {
+  const line = logLine(1, [{ text: "ok" }]), before = line.outerHTML;
+  findLine(found(line, true), false);
+  assert.equal(line.outerHTML.replace(' class="log-line "', ' class="log-line"'), before);
+});
+
+test("what a log leaves out shows on a press, and what finds in it hears what is typed", () => {
+  const heard = [];
+  logFold("Show the 3 lines before these", () => heard.push("shown")).dispatchEvent({ type: "click" });
+  const input = logFind("", [], (words) => heard.push(words), {}).querySelector("input");
+  input.value = "FAIL";
+  input.dispatchEvent({ type: "input" });
+  assert.deepEqual(heard, ["shown", "FAIL"]);
+});
+
 test("a log's lines take new labels, and a call says when it opens", () => {
   const log = logBlock(logLine("59:59", [{ text: "a" }]), logLine("60:00", [{ text: "b" }]));
-  relabelLog(log, ["0:59:59", "1:00:00"]);
+  log.querySelectorAll(".log-line").forEach((line, i) => relabelLine(line, ["0:59:59", "1:00:00"][i]));
   assert.deepEqual(log.querySelectorAll(".log-label").map((label) => label.textContent), ["0:59:59", "1:00:00"]);
   const heard = [];
-  const details = terminalCall(at, tool, { texts: ["{}"], toggle: (open) => heard.push(open) }).querySelector("details");
+  const details = terminalCall(at, tool, { content: terminalAnswer("{}"), toggle: (open) => heard.push(open) }).querySelector("details");
   for (const open of [true, false]) {
     details.open = open;
     details.dispatchEvent({ type: "toggle" });

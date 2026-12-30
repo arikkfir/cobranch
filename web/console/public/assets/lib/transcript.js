@@ -3,6 +3,7 @@
 
 import { activeTask, dollars } from "./agent.js";
 import { ansiLines } from "./ansi.js";
+import { callChange } from "./callchange.js";
 import { messageNodes } from "./chat.js";
 import { h } from "./dom.js";
 import { capitalized, commitLink, plural, whenExactly } from "./format.js";
@@ -12,10 +13,12 @@ import { holdsPlace } from "./place.js";
 import { principal } from "./principal.js";
 import { repoLinks } from "./repository.js";
 import { endShows, onScroll, reveal, scrollTop, viewport } from "./scroll.js";
-import { callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
+import { toolGlyph } from "./sentences/agent.js";
+import { subjectLine } from "./subjectline.js";
+import { calledTool, callLine, callText, commandOutput, earlierCount, followsEnd, shell, thoughtsLead } from "./terminal.js";
 import { callNote, keepTranscript, stepsOf } from "./transcriptsteps.js";
-import { ghostButton } from "./ui/actions.js";
-import { logText, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought } from "./ui/code.js";
+import { secondaryButton } from "./ui/actions.js";
+import { logText, terminal, terminalAnswer, terminalCall, terminalChange, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid, terminalSubagent, terminalThought, terminalWords } from "./ui/code.js";
 import { card, cardHeader, emptyState } from "./ui/containers.js";
 import { messageBody } from "./ui/conversation.js";
 
@@ -38,9 +41,9 @@ export function transcriptCard(t, org) {
   let task = t;
   let following = activeTask(t) && !holdsPlace();
   let stopWatching = null; // stops watchScroll, while it watches
-  const list = terminal();
+  const list = terminal("task-terminal-steps");
   const meta = h("span", {});
-  const toggle = ghostButton([], { size: "xs", onclick: () => {
+  const toggle = secondaryButton([], { size: "s", onclick: () => {
     setFollowing(!following);
     if (following) newest();
   } });
@@ -54,7 +57,7 @@ export function transcriptCard(t, org) {
   const body = h("div", { onclick: (e) => {
     if (e.target.closest("summary, button")) setFollowing(false);
   } }, list);
-  const el = card({ class: "task-terminal" }, cardHeader({ title: "Transcript", meta, actions: toggle, class: "task-terminal-header" }), body);
+  const el = card({ class: "task-terminal" }, cardHeader({ title: h("span", { class: "task-terminal-title" }, "Transcript"), meta, actions: toggle, class: "task-terminal-header" }), body);
   // newest scrolls down to the card's end. It never scrolls up, so whoever reads what is under the card stays there.
   const newest = () => {
     if (stopWatching && el.getBoundingClientRect().bottom > viewport().bottom) reveal(el, "end");
@@ -85,10 +88,10 @@ export function transcriptCard(t, org) {
     const spend = task.cap ? dollars(task.spentUSD) + " of " + dollars(task.cap) : dollars(task.spentUSD);
     meta.textContent = readable ? [turnsOf(task, turns()), spend].join(" · ") : "";
     toggle.hidden = !activeTask(task) || !readable;
-    if (readable === false) return body.replaceChildren(emptyState("eye", "Not yours to read", "Its assigner, the organization's admins and whoever reads its repository read its transcript."));
+    if (readable === false) return body.replaceChildren(emptyState("eye", "Not yours to read", "Its assigner, the organization's admins and whoever reads its repository read its transcript.", null, { centred: true }));
     if (readable && !entries.length) {
-      return body.replaceChildren(activeTask(task) ? emptyState("clock", "Nothing yet", "The agent records each step here as it works.")
-        : emptyState("clock", "Nothing recorded", "It ended before " + task.agent.displayName + " recorded a step."));
+      return body.replaceChildren(activeTask(task) ? emptyState("clock", "Nothing yet", "Each step shows here as it works.", null, { centred: true })
+        : emptyState("clock", "Nothing recorded", "It ended before " + task.agent.displayName + " recorded a step.", null, { centred: true }));
     }
     drawInPlace(list, drawn, stepsOf(entries, task).map((s) => ({ ...s, look: stepLook(s, task) })), (s) => stepItem(s, task, opened, at));
     if (body.firstChild !== list) body.replaceChildren(list);
@@ -174,14 +177,27 @@ function saidItem(s, came, t, at) {
 }
 
 // callItem draws another tool's call: its name, what it asked in one line and how it went. It opens to all it asked, when
-// the line leaves some out, and what it answered.
+// the line leaves some out, the lines that it changes in a file or the words that it writes, and what it answered.
 function callItem(s, came, t, opened) {
-  const { line, cut } = callLine(s.call.arguments);
-  const id = s.call.id || String(s.seq);
-  const answer = !s.result && !cut ? null : { open: opened.has(id), toggle: (open) => { if (open) opened.add(id); else opened.delete(id); }, note: s.result?.cut ? cutNote(s.result) : "",
-    texts: [cut ? callText(s.call.arguments) : "", s.result ? s.result.text || "No output." : ""].filter(Boolean) };
-  return terminalCall(came, { name: String(s.call.name || "?"), asked: line, went: callNote(s, t), failed: Boolean(s.result?.error) }, answer);
+  const { name, args } = calledTool(s.call), change = callChange(name, args), id = s.call.id || String(s.seq);
+  const { body, ...rest } = args && typeof args === "object" ? args : {}, words = !change && typeof body === "string" ? body.trim() : "";
+  const asked = change ? change.asked : words ? rest : args, { line, cut } = callLine(asked);
+  const content = [cut ? terminalAnswer(callText(asked)) : null, change?.lines.length ? terminalChange(change.lines) : null, words ? terminalWords(linesOf(words)) : null, s.result ? terminalAnswer(s.result.text || "No output.") : null].filter(Boolean);
+  const answer = !content.length ? null : { content, open: opened.has(id), toggle: (open) => { if (open) opened.add(id); else opened.delete(id); }, note: s.result?.cut ? cutNote(s.result) : "" };
+  const went = !s.result || s.result.error || !change && !words ? callNote(s, t) : change ? changedCounts(change) : plural(linesOf(words).length, "line");
+  return terminalCall(came, { glyph: toolGlyph(name), name: name || "?", asked: line, went, failed: Boolean(s.result?.error) }, answer);
 }
+
+// changedCounts says how many lines a change adds and removes, but for none of either: +5 −1, +5 or −1.
+const changedCounts = ({ addedCount, removedCount }) =>
+  [addedCount || !removedCount ? "+" + addedCount : null, removedCount ? "\u2212" + removedCount : null].filter(Boolean).join(" ");
+
+// linesOf are the lines of an agent's Markdown, but for its empty ones, with what is marked within them drawn: a heading is
+// bold, and a list keeps its signs.
+const linesOf = (markdown) => markdown.split("\n").filter((line) => line.trim()).map((line) => {
+  const heading = /^#+\s+(.*)$/.exec(line);
+  return heading ? h("strong", {}, subjectLine(heading[1])) : subjectLine(line);
+});
 
 // stateWords are what a state entry says its task did: started, or went on after an answer, waited, finished or failed.
 const stateWords = { running: ["clock", "neutral", "Started"], waiting: ["circle-pause", "warning", "Waiting for an answer"],

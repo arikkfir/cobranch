@@ -5,7 +5,7 @@
 import { hiddenTask, lasted, micros } from "../agent.js";
 import { andList, capitalized, clock, money, separated } from "../format.js";
 import { agentStateOf } from "../issueviews.js";
-import { callLine } from "../terminal.js";
+import { calledTool, callLine } from "../terminal.js";
 import { firstLine, planTask } from "./agents.js";
 import { countOf, inWords } from "./words.js";
 
@@ -146,20 +146,22 @@ const toolDeeds = {
 };
 const toolStarts = [[/^(read|get|list|find|search|blame)_/, ["Read", "Reading", "file-text"]], [/^(post|start|submit)_/, ["Sent", "Sending", "message-square"]], [/^(write|update|set|edit|add|save|create)_/, ["Wrote", "Writing", "pencil"]]];
 
+const toolDeed = (name) => toolDeeds[name] ?? toolStarts.find(([start]) => start.test(name))?.[1] ?? ["Called", "Calling", "wrench"];
+// toolGlyph is the icon of the tool called name.
+export const toolGlyph = (name) => toolDeed(name)[2];
+
 // deedOf says what a step of a transcript (lib/transcript.js stepsOf) that thinks, says or calls a tool did: a verb, while
 // it runs or since, what to, whether that is code, and the icon.
 export function deedOf({ kind, text, call }, running) {
   if (kind === "think") return { verb: "Thought", what: firstLine(text), glyph: "brain" };
   if (kind === "say") return { verb: "Said", what: firstLine(text), glyph: "sparkles" };
-  // Cobranch's other tools are called through one of them, which names the tool.
-  const wrapped = call.name === "cobranch" && call.arguments?.tool, name = String(wrapped || call.name || "a tool"), args = wrapped ? call.arguments.input : call.arguments;
-  const [did, doing, glyph] = toolDeeds[name] ?? toolStarts.find(([start]) => start.test(name))?.[1] ?? ["Called", "Calling", "wrench"], verb = running ? doing : did;
+  const { name, args } = calledTool(call), [did, doing, glyph] = toolDeed(name), verb = running ? doing : did;
   if (name === "subagent") return { verb, what: args?.description || "look into something", glyph };
   if (name === "finish") return { verb, what: "", glyph };
   const own = toolDeeds[name], subject = name === "shell" ? args?.command : own ? args?.pattern ?? args?.filePath ?? args?.path ?? args?.question ?? args?.body : null;
   if (typeof subject === "string") return { verb, what: name === "shell" ? subject.replace(/\s+/g, " ") : /^(ask|post_message)$/.test(name) ? firstLine(subject) : subject, isCode: !/^(ask|post_message)$/.test(name), glyph };
   const { line } = callLine(args);
-  return { verb, what: [own ? "" : name.replace(/_/g, " ").replace(/^(read|get|list|find|search|blame|post|start|submit|write|update|set|edit|add|save|create) /, ""), line].filter(Boolean).join(" "), glyph };
+  return { verb, what: [own ? "" : (name || "a tool").replace(/_/g, " ").replace(/^(read|get|list|find|search|blame|post|start|submit|write|update|set|edit|add|save|create) /, ""), line].filter(Boolean).join(" "), glyph };
 }
 
 // issueStands says how an agent stands on one of its issues, in a few words, and with drive, its work on it, who holds it

@@ -1,6 +1,6 @@
 // Tests of how a page that follows its lists draws itself again (lib/live.js): at once while the viewer has a menu of
 // the shell open or writes in the shell, and only once they are done with any dialog, or a menu or a field of the page
-// (lib/popovers.js); keeping the page's filter. Run with `node --test web/console/tests/`.
+// (lib/popovers.js); keeping the page's filters. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 import "./support/dom.js";
@@ -17,7 +17,7 @@ globalThis.addEventListener = globalThis.removeEventListener = () => {};
 globalThis.setInterval = () => 0;
 
 const { h } = await import("../public/assets/lib/dom.js");
-const { drawAgain, followLists, keepingFilter } = await import("../public/assets/lib/live.js");
+const { drawAgain, followLists, keepingFilters } = await import("../public/assets/lib/live.js");
 const { mentionMenu } = await import("../public/assets/lib/mentionmenu.js");
 const { closeMenu, openOver } = await import("../public/assets/lib/menu.js");
 const { mentionsIn, principal } = await import("../public/assets/lib/principal.js");
@@ -130,7 +130,20 @@ test("a page drawn again keeps its own filter, not a search field of the shell",
   island.append(shellSearch);
   main.append(search("fix"));
   main.children[0].focus();
-  await keepingFilter(async () => main.replaceChildren(search("")));
+  await keepingFilters(async () => main.replaceChildren(search("")));
   assert.deepEqual([shellSearch.value, main.children[0].value], ["jump to", "fix"]);
   assert.equal(document.activeElement, main.children[0]);
+});
+
+test("a page drawn again keeps each of its filters, though another list has one by then", async () => {
+  const search = (name, value) => Object.assign(h("input", { type: "search", "aria-label": name }), { value });
+  const values = () => main.children.map((el) => [el.getAttribute("aria-label"), el.value]);
+  main.append(search("Filter agents of repositories", "web"));
+  main.children[0].focus();
+  await keepingFilters(async () => main.replaceChildren(search("Filter agents", ""), search("Filter agents of repositories", "")));
+  assert.deepEqual([values(), document.activeElement === main.children[1]], [[["Filter agents", ""], ["Filter agents of repositories", "web"]], true]);
+  main.children[0].value = "critic";
+  main.children[0].focus();
+  await keepingFilters(async () => main.replaceChildren(search("Filter agents", ""), search("Filter agents of repositories", "")));
+  assert.deepEqual([values(), document.activeElement === main.children[0]], [[["Filter agents", "critic"], ["Filter agents of repositories", "web"]], true]);
 });

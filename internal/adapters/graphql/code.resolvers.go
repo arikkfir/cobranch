@@ -545,6 +545,15 @@ func (r *repositoryResolver) Tree(ctx context.Context, obj *Repository, ref stri
 	return out, nil
 }
 
+// WrittenOverview is the resolver for the writtenOverview field.
+func (r *repositoryResolver) WrittenOverview(ctx context.Context, obj *Repository) (*WrittenOverview, error) {
+	o, err := resolveRepo(ctx, obj, r.Code.WrittenOverview, "reading the written overview")
+	if err != nil {
+		return nil, err
+	}
+	return writtenOverview(o), nil
+}
+
 // TreeCommits is the resolver for the treeCommits field.
 func (r *repositoryResolver) TreeCommits(ctx context.Context, obj *Repository, ref string, path string) (*TreeCommits, error) {
 	v, repoID, err := repoOf(ctx, obj)

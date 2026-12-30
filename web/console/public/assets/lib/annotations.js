@@ -2,7 +2,8 @@ import { plainText } from "./ansi.js";
 import { api } from "./api.js";
 import { ask } from "./dialog.js";
 import { h } from "./dom.js";
-import { commitLink, shortSHA, whenExactly } from "./format.js";
+import { commitLink, shortSHA, sinceWhen, whenExactly } from "./format.js";
+import { newestRuns } from "./mergequeue.js";
 import { principalFace } from "./principal.js";
 import { render } from "./router.js";
 import { me } from "./state.js";
@@ -22,17 +23,26 @@ export const annotationIcons = (annotations) => annotations.length ? h("span", {
   const s = annotationStatuses[a.status];
   return statusIcon(s.tone, s.icon, a.name + ": " + s.word);
 })) : null;
-// took says how long an annotation's run took, as 1m 12s, or since when it runs.
-function took(a) {
-  if (!a.completedAt) return "since " + whenExactly(a.startedAt);
+// annotationTook says how long an annotation's run took, as 1m 12s, or since when it runs.
+export function annotationTook(a) {
+  if (!a.completedAt) return "since " + sinceWhen(a.startedAt);
   const seconds = Math.max(0, Math.round((new Date(a.completedAt) - new Date(a.startedAt)) / 1000));
   const parts = [[Math.floor(seconds / 3600), "h"], [Math.floor(seconds / 60) % 60, "m"], [seconds % 60, "s"]].filter(([n], i, all) => n || i === all.length - 1);
   return parts.map(([n, unit], i) => (i && unit !== "h" ? String(n).padStart(2, "0") : n) + unit).join(" ");
 }
 
-// annotationLink is the page an annotation's name opens in its row: the Console's, which pageOf answers for a job's or a
-// target's annotation, else its link, which is out of the Console, else none.
-function annotationLink(a, pageOf) {
+// annotationPages answers the Console's page of an annotation on a commit that has one: the newest of runs, those at the
+// commit, of the job that set it, or the one of environments, those of the commit's branch, whose target did.
+export function annotationPages(at, runs, environments) {
+  const pages = new Map();
+  for (const [jobID, r] of newestRuns(runs)) pages.set(jobID, at.run(r.number));
+  for (const e of environments) if (e.target && !pages.has(e.target.id)) pages.set(e.target.id, at.environment(e.id));
+  return (a) => (a.principal && pages.get(a.principal.id)) || null;
+}
+
+// annotationLink is the page an annotation's name opens in its row: the Console's, which pageOf (annotationPages) answers,
+// else its link, which is out of the Console, else none.
+export function annotationLink(a, pageOf) {
   const page = pageOf(a);
   return page ? { href: page } : a.link ? { href: a.link, external: true } : {};
 }
@@ -54,7 +64,7 @@ export function commitAnnotations(path, c, can, { pageOf = () => null, at = null
     const s = annotationStatuses[a.status];
     return listRow({ lead: statusIcon(s.tone, s.icon, s.word), title: a.name, ...annotationLink(a, pageOf), meta: plainText(a.summary), line: true },
       a.principal ? principalFace(a.principal) : null,
-      rowAside(took(a), { title: (a.principal ? a.principal.displayName : "A principal since gone") + " · started " + whenExactly(a.startedAt) }),
+      rowAside(annotationTook(a), { title: (a.principal ? a.principal.displayName : "A principal since gone") + " · started " + whenExactly(a.startedAt) }),
       mayDeleteAnnotation(a, can) ? iconButton("trash-2", "Delete " + a.name, { onclick: () => askToDeleteAnnotation(path, c, a) }) : null);
   };
   return card({ title: "Annotations", meta: ["on ", h("code", {}, commitLink(at, c.sha))], id: "annotations" }, c.annotations.length ? listOf(c.annotations.map(row))

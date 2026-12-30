@@ -1,8 +1,8 @@
 -- InsertOrganization makes an organization; created_by is the user it counts against, NULL for one an administrator
 -- made for its first Owner.
 -- name: InsertOrganization :exec
-INSERT INTO organizations (id, slug, name, membership_role_id, accepts_join_requests, providers, issue_key, created_at, created_by)
-VALUES (@id, @slug, @name, @membership_role_id, @accepts_join_requests, @providers, @issue_key, @created_at, @created_by);
+INSERT INTO organizations (id, slug, name, membership_role_id, accepts_join_requests, providers, issue_key, writes_overviews, created_at, created_by)
+VALUES (@id, @slug, @name, @membership_role_id, @accepts_join_requests, @providers, @issue_key, @writes_overviews, @created_at, @created_by);
 
 -- CountCreatedOrganizations counts the organizations the user created for themselves that aren't being deleted.
 -- name: CountCreatedOrganizations :one
@@ -27,7 +27,7 @@ FROM organizations o WHERE o.id = @id AND o.deleting_at IS NULL;
 -- UpdateOrganization writes a live organization's settings and answers its version since.
 -- name: UpdateOrganization :one
 UPDATE organizations SET slug = @slug, name = @name, membership_role_id = @membership_role_id,
-    accepts_join_requests = @accepts_join_requests, providers = @providers, issue_key = @issue_key
+    accepts_join_requests = @accepts_join_requests, providers = @providers, issue_key = @issue_key, writes_overviews = @writes_overviews
 WHERE id = @id AND deleting_at IS NULL
 RETURNING version;
 

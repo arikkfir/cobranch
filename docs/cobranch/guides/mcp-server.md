@@ -170,7 +170,7 @@ A message that names `askedAgentID` asks one of the organization's agents, whose
 
 | Tool | What it does |
 | --- | --- |
-| `create_organization`, `get_organization`, `update_organization`, `delete_organization` | Creates an organization; reads one with its settings; changes its name, slug, membership role, sign-in providers, issue key or whether it takes join requests; deletes it with everything it holds |
+| `create_organization`, `get_organization`, `update_organization`, `delete_organization` | Creates an organization; reads one with its settings; changes its name, slug, membership role, sign-in providers, issue key, whether it takes join requests or whether Cobranch may write overviews of its repositories; deletes it with everything it holds |
 | `set_organization_visibility`, `leave_organization` | Turns an organization public or private; leaves it |
 | `get_organization_today`, `list_repository_standings` | What moves and what waits for the caller now, what landed today and where each `main` runs; how each repository stands |
 | `get_organization_overview`, `list_organization_activity`, `list_branches_needing_attention` | How its work stands over a period of days; what happened in its repositories; the branches that need the caller |
@@ -198,6 +198,7 @@ Each takes the permission its operation takes in the REST API, or in the Admin A
 | --- | --- |
 | `update_repository`, `delete_repository`, `set_repository_visibility` | Changes a repository's slug, name or description; deletes it with everything it holds; turns it public or private |
 | `get_repository_standing`, `get_repository_statistics` | Where its main runs, what is open now and who works on it; what it did over a period of days, who wrote its commits, and its languages, licenses, commit count and latest tag |
+| `get_written_overview` | The overview that Cobranch wrote of a repository without a README, or why there is none |
 | `get_repository_settings_summary` | How each part of its settings stands, in a few counts: only the parts the caller may open |
 | `get_directory_history` | What last changed a directory and each of its entries, as `git log -- path` tells it |
 | `list_repository_access`, `list_repository_roles`, `grant_repository_role`, `revoke_repository_role` | Who holds roles on a repository; the roles it grants; gives or takes one |
@@ -211,7 +212,7 @@ Each takes the permission its operation takes in the REST API, or in the Admin A
 | `…_organization_publication_check…`, `decide_organization_publication_finding` | The same for an organization's own content |
 | `list_log_findings`, `decide_log_finding` | What looks like a secret in a public repository's run logs; fixes or dismisses one |
 
-A secret's value goes in and never comes out: no tool answers it. Reading a repository's access, roles, mirrors and directory history takes `repo.read`. Changing its settings, and its publication checks and log findings, take `repo.manage`; its mirrors take `repo.mirrors.manage`, and `repo.manage` too for a public remote; its secrets take `secrets.manage` where they live. Granting a role on it takes `org.grants.manage` and every permission the role gives there, and granting a secret `org.grants.manage` and `secrets.read` on the secret.
+A secret's value goes in and never comes out: no tool answers it. Reading a repository's access, roles, mirrors, written overview and directory history takes `repo.read`. Changing its settings, and its publication checks and log findings, take `repo.manage`; its mirrors take `repo.mirrors.manage`, and `repo.manage` too for a public remote; its secrets take `secrets.manage` where they live. Granting a role on it takes `org.grants.manage` and every permission the role gives there, and granting a secret `org.grants.manage` and `secrets.read` on the secret.
 
 ### Agents, tasks, models and artifacts
 

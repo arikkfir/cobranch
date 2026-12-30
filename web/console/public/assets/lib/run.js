@@ -1,258 +1,265 @@
+// A run's page (Repository · Jobs · Run; Figma "A run"): a sentence on how the run stands, which is its title, with what
+// can be done about it; its steps, as the stops of a line; the log of the step that matters or that its viewer picks
+// (lib/logreader.js); and beside that what ran, what the step runs in, how the job's last runs went and what this one left
+// (lib/runside.js).
+
 import { activeTask } from "./agent.js";
-import { api } from "./api.js";
-import { copyBranchName } from "./code.js";
+import { api, apiPage } from "./api.js";
+import { compose } from "./conversationhost.js";
 import { h } from "./dom.js";
-import { cantStart, cantStartText, capitalized, fromNow, shortSHA, size, subject, whenExactly } from "./format.js";
-import { icon } from "./icons.js";
-import { addLogLines, logHeader, streamedLog, timedLog } from "./logview.js";
+import { definedContainers, jobYAML } from "./jobdefinition.js";
+import { replaceKeeping } from "./keepstate.js";
+import { pause, untilShown } from "./live.js";
+import { logReader, showsTimes } from "./logreader.js";
+import { addLogLines, streamedLog, wholeLog } from "./logview.js";
 import { candidateFor } from "./mergequeue.js";
-import { principal } from "./principal.js";
 import { logFindingsNotice, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
-import { annotationStatusOf, began, candidateParts, duration, ran, ratesLine, runActions, runLeft, stateWords, waited, waitedThenRan } from "./runs.js";
+import { runActions } from "./runs.js";
+import { lastRunCount, lastRuns, stepContainer, whatItLeft, whatRan } from "./runside.js";
+import { pickedShower, reveal, viewport } from "./scroll.js";
+import { active, noLog, nothingYet, queuedStop, runLead, stepStop, stepWords } from "./sentences/run.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
 import { transcriptCard } from "./transcript.js";
-import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
-import { codeLines, logBlock, logNote } from "./ui/code.js";
-import { card, cardNote, emptyCard, listOf, listRow, notice, rowAside } from "./ui/containers.js";
+import { ghostButton, iconButton, link, secondaryButton } from "./ui/actions.js";
+import { codeLines } from "./ui/code.js";
+import { card, emptyCard, hero, notice } from "./ui/containers.js";
 import { lineOfStops } from "./ui/data.js";
-import { pill } from "./ui/status.js";
 
-// stepStates are how a step's state shows at its stop, and what it says there.
-const stepStates = {
-  succeeded: { state: "done", says: "Succeeded" },
-  failed: { state: "failed", says: "Failed" },
-  running: { state: "now", says: "Running" },
-  waiting: { state: "next", says: "Not started" },
-  unknown: { state: "next", says: "Ran before runs kept their steps' states" },
-};
-// active are the states of a run that hasn't ended, whose page reads it again until it does.
-const active = ["waiting", "queued", "running"];
+// keptTimeout is how long after a run ended, in milliseconds, its page looks for what its pod left: the sweep, which keeps that of a
+// cancelled run, comes within minutes.
+const keptTimeout = 30 * 60 * 1000;
+// failedLineCount is how many lines of a failed step's log show at first, its last: what failed it stands there.
+const failedLineCount = 40;
+// followedPath is the path of the run whose stream a page followed last: whoever watched its log grow keeps all of it.
+let followedPath = null;
 
-// repositoryRun is a run's page (Repository · Jobs · Run): its job, number and status, with Start, Cancel or Re-run
-// and Download logs; a line of its ref, commit, cause, when it started, how long it ran and which attempt it is; a
-// notice when it failed or was cancelled, and, for someone who may decide them, one when its logs hold what looks like
-// a secret nobody decided yet, its repository being public; and its steps beside the log of the one selected, or its
-// job's definition.
-// A webhook's run shows where it posted; an agent's run, its task in place of steps and its transcript in place of a
-// log; and a run that hasn't started an Empty state. While it waits, is queued or runs, the page follows its stream:
-// its steps, and its logs' lines as they are written (followRun). An agent's run follows its task's transcript stream
-// while the task works (followAgentRun). Either draws again once the run's state changes.
-export async function repositoryRun({ org, repo, path, at, rest, can, root, fail, nameCrumb }) {
-  const runPath = path + "/runs/" + encodeURIComponent(rest[0]);
+// repositoryRun is the page of a run. While the run hasn't ended, the page follows its stream: its steps, and its logs'
+// lines as they are written (followRun); an agent's follows its task's transcript (followAgentRun). It draws again once the
+// run's state changes. How the job's last runs went is said again in place as they change, and a run that ended before what it
+// left was kept draws again once it is (awaitKept).
+export async function repositoryRun(ctx) {
+  const { path, at, rest, can, fail, recrumb, root, repo } = ctx, runPath = path + "/runs/" + encodeURIComponent(rest[0]);
   let r;
   try {
     r = await api("GET", runPath);
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    return [emptyCard("search", "No run #" + rest[0], "This repository has no run with that number. Jobs lists every run it has.")];
+    return [emptyCard("search", "No run #" + rest[0], "This repository has no run with that number.", secondaryButton("All its runs", { href: at.runs(), "data-nav": "" }), { titleTag: "h1" })];
   }
-  nameCrumb({ label: r.job.displayName + " #" + r.number });
-  const pod = r.definition.kind !== "webhook" && r.definition.kind !== "agent";
-  const podStarted = pod && Boolean(r.startedAt);
-  // A commit or a first attempt that can't be read leaves the line without its subject or its pusher's name; steps
-  // that can't be read, as from a rest-server of the release before while a rollout replaces it, leave those its logs
-  // name; logs that can't be read leave the log card saying why.
-  // Findings that can't be read leave the notice out.
-  const searched = podStarted && !active.includes(r.state) && repo.visibility === "public" && can("repo.manage");
-  // A run that hasn't ended, but an agent's, has its steps and logs from its stream.
   const streamed = r.definition.kind !== "agent" && active.includes(r.state);
-  const [commit, first, steps, logs, found, artifacts] = await Promise.all([
-    api("GET", path + "/commits/" + r.sha).catch(() => null),
-    r.rerunOf ? api("GET", path + "/runs/" + r.rerunOf).catch(() => null) : r,
-    podStarted && !streamed ? api("GET", runPath + "/steps").then((d) => d.steps, () => []) : [],
-    podStarted && !streamed ? api("GET", runPath + "/logs").then((d) => d.logs, (err) => err) : [],
-    searched ? api("GET", logFindingsPath(org, repo) + "?run=" + r.number).then((d) => d.findings.filter((f) => !f.decision), () => []) : [],
-    // Artifacts that can't be read leave their card out.
-    podStarted && !streamed ? api("GET", runPath + "/artifacts").then((d) => d.artifacts, () => []) : [],
-  ]);
-  const view = { r, commit, first, steps, logs, artifacts, task: await runTask(org, r), live: streamed ? new Map() : null };
-  const meta = h("div", { class: "run-meta-slot" });
-  const body = h("div");
-  const drawMeta = () => meta.replaceChildren(...[metaLine(at, view.r, view.steps, commit, first), ratesLine(view.r.performance, ["run", "runs"]), failure(view.r, can),
-    logFindingsNotice(found, root + "/settings/publication")].filter(Boolean));
+  const read = await readOf(ctx, r, runPath, streamed);
+  const name = r.job.displayName + " #" + r.number;
+  recrumb([{ label: repo.slug, href: root, code: true }, refCrumb(at, r, read.branch), { label: name, code: true, windowTitle: name }]);
+  const view = { ...read, r, live: streamed ? new Map() : null, card: null, picked: undefined };
+  const mayStart = can("jobs.run"), title = h("div"), line = h("div"), main = h("div", { class: "run-main" }), side = h("div", { class: "run-side" });
+  const showPicked = pickedShower(line);
+  const leadOf = () => leadHero(at, view, mayStart, runActions(path, at, view.r, can, fail));
+  title.append(leadOf());
+  // drawLine says how the run and its steps stand again, in place: whoever is on a step's stop stays there.
+  const drawLine = () => {
+    const shown = title.querySelector("h1"), now = leadOf().querySelector("h1");
+    if (shown.textContent !== now.textContent) shown.replaceChildren(...now.childNodes);
+    replaceKeeping(line, [stepsCard(view, mayStart, select)]);
+    showPicked();
+  };
   const draw = () => {
-    drawMeta();
-    body.replaceChildren(...runBody(org, path, view, select));
+    view.picked = shownStep(view);
+    drawLine();
+    main.replaceChildren(...mainPart(ctx, view, select));
+    side.replaceChildren(...sidePart(ctx, view, select));
   };
-  // refresh draws the run's line, its steps and its log's header again in place, while the stream fills its logs. The
-  // log stays as it is, and so do the viewer's selection and place in it. The body draws again whole when the step
-  // whose log it shows changed, as when the next step starts.
+  // refresh says how things stand again while the stream fills the logs. The log stays as it is, and so do its reader's
+  // place in it and what they look for, until the step that shows is another, as when the next one starts.
   const refresh = () => {
-    const columns = body.querySelector(".run-columns");
-    const picked = view.steps.length ? shownStep(view.steps) : undefined;
-    if (!columns || (picked ? picked.name : picked) !== view.shown) return draw();
-    drawMeta();
-    const [card, side] = columns.children;
-    card.replaceWith(stepsCard(view.r, view.steps, picked, select));
-    if (!picked) return;
-    const log = liveLog(view.live, picked.name);
-    side.firstElementChild.replaceWith(stepLogHeader(path, view.r, picked, log, true));
-    liveBody(picked, log);
+    const picked = shownStep(view);
+    if (picked?.name !== view.picked?.name) return draw();
+    view.picked = picked;
+    drawLine();
+    view.card?.say(cardWords(view));
+    if (view.task && !showsDefinition()) view.task.transcript.redraw(view.task.t);
   };
-  // refreshTask draws an agent's run's line and its Task card again in place, and its transcript, from view.task as its
-  // stream leaves it. The transcript adds its new steps in place itself.
-  const refreshTask = () => {
-    drawMeta();
-    const columns = body.querySelector(".run-columns");
-    if (!columns || !view.task) return;
-    columns.firstElementChild.replaceWith(taskCard(view, select));
-    if (columns.lastElementChild === view.task.transcript.el) view.task.transcript.redraw(view.task.t);
-  };
-  // select shows a step's log, or the definition (step null), and names it in the address, so a reload or a link keeps it.
-  const select = (step) => {
+  // select shows a step's log, or the definition for null, and names it in the address, so that a reload or a link keeps it.
+  // The definition's top shows, however far down the page the link to it was, and the focus returns there from Close.
+  const select = (step) => (e) => {
+    e?.preventDefault();
     history.replaceState(history.state, "", location.pathname + (step === null ? "?definition" : step ? "?step=" + encodeURIComponent(step) : ""));
     draw();
+    if (step === null && main.getBoundingClientRect().top < viewport().top) reveal(main, "start");
+    if (document.activeElement === document.body) side.querySelector('[href="?definition"]').focus({ preventScroll: step === null });
+  };
+  // sayRuns says how the job's last runs, now runs, went, beside the log, which stays as it is, and so does its reader's place in it.
+  // Once the job ran again, no agent is offered for r.
+  const sayRuns = ({ runs }) => {
+    view.runs = runs;
+    replaceKeeping(side, sidePart(ctx, view, select));
+    if (view.offer && !isFixable(ctx, view)) view.offer.remove();
+    return true;
   };
   draw();
-  // An installation that keeps no logs has none to download once the run ended.
-  const downloadable = podStarted && (r.state === "running" || (Array.isArray(logs) && logs.length > 0));
-  const header = h("header", { class: "run-header" },
-    h("div", { class: "run-title-line" }, icon("bot"), h("h1", { class: "run-title" }, h("span", {}, r.job.displayName), h("span", { class: "run-number" }, "#" + r.number)),
-      statusPill(r), h("div", { class: "run-actions" }, runActions(path, at, r, can, fail), downloadable ? downloadButton(runPath, r, fail) : null)),
-    meta);
+  ctx.follow(view.runsPath, view.runsTag, sayRuns);
   if (streamed) await followRun(runPath, view, refresh);
-  else if (active.includes(r.state)) followAgentRun(runPath, view, refreshTask);
-  return [h("div", { class: "run-page" }, header, body)];
+  else if (active.includes(r.state)) followAgentRun(runPath, view, refresh);
+  else if (view.hasPod && r.startedAt && !stepsOf(view).length) awaitKept(runPath, r.endedAt);
+  showPicked();
+  return [h("div", { class: "run-page" }, title, line, h("div", { class: "run-parts" }, main, side))];
 }
 
-// statusPill is a run's status as its job's annotation says it, its state and why in its tooltip.
-const statusPill = (r) => { const s = annotationStatusOf(r); return pill(s.word, { tone: s.tone, glyph: s.icon, title: stateWords(r) }); };
+// readOf reads what the page of r says beside r itself, all at once. What can't be read is left out: a commit's subject; the
+// steps, but those that the logs name; the artifacts; the job's last runs; whether it passed on main; its newest run on the branch; the branch's number; and
+// the findings in its logs, for someone who may decide them. Logs that can't be read are the error, which says why in their
+// place. The steps and the logs of a run whose stream the page follows come from there.
+async function readOf({ org, repo, path, can }, r, runPath, streamed) {
+  const hasPod = r.definition.kind !== "webhook" && r.definition.kind !== "agent", kept = hasPod && Boolean(r.startedAt) && !streamed;
+  const findings = kept && !active.includes(r.state) && repo.visibility === "public" && can("repo.manage");
+  const branch = r.ref.startsWith("refs/heads/") ? r.ref.slice("refs/heads/".length) : null, isCandidate = Boolean(candidateFor(r.candidate, branch));
+  const read = (address, of, otherwise) => api("GET", address).then(of, () => otherwise);
+  const job = new URLSearchParams({ job: r.job.displayName }), runsPath = path + "/runs?" + job + "&limit=" + lastRunCount;
+  const [commit, steps, logs, found, artifacts, last, pass, newest, live, task] = await Promise.all([
+    read(path + "/commits/" + r.sha, (c) => c, null),
+    kept ? read(runPath + "/steps", (d) => d.steps, []) : [],
+    kept ? api("GET", runPath + "/logs").then((d) => d.logs, (err) => err) : [],
+    findings ? read(logFindingsPath(org, repo) + "?run=" + r.number, (d) => d.findings.filter((f) => !f.decision), []) : [],
+    kept ? read(runPath + "/artifacts", (d) => d.artifacts, []) : [],
+    apiPage(runsPath).catch(() => ({ data: { runs: [] }, tag: null })),
+    r.state === "failed" ? read(path + "/runs?" + job + "&branch=main&state=succeeded&limit=1", (d) => d.runs[0] || null, null) : null,
+    r.state === "failed" && branch && !isCandidate ? read(path + "/runs?" + job + "&" + new URLSearchParams({ branch, limit: "1" }), (d) => d.runs[0] || null, null) : null,
+    branch && !isCandidate ? read(path + "/branches/" + encodeURIComponent(branch), (b) => b, null) : null,
+    runTask(org, r),
+  ]);
+  return { hasPod, commit, steps, logs, found, artifacts, runs: last.data.runs, runsPath, runsTag: last.tag, pass, newest, branch: live, task, isWhole: followedPath === runPath };
+}
 
-// metaLine is the line under a run's title: its branch or tag and its commit, linked, then the commit's subject, what
-// queued it, when it started or why it hasn't, how long it waited and then ran, by steps as the page has them, how long it has left, for a
-// re-run, its attempt, the run it re-runs and who re-ran it, and how many ID tokens it was issued, for which
-// audiences. It wraps rather than cut what it says.
-// Copy branch name follows a branch. A merge queue candidate's run names the queued branch and the candidate instead.
-function metaLine(at, r, steps, commit, first) {
-  const tag = r.ref.startsWith("refs/tags/");
-  const ref = r.ref.replace(/^refs\/(heads|tags)\//, "");
-  const candidate = candidateFor(r.candidate, tag ? null : ref);
-  const parts = [commit ? subject(commit.message) : null, cause(r, first)];
-  if (r.state === "waiting") parts.push("waiting for a member to start it");
-  else if (!r.startedAt) {
-    parts.push(h("span", { title: whenExactly(r.queuedAt) }, "queued " + fromNow(r.queuedAt) + (r.state === "queued" && r.reason && !cantStart(r) ? "; " + r.reason : "")));
-    // A run that ended before it started waited all along; one that waits says so by when it was queued.
-    if (r.endedAt) parts.push("waited " + waited(r));
-    else parts.push(runLeft(r));
+// refCrumb is the crumb between the repository and r: the branch it ran for, by its number too while b, that branch, lives,
+// the branch whose merge its queue's candidate tests, or its tag.
+function refCrumb(at, r, b) {
+  const isTag = r.ref.startsWith("refs/tags/"), ref = r.ref.replace(/^refs\/(heads|tags)\//, ""), candidate = candidateFor(r.candidate, isTag ? null : ref);
+  if (isTag) return { label: ref, href: at.tree(ref), code: true };
+  if (candidate) return candidate.branch ? { label: candidate.branch, href: at.branchPage(candidate.branch), code: true } : { label: "Merge queue" };
+  return b ? { label: (b.number ? "#" + b.number + " " : "") + ref, href: at.branchPage(ref), code: true } : { label: ref, code: true };
+}
+
+// leadHero is the sentence that the page opens with (sentences/run.js runLead), beside actions. A run that it names is a
+// link, and main is in code type.
+function leadHero(at, { r, steps, pass }, mayStart, actions) {
+  const { now, rest, tone, runNumber } = runLead(r, steps, { mayStart, pass });
+  const named = runNumber ? new RegExp("(#" + runNumber + ")\\b") : /(?<=The same job passed on )(main)/;
+  const words = (rest || "").split(named).filter(Boolean).map((part) => (part === "#" + runNumber ? link(part, at.run(runNumber), { inSentence: true, "data-nav": "" }) : part === "main" ? h("code", {}, part) : part));
+  return hero(now, words.length ? words : null, { size: "m", leadTone: tone, end: actions?.some(Boolean) ? h("div", { class: "run-actions" }, actions) : null });
+}
+
+const showsDefinition = () => new URLSearchParams(location.search).has("definition");
+
+// stepsOf are the steps of view's run as its page shows them: its own; those that its job declares, while none started; or
+// the containers of its logs, for one that ended before runs kept their steps.
+export function stepsOf({ r, steps, logs }) {
+  if (steps.length) return steps;
+  if (Array.isArray(logs) && logs.length) return logs.map((l) => ({ name: l.container, state: "unknown", exitCode: 0, reason: "" }));
+  return r.startedAt && !active.includes(r.state) ? [] : definedContainers(r.definition).map(({ name }) => ({ name, state: "waiting", exitCode: 0, reason: "" }));
+}
+
+// pick is the step whose log view's page shows unless the address names one: the first that failed, else the one running,
+// else the last that started of those that the job declares, or of those that Cobranch adds, else the first.
+function pick(r, steps) {
+  const own = definedContainers(r.definition).map(({ name }) => name), started = steps.filter((s) => s.startedAt);
+  return steps.find((s) => s.state === "failed") || steps.find((s) => s.state === "running") || started.findLast((s) => own.includes(s.name)) || started.at(-1) || steps[0];
+}
+
+// shownStep is the step whose log view's page shows: the one that the address names, or pick's; and none while the page shows the
+// definition, or before a step of the run is known.
+function shownStep({ r, steps, logs }) {
+  const known = steps.length ? steps : Array.isArray(logs) && logs.length ? stepsOf({ r, steps, logs }) : [];
+  return showsDefinition() || !known.length ? null : known.find((s) => s.name === new URLSearchParams(location.search).get("step")) || pick(r, known);
+}
+
+// stepsCard is the line of view's run: its wait, then each of its steps, a link to its log; the host that a webhook's posted
+// to; or an agent's task. A run that passed ends in the colour of that.
+export function stepsCard(view, mayStart, select) {
+  const { r, picked, task } = view;
+  const stops = r.definition.kind === "webhook" ? [stepStop(r, workOf(r, new URL(r.definition.webhook.url).host))] : r.definition.kind === "agent" ? [agentStop(r, task, select)]
+    : stepsOf(view).map((s) => ({ ...stepStop(r, s), ...(s.state === "waiting" && !view.steps.length ? {} : { selected: s.name === picked?.name, href: "?step=" + encodeURIComponent(s.name), onclick: select(s.name) }) }));
+  if (r.state === "succeeded" && stops.at(-1)?.state === "done") stops.at(-1).state = "live";
+  return card({ class: "run-steps" }, lineOfStops("Steps", [queuedStop(r, view.steps, mayStart), ...stops], { size: "medium" }));
+}
+
+// workOf is the one step, name, of a run that Cobranch itself does nothing for: it went as r did.
+const workOf = (r, name) => ({ name, startedAt: r.startedAt, endedAt: r.endedAt, exitCode: 0, reason: "", state: { waiting: "waiting", queued: "waiting", cancelled: r.startedAt ? "failed" : "waiting" }[r.state] || r.state });
+
+// taskSteps are how a task's state draws as its run's one step: a cancelled task failed the run, and one that waits for an
+// answer still runs.
+const taskSteps = { queued: "waiting", running: "running", waiting: "running", succeeded: "succeeded", failed: "failed", cancelled: "failed" };
+
+// agentStop is the stop of what an agent's run r does: its task, a link to its transcript here, or the agent alone while it
+// has none that the viewer may see.
+function agentStop(r, task, select) {
+  if (!task) return stepStop(r, workOf(r, "Its agent"));
+  const { t } = task, stop = stepStop(r, { ...workOf(r, t.agent.displayName + " #" + t.number), state: taskSteps[t.state] || "waiting", startedAt: t.startedAt, endedAt: t.endedAt });
+  return { ...stop, state: stop.state === "now" ? "agent" : stop.state, selected: !showsDefinition(), href: "?", onclick: select("") };
+}
+
+// mainPart is what the page of view's run holds beside its side: what its logs' findings ask for, that an agent can fix it, and
+// the log of the step that is picked, the transcript of its agent's task, its job's definition, or why there is none of them.
+function mainPart(ctx, view, select) {
+  const { org, path, root } = ctx, { r, picked, task, found } = view;
+  view.card = view.offer = null;
+  if (showsDefinition()) return [definitionCard(r, select)];
+  if (task) return [taskTranscript(org, task)];
+  if (!picked) {
+    const { glyph, title, text } = nothingYet(r);
+    return [emptyCard(glyph, title, text)];
   }
-  else {
-    // A member who started a run that waited is named, unless they are who pushed it.
-    const starter = r.startedBy && !r.rerunOf && r.startedBy.id !== r.trigger.actorID ? [" by ", principal(r.startedBy)] : "";
-    // Its pod waits for the cluster: said here until it is stalled, which the notice says.
-    const waits = r.state === "running" && r.startProblem && !cantStart(r) ? "; " + r.startProblem.reason : "";
-    parts.push([h("span", { title: whenExactly(r.startedAt) }, "started " + fromNow(r.startedAt) + waits), starter], waitedThenRan(r, steps));
-  }
-  if (r.rerunOf) {
-    parts.push("attempt " + r.attempt, ["re-run of ", link("#" + r.rerunOf, at.run(r.rerunOf), { inSentence: true, "data-nav": "" }), r.startedBy ? [" by ", principal(r.startedBy)] : null]);
-  }
-  if (r.idTokensIssued) {
-    // The audiences are the members' to see: a visitor reads the count alone.
-    const audiences = r.idTokenAudiences?.length ? " for " + r.idTokenAudiences.join(", ") : "";
-    parts.push(h("span", { title: "The ID tokens this run asked for, to prove who it is to other systems" },
-      r.idTokensIssued + (r.idTokensIssued === 1 ? " ID token" : " ID tokens") + audiences));
-  }
-  return h("p", { class: "run-meta" }, tag ? icon("tag") : candidate && !candidate.branch ? icon("git-branch") : null,
-    candidate ? candidateParts(at, candidate)
-      : [tag ? null : at.branchIcon({ name: ref }), link(ref, tag ? at.tree(ref) : at.branchPage(ref), { class: "run-meta-code", "data-nav": "", title: (tag ? "Tag " : "Branch ") + ref }),
-        tag ? null : copyBranchName(ref)],
-    // A commit that can't be read, as one no live branch reaches is to a visitor, isn't linked.
-    commit ? link(shortSHA(r.sha), at.commit(r.sha), { class: "run-meta-code", "data-nav": "", title: r.sha }) : h("span", { class: "run-meta-code", title: r.sha }, shortSHA(r.sha)),
-    h("span", { class: "run-meta-text" }, parts.filter(Boolean).map((p) => ["· ", p, " "])));
+  const url = config.restURL + "/v1" + path + "/runs/" + r.number + "/logs/" + encodeURIComponent(picked.name);
+  view.card = logReader({ name: picked.name, log: logOf(view), rawURL: url });
+  view.card.say(cardWords(view));
+  view.offer = isFixable(ctx, view) ? fixNotice(view) : null;
+  return [logFindingsNotice(found, root + "/settings/publication"), view.offer, view.card.el].filter(Boolean);
 }
 
-// cause says what queued a run, and who did, when the run knows their name: its first attempt's cause, unless a
-// member started that one, which hides who pushed.
-function cause(r, first) {
-  const t = r.trigger;
-  const actor = first && first.causedBy && first.causedBy.id === t.actorID ? first.causedBy : null;
-  const by = actor ? [" by ", principal(actor)] : "";
-  return ({
-    push: ["pushed", by],
-    tag: ["tagged", by],
-    annotation: "after annotation " + t.name + (t.state ? " " + t.state : ""),
-    review: ["after a review" + (t.state ? " (" + t.state + ")" : ""), by],
-    event: ["event " + t.name + " posted", by],
-    schedule: "on its schedule",
-    manual: ["run by hand", by],
-  })[t.kind] || t.kind;
+// logOf is the log of the step that is picked, or null for one without: the one that the stream fills, or the one that was
+// read, whose end alone shows at first when the step failed.
+function logOf({ picked, logs, live, isWhole }) {
+  if (live) return liveLog(live, picked.name);
+  const log = Array.isArray(logs) ? logs.find((l) => l.container === picked.name) : null;
+  return log?.text ? wholeLog(log.text, log.times, { startedAt: picked.startedAt, timed: showsTimes.on(), shownCount: picked.state === "failed" && !isWhole ? failedLineCount : Infinity }) : null;
 }
 
-// failure is the notice of a run that failed or was cancelled, saying why, and, for a viewer who may re-run it, what
-// Re-run does; an agent's run that succeeded says what its task found; and a run that can't start says so, as
-// a warning.
-function failure(r, can) {
-  if (cantStart(r)) return notice("warning", null, cantStartText(r.startProblem));
-  if (r.state === "succeeded" && r.definition.kind === "agent" && r.reason && r.reason !== "Succeeded") return notice("success", null, r.reason);
-  if (r.state === "cancelled") return notice("danger", null, capitalized(r.reason || "cancelled") + ".");
-  if (r.state !== "failed") return null;
-  const branch = r.ref.startsWith("refs/heads/");
-  const next = [branch && r.trigger.kind === "push" ? "Every push checks the branch again" : null, can("jobs.run") ? "Re-run tries this commit once more" : null].filter(Boolean);
-  return notice("danger", null, "Failed: " + (r.reason || "it ended with an error") + "." + (next.length ? " " + next.join("; ") + "." : ""));
+// cardWords are what the card of the log of the step that is picked says of it now (logReader's say). The stream sends every
+// line of a run that the page follows, so a step without one there has logged nothing.
+function cardWords({ r, picked, logs, live }) {
+  const isRunning = picked.state === "running", log = live ? { live: isRunning } : Array.isArray(logs) ? logs.find((l) => l.container === picked.name) : null;
+  return { meta: stepWords(picked), live: isRunning && Boolean(log?.live), note: noLog(r, picked, logs, log) };
 }
 
-// runBody is what a run's page shows under its header: a webhook's card; an agent's task; an Empty state while it has
-// no steps; or its Steps card, over its Artifacts card when it kept any, beside the selected step's log, or its
-// definition. It keeps in view.shown the step whose
-// log it shows: null for the definition.
-function runBody(org, path, view, select) {
-  const { r, steps, logs } = view;
-  view.shown = undefined;
-  if (r.definition.kind === "agent") return agentBody(org, view, select);
-  if (r.definition.kind === "webhook") {
-    const url = r.definition.webhook.url;
-    return [card({ title: "Webhook" }, cardNote((r.startedAt ? "Posted to " + url : "Posts to " + url + " once it starts") + ". Its receiver keeps its own logs."))];
-  }
-  const shownSteps = steps.length ? steps : keptSteps(logs);
-  if (!shownSteps.length) return [notStarted(r)];
-  const picked = shownStep(shownSteps);
-  view.shown = picked && picked.name;
-  const card = stepsCard(r, shownSteps, picked, select);
-  const side = view.artifacts.length ? h("div", { class: "run-side" }, card, artifactsCard(path, r, view.artifacts)) : card;
-  return [h("div", { class: "run-columns" }, side, picked ? stepLog(path, r, picked, logs, view.live) : definition(r))];
+// isFixable is whether an agent is offered for what failed, to someone who may ask one: a run of a job of its own on a branch that
+// lives, which the job hasn't run for again.
+const isFixable = ({ orgCan }, { r, branch, newest, runs }) => r.state === "failed" && Boolean(branch) && orgCan("agents.assign") && ![newest, ...runs].some((o) => o?.ref === r.ref && o.number > r.number);
+
+// fixNotice offers an agent for what failed.
+function fixNotice({ r, branch }) {
+  const job = r.job.displayName, isMain = branch.name === "main";
+  return notice("ai", "An agent can fix it", "It reads this log, and works on " + (isMain ? "a branch of its own" : branch.name) + " until " + job + " passes.",
+    secondaryButton("Have an agent fix it", { size: "s", onclick: () => compose("Read why " + job + " failed in run #" + r.number + ", and fix it on " + (isMain ? "a branch of its own." : branch.name + "."), true) }));
 }
 
-// expiry is when an artifact goes, as its row says it: expires in 40 min, in 5 h or in 3 days, kept while delivered
-// when a delivery holds it, and nothing where the installation keeps it.
-export function expiry(a, now = Date.now()) {
-  if (a.held) return "kept while delivered";
-  if (!a.expiresAt) return "";
-  const minutes = Math.floor((new Date(a.expiresAt) - now) / 60000);
-  if (minutes < 1) return "expires soon";
-  return "expires in " + (minutes < 60 ? minutes + " min" : minutes < 48 * 60 ? Math.floor(minutes / 60) + " h" : Math.floor(minutes / (24 * 60)) + " days");
+// taskTranscript is the transcript of an agent's run's task, with what opens the task's own page.
+function taskTranscript(org, { t, transcript }) {
+  transcript.redraw(t);
+  const actions = transcript.el.querySelector(".card-actions");
+  if (!actions.querySelector("[data-open-task]")) actions.append(ghostButton("Open task", { size: "xs", "data-open-task": "", "data-nav": "", href: base + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number }));
+  return transcript.el;
 }
 
-// artifactsCard is a run's Artifacts card: a row for each artifact it kept, a link that downloads its archive, with
-// when it expires.
-export function artifactsCard(path, r, artifacts) {
-  const rows = artifacts.map((a) => sideRow("archive", h("span", { title: "Download " + a.name + ", a tar of " + size(a.sizeBytes) }, a.name), expiry(a), { download: a.name + ".tar",
-    href: config.restURL + "/v1" + path + "/runs/" + r.number + "/artifacts/" + encodeURIComponent(a.name) + "/content" }));
-  return card({ title: "Artifacts" }, h("nav", { "aria-label": "Artifacts" }, listOf(rows)));
+// definitionCard is r's job as /cobranch.yaml declared it when r was queued, its lines numbered, until it is closed.
+const definitionCard = (r, select) => card({ title: h("code", {}, r.definition.name), meta: "As cobranch.yaml declared it for this run", actions: iconButton("x", "Close", { onclick: select("") }) }, codeLines(jobYAML(r.definition)).el);
+
+// sidePart is what stands beside the log (lib/runside.js).
+function sidePart({ path, at, fail }, { r, commit, runs, artifacts, logs, live, picked }, select) {
+  const hasLogs = live ? Boolean(picked) : Array.isArray(logs) && logs.length > 0;
+  return [whatRan(at, r, commit, select(null)), picked ? stepContainer(r.definition, picked.name) : null, lastRuns(at, r, runs), whatItLeft(path, r, artifacts, hasLogs, fail)].filter(Boolean);
 }
 
-// shownStep is the step whose log a run's page shows: the one the address names, else pick's; null while the page
-// shows the definition.
-function shownStep(steps) {
-  const params = new URLSearchParams(location.search);
-  return params.has("definition") ? null : steps.find((s) => s.name === params.get("step")) || pick(steps);
-}
-
-// sideRow is a row beside a run's log, a link to what glyph and name say: a file it kept, or its definition. A name that
-// is longer than the row leaves ends in an ellipsis, before note.
-const sideRow = (glyph, name, note, attrs) => listRow({ lead: icon(glyph), title: name, line: true, whole: true, ...attrs }, note ? rowAside(note) : null);
-
-// definitionRow is the row that shows a run's definition, selected while the page does.
-const definitionRow = (selected, select) => sideRow("file-code", "Definition", null, { href: "?definition", selected, onclick: (e) => { e.preventDefault(); select(null); } });
-
-// stepsCard is a run's Steps card: a stop for each step, picked's selected, and Definition, selected when picked is
-// null. Its header says how long the run ran once its first step started.
-export function stepsCard(r, steps, picked, select) {
-  return card({ title: "Steps", meta: began(r, steps) ? ran(r, steps) : null },
-    lineOfStops("Steps", steps.map((s) => stepStop(s, s === picked, () => select(s.name))), { size: "vertical", class: "run-line" }), listOf(definitionRow(picked === null, select)));
-}
-
-// runTask is the task an agent's run started, as {t, transcript}, its transcript read; null for another run, one
+// runTask is the task an agent's run started, as {t, path, transcript}, its transcript read; null for another run, one
 // that started none, or a task the viewer may not see.
 async function runTask(org, r) {
   if (r.definition.kind !== "agent" || !r.taskNumber) return null;
@@ -264,116 +271,11 @@ async function runTask(org, r) {
   return { t, path, transcript };
 }
 
-// taskSteps are how a task's state draws as its run's one step: a cancelled task failed the run, and a task that waits
-// for an answer still runs.
-const taskSteps = { queued: "waiting", running: "running", waiting: "running", succeeded: "succeeded", failed: "failed", cancelled: "failed" };
-
-// agentBody is an agent's run under its header (Run · Agent): its Task card, with its task's stop and Definition,
-// beside the task's transcript, with Open task, or the run's definition; an Empty state while the run has no task.
-function agentBody(org, view, select) {
-  const { r, task } = view;
-  if (!task) return [noTask(r)];
-  const { t, transcript } = task;
-  const card = taskCard(view, select);
-  if (new URLSearchParams(location.search).has("definition")) return [h("div", { class: "run-columns" }, card, definition(r))];
-  transcript.redraw(t);
-  const actions = transcript.el.querySelector(".card-actions");
-  if (!actions.querySelector("[data-open-task]")) actions.append(ghostButton("Open task", { size: "xs", "data-open-task": "", "data-nav": "",
-    href: base + org.slug + "/agents/" + t.agent.id + "/tasks/" + t.number }));
-  return [h("div", { class: "run-columns" }, card, transcript.el)];
-}
-
-// taskCard is an agent's run's Task card: its task's stop, selected while the page shows the transcript, and Definition.
-export function taskCard(view, select) {
-  const { t } = view.task;
-  const picked = !new URLSearchParams(location.search).has("definition");
-  const stop = stepStop({ name: t.agent.displayName + " #" + t.number, state: taskSteps[t.state] || "waiting", startedAt: t.startedAt, endedAt: t.endedAt }, picked, () => select(""));
-  return card({ title: "Task", meta: t.startedAt ? duration(t) : null },
-    lineOfStops("Task", [{ ...stop, href: "?", state: stop.state === "now" ? "agent" : stop.state }], { size: "vertical", class: "run-line" }), listOf(definitionRow(!picked, select)));
-}
-
-// noTask is the Empty state of an agent's run with no task to show: it waits for a member or the controller, it ended
-// before it started one, or its task is one the viewer may not see.
-function noTask(r) {
-  const says = {
-    waiting: "The run starts when a member starts it; its agent's task appears here.",
-    queued: "The run starts when the controller takes it; its agent's task appears here.",
-  }[r.state];
-  if (says) return emptyCard("clock", "No task yet", says);
-  if (r.taskNumber) return emptyCard("eye", "Not yours to read", "Its task's assigner, the organization's admins and whoever reads its repository see its task.");
-  return emptyCard("ban", "No task", "The run ended before it started" + (r.reason ? ": " + r.reason : "") + ".");
-}
-
-// keptSteps are the steps of a run that ended before runs kept their steps: its logs' containers, in their order,
-// whose states it never kept.
-const keptSteps = (logs) => (Array.isArray(logs) ? logs.map((l) => ({ name: l.container, state: "unknown", exitCode: 0, reason: "" })) : []);
-
-// pick is the step a run's page shows unless the address names one: the first that failed, else the one running,
-// else the last that started, else the first.
-const pick = (steps) => steps.find((s) => s.state === "failed") || steps.find((s) => s.state === "running") ||
-  [...steps].reverse().find((s) => s.startedAt) || steps[0];
-
-// stepStop is a step in the Steps card (Line stop): its state, which says why it failed, its name and how long it ran; a
-// link to its log.
-function stepStop(s, selected, open) {
-  const { state, says } = stepStates[s.state] || stepStates.unknown;
-  return { state, says: says + (s.reason ? ": " + s.reason : ""), word: s.name, note: s.startedAt ? duration(s) : null, selected, href: "?step=" + encodeURIComponent(s.name),
-    onclick: (e) => { e.preventDefault(); open(); } };
-}
-
-// notStarted is the Empty state of a run with no steps yet: it waits for a member, for the cluster or for its pod, it
-// ended after it started and its steps aren't kept yet, as a run cancelled while it ran until its pod is swept, or it
-// ended before it started.
-function notStarted(r) {
-  const says = {
-    waiting: "The run starts when a member starts it; its steps and logs appear here.",
-    queued: "The run starts when the cluster takes it; its steps and logs appear here.",
-    running: "The run's pod is starting; its steps and logs appear here.",
-  }[r.state];
-  const why = r.reason ? ": " + r.reason : "";
-  if (says) return emptyCard("clock", "No steps yet", says);
-  if (r.startedAt) return emptyCard("clock", "No steps yet", "The run ended after it started" + why + ". Its steps and logs appear here once they're kept from its pod, which can take a few minutes.");
-  return emptyCard("ban", "No steps", "The run ended before it started" + why + ".");
-}
-
-// stepLog is the card of a step's log (lib/logview.js), whose lines say their times since the step started, or that it
-// has none, and why. While the run's stream fills its logs (live), the card holds the log the stream fills.
-function stepLog(path, r, s, logs, live) {
-  if (live) return card({}, stepLogHeader(path, r, s, liveLog(live, s.name), true), liveBody(s, liveLog(live, s.name)));
-  const log = Array.isArray(logs) ? logs.find((l) => l.container === s.name) : null;
-  return card({}, stepLogHeader(path, r, s, log, false), log && log.text ? timedLog(log.text, log.times, s.startedAt) : logBlock(logNote(noLog(r, s, logs, log))));
-}
-
-// stepLogHeader is the header of a step's log card: its name, how long it ran and how it exited, Live while it's read
-// from the running pod, and Raw once it has text. A log the stream fills is live. A step its run's end stopped failed
-// without an exit code, which it doesn't say.
-function stepLogHeader(path, r, s, log, streamed) {
-  const failureNote = s.state === "failed" ? [s.reason || null, s.exitCode ? "exited " + s.exitCode : null].filter(Boolean).join(" · ") : null;
-  const hasText = streamed ? log.count > 0 : Boolean(log && log.text);
-  return logHeader(s.name, [s.startedAt ? duration(s) : null, failureNote].filter(Boolean).join(" · "), streamed || Boolean(log && log.live),
-    hasText ? config.restURL + "/v1" + path + "/runs/" + r.number + "/logs/" + encodeURIComponent(s.name) : null);
-}
-
-// noLog says why a step shows no log.
-function noLog(r, s, logs, log) {
-  if (logs instanceof Error) return "The logs couldn't be read: " + logs.message;
-  if (log) return log.live ? "Nothing logged yet." : "It logged nothing.";
-  if (s.state === "waiting") return active.includes(r.state) ? "It hasn't started yet." : "It never started.";
-  if (s.state === "running") return "Nothing logged yet.";
-  return logs.length ? "No log was kept for this step." : "This installation keeps no logs: it has no object store for them.";
-}
-
 // liveLog is the log of a container that the run's stream fills, kept in live by container. It makes the log when live
 // holds none yet.
 function liveLog(live, container) {
-  if (!live.has(container)) live.set(container, streamedLog());
+  if (!live.has(container)) live.set(container, streamedLog(showsTimes.on()));
   return live.get(container);
-}
-
-// liveBody is a log the stream fills, as its card shows it: its lines, or while it has none, why.
-function liveBody(s, log) {
-  if (!log.count) log.el.replaceChildren(logNote(s.state === "waiting" ? "It hasn't started yet." : "Nothing logged yet."));
-  return log.el;
 }
 
 // addLines adds the new lines of a container's log, as the stream sends them, to the log that view keeps of it.
@@ -382,37 +284,13 @@ export function addLines(view, lines) {
   addLogLines(liveLog(view.live, lines.container), lines, step && step.startedAt);
 }
 
-// definition is the card of a run's job as /cobranch.yaml declared it when the run was queued, its lines numbered.
-function definition(r) {
-  return card({ title: "Definition", meta: "/cobranch.yaml · " + r.definition.name }, codeLines(jobYAML(r.definition)).el);
-}
-
-// downloadButton is Download logs: every step's log, read when pressed, in one text file, each under its name.
-function downloadButton(runPath, r, fail) {
-  const button = secondaryButton("Download logs", { glyph: "file-code", title: "Download every step's log in one file" });
-  button.addEventListener("click", async () => {
-    showBusy(button);
-    try {
-      const { logs } = await api("GET", runPath + "/logs");
-      const text = logs.map((l) => "==> " + l.container + " <==\n" + l.text + (l.text.endsWith("\n") || !l.text ? "" : "\n")).join("\n");
-      const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-      h("a", { href: url, download: r.job.displayName.replaceAll("/", "-") + "-" + r.number + ".log" }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (err) {
-      fail(err);
-    } finally {
-      showReady(button);
-    }
-  });
-  return button;
-}
-
 // followRun follows a run that hasn't ended through its stream (lib/stream.js), while its page shows. The page draws
-// again whole once the run's state changes or it ends. Its line, its steps and its log's header draw again in place
-// (refresh) when its steps change, and every five seconds for their durations, without a read. Each log's new lines
-// are added to its end. followRun answers once the page can draw: at once, or for a running run once its steps came,
-// within a second and a half.
+// again whole once the run's state changes or it ends. How the run and its steps stand is said again in place (refresh)
+// when its steps change, when its log's first lines come, and every five seconds for their durations, without a read. Each
+// log's new lines are added to its end. followRun answers once the page can draw: at once, or for a running run once its
+// steps came, within a second and a half.
 function followRun(runPath, view, refresh) {
+  followedPath = runPath;
   const stop = new AbortController();
   follows(stop, "own");
   const ticks = setInterval(() => { if (!document.hidden) refresh(); }, 5000);
@@ -433,7 +311,11 @@ function followRun(runPath, view, refresh) {
       view.steps = data.steps;
       ready();
       refresh();
-    } else if (kind === "lines") addLines(view, data);
+    } else if (kind === "lines") {
+      const wasEmpty = !view.live.get(data.container)?.count;
+      addLines(view, data);
+      if (wasEmpty) refresh();
+    }
     return false;
   };
   followStream(runPath + "/log-stream", onEvent, stop.signal)
@@ -444,19 +326,34 @@ function followRun(runPath, view, refresh) {
   return Promise.race([drawable, new Promise((resolve) => setTimeout(resolve, 1500))]);
 }
 
-// followAgentRun follows an agent's run that hasn't ended while its page shows. While the run's task works, it follows
-// the task's transcript stream (lib/transcript.js): the Task card draws again in place each time the task changes, and the
-// transcript adds each new step. Before the task starts and after it ends, it follows the run's own stream, which sends
-// only the run's state, since an agent's run has no pod. The page draws again whole once the run's state changes or
-// the run ends. The run's line and the Task card also draw again every five seconds for their durations, without a
-// read.
-function followAgentRun(runPath, view, refreshTask) {
+// awaitKept draws the page again once what its run, which ended at endedAt, left is kept, the steps last. Nothing announces that, so
+// it reads them again and again, less often each time, while the page shows and they may still come.
+async function awaitKept(runPath, endedAt) {
   const stop = new AbortController();
   follows(stop, "own");
-  const ticks = setInterval(() => { if (!document.hidden) refreshTask(); }, 5000);
+  let delay = 5000;
+  while (Date.now() - Date.parse(endedAt) < keptTimeout) {
+    delay = await pause(delay, stop.signal);
+    await untilShown(stop.signal);
+    if (stop.signal.aborted) return;
+    const steps = await api("GET", runPath + "/steps").then((d) => d.steps, () => []);
+    if (stop.signal.aborted) return;
+    if (steps.length) return render();
+  }
+}
+
+// followAgentRun follows an agent's run that hasn't ended while its page shows. While the run's task works, it follows
+// the task's transcript stream (lib/transcript.js): how the task stands is said again in place each time it changes, and the
+// transcript adds each new step. Before the task starts and after it ends, it follows the run's own stream, which sends
+// only the run's state, since an agent's run has no pod. The page draws again whole once the run's state changes or
+// the run ends. Its durations are said again every five seconds, without a read.
+function followAgentRun(runPath, view, refresh) {
+  const stop = new AbortController();
+  follows(stop, "own");
+  const ticks = setInterval(() => { if (!document.hidden) refresh(); }, 5000);
   stop.signal.addEventListener("abort", () => clearInterval(ticks), { once: true });
   const followTask = view.task && activeTask(view.task.t)
-    ? view.task.transcript.follow(view.task.path, (t) => { view.task.t = t; refreshTask(); }, stop.signal)
+    ? view.task.transcript.follow(view.task.path, (t) => { view.task.t = t; refresh(); }, stop.signal)
       .catch(() => {}) // the API refused the stream for good, as for a task the viewer may no longer see: the run's own stream is left
     : Promise.resolve();
   followTask.then(() => {
@@ -467,72 +364,4 @@ function followAgentRun(runPath, view, refreshTask) {
       return true;
     }, stop.signal);
   }).catch(() => {}); // the API refused the stream for good, as for a run the viewer may no longer read: the page stays as it was
-}
-
-// jobYAML is a job's definition as /cobranch.yaml declares it, a line each, under its name: its triggers, queue, timeout,
-// permissions, artifacts, secrets and cloud, then its work: a pod spec, a script and its image, a webhook, or an agent.
-export function jobYAML(d) {
-  const job = { on: d.on };
-  if (d.queue) job.queue = d.queue;
-  // A duration as the file writes it: 30m for 30m0s, 72h for 72h0m0s.
-  const written = (duration) => duration.replace(/(\d)m0s$/, "$1m").replace(/(\d)h0m$/, "$1h");
-  if (d.timeout) job.timeout = written(d.timeout);
-  job.permissions = d.permissions;
-  // An artifact as the file writes it: its size as a number of bytes, and the keys that differ from their defaults.
-  const kept = (d.artifacts || []).map((a) => ({ source: a.source, name: a.name, ...(a.sizeBytes ? { size: a.sizeBytes } : {}),
-    ...(a.saveOnFailures ? { saveOnFailures: true } : {}), ...(a.retention ? { retention: written(a.retention) } : {}),
-    ...(a.required ? {} : { required: false }) }));
-  const taken = (d.takes || []).map((t) => ({ artifactName: t.name, target: t.target, ...(t.required ? {} : { required: false }) }));
-  if (kept.length || taken.length) job.artifacts = [...kept, ...taken];
-  for (const k of ["secrets", "cloud", "pod", "script", "image", "webhook", "agent"]) if (d[k]) job[k] = d[k];
-  if (!d.checkout && d.kind !== "webhook" && d.kind !== "agent") job.checkout = false;
-  // The job's own keys keep the order above; yamlLines orders those of the objects in it.
-  return [d.name + ":", ...Object.entries(job).flatMap(([k, x]) => yamlEntry("  " + k + ":", x, "    "))];
-}
-
-// yamlLines writes a JSON object or array as YAML's block style, a line each, indented by pad: a short list of
-// scalars in flow style, a string of lines as a literal block, and a scalar quoted only where YAML would read it as
-// something else.
-function yamlLines(v, pad) {
-  if (Array.isArray(v)) {
-    return v.flatMap((x) => {
-      if (x && typeof x === "object" && !Array.isArray(x) && Object.keys(x).length) {
-        const [first, ...more] = yamlLines(x, pad + "  ");
-        return [pad + "- " + first.trimStart(), ...more];
-      }
-      return yamlEntry(pad + "-", x, pad + "  ");
-    });
-  }
-  // The database keeps an object's keys in an order of its own: a pod spec reads best with each container's name and
-  // image first and its init containers before its containers, as such files are written.
-  const keys = Object.keys(v).sort((a, b) => keyRank(a) - keyRank(b));
-  return keys.map((k) => [k, v[k]]).flatMap(([k, x]) => yamlEntry(pad + (/^[A-Za-z0-9_][A-Za-z0-9_./-]*$/.test(k) ? k : JSON.stringify(k)) + ":", x, pad + "  "));
-}
-
-// keyRank orders an object's keys as yamlLines writes them: those firstKeys names in its order, then the rest as they
-// come.
-const firstKeys = ["name", "image", "initContainers", "containers"];
-const keyRank = (k) => (firstKeys.includes(k) ? firstKeys.indexOf(k) : firstKeys.length);
-
-// yamlEntry is a value after its key or its dash (head): on the same line when it's a scalar, an empty or a short
-// list, else under it, indented by pad.
-function yamlEntry(head, x, pad) {
-  if (typeof x === "string" && x.includes("\n") && !/^[ \t]/.test(x)) {
-    const chomp = x.endsWith("\n\n") ? "+" : x.endsWith("\n") ? "" : "-";
-    return [head + " |" + chomp, ...x.replace(/\n$/, "").split("\n").map((l) => (l ? pad + l : ""))];
-  }
-  if (x === null || typeof x !== "object") return [head + " " + yamlScalar(x)];
-  if (Array.isArray(x) ? !x.length : !Object.keys(x).length) return [head + (Array.isArray(x) ? " []" : " {}")];
-  if (Array.isArray(x) && x.every((e) => e === null || typeof e !== "object") && JSON.stringify(x).length <= 60) return [head + " [" + x.map(yamlScalar).join(", ") + "]"];
-  return [head, ...yamlLines(x, pad)];
-}
-
-// yamlScalar is a scalar as YAML writes it: plain unless YAML would read it otherwise (a number, a boolean, null,
-// an indicator, a comment or a mapping), then quoted as JSON is.
-function yamlScalar(x) {
-  if (x === null || x === undefined) return "null";
-  if (typeof x !== "string") return String(x);
-  const quoted = x === "" || /^([\s,[\]{}#&*!|>'"%@`]|[-?:](\s|$))|\s$|:(\s|$)|\s#|[,[\]{}\n\t]/.test(x) ||
-    /^(true|false|yes|no|on|off|y|n|null|~|[-+]?(\d[\d_]*(\.\d*)?|\.\d+)([eE][-+]?\d+)?|0x[\da-fA-F]+|0o[0-7]+)$/i.test(x);
-  return quoted ? JSON.stringify(x) : x;
 }

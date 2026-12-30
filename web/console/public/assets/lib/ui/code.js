@@ -6,6 +6,7 @@ import { h } from "../dom.js";
 import { plural } from "../format.js";
 import { icon } from "../icons.js";
 import { ghostButton, link } from "./actions.js";
+import { searchField } from "./forms.js";
 
 // nameLink is a name that leads to href within the Console, in the look of its own component, or without an address the
 // same words alone.
@@ -181,6 +182,9 @@ export function diffCard({ id, path, glyph = "file-code", href, lead, copy, thre
 }
 export const foldDiffCard = (card, folded) => card.classList.toggle("diff-card-folded", folded);
 
+// markInside has the lines in el, the holder of Diff cards, mark what changed inside each, or be tinted alone.
+export const markInside = (el, isMarked) => el.classList.toggle("diff-inside-unmarked", !isMarked);
+
 // wholeFileButton is the button that shows all of the file at path, or its changes alone again, as press does, for a
 // change that leaves some of it out. It answers the element, and show(isWhole), which says what a press shows next. Where
 // a card has no room for its words, its icon says it.
@@ -290,14 +294,31 @@ export function spanClass(style = {}) {
   return classes.join(" ");
 }
 
+// logCard is a Log card: the log of one thing that ran, such as a step, under a header that stays in view while the log
+// scrolls: name, what it is called, words on how it went, and tools, what finds, labels or opens its lines (logFind).
+export const logCard = (name, words, tools, body) => h("section", { class: "log-card" }, h("header", { class: "log-card-header" },
+  h("h2", { class: "log-card-name" }, name), h("span", { class: "log-card-words" }, words), h("div", { class: "log-card-tools" }, tools)), body);
+
+// logFind is what finds words in a Log card's log: a Search field (searchField), whose words search takes, after count, an
+// element that says how many lines hold them, and arrows, which go from one to the next.
+export const logFind = (count, arrows, search, attrs) => h("div", { class: "log-find" }, h("span", { class: "log-find-count", role: "status" }, count), arrows, searchField("Find in the log", search, { class: "log-find-field", ...attrs }));
+
 // logBlock is a log's block, of its lines, or of logNote, which says why it has none. logLine is a Log line: label is how long
 // after its step started it came, whose exact time exactly says, or its number; runs are its text (logText).
 export const logBlock = (...lines) => h("div", { class: "log" }, lines);
 export const logLine = (label, runs, exactly) => h("div", { class: "log-line" }, h("span", { class: "log-label", title: exactly }, String(label)), logText(runs));
 export const logNote = (words) => h("p", { class: "log-note" }, words);
 
-// relabelLog gives the lines of a log's block these labels instead, one for each from the first.
-export const relabelLog = (el, labels) => el.querySelectorAll(".log-label").forEach((label, i) => { label.textContent = labels[i]; });
+// relabelLine gives a Log line another label, and findLine shows it as one that holds what its reader looks for, the one
+// they are at when isCurrent, or, when it isn't found, as any other.
+export const relabelLine = (line, label) => { line.firstChild.textContent = String(label); };
+export function findLine(line, isFound, isCurrent = false) {
+  line.classList.toggle("log-line-found", isFound);
+  if (isCurrent) line.setAttribute("aria-current", "true"); else line.removeAttribute("aria-current");
+}
+
+// logFold is a Log fold, the row in place of the lines that a log leaves out: words say how many, and press shows them.
+export const logFold = (words, press) => h("button", { class: "log-fold", type: "button", onclick: press }, icon("chevron-right"), words);
 
 // logText is the text of a line of a log or of a terminal, as runs of it, each { text, style }.
 export const logText = (runs) => h("span", { class: "log-text" }, runs.map(({ text, style }) => {
@@ -306,10 +327,13 @@ export const logText = (runs) => h("span", { class: "log-text" }, runs.map(({ te
 }));
 
 // terminal is the list of what an agent did in its task, and each function after it a Terminal step. at says when the
-// step came, { words, exactly }, and inner whether a subagent took it.
-export const terminal = () => h("ol", { class: "terminal" });
-const terminalStep = (kind, at, ...parts) => h("li", { class: "terminal-step terminal-" + kind + (at.inner ? " terminal-inner" : "") }, terminalRow(at, parts));
-const terminalRow = (at, ...parts) => h("div", { class: "terminal-row" }, h("span", { class: "terminal-time", title: at?.exactly }, at?.words), parts);
+// step came, { words, exactly }, and inner whether a subagent took it. layoutClass is the class that a page sets the list's
+// layout by.
+export const terminal = (layoutClass) => h("ol", { class: "terminal" + (layoutClass ? " " + layoutClass : "") });
+const terminalItem = (kind, at, content) => h("li", { class: "terminal-step terminal-" + kind + (at.inner ? " terminal-inner" : "") }, content);
+const terminalRow = (at, ...parts) => h("div", { class: "terminal-row" }, terminalTime(at), parts);
+const terminalTime = (at) => h("span", { class: "terminal-time", title: at?.exactly }, at?.words);
+const terminalStep = (kind, at, ...parts) => terminalItem(kind, at, terminalRow(at, parts));
 // terminalIcon is a step's icon in its tone: a neutral one takes no tone, and is as quiet as the step's time.
 const terminalIcon = (glyph, tone, label) => h("span", { class: tone === "neutral" ? "terminal-icon" : "terminal-icon tone-" + tone }, icon(glyph, label));
 
@@ -332,19 +356,34 @@ export function terminalThought(at) {
 // terminalSubagent names the subagent whose steps follow.
 export const terminalSubagent = (at, name) => terminalStep("subagent", at, terminalIcon("bot", "ai"), h("span", { class: "terminal-subagent-name" }, name, h("span", {}, "subagent")));
 
-// terminalSaid is what someone said, in a box: said is its text and elements, after an icon, { glyph, tone, label }. With
-// who, { name, note }, the box starts with who said it, for anyone but the task's agent.
-export const terminalSaid = (at, { glyph, tone, label }, who, ...said) => terminalStep("said", at, h("div", { class: "terminal-box" }, terminalIcon(glyph, tone, label),
-  h("div", { class: "terminal-said-text" }, who ? h("div", { class: "terminal-said-who" }, h("strong", {}, who.name), who.note) : null, said)));
+// terminalSaid is what someone said, in a box with its time: said is its text and elements, after an icon, { glyph, tone,
+// label }. With who, { name, note }, the box starts with who said it, for anyone but the task's agent.
+export const terminalSaid = (at, { glyph, tone, label }, who, ...said) => terminalItem("said", at, h("div", { class: "terminal-box" }, terminalRow(at, terminalIcon(glyph, tone, label),
+  h("div", { class: "terminal-said-text" }, who ? h("div", { class: "terminal-said-who" }, h("strong", {}, who.name), who.note) : null, said))));
 
-// terminalCall is a call of another tool than the shell: its name, what it asked in one line, and how it went. With
-// answer, { texts, note, open, toggle }, the box opens to texts, with note after them, and tells toggle whether it is open.
-export function terminalCall(at, { name, asked, went, failed }, answer) {
-  const line = [terminalIcon("command", "neutral"), h("span", { class: "terminal-call-name" }, name), h("span", { class: "terminal-call-asked" }, asked),
+// terminalCall is a call of another tool than the shell, in a box with its time: the tool's icon, glyph, and its name, what
+// it asked in one line, and how it went. With answer, { content, note, open, toggle }, the box opens to content, each part
+// a terminalAnswer, a terminalChange or a terminalWords, with note after it, and tells toggle whether it is open.
+export function terminalCall(at, { glyph, name, asked, went, failed }, answer) {
+  const line = [terminalTime(at), terminalIcon(glyph, "neutral"), h("span", { class: "terminal-call-name" }, name), h("span", { class: "terminal-call-asked" }, asked),
     h("span", { class: failed ? "terminal-call-went terminal-call-failed" : "terminal-call-went" }, went)];
-  if (!answer) return terminalStep("call", at, h("div", { class: "terminal-box" }, h("div", { class: "terminal-call-line" }, line)));
-  return terminalStep("call", at, h("details", { class: "terminal-box", open: answer.open || null, ontoggle: (e) => answer.toggle(e.currentTarget.open) },
-    h("summary", { class: "terminal-call-line" }, line, icon("chevron-right")), answer.texts.map((text) => h("pre", { class: "terminal-answer" }, text)), answer.note ? terminalNote(answer.note) : null));
+  if (!answer) return terminalItem("call", at, h("div", { class: "terminal-box" }, h("div", { class: "terminal-row terminal-call-line" }, line)));
+  return terminalItem("call", at, h("details", { class: "terminal-box", open: answer.open || null, ontoggle: (e) => answer.toggle(e.currentTarget.open) },
+    h("summary", { class: "terminal-row terminal-call-line" }, line, icon("chevron-right")), h("div", { class: "terminal-came" }, answer.content, answer.note ? terminalNote(answer.note) : null)));
+}
+
+// terminalAnswer is a text that a call asked or answered, as it was written. terminalWords is one that a person reads, such
+// as an agent's notes, a line of it each. terminalChange is what a call changes in a file: its lines, each { kind, text },
+// kind one of context, added, removed and place, which says where the lines after it are.
+export const terminalAnswer = (text) => h("pre", { class: "terminal-answer" }, text);
+export const terminalWords = (lines) => h("div", { class: "terminal-answer terminal-words" }, lines.map((line) => h("p", {}, line)));
+export function terminalChange(lines) {
+  const runs = [];
+  for (const { kind, text } of lines) {
+    const line = (signs[kind] ? signs[kind] + " " : "") + text, last = runs.at(-1);
+    if (last?.kind === kind) last.lines.push(line); else runs.push({ kind, lines: [line] });
+  }
+  return h("div", { class: "terminal-answer terminal-change" }, runs.map(({ kind, lines }) => h("div", { class: "terminal-change-" + kind }, lines.join("\n"))));
 }
 
 // deedsOf is a list of the latest things an agent did, each a Deed (deed), in words where the terminal has them as they were.

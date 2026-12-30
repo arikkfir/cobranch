@@ -40,14 +40,15 @@ export const cutLine = {
 export const pageTitle = (content, { code = false } = {}) => h("h1", { class: "page-header-title" + (code ? " page-header-code" : "") }, content);
 
 // pageHeader is a Page header, the top of a page's content: its title, a line on what the page holds, and its actions at
-// the end, Buttons of size m, primary last. lead is the avatar of whom the page is about, glyph an icon ahead of the
-// title, number a task's, and mark what stands after it, such as a Pill. With cut, a description longer than its line is
-// cut. large is for a place that holds pages of its own, as a repository does: its name leads them all, and standing, a
+// the end, Buttons of size m, or l beside a story, primary last. lead is the avatar of whom the page is about, glyph an icon ahead of the
+// title, and mark what stands after it, such as a Pill. With cut, a description longer than its line is
+// cut. story, in place of a description, is for the page of one thing that happened, such as a task: a sentence or two on
+// how it came to be, under a larger title. large is for a place that holds pages of its own, as a repository does: its name leads them all, and standing, a
 // sentence on how it stands, takes the description's place on a phone.
-export const pageHeader = ({ lead, glyph, number, title, code, mark, description, cut = false, large = false, standing, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") + (large ? " page-header-large" : "") }, lead,
+export const pageHeader = ({ lead, glyph, title, code, mark, description, cut = false, story, large = false, standing, actions }) => h("header", { class: "page-header" + (lead ? " page-header-led" : "") + (story ? " page-header-told" : "") + (large ? " page-header-large" : "") }, lead,
   h("div", { class: "page-header-text" },
-    h("div", { class: "page-header-line" }, glyph ? icon(glyph) : null, number ? h("span", { class: "page-header-number" }, "#" + number) : null, pageTitle(title, { code }), mark),
-    description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null, standing ? h("p", { class: "page-header-standing" }, standing) : null),
+    h("div", { class: "page-header-line" }, glyph ? icon(glyph) : null, pageTitle(title, { code }), mark),
+    description ? h("p", { class: "page-header-description" + (cut ? " page-header-cut" : ""), ...(cut ? cutLine : {}) }, description) : null, story ? h("p", { class: "page-header-story" }, story) : null, standing ? h("p", { class: "page-header-standing" }, standing) : null),
   actions ? h("div", { class: "page-header-actions" }, actions) : null);
 
 // factsHeader is a Page header that holds facts, for the page of one thing to read, such as an artifact: its title, over
@@ -68,14 +69,14 @@ export const sectionHeader = (title, description, ...actions) => h("header", { c
 
 // hero is a Hero, the one sentence that an area opens with, which is its page's title: what is true now, then the rest of
 // it, if any, muted, or with waits in the warning's ink, where the rest waits for the viewer, or in tone, where it says how
-// the thing that the page is about stands. over is the line over it, when and where, under a line on what else there is,
-// and actions are what can be done about it, under them. end stands beside it: a control that changes what it tells of,
-// such as the period, or what makes one more of what the page lists. size is l, or m for the page of one thing among
-// others, such as an environment or a file. lead, an avatar of 64, stands before a sentence on whom the page is about, and
-// one of 88, of size l, before a person's name, whose rest is their username, in code. underWaits ends the line under them,
-// in the warning's ink, with what waits for the viewer.
-export const hero = (now, rest, { over, under, underWaits, waits = false, tone, actions, end, size = "l", lead } = {}) => {
-  const title = h("h1", { class: "hero-title" }, now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null);
+// the thing that the page is about stands; leadTone has the first words in a tone, in the rest's stead. over is the line
+// over it, when and where, under a line on what else there is, and actions are what can be done about it, under them. end
+// stands beside it: a control that changes what it tells of, such as the period, or what makes one more of what the page
+// lists. size is l, or m for the page of one thing among others, such as an environment or a file. lead, an avatar of 64,
+// stands before a sentence on whom the page is about, and one of 88, of size l, before a person's name, whose rest is their
+// username, in code. underWaits ends the line under them, in the warning's ink, with what waits for the viewer.
+export const hero = (now, rest, { over, under, underWaits, waits = false, leadTone, tone, actions, end, size = "l", lead } = {}) => {
+  const title = h("h1", { class: "hero-title" }, leadTone ? h("span", { class: "hero-lead-toned tone-" + leadTone }, now) : now, rest ? [" ", h("span", { class: "hero-rest" + (waits ? " hero-rest-waits" : "") + (tone ? " hero-rest-toned tone-" + tone : "") }, rest)] : null);
   const more = under || underWaits ? h("p", { class: "hero-under" }, under, underWaits ? [" ", h("strong", { class: "hero-under-waits" }, underWaits)] : null) : null, words = lead ? h("div", { class: "hero-text" }, title, more) : title;
   return h("header", { class: "hero" + (size === "m" ? " hero-m" : "") + (end ? " hero-ended" : "") + (lead ? " hero-led" : "") }, over ? h("p", { class: "hero-over" }, over) : null,
     end || lead ? h("div", { class: "hero-line" }, lead, words, end) : words, lead ? null : more, actions ? h("div", { class: "hero-actions" }, actions) : null);
@@ -170,6 +171,11 @@ export const arrival = ({ lead, rest, line }, panel, foot) => h("div", { class: 
 export const card = ({ lead, title, mark, meta, actions, tag, large = false, class: layoutClass, ...attrs }, ...body) => h(tag || (attrs.onsubmit ? "form" : "section"),
   { class: classed("card" + (large ? " card-large" : ""), layoutClass), ...attrs }, title ? cardHeader({ lead, title, mark, meta, actions }) : null, body);
 
+// sideCard is a Side card: a few facts (factsOf) or figures (figuresOf) of what the page beside it is about, with amount,
+// the one that matters most, at the end of its title.
+export const sideCard = (title, amount, ...body) => h("section", { class: "card side-card" }, h("header", { class: "side-card-header" }, h("h2", { class: "side-card-title" }, title),
+  amount ? h("span", { class: "side-card-amount" }, amount) : null), body);
+
 // cardHeader is a Card header, for a card that draws its header by itself, or again: lead, such as an avatar, then the
 // title, with mark after it, such as a Status word, meta, a count or a few words on the card, and the actions at the end.
 export const cardHeader = ({ lead, title, mark, meta, actions, class: layoutClass, ...attrs }) => h("header", { class: classed("card-header", layoutClass), ...attrs },
@@ -201,6 +207,15 @@ export const settingsCard = ({ title, about, actions, foot, footAction }, ...con
 // cardPart is a Card part, one of the things that a Settings card about one thing says of it: its title, a caption, over content.
 export const cardPart = (title, ...content) => h("section", { class: "card-part" }, h("h3", { class: "card-part-title" }, title), content);
 
+// reportCard is a Report card, how one part of a thing went, such as a root of a delivery: the icon glyph names, the part's
+// name and what became of it, says, as one sentence, over a line about it, with mark, its state in a Pill, across from them;
+// then facts of it (fact), one after another in a strip, and its content, such as what it changed (lib/ui/data.js, objectChanges)
+// and Card parts.
+export const reportCard = ({ glyph, name, says, about, mark, facts = [] }, ...content) => card({ class: "report-card" },
+  h("header", { class: "report-card-header" }, h("span", { class: "report-card-tile" }, icon(glyph)),
+    h("div", { class: "report-card-text" }, h("h2", { class: "report-card-title" }, h("code", { class: "report-card-name" }, name), " ", says), about ? h("p", { class: "report-card-about" }, about) : null), mark),
+  facts.some(Boolean) ? h("dl", { class: "facts facts-strip" }, facts) : null, content);
+
 // well is a Well, a sunken part of a card or a notice: a few words, or with code, lines as they are written.
 export const well = (content, { code = false } = {}) => h(code ? "pre" : "div", { class: "well" + (code ? " well-code" : "") }, content);
 
@@ -229,10 +244,10 @@ const rowLink = (href, external, download) => external ? { target: "_blank", rel
 // which a phone has no room for: its title's tooltip says cut words whole, since its link lies over them. face, the avatar of
 // whoever is behind them, stands before them. note, { words, tone }, stands under them, smaller, for what a row has to add,
 // such as why its thing failed, in danger's tone; without words, it stands in their place. dots, a mini Line of stops, stand
-// there instead of words, in no more room than they need. number tells the thing from
-// others of its title, such as #1484, and stands after it, quieter.
-export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, dots, note, face, wrapped = false, line = false, selected, class: layoutClass, ...attrs }, ...ends) {
-  const classes = classed("list-row", [line ? "list-row-line" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
+// there instead of words, in no more room than they need. number tells the thing from others of its title, such as #1484,
+// and stands after it, quieter. menu, the More button of a row with one end, such as a time, stands in that end's place while the row is pointed at or holds the focus, and beside it where nothing points.
+export function listRow({ lead, glyph, picture, title, number, mark, href, external = false, whole = false, code = false, meta, words, dots, note, face, wrapped = false, line = false, selected, menu, class: layoutClass, ...attrs }, ...ends) {
+  const classes = classed("list-row", [line ? "list-row-line" : null, menu && ends.flat(3).some(Boolean) ? "list-row-menued" : null, wrapped ? "list-row-wrapped" : null, layoutClass].filter(Boolean).join(" "));
   const ofLine = wrapped ? {} : cutLine;
   const said = words ? h(face ? "span" : "div", { class: face || note ? "list-row-said" : "list-row-words" }, words) : null;
   const noted = note ? h("div", { class: "list-row-note" + (note.tone ? " list-row-note-" + note.tone : "") }, note.words) : null;
@@ -242,7 +257,7 @@ export function listRow({ lead, glyph, picture, title, number, mark, href, exter
   const named = number ? [title, " ", h("span", { class: "list-row-number" }, number)] : title;
   const parts = [lead, glyph ? h("span", { class: "list-row-icon" }, icon(glyph)) : null, picture ? h("img", { class: "list-row-picture", src: picture, alt: "", loading: "lazy" }) : null,
     h("div", { class: "list-row-text" }, h("div", { class: "list-row-title" + (code ? " list-row-code" : "") }, href && !whole ? h("a", { ...name, href, ...rowLink(href, external) }, named) : h("span", name, named), mark),
-      meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), between, ends.flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends) : null];
+      meta ? h("div", { class: "list-row-meta", ...ofLine }, meta) : null), between, [ends, menu].flat(3).some(Boolean) ? h("div", { class: "list-row-ends" }, ends, menu) : null];
   const row = { class: classes, "aria-current": selected ? "true" : null, ...attrs };
   return whole ? h("li", {}, h("a", { ...row, href, ...rowLink(href, external, attrs.download) }, parts)) : h("li", row, parts);
 }
@@ -312,6 +327,9 @@ export const eventSubject = (content, attrs = {}) => h(attrs.href ? "a" : "span"
 export const factsOf = (...rows) => h("dl", { class: "facts" }, rows);
 export const sideFacts = (...rows) => h("dl", { class: "facts facts-side" }, rows);
 
+// figuresOf are Facts whose values are counts, one under the other at the end of a Side card.
+export const figuresOf = (...rows) => h("dl", { class: "facts facts-figures" }, rows);
+
 // factsAcross are a few Facts side by side, each value under its name, and on a phone beside it.
 export const factsAcross = (...rows) => h("dl", { class: "facts facts-across" }, rows);
 
@@ -353,9 +371,9 @@ export function failure() {
 
 // emptyState is an Empty state, for a list or a page with nothing to show: its icon in a disc of tone, neutral unless it
 // is good news or a failure, a title, text on what would fill it, and the action that does, if any. titleTag is h1 where
-// it stands for the whole page. A large one stands in the middle of the page, on the page's own ground, for all that the
-// page would show.
-export const emptyState = (glyph, title, text, action, { tone = "neutral", titleTag = "h2", large = false } = {}) => h("div", { class: "empty-state" + (large ? " empty-state-large" : "") }, statusDisc(tone, glyph, { size: large ? 64 : 40 }),
+// it stands for the whole page. centred is for one that a wide card holds alone, beside narrower ones. A
+// large one stands in the middle of the page, on the page's own ground, for all that the page would show.
+export const emptyState = (glyph, title, text, action, { tone = "neutral", titleTag = "h2", centred = false, large = false } = {}) => h("div", { class: "empty-state" + (centred ? " empty-state-centred" : "") + (large ? " empty-state-large" : "") }, statusDisc(tone, glyph, { size: large ? 64 : 40 }),
   h("div", { class: "empty-state-text" }, h(titleTag, { class: "empty-state-title" }, title), h("p", { class: "empty-state-description" }, text)),
   action ? h("div", { class: "empty-state-action" }, action) : null);
 

@@ -614,6 +614,7 @@ type Organization struct {
 	Public              bool
 	DefaultProvider     *string
 	DefaultModel        *string
+	WritesOverviews     bool
 }
 
 type OrganizationLimit struct {
@@ -704,4 +705,22 @@ type SignInFlow struct {
 	PkceVerifier string
 	ReturnPath   string
 	ExpiresAt    time.Time
+}
+
+type WrittenOverview struct {
+	RepoID        uuid.UUID
+	OrgID         uuid.UUID
+	Sha           string
+	Model         string
+	Version       int32
+	Needed        bool
+	Body          string
+	BodySha       string
+	Digest        string
+	WrittenAt     *time.Time
+	FailedAt      *time.Time
+	FailureReason *string
+	AskAfter      *time.Time
+	Pending       bool
+	ClaimedUntil  *time.Time
 }

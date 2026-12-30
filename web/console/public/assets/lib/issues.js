@@ -172,6 +172,12 @@ export const issueKeyLink = (org, i) => h("a", { class: "issue-key-link", href: 
   h("code", {}, i.identifier));
 // branchHref is a live branch's page.
 export const branchHref = (org, repo, name) => base + org.slug + "/" + repo + "/branches/" + name.split("/").map(encodeURIComponent).join("/");
+// issueBranchHref is the page of b, a branch linked to an issue: an archived one's by its number, since a later branch may have
+// taken its name. issueBranchLink is its number as the link to it, whose tooltip names the branch, after its repository's slug
+// where the issue i is of another.
+export const issueBranchHref = (org, b) => (b.deleted ? base + org.slug + "/" + b.repository.slug + "/" + b.number : branchHref(org, b.repository.slug, b.name));
+export const issueBranchLink = (org, i, b) => h("a", { href: issueBranchHref(org, b), "data-nav": "", draggable: "false",
+  title: (b.repository.id === i.repository?.id ? "" : b.repository.slug + " · ") + b.name }, "#" + b.number);
 // epicsPath is the API's path of an organization's epics, the open ones first, as many as a page holds.
 const epicsPath = (org) => issuesPath(org, { filter: { conditions: [{ property: "kind", operator: "is", values: ["epic"] }] }, sort: "status,title", limit: "100" });
 // epicChoices are the epics an issue may be in, by subject line, each saying whether it is open: a menu offers those that are.

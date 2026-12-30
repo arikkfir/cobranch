@@ -8,15 +8,12 @@ import { h } from "./dom.js";
 import { ago, whenExactly } from "./format.js";
 import { readTagged } from "./live.js";
 import { principalAvatar } from "./principal.js";
-import { rowSearch } from "./rowsearch.js";
+import { filteredList, readAtOnce } from "./rowsearch.js";
 import { inOrder, readerHeading, readerWords } from "./sentences/secrets.js";
 import { primaryButton, showBusy, showReady } from "./ui/actions.js";
-import { listOf, listRow, rowAside, settingsCard, statusSentence } from "./ui/containers.js";
+import { listRow, rowAside, settingsCard, statusSentence } from "./ui/containers.js";
 import { formField, groupField, pickField, searchField, showPicked, textArea, textField } from "./ui/forms.js";
 import { dialogNote, menuGroup, menuItem, moreButton, showChecked } from "./ui/overlay.js";
-
-// readAtOnce is how many rows are read at a glance: a longer list has a filter.
-const readAtOnce = 9;
 
 const pathOf = (org, secret) => "/orgs/" + org.slug + "/secrets/" + secret.id;
 const ifMatch = (secret) => ({ "If-Match": '"' + secret.version + '"' });
@@ -41,12 +38,10 @@ export async function secretsCard(place, { path, about, foot, can, fail, refresh
       menuItem("Delete it", { glyph: "trash-2", danger: true, onclick: () => remove(place, s, refresh) })]);
     return secretRow(place, s, more);
   });
-  const listing = listOf(rows, { flush: true });
-  const none = statusSentence("neutral", "search", "No secret matches.", "Look for another name, or for who reads it.");
-  none.hidden = true;
+  const { listing, search } = filteredList(rows, "Filter secrets", "No secret matches.", "Look for another name, or for who reads it.");
   const add = primaryButton("New secret", { size: "l", glyph: "plus", onclick: () => edit(add) });
-  const card = settingsCard({ title: "Secrets", about, foot: rows.length ? foot : null, actions: [rows.length > readAtOnce ? rowSearch("Filter secrets", rows, listing, none) : null, add] },
-    ...(rows.length ? [listing, none] : [statusSentence("neutral", "lock", "No secrets yet.", "Add a token or a password that jobs and agents need, and say which of them read it.")]));
+  const card = settingsCard({ title: "Secrets", about, foot: rows.length ? foot : null, actions: [search, add] },
+    ...(rows.length ? listing : [statusSentence("neutral", "lock", "No secrets yet.", "Add a token or a password that jobs and agents need, and say which of them read it.")]));
   return { card, tag };
 }
 

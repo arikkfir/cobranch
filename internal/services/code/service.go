@@ -126,6 +126,8 @@ type Store interface {
 	MergeQueueReader
 	IconStore
 	FactsStore
+	OverviewStore
+	DefaultModelStore
 }
 
 // Service serves a repository's code to the viewers who read it: every operation checks repo.read through the
@@ -140,12 +142,16 @@ type Service struct {
 	artifacts runArtifacts
 	// rootLogs reads running roots' logs; nil in a Service that reads none.
 	rootLogs LiveRootLogs
-	// objectReaders opens repositories' objects, for their facts and their icons; nil in a Service that works out
-	// neither. For the icons, iconKeys opens their organizations' providers' keys and iconModels asks their default
-	// models; nil in a Service that picks none.
-	objectReaders ObjectReaders
-	iconKeys      SecretOpener
-	iconModels    ModelAsker
+	// objectReaders opens repositories' objects, for their facts, their icons and their overviews; nil in a Service that
+	// works out none. For the icons and the overviews, modelKeys opens their organizations' providers' keys and models
+	// asks their default models; nil in a Service that asks none. secretValues opens every secret of an organization, to
+	// keep them out of what an overview's model reads, and overviewCleaner cleans its answer; nil in a Service that
+	// writes no overviews.
+	objectReaders   ObjectReaders
+	modelKeys       SecretOpener
+	models          ModelAsker
+	secretValues    SecretValues
+	overviewCleaner OverviewCleaner
 	// idTokens signs the runs' ID tokens; nil in a Service that issues none.
 	idTokens IDTokenSigner
 	// notifier says when an organization's branches or activity may have changed, for those who follow them; nil,

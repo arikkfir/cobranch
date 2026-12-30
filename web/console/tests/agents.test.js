@@ -124,7 +124,7 @@ test("the breadcrumbs name an agent as the organization's agents do", async (t) 
   const id = "0197a1f2-0000-7000-8000-00000000000a", root = "/acme";
   const cases = [
     { name: "one they hold", list: [{ id, name: "Builder" }], rest: [], want: ["Agents → /acme/agents", "Builder → /acme/agents/" + id] },
-    { name: "whose task is shown", list: [{ id, name: "Builder" }], rest: ["tasks", "9"], want: ["Agents → /acme/agents", "Builder → /acme/agents/" + id, "#9"] },
+    { name: "whose task is shown", list: [{ id, name: "Builder" }], rest: ["tasks", "9"], want: ["Agents → /acme/agents", "Builder → /acme/agents/" + id, "Task #9"] },
     { name: "one they don't hold", list: [], rest: [], want: ["Agents → /acme/agents", "Agent → /acme/agents/" + id] },
   ];
   for (const { name, list, rest, want } of cases) {

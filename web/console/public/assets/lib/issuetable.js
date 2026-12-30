@@ -20,13 +20,14 @@ import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issue
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, drawItems, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, noteWords, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, showSaved, stopGroups } from "./issuegroups.js";
-import { agentMark, blockedByMark, branchHref, closedStatuses, epicIcon, epicItems, epicLink, issueKeyLink, issuePath, labelPill, progressMeter, propertyIcon, statusItems } from "./issues.js";
+import { agentMark, blockedByMark, closedStatuses, epicIcon, epicItems, epicLink, issueBranchLink, issueKeyLink, issuePath, labelPill, progressMeter, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, agentStates, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
 import { principal, principalAvatar } from "./principal.js";
 import { go } from "./router.js";
 import { issueStanding } from "./sentences/issues.js";
 import { base, me } from "./state.js";
-import { branchStageIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
+import { issueBranchIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
+import { branchStops } from "./stops.js";
 import { subjectLine } from "./subjectline.js";
 import { ghostButton, valueButton } from "./ui/actions.js";
 import { cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, dropLineClasses, groupRow, menuCell, noteRow,
@@ -336,7 +337,7 @@ export function cellOf(t, i, p) {
     case "progress": return cell(i.progress ? progressMeter(i.progress) : cellNothing());
     case "creator": return cell(i.createdBy ? principal(i.createdBy, { org: t.org }) : cellNothing("Someone since gone"));
     case "repository": return i.repository ? codeCell(h("a", { href: base + t.org.slug + "/" + i.repository.slug, "data-nav": "" }, i.repository.slug)) : cell(cellNothing());
-    case "branches": return i.branches.length ? codeCell(rowBranch(t, i.branches[0])) : cell(cellNothing(i.kind === "epic" ? undefined : "No branch yet"));
+    case "branches": return i.branches.length ? codeCell(rowBranch(t, i)) : cell(cellNothing(i.kind === "epic" ? undefined : "No branch yet"));
     case "created": return agoCell(i.createdAt);
     case "updated": return agoCell(i.updatedAt);
     case "closed": return agoCell(i.closedAt);
@@ -344,10 +345,12 @@ export function cellOf(t, i, p) {
   return cell(null);
 }
 
-// rowBranch is a branch of an issue in its row, the live one that was linked last where it has one: its icon says how far
-// it got, and its name opens it while it is live.
-const rowBranch = (t, b) => cellBranch(branchStageIcon(b),
-  b.deleted ? h("span", { title: b.name }, b.name) : h("a", { href: branchHref(t.org, b.repository.slug, b.name), "data-nav": "", title: b.name }, b.name), copyBranchName(b.name));
+// rowBranch is the branch of issue i in its row, the live one that was linked last where it has one: its icon says how it
+// stands, its number opens it, and dots say each of its stops.
+const rowBranch = (t, i) => {
+  const [b] = i.branches;
+  return cellBranch(issueBranchIcon(b), issueBranchLink(t.org, i, b), branchStops("The stops of " + b.name, b.stops), copyBranchName(b.name));
+};
 
 // propertyCell is a Table cell Kind=Menu: value as an XS Value button that opens the items build(choose) answers, for a
 // viewer with issues.write on the issue, and saves the one picked, showing it saving (showSaving); for anyone else, the value alone.

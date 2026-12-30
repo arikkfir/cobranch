@@ -195,7 +195,7 @@ func organization(o orgs.Organization) *Organization {
 	}
 	if !o.SettingsWithheld {
 		roleID := o.MembershipRoleID.String()
-		out.MembershipRoleID, out.AcceptsJoinRequests, out.Providers, out.IssueKey = &roleID, &o.AcceptsJoinRequests, o.Providers, &o.IssueKey
+		out.MembershipRoleID, out.AcceptsJoinRequests, out.Providers, out.IssueKey, out.WritesOverviews = &roleID, &o.AcceptsJoinRequests, o.Providers, &o.IssueKey, &o.WritesOverviews
 	}
 	return out
 }
@@ -293,7 +293,7 @@ func settings(ctx context.Context, input OrganizationSettings) (orgs.Settings, e
 		return orgs.Settings{}, err
 	}
 	out := orgs.Settings{Slug: input.Slug, Name: input.Name, MembershipRoleID: roleID,
-		AcceptsJoinRequests: input.AcceptsJoinRequests, Providers: input.Providers}
+		AcceptsJoinRequests: input.AcceptsJoinRequests, Providers: input.Providers, WritesOverviews: input.WritesOverviews}
 	if input.IssueKey != nil {
 		out.IssueKey = *input.IssueKey
 	}

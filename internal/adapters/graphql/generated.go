@@ -1765,6 +1765,7 @@ type ComplexityRoot struct {
 		ViewerPermissions       func(childComplexity int) int
 		Visibility              func(childComplexity int) int
 		Webhooks                func(childComplexity int) int
+		WritesOverviews         func(childComplexity int) int
 	}
 
 	OrganizationOverview struct {
@@ -2180,6 +2181,7 @@ type ComplexityRoot struct {
 		ViewerPermissions        func(childComplexity int) int
 		Visibility               func(childComplexity int) int
 		Webhooks                 func(childComplexity int) int
+		WrittenOverview          func(childComplexity int) int
 	}
 
 	RepositoryAccess struct {
@@ -2722,6 +2724,21 @@ type ComplexityRoot struct {
 		FailingWebhookCount func(childComplexity int) int
 		WebhookCount        func(childComplexity int) int
 	}
+
+	WrittenOverview struct {
+		Commit    func(childComplexity int) int
+		Failure   func(childComplexity int) int
+		HTML      func(childComplexity int) int
+		State     func(childComplexity int) int
+		Text      func(childComplexity int) int
+		WrittenAt func(childComplexity int) int
+	}
+
+	WrittenOverviewFailure struct {
+		FailedAt func(childComplexity int) int
+		Provider func(childComplexity int) int
+		Reason   func(childComplexity int) int
+	}
 }
 
 // endregion ***************************** api!.gotpl *****************************
@@ -2988,6 +3005,7 @@ type RepositoryResolver interface {
 	Review(ctx context.Context, obj *Repository, id string) (*Review, error)
 	Tags(ctx context.Context, obj *Repository) ([]*Tag, error)
 	Tree(ctx context.Context, obj *Repository, ref string, path string) (*Tree, error)
+	WrittenOverview(ctx context.Context, obj *Repository) (*WrittenOverview, error)
 	TreeCommits(ctx context.Context, obj *Repository, ref string, path string) (*TreeCommits, error)
 	Paths(ctx context.Context, obj *Repository, ref string) (*Paths, error)
 	Blob(ctx context.Context, obj *Repository, ref string, path string) (*File, error)
@@ -11351,6 +11369,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Organization.Webhooks(childComplexity), true
+	case "Organization.writesOverviews":
+		if e.ComplexityRoot.Organization.WritesOverviews == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Organization.WritesOverviews(childComplexity), true
 
 	case "OrganizationOverview.agents":
 		if e.ComplexityRoot.OrganizationOverview.Agents == nil {
@@ -13372,6 +13396,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Repository.Webhooks(childComplexity), true
+	case "Repository.writtenOverview":
+		if e.ComplexityRoot.Repository.WrittenOverview == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Repository.WrittenOverview(childComplexity), true
 
 	case "RepositoryAccess.displayName":
 		if e.ComplexityRoot.RepositoryAccess.DisplayName == nil {
@@ -15644,6 +15674,62 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.WebhooksSummary.WebhookCount(childComplexity), true
 
+	case "WrittenOverview.commit":
+		if e.ComplexityRoot.WrittenOverview.Commit == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WrittenOverview.Commit(childComplexity), true
+	case "WrittenOverview.failure":
+		if e.ComplexityRoot.WrittenOverview.Failure == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WrittenOverview.Failure(childComplexity), true
+	case "WrittenOverview.html":
+		if e.ComplexityRoot.WrittenOverview.HTML == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WrittenOverview.HTML(childComplexity), true
+	case "WrittenOverview.state":
+		if e.ComplexityRoot.WrittenOverview.State == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WrittenOverview.State(childComplexity), true
+	case "WrittenOverview.text":
+		if e.ComplexityRoot.WrittenOverview.Text == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WrittenOverview.Text(childComplexity), true
+	case "WrittenOverview.writtenAt":
+		if e.ComplexityRoot.WrittenOverview.WrittenAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WrittenOverview.WrittenAt(childComplexity), true
+
+	case "WrittenOverviewFailure.failedAt":
+		if e.ComplexityRoot.WrittenOverviewFailure.FailedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WrittenOverviewFailure.FailedAt(childComplexity), true
+	case "WrittenOverviewFailure.provider":
+		if e.ComplexityRoot.WrittenOverviewFailure.Provider == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WrittenOverviewFailure.Provider(childComplexity), true
+	case "WrittenOverviewFailure.reason":
+		if e.ComplexityRoot.WrittenOverviewFailure.Reason == nil {
+			break
+		}
+
+		return e.ComplexityRoot.WrittenOverviewFailure.Reason(childComplexity), true
+
 	}
 	return 0, false
 }
@@ -16817,6 +16903,8 @@ extend type Repository {
   tags: [Tag!]! @visitor
   "The directory at path of the commit ref names, its directories and submodules first and then its files and symlinks, each by name, with its README; takes repo.read. ref is a branch's or a tag's name, or a commit's full name, tried in the order full name, branch, tag; path is relative to the root, as names separated by /, and empty for the root. A ref or a path that finds nothing is a NOT_FOUND error, whose reason is ref.not_found, path.not_found, path.file or path.submodule; an installation without a Git server answers UNAVAILABLE."
   tree(ref: String! = "main", path: String! = ""): Tree @visitor
+  "The overview that Cobranch wrote of the repository while main has no README, from the code there, or why there is none; takes repo.read."
+  writtenOverview: WrittenOverview!
   "What last changed the directory at path of the commit ref names, as tree takes them, for a listing of its entries to show beside each: how many commits changed it, the latest of them, and the latest that changed each of its entries, as git log -- path lists them; takes repo.read. A commit no push recorded is left out, and so is an entry nobody changed in the 10,000 commits the walk reads from the newest. A ref or a path that finds nothing is an error, as for tree."
   treeCommits(ref: String! = "main", path: String! = ""): TreeCommits @visitor
   "The path of every file and symlink of the commit ref names, as tree takes it, in the order Git keeps them, up to 50,000 of them, for a viewer to find a file by its path; takes repo.read. A ref that finds nothing is a NOT_FOUND error whose reason is ref.not_found; an installation without a Git server answers UNAVAILABLE."
@@ -16973,6 +17061,58 @@ enum DiffWhitespace {
   SHOW
   "Comparing lines as if they held no whitespace, as git diff --ignore-all-space does: a line whose change is whitespace alone shows as unchanged, and a file whose change is isn't listed or counted."
   IGNORE
+}
+
+"The overview that Cobranch wrote of a repository without a README, or why there is none."
+type WrittenOverview {
+  state: WrittenOverviewState!
+  "The overview, in Markdown; null without one, as html, commit and writtenAt are."
+  text: String
+  "The overview rendered as a file's html is. It holds no image, and its links lead to files and directories of the repository alone."
+  html: String
+  "The commit of main it was written from."
+  commit: String
+  writtenAt: Time
+  "Why the last try wrote nothing; null unless state is FAILED and the viewer has org.manage."
+  failure: WrittenOverviewFailure
+}
+
+"Where a repository's written overview stands."
+enum WrittenOverviewState {
+  "Cobranch found a README on main, or no file."
+  NOT_NEEDED
+  "The organization has Cobranch write none."
+  OFF
+  "The organization has no default model."
+  NO_MODEL
+  "The first one is on its way."
+  WRITING
+  "There is one."
+  WRITTEN
+  "The last try wrote nothing; the overview before it, if there is one, stays."
+  FAILED
+  "The installation runs no Git server, which writes them."
+  UNAVAILABLE
+}
+
+"A try that wrote no overview."
+type WrittenOverviewFailure {
+  failedAt: Time!
+  reason: WrittenOverviewFailureReason!
+  "The provider of the model that was asked, such as anthropic."
+  provider: String!
+}
+
+"Why a model wrote no overview."
+enum WrittenOverviewFailureReason {
+  "The model's provider has no key that opens."
+  KEY_MISSING
+  "The provider refused the key."
+  KEY_REFUSED
+  "The provider failed, or refused to answer."
+  PROVIDER_FAILED
+  "The answer can't be shown."
+  ANSWER_UNUSABLE
 }
 
 "What a tree's entry is: a directory, a file, a symlink, or a submodule, which pins a commit of another repository."
@@ -21121,6 +21261,8 @@ type Organization {
   acceptsJoinRequests: Boolean
   "The identity providers its members may sign in with, or null for all of the installation's; null too for a viewer without org.read."
   providers: [String!]
+  "Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. Null for a viewer without org.read."
+  writesOverviews: Boolean
   createdAt: Time!
   "Who sees it. It says PUBLIC whatever the installation allows (Query.installation), which turning public access off leaves as it is, counting for nothing until it is allowed again."
   visibility: OrganizationVisibility!
@@ -21200,6 +21342,8 @@ input OrganizationSettings {
   acceptsJoinRequests: Boolean!
   "Null or empty lets members sign in with any of the installation's providers."
   providers: [String!]
+  "Whether Cobranch may write an overview of each repository without a README, for which it sends parts of the repository's code to the organization's default model. A new organization starts with it on. Left out or null, as before."
+  writesOverviews: Boolean
 }
 
 "A role granted at an organization: built in, or the organization's own."
@@ -25170,6 +25314,8 @@ func (ec *executionContext) childFields_Organization(ctx context.Context, field 
 		return ec.fieldContext_Organization_acceptsJoinRequests(ctx, field)
 	case "providers":
 		return ec.fieldContext_Organization_providers(ctx, field)
+	case "writesOverviews":
+		return ec.fieldContext_Organization_writesOverviews(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_Organization_createdAt(ctx, field)
 	case "visibility":
@@ -25998,6 +26144,8 @@ func (ec *executionContext) childFields_Repository(ctx context.Context, field gr
 		return ec.fieldContext_Repository_tags(ctx, field)
 	case "tree":
 		return ec.fieldContext_Repository_tree(ctx, field)
+	case "writtenOverview":
+		return ec.fieldContext_Repository_writtenOverview(ctx, field)
 	case "treeCommits":
 		return ec.fieldContext_Repository_treeCommits(ctx, field)
 	case "paths":
@@ -27128,6 +27276,36 @@ func (ec *executionContext) childFields_WebhooksSummary(ctx context.Context, fie
 		return ec.fieldContext_WebhooksSummary_failingWebhookCount(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type WebhooksSummary", field.Name)
+}
+
+func (ec *executionContext) childFields_WrittenOverview(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "state":
+		return ec.fieldContext_WrittenOverview_state(ctx, field)
+	case "text":
+		return ec.fieldContext_WrittenOverview_text(ctx, field)
+	case "html":
+		return ec.fieldContext_WrittenOverview_html(ctx, field)
+	case "commit":
+		return ec.fieldContext_WrittenOverview_commit(ctx, field)
+	case "writtenAt":
+		return ec.fieldContext_WrittenOverview_writtenAt(ctx, field)
+	case "failure":
+		return ec.fieldContext_WrittenOverview_failure(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type WrittenOverview", field.Name)
+}
+
+func (ec *executionContext) childFields_WrittenOverviewFailure(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "failedAt":
+		return ec.fieldContext_WrittenOverviewFailure_failedAt(ctx, field)
+	case "reason":
+		return ec.fieldContext_WrittenOverviewFailure_reason(ctx, field)
+	case "provider":
+		return ec.fieldContext_WrittenOverviewFailure_provider(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type WrittenOverviewFailure", field.Name)
 }
 
 func (ec *executionContext) childFields___Directive(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -65216,6 +65394,29 @@ func (ec *executionContext) fieldContext_Organization_providers(_ context.Contex
 	return graphql.NewScalarFieldContext("Organization", field, false, false, "String")
 }
 
+func (ec *executionContext) _Organization_writesOverviews(ctx context.Context, field graphql.CollectedField, obj *Organization) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Organization_writesOverviews(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WritesOverviews, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *bool) graphql.Marshaler {
+			return ec.marshalOBoolean2ᚖbool(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Organization_writesOverviews(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Organization", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _Organization_createdAt(ctx context.Context, field graphql.CollectedField, obj *Organization) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -73771,6 +73972,38 @@ func (ec *executionContext) fieldContext_Repository_tree(ctx context.Context, fi
 	if fc.Args, err = ec.field_Repository_tree_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Repository_writtenOverview(ctx context.Context, field graphql.CollectedField, obj *Repository) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Repository_writtenOverview(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Repository().WrittenOverview(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *WrittenOverview) graphql.Marshaler {
+			return ec.marshalNWrittenOverview2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐWrittenOverview(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Repository_writtenOverview(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Repository",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_WrittenOverview(ctx, field)
+		},
 	}
 	return fc, nil
 }
@@ -84271,6 +84504,222 @@ func (ec *executionContext) fieldContext_WebhooksSummary_failingWebhookCount(_ c
 	return graphql.NewScalarFieldContext("WebhooksSummary", field, false, false, "Int64")
 }
 
+func (ec *executionContext) _WrittenOverview_state(ctx context.Context, field graphql.CollectedField, obj *WrittenOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WrittenOverview_state(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.State, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v WrittenOverviewState) graphql.Marshaler {
+			return ec.marshalNWrittenOverviewState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐWrittenOverviewState(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WrittenOverview_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WrittenOverview", field, false, false, "WrittenOverviewState")
+}
+
+func (ec *executionContext) _WrittenOverview_text(ctx context.Context, field graphql.CollectedField, obj *WrittenOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WrittenOverview_text(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Text, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_WrittenOverview_text(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WrittenOverview", field, false, false, "String")
+}
+
+func (ec *executionContext) _WrittenOverview_html(ctx context.Context, field graphql.CollectedField, obj *WrittenOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WrittenOverview_html(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.HTML, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_WrittenOverview_html(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WrittenOverview", field, false, false, "String")
+}
+
+func (ec *executionContext) _WrittenOverview_commit(ctx context.Context, field graphql.CollectedField, obj *WrittenOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WrittenOverview_commit(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Commit, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_WrittenOverview_commit(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WrittenOverview", field, false, false, "String")
+}
+
+func (ec *executionContext) _WrittenOverview_writtenAt(ctx context.Context, field graphql.CollectedField, obj *WrittenOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WrittenOverview_writtenAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.WrittenAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *time.Time) graphql.Marshaler {
+			return ec.marshalOTime2ᚖtimeᚐTime(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_WrittenOverview_writtenAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WrittenOverview", field, false, false, "Time")
+}
+
+func (ec *executionContext) _WrittenOverview_failure(ctx context.Context, field graphql.CollectedField, obj *WrittenOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WrittenOverview_failure(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Failure, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *WrittenOverviewFailure) graphql.Marshaler {
+			return ec.marshalOWrittenOverviewFailure2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐWrittenOverviewFailure(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_WrittenOverview_failure(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "WrittenOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_WrittenOverviewFailure(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _WrittenOverviewFailure_failedAt(ctx context.Context, field graphql.CollectedField, obj *WrittenOverviewFailure) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WrittenOverviewFailure_failedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.FailedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
+			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WrittenOverviewFailure_failedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WrittenOverviewFailure", field, false, false, "Time")
+}
+
+func (ec *executionContext) _WrittenOverviewFailure_reason(ctx context.Context, field graphql.CollectedField, obj *WrittenOverviewFailure) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WrittenOverviewFailure_reason(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reason, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v WrittenOverviewFailureReason) graphql.Marshaler {
+			return ec.marshalNWrittenOverviewFailureReason2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐWrittenOverviewFailureReason(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WrittenOverviewFailure_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WrittenOverviewFailure", field, false, false, "WrittenOverviewFailureReason")
+}
+
+func (ec *executionContext) _WrittenOverviewFailure_provider(ctx context.Context, field graphql.CollectedField, obj *WrittenOverviewFailure) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_WrittenOverviewFailure_provider(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Provider, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_WrittenOverviewFailure_provider(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("WrittenOverviewFailure", field, false, false, "String")
+}
+
 func (ec *executionContext) ___Directive_name(ctx context.Context, field graphql.CollectedField, obj *introspection.Directive) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -87656,7 +88105,7 @@ func (ec *executionContext) unmarshalInputOrganizationSettings(ctx context.Conte
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"slug", "name", "membershipRoleID", "acceptsJoinRequests", "providers", "issueKey"}
+	fieldsInOrder := [...]string{"slug", "name", "membershipRoleID", "acceptsJoinRequests", "providers", "writesOverviews", "issueKey"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -87698,6 +88147,13 @@ func (ec *executionContext) unmarshalInputOrganizationSettings(ctx context.Conte
 				return it, err
 			}
 			it.Providers = data
+		case "writesOverviews":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("writesOverviews"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.WritesOverviews = data
 		case "issueKey":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("issueKey"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
@@ -99641,6 +100097,11 @@ func (ec *executionContext) _Organization(ctx context.Context, sel ast.Selection
 			if out.Values[i] == graphql.RequiredNull {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "writesOverviews":
+			out.Values[i] = ec._Organization_writesOverviews(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
 		case "createdAt":
 			out.Values[i] = ec._Organization_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -102386,6 +102847,12 @@ func (ec *executionContext) _Repository(ctx context.Context, sel ast.SelectionSe
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Repository_tree(ctx, field, obj)
+				})
+		case "writtenOverview":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Repository_writtenOverview(ctx, field, obj)
 				})
 		case "treeCommits":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
@@ -106053,6 +106520,107 @@ func (ec *executionContext) _WebhooksSummary(ctx context.Context, sel ast.Select
 			}
 		case "failingWebhookCount":
 			out.Values[i] = ec._WebhooksSummary_failingWebhookCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var writtenOverviewImplementors = []string{"WrittenOverview"}
+
+func (ec *executionContext) _WrittenOverview(ctx context.Context, sel ast.SelectionSet, obj *WrittenOverview) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, writtenOverviewImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("WrittenOverview")
+		case "state":
+			out.Values[i] = ec._WrittenOverview_state(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "text":
+			out.Values[i] = ec._WrittenOverview_text(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "html":
+			out.Values[i] = ec._WrittenOverview_html(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "commit":
+			out.Values[i] = ec._WrittenOverview_commit(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "writtenAt":
+			out.Values[i] = ec._WrittenOverview_writtenAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "failure":
+			out.Values[i] = ec._WrittenOverview_failure(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var writtenOverviewFailureImplementors = []string{"WrittenOverviewFailure"}
+
+func (ec *executionContext) _WrittenOverviewFailure(ctx context.Context, sel ast.SelectionSet, obj *WrittenOverviewFailure) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, writtenOverviewFailureImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("WrittenOverviewFailure")
+		case "failedAt":
+			out.Values[i] = ec._WrittenOverviewFailure_failedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reason":
+			out.Values[i] = ec._WrittenOverviewFailure_reason(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "provider":
+			out.Values[i] = ec._WrittenOverviewFailure_provider(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -111281,6 +111849,34 @@ func (ec *executionContext) unmarshalNWebhookHeaderInput2ᚖcobranchᚗdevᚋint
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNWrittenOverview2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐWrittenOverview(ctx context.Context, sel ast.SelectionSet, v *WrittenOverview) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "WrittenOverview!")
+		return graphql.Null
+	}
+	return ec._WrittenOverview(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNWrittenOverviewFailureReason2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐWrittenOverviewFailureReason(ctx context.Context, v any) (WrittenOverviewFailureReason, error) {
+	var res WrittenOverviewFailureReason
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNWrittenOverviewFailureReason2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐWrittenOverviewFailureReason(ctx context.Context, sel ast.SelectionSet, v WrittenOverviewFailureReason) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) unmarshalNWrittenOverviewState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐWrittenOverviewState(ctx context.Context, v any) (WrittenOverviewState, error) {
+	var res WrittenOverviewState
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNWrittenOverviewState2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐWrittenOverviewState(ctx context.Context, sel ast.SelectionSet, v WrittenOverviewState) graphql.Marshaler {
+	return v
+}
+
 func (ec *executionContext) marshalN__Directive2githubᚗcomᚋ99designsᚋgqlgenᚋgraphqlᚋintrospectionᚐDirective(ctx context.Context, sel ast.SelectionSet, v introspection.Directive) graphql.Marshaler {
 	return ec.___Directive(ctx, sel, &v)
 }
@@ -113500,6 +114096,13 @@ func (ec *executionContext) marshalOWebhooksSummary2ᚖcobranchᚗdevᚋinternal
 		return graphql.Null
 	}
 	return ec._WebhooksSummary(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOWrittenOverviewFailure2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚐWrittenOverviewFailure(ctx context.Context, sel ast.SelectionSet, v *WrittenOverviewFailure) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._WrittenOverviewFailure(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalO__EnumValue2ᚕgithubᚗcomᚋ99designsᚋgqlgenᚋgraphqlᚋintrospectionᚐEnumValueᚄ(ctx context.Context, sel ast.SelectionSet, v []introspection.EnumValue) graphql.Marshaler {

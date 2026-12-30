@@ -29,6 +29,7 @@ globalThis.fetch = (url) => {
 };
 const { h } = await import("../public/assets/lib/dom.js");
 const { addLines } = await import("../public/assets/lib/run.js");
+const { showsTimes } = await import("../public/assets/lib/logreader.js");
 const { transcriptCard } = await import("../public/assets/lib/transcript.js");
 const { threadBoard } = await import("../public/assets/lib/chat.js");
 
@@ -38,6 +39,7 @@ const at = { blob: (ref, path) => `/acme/web/blob/${ref}/${path}`, tree: (ref, p
   commit: (sha) => "/acme/web/commit/" + sha, branchPage: (name) => "/acme/web/branches/" + name, branchIcon: () => h("span", { class: "icon" }) };
 
 test("a log's times all read as hours once a line comes an hour after its step started", () => {
+  showsTimes.set(true);
   const view = { live: new Map(), steps: [{ name: "main", startedAt: "2026-12-28T10:00:00Z" }] };
   const labels = () => view.live.get("main").el.querySelectorAll(".log-label").map((label) => label.textContent);
   addLines(view, { container: "main", fromLine: 1, lines: ["a", "b"], times: ["2026-12-28T10:00:05Z", "2026-12-28T10:59:59Z"] });

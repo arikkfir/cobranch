@@ -90,6 +90,12 @@ export function sinceWhen(at, now = new Date()) {
   return then.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(then.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
 }
 
+// atWhen is the same moment as a sentence says when something happened: at 14:20 today, yesterday at 14:20, then on Dec 26.
+export function atWhen(at, now = new Date()) {
+  const said = sinceWhen(at, now);
+  return (new Date(at).toDateString() === now.toDateString() ? "at " : said.startsWith("yesterday") ? "" : "on ") + said;
+}
+
 // cantStart is whether what x names, a run, a delivery, a delivery's root or an agent's task, has failed to start for
 // ten minutes, or its pod has waited for the cluster that long: its start problem is stalled. Before that it says why it waits where
 // its page says why it is queued, and no more.
@@ -114,6 +120,9 @@ export function secondsLeft(estimate, queuedAt, beganAt, now = Date.now()) {
   if (beganAt) return estimate.runSeconds - (now - Date.parse(beganAt)) / 1000;
   return Math.max(0, (estimate.waitSeconds || 0) - (now - Date.parse(queuedAt)) / 1000) + estimate.runSeconds;
 }
+
+// spelledUnits are the units of a time that a sentence says: 2 min 14 s.
+export const spelledUnits = [" s", " min", " h"];
 
 // timeLeft says secondsLeft in units: "about 3m left", and "over its usual 4m" once it ran longer than usual. It is
 // null without an estimate.
@@ -143,18 +152,20 @@ export const doing = (d) => (d.state === "rendering" && d.reason ? plainText(d.r
 // doingOrState is what a running delivery's rows say of it: what its roots are doing, or its state.
 export const doingOrState = (d) => doing(d) || d.state;
 
-// cantStartText is what a warning notice says of a start problem p, at now: the step that failed, in Cobranch's
-// words, how often it was tried since when, and when it is tried next; or, of a pod the cluster hasn't started, which
-// nothing tries again (no attempts), since when it waits and when it fails if it still does.
-export function cantStartText(p, now = Date.now()) {
+// cantStartText is what a warning notice says of a start problem p, at now, and startProblemText why, under words that
+// already say that it can't start: the step that failed, in Cobranch's words, how often it was tried since when, and when
+// it is tried next; or, of a pod the cluster hasn't started, which nothing tries again (no attempts), since when it waits
+// and when it fails if it still does.
+export const cantStartText = (p, now) => "Can't start yet: " + startProblemText(p, now);
+export function startProblemText(p, now = Date.now()) {
   const since = new Date(p.since);
   const sameDay = since.toDateString() === new Date(now).toDateString();
   const from = sameDay ? since.toLocaleTimeString(undefined, { timeStyle: "short" }) : whenExactly(p.since);
   const minutes = Math.ceil((new Date(p.retryAt).getTime() - now) / 60000);
   if (!p.attemptCount) {
     const end = minutes < 1 ? "now" : minutes === 1 ? "in a minute" : minutes < 120 ? "in " + minutes + " minutes" : "in " + Math.floor(minutes / 60) + " hours";
-    return "Can't start yet: " + p.reason + ". Its pod has waited since " + from + ", and it fails " + end + " if its pod still waits.";
+    return p.reason + ". Its pod has waited since " + from + ", and it fails " + end + " if its pod still waits.";
   }
   const next = minutes < 1 ? "now" : minutes === 1 ? "in a minute" : minutes < 60 ? "in " + minutes + " minutes" : "in an hour";
-  return "Can't start yet: " + p.reason + ". It was tried " + plural(p.attemptCount, "time") + " since " + from + ", and is tried again " + next + ".";
+  return p.reason + ". It was tried " + plural(p.attemptCount, "time") + " since " + from + ", and is tried again " + next + ".";
 }

@@ -1,7 +1,7 @@
 // A live branch's page, as the Branch screens draw it. Its change is reviewed on a page of its own (change.js), and what its
 // merge waits for is branchmerge.js's.
 
-import { commitAnnotations } from "./annotations.js";
+import { annotationPages, commitAnnotations } from "./annotations.js";
 import { api, apiPage } from "./api.js";
 import { archivedNamed } from "./archived.js";
 import { autoMergedFor, autoMergedHow } from "./automerge.js";
@@ -16,7 +16,7 @@ import { commitListRow } from "./history.js";
 import { icon } from "./icons.js";
 import { branchIssueLinks, holdsIssues } from "./issues.js";
 import { readTagged } from "./live.js";
-import { newestRuns, shownStatus } from "./mergequeue.js";
+import { shownStatus } from "./mergequeue.js";
 import { visiting } from "./organization.js";
 import { author as authorPrincipal, principal } from "./principal.js";
 import { requiredReviewers, reviewerStanding, reviewersOf } from "./reviewerdata.js";
@@ -92,7 +92,7 @@ async function tabContent(ctx, b, tab, environments) {
     ctx.follow(environments.path, tag);
     return environmentsOf(ctx, b, data.environments);
   }
-  const annotations = b.commit ? commitAnnotations(path, b.commit, can, { pageOf: await annotationPages(ctx, b, environments), at }) : null;
+  const annotations = b.commit ? commitAnnotations(path, b.commit, can, { pageOf: await annotationPagesOf(ctx, b, environments), at }) : null;
   if (!b.status) return [await recentCommits(ctx, b), mergeCard(ctx, b), annotations];
   return [descriptionCard(path, b, can, true, render), b.status === "merged" ? null : await branchCommits(ctx, b), annotations, reviewersCard(ctx, b),
     b.commit ? commitReviews(path, b.commit, can, fail, { drafting: reviewDrafting(path, b, can), at }) : null];
@@ -121,16 +121,12 @@ function reviewersCard({ org, path, at, can, fail }, b) {
   return card({ title: "Reviewers", meta: ["on ", h("code", {}, commitLink(at, b.head))], id: "reviewers" }, listOf(reviewers.map(row)));
 }
 
-// annotationPages answers the Console's page of each annotation on b's head that has one: a job's latest run there, or
-// the environment of b whose target set it. What fails to arrive leaves those names to their links.
-async function annotationPages({ path, at }, b, environments) {
+// annotationPagesOf is annotationPages for the annotations on b's head. What fails to arrive leaves those names to their links.
+async function annotationPagesOf({ path, at }, b, environments) {
   const [runs, list] = await Promise.all([
     api("GET", path + "/runs?" + new URLSearchParams({ sha: b.commit.sha, limit: "100" })).then((p) => p.runs, () => []),
     environments.read.then((r) => r.data.environments, () => [])]);
-  const pages = new Map();
-  for (const [jobID, r] of newestRuns(runs)) pages.set(jobID, at.run(r.number));
-  for (const e of list) if (e.target && !pages.has(e.target.id)) pages.set(e.target.id, at.environment(e.id));
-  return (a) => (a.principal && pages.get(a.principal.id)) || null;
+  return annotationPages(at, runs, list);
 }
 
 // branchFacets are the Facets of a branch's tabs, which name says whose they are, each a link to its page at hrefOf(tab),

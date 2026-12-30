@@ -193,7 +193,7 @@ export function frame({ org, can, crumbs, subject, head }) {
   const notice = previewing() && org ? previewNotice(org) : null;
   const header = notice && head ? head.querySelector(".page-header") : null;
   if (header) header.after(notice);
-  showPage(shell.content, [latest.trail, head, header ? null : notice, main].filter(Boolean), main, isDrawn, { onShow: () => { showGiven(); takeFocus(); } });
+  showPage(shell.content, [latest.trail, head, header ? null : notice, main].filter(Boolean), main, isDrawn, { isRedraw: () => !movedFrom, onShow: () => { showGiven(); takeFocus(); } });
   tellShell();
   nameWindow();
   setPalettePage(org, can);

@@ -34,5 +34,5 @@ export default async ({ org, repo, path, follow }) => {
     const line = r.agent ? instructionsLine(r) : "No agent of the repository or the organization is named " + r.agentName + ", so nothing reviews for it.";
     return tableRow([reviewerCell(name, marks, line), reviewsCell(r), cell(defined(r))]);
   };
-  return [header, table("Reviewers", ["Reviewer", "Reviews", "Defined in"], tableBody(list.map(row)), { fixed: true, class: "reviewers-table reviewers-table-repo" })];
+  return [header, table("Reviewers", ["Reviewer", "Reviews", "Defined in"], tableBody(list.map(row)), { fixed: true, class: "reviewers-table" })];
 };

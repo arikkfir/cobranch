@@ -208,6 +208,7 @@ type statusCase struct {
 	statuses  []int
 	wantCalls int32
 	wantText  string
+	wantErr   error
 }
 
 func TestRetries(t *testing.T) {
@@ -216,6 +217,10 @@ func TestRetries(t *testing.T) {
 		{name: "a rate limit for good", statuses: []int{http.StatusTooManyRequests}, wantCalls: attempts, wantText: "anthropic answered 429: Slow down."},
 		{name: "a model the provider doesn't know", statuses: []int{http.StatusNotFound}, wantCalls: 1,
 			wantText: "the model's provider refused the request (anthropic, 404): Slow down."},
+		{name: "a key the provider doesn't know", statuses: []int{http.StatusUnauthorized}, wantCalls: 1,
+			wantText: "the model's provider refused the key (anthropic, 401): Slow down.", wantErr: agents.ErrKeyRefused},
+		{name: "a key that may not use the model", statuses: []int{http.StatusForbidden}, wantCalls: 1,
+			wantText: "the model's provider refused the key (anthropic, 403): Slow down.", wantErr: agents.ErrKeyRefused},
 	}
 	for _, tc := range tt {
 		t.Run(tc.name, func(t *testing.T) {
@@ -240,6 +245,8 @@ func TestRetries(t *testing.T) {
 				t.Errorf("ask() = %q, %v", got, err)
 			case tc.wantText != "" && (err == nil || err.Error() != tc.wantText):
 				t.Errorf("ask() = %v, want %q", err, tc.wantText)
+			case !errors.Is(err, tc.wantErr) && tc.wantErr != nil:
+				t.Errorf("ask() = %v, want %v within it", err, tc.wantErr)
 			case err != nil && strings.Contains(err.Error(), "test-key"):
 				t.Errorf("ask() = %v, which names the key", err)
 			}

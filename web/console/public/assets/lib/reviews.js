@@ -37,7 +37,7 @@ export function reviewDrafting(path, b, can) {
 // commitReviews is the card of a commit's reviews (Review), their bodies rendered as Markdown: each reviewer's latest,
 // the one that counts, in the order they first reviewed it, with their earlier ones folded beneath; and, for a viewer
 // holding reviews.submit, a form to submit one, with the comments drafting holds. Its SHA links the commit's page
-// through at.commit, away from that page, and action stands at its header's end.
+// through at.commit, away from that page, where it says none, and action stands at its header's end.
 export function commitReviews(path, c, can, fail, { drafting = null, at = null, action = null } = {}) {
   const latest = [];
   for (const r of c.reviews) {
@@ -73,7 +73,7 @@ function reviewItem(at, c, r, older) {
   return h("li", { class: "review" + (older ? " earlier" : "") },
     h("div", { class: "review-header" }, reviewer ? principal({ ...reviewer, kind: r.reviewerKind })
       : h("strong", { class: "review-who" }, "A principal since gone"), kind,
-      h("span", { class: "review-when", title: whenExactly(r.submittedAt) }, "on ", commitLink(at, c.sha), " · " + fromNow(r.submittedAt)), reviewPill(r.state)),
+      h("span", { class: "review-when", title: whenExactly(r.submittedAt) }, at ? ["on ", commitLink(at, c.sha), " · "] : null, fromNow(r.submittedAt)), reviewPill(r.state)),
     r.html ? messageBody(messageNodes(r.html), { class: "review-body" }) : r.body ? h("pre", { class: "review-body" }, r.body) : null);
 }
 

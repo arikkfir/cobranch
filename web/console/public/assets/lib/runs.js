@@ -3,11 +3,10 @@ import { plainText } from "./ansi.js";
 import { api, apiPage } from "./api.js";
 import { ask } from "./dialog.js";
 import { h } from "./dom.js";
-import { cantStart, capitalized, commitLink, plural, shortSHA, since, successRates, timeLeft, whenExactly } from "./format.js";
+import { cantStart, capitalized, commitLink, plural, shortSHA, since, timeLeft, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { candidateWords } from "./mergequeue.js";
 import { go, render } from "./router.js";
-import { runWords } from "./sentences/runs.js";
+import { reasonOf, runWords } from "./sentences/runs.js";
 import { follows } from "./state.js";
 import { dangerButton, link, primaryButton, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { card, cardNote, emptyCard, listOf, listRow, rowAside } from "./ui/containers.js";
@@ -33,22 +32,23 @@ export const runStatuses = {
 // annotationStatusOf is the status r's state reads as (runStatuses), as its job's annotation draws it.
 export const annotationStatusOf = (r) => annotationStatuses[Object.keys(runStatuses).find((status) => runStatuses[status].states.includes(r.state))];
 // stateWords say r's own state, and why, as the tooltip of its status.
-export const stateWords = (r) => r.state === "cancelled" ? runWords(r) : runStates[r.state].word + (r.reason && r.reason !== runStates[r.state].word ? ": " + capitalized(plainText(r.reason)) : "");
+export const stateWords = (r) => r.state === "cancelled" ? runWords(r) : runStates[r.state].word + (r.reason && r.reason !== runStates[r.state].word ? ": " + capitalized(reasonOf(r)) : "");
 // runStanding is how r stands in a list of runs, its word, its icon and its tone: a cancelled one failed, and one that
 // can't start warns.
 export const runStanding = (r) => (cantStart(r) ? { word: "Can't start", icon: "triangle-alert", tone: "warning" }
   : r.state === "cancelled" ? runStates.failed : r.state === "succeeded" ? { ...runStates.succeeded, word: "Passed" } : runStates[r.state]);
 
 // clock is how long from one moment to another, or to now, as a list of runs or of environments says it: 38s, 4m 12s,
-// 1h 05m.
-export function clock(from, to) {
+// 1h 05m; or in other units, as a run's page does: 4 min 12 s.
+export function clock(from, to, [second, minute, hour] = shortUnits) {
   const s = Math.max(0, Math.round(((to ? new Date(to) : new Date()) - new Date(from)) / 1000));
   const two = (n) => String(n).padStart(2, "0");
-  return s < 60 ? s + "s" : s < 3600 ? Math.floor(s / 60) + "m " + two(s % 60) + "s" : Math.floor(s / 3600) + "h " + two(Math.floor(s / 60) % 60) + "m";
+  return s < 60 ? s + second : s < 3600 ? Math.floor(s / 60) + minute + " " + two(s % 60) + second : Math.floor(s / 3600) + hour + " " + two(Math.floor(s / 60) % 60) + minute;
 }
+const shortUnits = ["s", "m", "h"];
 
 // duration is how long a step, a root or a task ran: until now while it runs, and a dash before it starts.
-export const duration = (x) => x.startedAt ? clock(x.startedAt, x.endedAt) : "—";
+export const duration = (x, units) => x.startedAt ? clock(x.startedAt, x.endedAt, units) : "—";
 
 // began is when a run began to run. A run in a pod begins when its first step starts. The run says when once Cobranch
 // kept it, and steps, as its page reads them, say it before then. A run of a webhook or an agent has no steps, so it
@@ -60,17 +60,17 @@ export function began(r, steps = []) {
 }
 
 // waited is how long a run waited before it began: until now while it waits, and until it ended if it never began.
-export const waited = (r, steps = []) => clock(r.queuedAt, began(r, steps) || r.endedAt);
+export const waited = (r, steps = [], units) => clock(r.queuedAt, began(r, steps) || r.endedAt, units);
 
 // ran is how long a run ran once it began: until now while it runs, and a dash before it begins.
-export function ran(r, steps = []) {
+export function ran(r, steps = [], units) {
   const at = began(r, steps);
-  return at ? clock(at, r.endedAt) : "—";
+  return at ? clock(at, r.endedAt, units) : "—";
 }
 
 // runLeft says how long a run has until it ends, if it goes as its job's runs usually do (timeLeft): "about 3m left". It
 // is null once the run ended, while it can't start, and without an estimate.
-export const runLeft = (r, steps = []) => (r.endedAt || cantStart(r) ? null : timeLeft(r.estimate, r.queuedAt, began(r, steps), ["s", "m", "h"]));
+export const runLeft = (r, steps = [], units = shortUnits) => (r.endedAt || cantStart(r) ? null : timeLeft(r.estimate, r.queuedAt, began(r, steps), units));
 
 // waitedThenRan says how long a run waited, how long it ran once it began, and how long it has left while it hasn't
 // ended: "waited 35s · ran 2m 50s · about 1m left".
@@ -82,11 +82,6 @@ export const waitsOrWaited = (r) => (began(r) || r.endedAt ? "waited " : "waitin
 
 // timesTitle is the tooltip of a run's times: when it started, how long it waited before, or since when it waits.
 export const timesTitle = (r) => (r.startedAt ? "Started " + whenExactly(r.startedAt) + ", waited " + waited(r) : "Queued " + whenExactly(r.queuedAt));
-
-// ratesLine is the line under a run's or a delivery's own line, which says how often its job's runs, or its target's
-// deliveries, succeeded (successRates) over each span of performance; null when none ended in any. nouns name what
-// it counts, one and many.
-export const ratesLine = (performance, nouns) => (successRates(performance, nouns) ? h("p", { class: "run-meta" }, successRates(performance, nouns)) : null);
 
 // current are the words that the page shown keeps current, each with what says it, and what stops them all.
 let current = null;
@@ -256,7 +251,7 @@ async function pushCard(path, at, b, sha, can, fail) {
 // long it waits until it begins, kept current until it ends.
 export function checkRow(at, r, found) {
   const s = annotationStatusOf(r);
-  const said = [found, r.reason].find((words) => words && words !== runStates[r.state].word);
+  const said = [found, reasonOf(r)].find((words) => words && words !== runStates[r.state].word);
   const why = r.state === "waiting" ? "Waits for a member to start it" : cantStart(r) ? "Can't start yet: " + r.startProblem.reason : said ? capitalized(said) : null;
   const times = () => (began(r) ? [ran(r), runLeft(r)] : [waitsOrWaited(r), runLeft(r)]).filter(Boolean).join(" \u00b7 ");
   return listRow({ lead: statusIcon(s.tone, s.icon, stateWords(r)), line: true, code: true, meta: why, title: h("span", { title: r.job.displayName + " #" + r.number }, r.job.displayName), href: at.run(r.number) },
@@ -275,16 +270,8 @@ function manualRow(path, at, b, job, can, fail) {
   return listRow({ lead: icon("play", "Manual"), title: job, line: true, meta: "Manual · runs when a member starts it" }, run);
 }
 
-// candidateParts show the branch that a merge queue candidate's run tests: the queued branch's live status icon and
-// name, linking to its page, then which candidate it is. The candidate's own branch is hidden, so there is no Copy
-// branch name.
-// A visitor's candidate has no queued branch, so its parts name the merge queue instead, with no link.
-export const candidateParts = (at, candidate) => [candidate.branch
-  ? [at.branchIcon({ name: candidate.branch }), link(candidate.branch, at.branchPage(candidate.branch), { class: "run-meta-code", "data-nav": "" })] : h("span", {}, "merge queue"),
-  h("span", { class: "candidate-tag" }, "· " + candidateWords(candidate))];
-
-// runActions are, for a viewer holding jobs.run, Start for a waiting run, Cancel for one that hasn't ended, which
-// asks first, and Re-run for one that has, which opens the new run.
+// runActions are, for a viewer holding jobs.run, Start it for a waiting run, Cancel for one that hasn't ended, which
+// asks first, and Run it again for one that has, which opens the new run, and comes first once it failed.
 export function runActions(path, at, r, can, fail) {
   if (!can("jobs.run")) return null;
   const act = (verb, button, then) => {
@@ -292,10 +279,10 @@ export function runActions(path, at, r, can, fail) {
     api("POST", path + "/runs/" + r.number + "/" + verb).then(then).catch((err) => { showReady(button); fail(err); });
   };
   const name = r.job.displayName + " #" + r.number;
-  const active = ["waiting", "queued", "running"].includes(r.state);
-  const start = r.state === "waiting" ? primaryButton("Start", { glyph: "play", title: "Start " + name, onclick: (e) => act("start", e.currentTarget, render) }) : null;
-  const cancel = active ? dangerButton("Cancel", { title: "Cancel " + name, onclick: () => ask("Cancel " + name + "?", "It stops where it is, and its job's annotation reads Failed until the job runs again.", "Cancel run",
-    () => api("POST", path + "/runs/" + r.number + "/cancel").then(render)) }) : null;
-  const rerun = active ? null : secondaryButton("Re-run", { title: "Run " + name + "'s definition again at its commit", onclick: (e) => act("rerun", e.currentTarget, (n) => go(at.run(n.number))) });
-  return [start, cancel, rerun];
+  if (r.endedAt) {
+    return [(r.state === "failed" ? primaryButton : secondaryButton)("Run it again", { size: "l", glyph: "refresh-cw", title: "Run " + name + "'s definition again at its commit", onclick: (e) => act("rerun", e.currentTarget, (n) => go(at.run(n.number))) })];
+  }
+  return [r.state === "waiting" ? primaryButton("Start it", { size: "l", glyph: "play", title: "Start " + name, onclick: (e) => act("start", e.currentTarget, render) }) : null,
+    dangerButton("Cancel", { size: "l", title: "Cancel " + name, onclick: () => ask("Cancel " + name + "?", "It stops where it is, and its job's annotation reads Failed until the job runs again.", "Cancel run",
+      () => api("POST", path + "/runs/" + r.number + "/cancel").then(render)) })];
 }

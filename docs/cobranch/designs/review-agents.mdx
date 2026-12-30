@@ -196,7 +196,7 @@ branches:
 
 ## The Console
 
-- **Settings › Reviewers** lists the organization's reviewers, with add, edit and remove: the agent, whether it is required, its repositories, branches and paths, its instructions, and the repositories each takes today.
+- **Settings › Reviewers** lists the organization's reviewers, with add, change and delete: the agent, whether a merge waits for it, and in a line the pushes it reviews, the repositories its patterns take today where they don't name them, and what it is told. One whose patterns take none is marked, for whoever reads every repository of the organization: the API names only those that its reader sees, so to anyone else, a manager who may not read them included, the page says what the patterns are and nothing of what they take today.
 - **A repository's settings** list every reviewer of its pushes, the organization's and its own, read-only, each linking where it is defined.
 - **A branch's page** lists its **Reviewers**: a row per agent reviewing its head, waiting, queued, running, failed with the reason, or its review, each with **Review again**, or **Start review** while it waits for a member; and a row per required person, with their review, that they haven't reviewed it, or why they can't approve it. Nothing asks a person for a review, so their row has no button.
 - **The requirements** of a merge, on a branch's page and its repository's, name the approvals and each required reviewer. A required reviewer's request for changes blocks the merge; anyone else's shows as advice.
