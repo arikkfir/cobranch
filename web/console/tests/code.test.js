@@ -5,8 +5,8 @@ import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
-import { blameCell, changedFile, changedFiles, codeLines, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
-  fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, relabelLog, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
+import { blameCell, changedFile, changedFiles, codeLines, commitStop, commitStops, diffCard, diffDraft, diffGap, diffGapButton, diffLine, diffLines, diffNote, diffSides, diffSplitLine, diffStat, diffThread, diffThreads,
+  fileCard, fileDocument, fileLink, filePicture, fileText, foldDiffCard, logBlock, logLine, logNote, pickCommitStop, relabelLog, terminal, terminalCall, terminalCommand, terminalLine, terminalMore, terminalNote, terminalSaid,
   terminalSubagent, terminalThought, threadCount, threadDraft, threadDrafts, threadForm, tree, treeRow } from "../public/assets/lib/ui/code.js";
 import { pill } from "../public/assets/lib/ui/status.js";
 
@@ -57,6 +57,12 @@ for (const { name, drawn, markup } of [
   { name: "a file's picture", drawn: filePicture(h("img", { alt: "logo.png" })), markup: `<div class="file-card-picture"><img alt="logo.png"></img></div>` },
   { name: "the file a link leads to", drawn: fileLink("/notes", "notes.md", "In the same commit"),
     markup: `<div class="file-card-link">${glyph("arrow-right")}<a class="link" href="/notes" data-nav="">notes.md</a>In the same commit</div>` },
+  { name: "a line's parts, each in the colour of what it is", drawn: codeLines([["return ", { text: '"a"', kind: "string" }]]).rows[0], markup: `<div class="code-line"><span class="code-line-number">1</span><span class="code-line-text">return <span class="code-string">&quot;a&quot;</span></span></div>` },
+  { name: "a commit on a file's line, which leads to its page", drawn: commitStop({ face: face(), title: "Rotate keys", href: "/c1", by: "Noa Levi · today" }),
+    markup: `<li class="commit-stop">${face().outerHTML}<div class="commit-stop-words"><a class="commit-stop-title" href="/c1" data-nav="">Rotate keys</a><p class="commit-stop-by">Noa Levi · today</p></div></li>` },
+  { name: "a commit whose lines show, and how it came in", drawn: commitStops("The commits", commitStop({ face: face(), title: "Rotate keys", by: "Noa Levi", note: ["In ", branch()], value: "c1", isPicked: true, pick() {} })),
+    markup: `<ol class="commit-stops" aria-label="The commits"><li class="commit-stop">${face().outerHTML}<div class="commit-stop-words"><button class="commit-stop-title" type="button" value="c1" aria-pressed="true">Rotate keys</button>` +
+      `<p class="commit-stop-by">Noa Levi</p><p class="commit-stop-by">In ${branch().outerHTML}</p></div></li></ol>` },
   { name: "lines without a way to pick them", drawn: codeLines(["a", ""]).el,
     markup: `<div class="code-lines"><div class="code-lines-rows"><div class="code-line"><span class="code-line-number">1</span><span class="code-line-text">a</span></div>` +
       `<div class="code-line"><span class="code-line-number">2</span><span class="code-line-text"></span></div></div></div>` },
@@ -183,6 +189,22 @@ for (const c of [
     assert.equal(lines.rows.findIndex((row) => row.querySelector(".code-line-link")), c.linkAt);
   });
 }
+
+test("the lines that a commit brought, and then those of another, whether or not lines can be picked", () => {
+  for (const picking of [undefined, { pick() {}, copy() {} }]) {
+    const lines = codeLines(["a", "b", "c"], picking), marked = () => lines.rows.map((row) => row.className.includes("code-line-brought"));
+    lines.brought([1, 3]);
+    assert.deepEqual(marked(), [true, false, true]);
+    lines.brought([2]);
+    assert.deepEqual(marked(), [false, true, false]);
+  }
+});
+
+test("pickCommitStop shows one commit as picked, or none", () => {
+  const stops = commitStops("The commits", ["c1", "c2"].map((value) => commitStop({ face: face(), title: value, value, pick() {} })));
+  const picked = () => stops.querySelectorAll(".commit-stop-title").map((title) => title.getAttribute("aria-pressed"));
+  assert.deepEqual(["c2", "c1", null].map((value) => { pickCommitStop(stops, value); return picked(); }), [["false", "true"], ["true", "false"], ["false", "false"]]);
+});
 
 test("a press on a number picks its line, and Shift the lines to it", () => {
   const picks = [];

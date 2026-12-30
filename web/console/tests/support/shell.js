@@ -45,8 +45,10 @@ export function resizeWindow(width, media = "screen") {
 
 // answers are what the API answers at each path, without its version and query; a path that isn't here isn't found.
 export const answers = {};
-// statuses are the HTTP status of each path that the API refuses or fails to answer, 0 for one that nothing answers.
+// statuses are the HTTP status of each path that the API refuses or fails to answer, 0 for one that nothing answers, and
+// problemCodes the code of the problem it answers there, for a page that tells one refusal from another.
 export const statuses = {};
+export const problemCodes = {};
 // asked are the paths the API was asked for, in order, but for the reads that wait for a change.
 export const asked = [];
 // sent are the changes the API was asked for, in order, each its method, its path and what it holds.
@@ -89,7 +91,7 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: change, sig
   }
   if (Object.hasOwn(statuses, path)) {
     if (!statuses[path]) throw new TypeError("Failed to fetch");
-    return { status: statuses[path], ok: false, statusText: "", headers: { get: () => null }, json: async () => ({ title: "Refused" }) };
+    return { status: statuses[path], ok: false, statusText: "", headers: { get: () => null }, json: async () => ({ title: "Refused", code: problemCodes[path] }) };
   }
   return { status: found ? 200 : 404, ok: found, statusText: "", headers: { get: (name) => (name === "ETag" ? '"1"' : null) }, json: async () => body };
 };

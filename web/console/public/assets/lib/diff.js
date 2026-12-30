@@ -9,7 +9,7 @@
 import { api } from "./api.js";
 import { linkedMessage } from "./chat.js";
 import { keptChoice, keptText } from "./choice.js";
-import { copyIcon, mdxFrame, mdxPage, untextual } from "./code.js";
+import { copyIcon } from "./code.js";
 import { fileGaps, fileLines, gapControls, hiddenLines, rowShows, showLines, shownLines, sizeEnd, step } from "./context.js";
 import { lineThreads } from "./diffthreads.js";
 import { h } from "./dom.js";
@@ -20,6 +20,7 @@ import { icon } from "./icons.js";
 import { renderedFrame } from "./markdown.js";
 import { changeOf, sentence } from "./mdx.js";
 import { chosenView, commentsNote, draftsOn, hasFolds, isMDX, previewable, previewURL, sidesOf, splitSides } from "./mdview.js";
+import { mdxFrame, mdxPage, untextual } from "./mdxpage.js";
 import { arrival, setOpener, settle } from "./place.js";
 import { foldReadingOn } from "./readon.js";
 import { resizeHandle } from "./resizehandle.js";

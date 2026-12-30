@@ -7,7 +7,7 @@ import { showPanel, showUnreachable } from "./lib/layout.js";
 import { followOrganizations, readOrganizations } from "./lib/orgs.js";
 import { startPreview } from "./lib/preview.js";
 import { show } from "./lib/router.js";
-import { hintSend, sendForm } from "./lib/shortcuts.js";
+import { focusField, hintSend, sendForm } from "./lib/shortcuts.js";
 import { setBase, setConfig, setMe, setPermissions } from "./lib/state.js";
 import { followPreferences } from "./lib/theme.js";
 import { showTooltips } from "./lib/tooltip.js";
@@ -15,6 +15,8 @@ import { showTooltips } from "./lib/tooltip.js";
 // ⌘Enter (Ctrl+Enter elsewhere) in any text area sends its form, and the button it presses says so.
 addEventListener("keydown", (e) => sendForm(e));
 addEventListener("focusin", (e) => hintSend(e));
+// The letter that a field shows goes to it, as T goes to Go to file.
+addEventListener("keydown", focusField);
 showTooltips();
 
 // unavailable says the Console couldn't load its pages.

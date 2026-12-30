@@ -93,7 +93,7 @@ test("a repository without a README opens on main's files", async (t) => {
 test("a home whose files can't be read says why", async (t) => {
   const cases = [
     { name: "without a Git server", tree: { status: 503, code: "git.unavailable" }, title: "No Git server" },
-    { name: "on any other failure", tree: { status: 500, code: "internal" }, title: "Can't read this directory" },
+    { name: "on any other failure", tree: { status: 500, code: "internal" }, title: "Can’t read this directory" },
   ];
   for (const { name, tree, title } of cases) {
     await t.test(name, async () => {
@@ -104,7 +104,7 @@ test("a home whose files can't be read says why", async (t) => {
 });
 
 // firstPushes are the pages that show the first push: the home, and Files.
-const firstPushes = [["home", home], ["Files", ({ path: at, can, follow, at: links }) => repositoryFiles(org, repo, at, links, false, [], can, follow, false)]];
+const firstPushes = [["home", home], ["Files", (ctx) => repositoryFiles({ ...ctx, rest: [] }, false)]];
 
 test("before main has a commit, the home and Files say how to push it", async (t) => {
   const start = 'cd web && git commit --allow-empty -m "chore: start"\ngit push -u origin main';
