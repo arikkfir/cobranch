@@ -12,8 +12,8 @@ import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { ago, capitalized, since, when, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusPill, labelPill, linkEventWords,
-  linkOrigins, linkVerbs, mayMove, moveDialog, needsYouMark, otherNumber, propertyIcon, statusItems } from "./issues.js";
+import { agentMark, blockedByMark, branchHref, causeWords, epicIcon, epicItems, epicMark, exampleOf, issueKeyLink, issuePath, issueStatuses, issueStatusPill, labelPill, linkEventWords,
+  linkOrigins, linkVerbs, mayMove, moveDialog, otherNumber, propertyIcon, statusItems } from "./issues.js";
 import { takeFiles } from "./issuefiles.js";
 import { issueEstimates, issuePriorities } from "./issueviews.js";
 import { readTagged } from "./live.js";
@@ -124,7 +124,7 @@ export function issueFacts(page) {
   return [
     menu("Status", propertyValue("status", issue), (choose) => statusItems(page, choose)),
     listMenu("Priority", "priority"),
-    listMenu("Estimate", "estimate"),
+    listMenu("Size", "estimate"),
     menu("Assignee", propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)),
     !issue.drive && issue.task && taskAtWork[issue.task.state] ? fact("Task", [link("#" + issue.task.number, taskPage(org, issue.task, issue.assignee.id), { class: "issue-task", "data-nav": "" }),
       statusWord(...taskAtWork[issue.task.state])]) : null,
@@ -222,7 +222,7 @@ function issueKeyLine({ org, issue, can, save, fail, path, tag, onDelete }, comp
   const editButton = compact ? iconButton("pencil", "Edit", { onclick: edit })
     : ghostButton("Edit", { size: "xs", glyph: "pencil", onclick: edit });
   return [h("div", { class: "issue-marks" }, epicIcon(issue), compact ? issueKeyLink(org, issue) : [h("code", {}, issue.identifier), copyIssueKey(issue.identifier)],
-    issueStatusPill(issue.status), blockedByMark(issue), needsYouMark(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
+    issueStatusPill(issue.status), blockedByMark(issue), agentMark(issue), epicMark(org, issue)), can("issues.write") ? editButton : null, more];
 }
 
 // issueHeader is the top of an issue's page: its key line, then its subject line.
@@ -370,7 +370,7 @@ export function eventWords(issue, e) {
       case "description": return "edited its description";
       case "status": return "moved it to " + word(issueStatuses, c.to);
       case "priority": return "set its priority to " + word(issuePriorities, c.to);
-      case "estimate": return c.to === "none" ? "took off its estimate" : "estimated it " + word(issueEstimates, c.to);
+      case "estimate": return c.to === "none" ? "took off its size" : "sized it " + word(issueEstimates, c.to);
       case "assignee": return c.to ? "assigned " + c.to : "unassigned " + (c.from || "it");
       case "repository": return !c.to ? (c.from ? "moved it out of " + c.from : "moved it to another repository") : c.from ? "moved it from " + c.from + " to " + c.to : "moved it to " + c.to;
       case "epic": return !c.to ? "took it out of epic " + c.from : c.from ? "moved it from epic " + c.from + " to " + c.to : "put it in epic " + c.to;

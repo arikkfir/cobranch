@@ -38,7 +38,7 @@ const { h } = await import("../public/assets/lib/dom.js");
 const { arrive, keepPlace, openAtPlace, settle } = await import("../public/assets/lib/place.js");
 const { showPopover } = await import("../public/assets/lib/popovers.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
-const { clickedIssue, createGroups, isOpen, issueAPIPath, issueOf, keyedIssue, leafOf, moveItem, placeLeaves, showGroups, shownNumbers } = await import("../public/assets/lib/issuegroups.js");
+const { clickedIssue, createGroups, isOpen, issueAPIPath, issueOf, keyedIssue, leafOf, moveItem, placeLeaves, showGroups, shownNumbers, stopGroups } = await import("../public/assets/lib/issuegroups.js");
 setConfig({ restURL: "https://api.cobranch.test" });
 
 const wait = (millis) => new Promise((resolve) => setTimeout(resolve, millis));
@@ -103,7 +103,7 @@ test("a layout reads a group as it comes into sight, and ahead of that only in a
   const board = elementOf("div");
   const cases = [
     { name: "a table, in the page", scroller: undefined, want: { root: null, rootMargin: "0px" } },
-    { name: "a board, in itself", scroller: board, want: { root: board, rootMargin: "600px 276px" } },
+    { name: "a board, in itself", scroller: board, want: { root: board, rootMargin: "600px 264px" } },
   ];
   for (const c of cases) {
     await t.test(c.name, () => {
@@ -111,6 +111,33 @@ test("a layout reads a group as it comes into sight, and ahead of that only in a
       assert.deepEqual(lastSight, c.want);
     });
   }
+});
+
+// A page awaits more than its issues before it shows them, as an issue in its side panel.
+test("a layout that the page shows a while after its first read follows its counts", async () => {
+  const server = fakeAPI([{ number: 1 }]);
+  const { t } = layoutOf();
+  t.root.remove();
+  let syncCount = 0;
+  const { sync } = t;
+  t.sync = (...args) => { syncCount++; return sync(...args); };
+  await showGroups(t, shown, "");
+  await wait(50);
+  document.body.replaceChildren(t.root);
+  await until(() => server.held.size, "the layout follows its counts");
+  server.change([{ number: 1 }, { number: 2 }]);
+  await until(() => syncCount === 2, "the layout draws its new counts");
+  stopGroups(t);
+});
+
+// The page then fails, which its viewer sees and the check of every page too (tools/shots/check.js).
+test("an issue that the layout can't draw is no read that failed", async () => {
+  fakeAPI([{ number: 1 }]);
+  const failures = [];
+  const { t } = layoutOf({ fail: (err) => failures.push(err), itemOf() { throw new TypeError("It has no stage."); } });
+  await assert.rejects(showGroups(t, shown, ""), /It has no stage/);
+  assert.deepEqual([failures, [...t.leaves.values()].map((leaf) => leaf.failure)], [[], [null]]);
+  stopGroups(t);
 });
 
 test("isOpen", async (t) => {
@@ -296,6 +323,52 @@ test("a change waits for a menu of the page, and for none of the shell's", async
       }
     });
   }
+});
+
+// groupedAPI is the REST API of a view of groups, each by its value with the numbers of its issues. A read that waits is
+// held until what it reads changes, and the most of the groups' that it held at once is mostHeldCount.
+function groupedAPI(groups) {
+  const server = { groups, mostHeldCount: 0, held: new Set(), change(next) {
+    server.groups = next;
+    for (const answered of [...server.held]) answered();
+  } };
+  globalThis.fetch = async (address, { signal, headers }) => {
+    const url = new URL(address), group = url.searchParams.get("group");
+    const read = () => (group ? server.groups[group].join() : JSON.stringify(Object.entries(server.groups).map(([value, numbers]) => [value, numbers.length])));
+    if (url.searchParams.has("waitSeconds")) {
+      while (headers["If-None-Match"] === `"${read()}"`) {
+        await new Promise((resolve, reject) => {
+          if (signal.aborted) return reject(new Error("abandoned"));
+          const answered = () => { server.held.delete(answered); resolve(); };
+          answered.isGroup = Boolean(group);
+          server.held.add(answered);
+          server.mostHeldCount = Math.max(server.mostHeldCount, [...server.held].filter(({ isGroup }) => isGroup).length);
+          signal.addEventListener("abort", () => { server.held.delete(answered); reject(new Error("abandoned")); }, { once: true });
+        });
+      }
+    }
+    const headersRead = { ETag: `"${read()}"` };
+    return group ? Response.json({ issues: server.groups[group].map((number) => issue(number)) }, { headers: headersRead })
+      : Response.json({ counts: Object.fromEntries(Object.entries(server.groups).map(([value, numbers]) => [value, numbers.length])) }, { headers: headersRead });
+  };
+  return server;
+}
+
+test("however many groups are in sight, a layout asks about two at a time, and about those whose count changed at once", async () => {
+  const server = groupedAPI({ backlog: [1], todo: [2, 3], in_progress: [4], in_review: [5], delivered: [6] });
+  const { t: layout } = layoutOf({ sync: (t, first) => {
+    const wanted = new Map();
+    for (const [value, count] of Object.entries(t.answer.counts)) t.root.append(leafOf(t, wanted, [value], count).box);
+    return placeLeaves(t, wanted, first);
+  } });
+  await showGroups(layout, shown, "");
+  for (const leaf of layout.leaves.values()) setInSight(leaf.box, true);
+  await until(() => server.held.size === 3, "the layout follows its counts and two groups");
+  const numbersOf = (value) => [...layout.leaves.get(value).items.keys()].join();
+  server.change({ backlog: [1], todo: [2], in_progress: [4], in_review: [5], delivered: [6, 3] });
+  await until(() => numbersOf("todo") === "2" && numbersOf("delivered") === "6,3", "the issue moves to the group it is now in");
+  assert.equal(server.mostHeldCount, 2);
+  layout.stop.abort();
 });
 
 // pagedAPI is the REST API of a view whose groups hold as many issues as counts says, by their value, a page at a time.

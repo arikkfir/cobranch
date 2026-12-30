@@ -1,20 +1,23 @@
 // The groups of a view's issues, as the issues table (lib/issuetable.js) and the issues board (lib/issueboard.js) show
 // them: how they are read, followed, placed and selected, whatever draws them. A layout reads how many issues each
 // group holds first, then each group's issues as it scrolls into sight, a page at a time. It follows those counts, and
-// the pages of the groups in sight, and once one changes it puts the issues of that group in their new order, drawing
-// again only those that changed, so the viewer's selection, scroll and focus stay. A group that comes back into sight
-// asks with the ETags it read, so it shows what changed meanwhile. A change waits while a dialog or a menu of the page is open, or
-// while the layout is busy, as with a card being dragged.
+// the pages of the groups in sight, a few at a time, and once one changes it puts the issues of that group in their new
+// order, drawing again only those that changed, so the viewer's selection, scroll and focus stay. A group whose count
+// changed is read again at once, and one that comes back into sight asks with the ETags it read, so it shows what changed
+// meanwhile. A change waits while a dialog or a menu of the page is open, or while the layout is busy, as with a card
+// being dragged.
 //
 // A layout is an object t that createGroups makes. It holds the layout's options, what it shows and its groups
 // (leaves), and what the layout alone knows how to do: sync(t, first) draws the groups that the counts name, box()
 // makes the element that holds a group's issues, and itemOf(t, issue) draws one, an element that carries the issue's
-// number as data-number.
+// number as data-number. A layout that says in a group's place that its issues load, or didn't, has noteOf(t, leaf) too,
+// which draws that; one without it says what went wrong over the page.
 
 import { api, apiPage } from "./api.js";
 import { putChildren } from "./dom.js";
+import { plural } from "./format.js";
 import { groupsPath, leafPath, selectedAfter } from "./issueviews.js";
-import { burstMillis } from "./listchange.js";
+import { burstMillis, takingTurns, watchLists as watchRead } from "./listchange.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { keepPageCount, keptPageCount } from "./place.js";
 import { pageCovered } from "./popovers.js";
@@ -24,17 +27,20 @@ import { config, follows } from "./state.js";
 const pageSize = 50;
 // firstLeafCount is how many groups a layout reads before it first shows, so it shows with issues rather than empty.
 const firstLeafCount = 4;
+// followedPageCount is how many pages of its groups a layout asks about at a time, beside its counts: a page may hold three
+// requests open, whatever it lists. turnMillis is how long, in milliseconds, each is asked about while others wait.
+const followedPageCount = 2, turnMillis = 2000;
 
 // createGroups makes a layout's object of its options and of what it does (above). scroller is the element its groups
 // scroll in, null for the page. selection holds the numbers of the issues selected, as text, and the one a range
-// starts at (anchor); onSelect hears that the viewer changed it. followKind is the kind of what the page follows that
-// the groups are (lib/state.js follows). selectedClass is the class of a selected issue's
-// element.
-export function createGroups({ scroller = null, selection = { numbers: new Set(), anchor: null }, onSelect = () => null, followKind = "lists", ...options }) {
-  const t = { ...options, scroller, selection, onSelect, followKind, leaves: new Map(), closed: new Set(), stop: null, shown: null, q: "", answer: null, busyCount: 0, targets: new WeakMap() };
+// starts at (anchor); onSelect hears that the viewer changed it. onChange hears that issues it shows, or their counts,
+// changed since it drew them. followKind is the kind of what the page follows that the groups are (lib/state.js follows).
+// selectedClass is the class of a selected issue's element.
+export function createGroups({ scroller = null, selection = { numbers: new Set(), anchor: null }, onSelect = () => null, onChange = () => null, followKind = "issues", ...options }) {
+  const t = { ...options, scroller, selection, onSelect, onChange, followKind, leaves: new Map(), closed: new Set(), stop: null, shown: null, q: "", answer: null, busyCount: 0, targets: new WeakMap(), readInTurn: takingTurns(readTagged, followedPageCount, turnMillis) };
   // The observer watches each group's box, to read and follow the group while it is in sight, and its last issue, to
-  // read its next page. Each group in sight holds a request open, so a board reads ahead in what scrolls it by one
-  // column across, 264px and the 12px beside it, and in the page a group waits until it shows.
+  // read its next page. Each group in sight takes its turn to be followed, so a board reads ahead in what scrolls it by one
+  // column across, at most 264px, and in the page a group waits until it shows.
   t.observer = new IntersectionObserver((entries) => entries.forEach((e) => {
     const leaf = t.targets.get(e.target);
     if (!leaf) return;
@@ -42,13 +48,13 @@ export function createGroups({ scroller = null, selection = { numbers: new Set()
       leaf.inSight = e.isIntersecting;
       tend(t, leaf);
     } else if (e.isIntersecting) loadMore(t, leaf);
-  }), { root: scroller, rootMargin: scroller ? "600px 276px" : "0px" });
+  }), { root: scroller, rootMargin: scroller ? "600px 264px" : "0px" });
   return t;
 }
 
-// optionsOf are the API's options of a layout's reads: the search text, the repository its tab is about, and the epic its
-// page is.
-const optionsOf = (t) => ({ q: t.q, repository: t.repository?.id || "", epicNumber: t.epic?.number });
+// optionsOf are the API's options of the reads of t, a layout or its view (lib/viewbar.js): the search text, the
+// repository its tab is about, and the epic its page is.
+export const optionsOf = (t) => ({ q: t.q, repository: t.repository?.id || "", epicNumber: t.epic?.number });
 
 // showGroups draws t for a definition shown and the search text q from its counts, dropping what it showed before, and
 // follows its counts until it shows another or the Console another page. A read the API refuses, such as of a filter
@@ -68,7 +74,6 @@ export async function showGroups(t, shown, q) {
   } catch (err) {
     if (stop.signal.aborted) return;
     t.root.replaceChildren();
-    t.onCount(null);
     t.fail(err);
     return;
   }
@@ -78,12 +83,13 @@ export async function showGroups(t, shown, q) {
   followGroups(t, path, answer.tag, stop.signal);
 }
 
-// followGroups follows a layout's counts, and draws its groups again once they change. It starts a task later, once
-// the page that awaits the layout's first draw has put it in the page.
+// followGroups follows a layout's counts, and draws its groups again once they change, until the layout leaves the page.
+// A page shows the layout only once all else it awaits was read, so one it is yet to show is followed too.
 async function followGroups(t, path, tag, signal) {
-  await new Promise((resolve) => setTimeout(resolve));
+  let wasShown = false;
+  const still = () => t.root.isConnected ? (wasShown = true) : !wasShown;
   let delay = 1000;
-  while (!signal.aborted && await watchLists([[path, tag]], () => t.root.isConnected, signal)) {
+  while (!signal.aborted && await watchLists([[path, tag]], still, signal)) {
     await settled(t, signal);
     try {
       const answer = await readTagged(path);
@@ -92,6 +98,7 @@ async function followGroups(t, path, tag, signal) {
       tag = answer.tag;
       t.answer = answer.data;
       t.sync(t);
+      t.onChange();
       delay = 1000;
     } catch {
       delay = await pause(delay);
@@ -138,7 +145,23 @@ export async function placeLeaves(t, wanted, first) {
 export const isOpen = (t, leaf) => leaf.count > 0 && !t.closed.has(leaf.key) && !(leaf.values.length > 1 && t.closed.has(leaf.values[0]));
 
 // showItems shows a group's issues, or hides them while it is closed.
-const showItems = (t, leaf) => { for (const { el } of leaf.items.values()) el.hidden = !isOpen(t, leaf); };
+function showItems(t, leaf) {
+  for (const { el } of leaf.items.values()) el.hidden = !isOpen(t, leaf);
+  showNote(t, leaf);
+}
+
+// showNote says under an open group's issues that they didn't load, or in their place that they load, once that changed.
+function showNote(t, leaf) {
+  const noted = !t.noteOf || !isOpen(t, leaf) ? null : leaf.failure ?? (leaf.loaded ? null : leaf.count);
+  if (noted === leaf.noted) return;
+  leaf.noted = noted;
+  leaf.note?.remove();
+  leaf.note = noted === null ? null : t.noteOf(t, leaf);
+  if (leaf.note) leaf.box.append(leaf.note);
+}
+
+// fill puts what a group shows in its box: its head, its issues in their order, and what is said of them.
+const fill = (leaf) => putChildren(leaf.box, [leaf.head, ...[...leaf.items.values()].map(({ el }) => el), leaf.note].filter(Boolean));
 
 // leafOf is the group of issues at values, one value for each level of the grouping, as t shows it: the one it shows
 // already, or a new one, holding count issues. It joins wanted, by its key.
@@ -146,7 +169,7 @@ export function leafOf(t, wanted, values, count) {
   const key = values.join(",");
   let leaf = t.leaves.get(key);
   if (!leaf) {
-    leaf = { key, values, box: t.box(), head: null, items: new Map(), pages: [], next: null, loaded: false, loading: null, paused: null, delay: 1000, follow: null,
+    leaf = { key, values, box: t.box(), head: null, items: new Map(), pages: [], next: null, loaded: false, loading: null, paused: null, delay: 1000, failure: null, note: null, noted: null, follow: null, isStale: false,
       inSight: false, more: null, stop: new AbortController() };
     const { box, stop } = leaf;
     t.stop.signal.addEventListener("abort", () => stop.abort(), { once: true });
@@ -157,6 +180,7 @@ export function leafOf(t, wanted, values, count) {
     t.targets.set(box, leaf);
     t.observer.observe(box);
   }
+  if (leaf.loaded && leaf.count !== count) leaf.isStale = true;
   leaf.count = count;
   wanted.set(key, leaf);
   return leaf;
@@ -180,7 +204,7 @@ function tend(t, leaf) {
     leaf.follow?.abort();
     leaf.follow = null;
   } else if (!leaf.loaded) loadMore(t, leaf);
-  else if (!leaf.follow) followLeaf(t, leaf);
+  else if (!leaf.follow || leaf.isStale) followLeaf(t, leaf);
 }
 
 // apiPathOf is the API's path of a page's address, as a layout follows it.
@@ -195,7 +219,8 @@ async function loadPages(t, leaf, count) {
 }
 
 // loadMore reads a group's next page, its first while it has none, adds its issues, and follows every page it read. A
-// read that fails says why, and the group reads again after a pause that grows, while it is open and in sight.
+// read that fails says why, and the group reads again after a pause that grows, while it is open and in sight, or once
+// the viewer asks (loadAgain).
 function loadMore(t, leaf) {
   if (leaf.loading || leaf.paused || (leaf.loaded && !leaf.next) || leaf.stop.signal.aborted) return leaf.loading;
   const at = leaf.next || firstPath(t, leaf);
@@ -205,18 +230,23 @@ function loadMore(t, leaf) {
     keepPageCount(firstPath(t, leaf), leaf.pages.length);
     leaf.next = page.next;
     leaf.loaded = true;
+    leaf.failure = null;
     leaf.delay = 1000;
     placeItems(t, leaf, [...[...leaf.items.values()].map((item) => item.issue), ...page.data.issues]);
     followLeaf(t, leaf);
-  }).catch((err) => {
+  }, (err) => {
     if (leaf.stop.signal.aborted) return;
-    t.fail(err);
-    leaf.paused = pause(leaf.delay).then((delay) => {
+    leaf.failure = err;
+    if (t.noteOf) showNote(t, leaf);
+    else t.fail(err);
+    const paused = pause(leaf.delay).then((delay) => {
+      if (leaf.paused !== paused) return;
       leaf.delay = delay;
       leaf.paused = null;
       observe(t, leaf);
       tend(t, leaf);
     });
+    leaf.paused = paused;
   }).finally(() => {
     leaf.loading = null;
     observe(t, leaf);
@@ -224,15 +254,26 @@ function loadMore(t, leaf) {
   return leaf.loading;
 }
 
+// noteWords say of a group, in its place, that its issues load, or that they didn't and why.
+export const noteWords = ({ failure, count }) => (failure ? "These issues didn’t load. " + ((failure.status && failure.message) || "Cobranch doesn’t answer.") : "Loading " + plural(count, "issue"));
+
+// loadAgain reads at once a group's page that didn't load, and says that it does.
+export function loadAgain(t, leaf) {
+  leaf.failure = leaf.paused = null;
+  showNote(t, leaf);
+  return loadMore(t, leaf);
+}
+
 // followLeaf follows the pages a group read, while it is in sight and open (tend), and reads them again once one
-// changes.
+// changes, or at once when its count changed.
 async function followLeaf(t, leaf) {
   leaf.follow?.abort();
   leaf.follow = null;
   if (!leaf.inSight || !isOpen(t, leaf) || leaf.stop.signal.aborted) return;
   const stop = new AbortController();
   leaf.follow = stop;
-  if (!await watchLists(leaf.pages, () => t.root.isConnected, stop.signal)) return;
+  if (!leaf.isStale && !await watchRead(t.readInTurn, leaf.pages, () => t.root.isConnected, stop.signal)) return;
+  leaf.isStale = false;
   await settled(t, stop.signal);
   if (!stop.signal.aborted) refreshLeaf(t, leaf, 1000, stop.signal);
 }
@@ -264,6 +305,7 @@ async function refreshLeaf(t, leaf, delay, signal) {
   placeItems(t, leaf, issues);
   observe(t, leaf);
   followLeaf(t, leaf);
+  t.onChange();
 }
 
 // sameIssue is whether two answers of the API say the same of an issue.
@@ -275,7 +317,7 @@ export function moveItem(leaf, number, index) {
   const focused = leaf.box.contains(document.activeElement) ? document.activeElement : null;
   const others = [...leaf.items].filter(([other]) => other !== number);
   leaf.items = new Map(others.toSpliced(index, 0, [number, leaf.items.get(number)]));
-  putChildren(leaf.box, [...(leaf.head ? [leaf.head] : []), ...[...leaf.items.values()].map(({ el }) => el)]);
+  fill(leaf);
   focused?.focus({ preventScroll: true });
 }
 
@@ -291,10 +333,23 @@ function placeItems(t, leaf, issues) {
     const old = leaf.items.get(issue.number);
     items.set(issue.number, old && sameIssue(old.issue, issue) ? old : { issue, el: t.itemOf(t, issue) });
   }
-  putChildren(leaf.box, [...(leaf.head ? [leaf.head] : []), ...[...items.values()].map(({ el }) => el)]);
   leaf.items = items;
+  fill(leaf);
   showItems(t, leaf);
   if (focused && items.has(Number(focused))) items.get(Number(focused)).el.focus({ preventScroll: true });
+  markSelection(t);
+}
+
+// drawItems draws every issue that t shows again, and what stands in the place of a group's, for a layout that draws them
+// another way from now on.
+export function drawItems(t) {
+  for (const leaf of t.leaves.values()) {
+    for (const item of leaf.items.values()) item.el = t.itemOf(t, item.issue);
+    leaf.note = leaf.noted = null;
+    fill(leaf);
+    showItems(t, leaf);
+    observe(t, leaf);
+  }
   markSelection(t);
 }
 
@@ -314,9 +369,13 @@ export function issueOf(t, el) {
   return [...t.leaves.values()].find((leaf) => leaf.items.has(number))?.items.get(number).issue ?? null;
 }
 
-// markSelection shows the issues selected as selected, and the others as not.
+// markSelection shows the issues selected as selected, by their boxes too where they have one, and the others as not.
 export function markSelection(t) {
-  for (const el of t.root.querySelectorAll("[data-number]")) el.classList.toggle(t.selectedClass, t.selection.numbers.has(el.dataset.number));
+  for (const el of t.root.querySelectorAll("[data-number]")) {
+    const selected = t.selection.numbers.has(el.dataset.number), tick = el.querySelector('input[type="checkbox"]');
+    el.classList.toggle(t.selectedClass, selected);
+    if (tick) tick.checked = selected;
+  }
 }
 
 // selectIssue selects the issue of number as a click with modifiers does (selectedAfter), focuses el, the one of its
@@ -339,7 +398,7 @@ export function selectNone(t) {
 }
 
 // controls are what a click or a key on an issue leaves alone, since they act on their own.
-const controls = "a, button, input, select";
+const controls = "a, button, input, label, select";
 
 // clickedIssue selects the issue a click lands on, unless it lands on a link, a button or a field of it.
 export function clickedIssue(t, e) {

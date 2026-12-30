@@ -44,7 +44,7 @@ export function epicHead(page, kind, words = null) {
 export function epicIssues({ org, can, choices, issue: { number } }, scroller) {
   const head = h("div", {});
   const t = createGroups({ org, can, choices, epic: { number }, fail: (err) => page.fail(err), scroller, followKind: "epic", root: h("div", { class: "epic-issues" }), box: () => listOf(),
-    itemOf: (_, i) => issueCardRow(org, i), selectedClass: selectedRowClass, onCount: () => null, sync: (_, first) => sync(first) });
+    itemOf: (_, i) => issueCardRow(org, i), selectedClass: selectedRowClass, sync: (_, first) => sync(first) });
   const el = card({}, head, t.root);
   let page = null;
 

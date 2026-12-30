@@ -17,12 +17,12 @@ const drawTimeoutMs = 30000;
 // pageDrawn runs in the page: whether the Console has drawn it whole, a turn from now. Its main part holds something, the
 // line of a move to it is gone (lib/progress.js), no part is busy, hidden until its read answers (lib/reads.js) or MDX
 // that still renders (lib/code.js mdxFile, lib/issue.js mdxDescription), and each document it shows in a frame is whole,
-// its diagrams drawn (lib/diagrams.js). A busy button is a component's state, which the catalogue holds. A turn is a
+// its diagrams drawn (lib/diagrams.js). A busy button or card is a component's state, which the catalogue holds. A turn is a
 // frame, then a timer: a page starts to follow what it drew in a timer of its own (lib/live.js followLists), which was
 // set before this one and so runs before it.
 async function pageDrawn() {
   await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
-  const unfinished = '.app-page-progress, [aria-busy="true"]:not(button), iframe[hidden], pre:not([data-diagram]) > code.language-mermaid';
+  const unfinished = '.app-page-progress, [aria-busy="true"]:not(button, article), iframe[hidden], pre:not([data-diagram]) > code.language-mermaid';
   const whole = (doc) => doc.readyState === "complete" && doc.fonts.status === "loaded" && !doc.querySelector(unfinished)
     && [...doc.querySelectorAll("iframe.document-frame")].every((frame) => whole(frame.contentDocument));
   return Boolean(document.querySelector("#app main")?.childElementCount) && whole(document);
