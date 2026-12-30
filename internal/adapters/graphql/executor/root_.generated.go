@@ -5991,6 +5991,184 @@ extend type Organization {
   settingsSummary: OrganizationSettingsSummary!
 }
 `, BuiltIn: false},
+	{Name: "../../../../api/graphql/timeline.graphqls", Input: `# The activity of an issue, a branch or a delivery: one list, newest first, of what happened to it, its messages and its
+# reviews, which its viewers page, filter and follow live
+# (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/activity.mdx).
+
+extend type Issue {
+  "A page of its activity, newest first, from the newest entry or from after, where the previous page's nextCursor says the next one starts; takes issues.read, on the issue, its repository or the organization. types keeps the entries of those types, all of them when it is left out. authors, at most 100 principals by ID, keeps the messages and review comments whose thread holds a message of one of them, and their reviews, so no action and no change. open leaves out the review comments that are resolved. first is 1 to 100."
+  timeline(types: [TimelineEntryType!], authors: [ID!], open: Boolean! = false, first: Int! = 30, after: String): TimelinePage! @visitor
+}
+
+extend type Repository {
+  "A page of the activity of one of the repository's branches or deliveries, read and filtered as Issue.timeline is: by branch, a branch's name as chat takes it; by archivedBranchID, an archived branch's ID; or by deliveryNumber, a delivery's number. Name it one way (BAD_USER_INPUT, subject.invalid otherwise). Null unless it is there; takes repo.read."
+  timeline(branch: String, archivedBranchID: ID, deliveryNumber: Int, types: [TimelineEntryType!], authors: [ID!], open: Boolean! = false, first: Int! = 30, after: String): TimelinePage @visitor
+}
+
+extend type Subscription {
+  "The entries of the activity of one of the repository's branches or deliveries, named as Repository.timeline names it, that are new or changed after cursor updatesCursor, as a page's updatesCursor or an update's cursor names it, each as it is now, in the order of their last changes, as they come. It knows no filter: an entry says all that a page's filters go by. It takes repo.read, checked at every read, and ends once the viewer no longer reads the repository. Over WebSocket (graphql-transport-ws)."
+  timelineUpdates(repositoryID: ID!, branch: String, archivedBranchID: ID, deliveryNumber: Int, updatesCursor: String!): TimelineUpdate! @visitor
+  "The entries of the activity of one of the organization's issues that are new or changed after cursor updatesCursor, sent as timelineUpdates sends them; takes issues.read, on the issue, its repository or the organization, checked at every read, and ends once the viewer no longer reads the issue or it is deleted. Over WebSocket (graphql-transport-ws)."
+  issueTimelineUpdates(organizationID: ID!, number: Int!, updatesCursor: String!): TimelineUpdate! @visitor
+}
+
+"A page of the activity of an issue, a branch or a delivery."
+type TimelinePage {
+  "Its entries, newest first. They leave out those the viewer may not see, so they may be fewer than first though another page follows."
+  entries: [TimelineEntry!]!
+  "Where the next page starts, as timeline's after; null after the last page."
+  nextCursor: String
+  "Where the activity's updates stood when the page was read: timelineUpdates after it sends every change the page may lack."
+  updatesCursor: String!
+}
+
+"An entry that is new or changed. Replacing entries by ID, and sorting by at, holds the activity as it is."
+type TimelineUpdate {
+  "Where it stands among the activity's updates: timelineUpdates after it sends those that follow."
+  cursor: String!
+  entry: TimelineEntry!
+}
+
+"What an entry of an activity is."
+enum TimelineEntryType {
+  "Something done to the issue, the branch or the delivery."
+  ACTION
+  "A change of its fields or its links."
+  CHANGE
+  "A thread of its chat."
+  MESSAGE
+  "A thread of its chat on lines of a file."
+  REVIEW_COMMENT
+  REVIEW
+}
+
+"One entry of the activity of an issue, a branch or a delivery. An action and a change have an event, a message and a review comment a thread, and a review its review. A review's comments are entries of their own, whose thread names the review as reviewID."
+type TimelineEntry {
+  id: ID!
+  type: TimelineEntryType!
+  "When it happened, or when a thread's latest message was posted, by which the entries are sorted."
+  at: Time!
+  "Who did it, or who started the thread; null once they are gone, and when nobody did."
+  actor: PrincipalRef
+  "The app the actor did it through, if they let one act as them; null for none."
+  app: App
+  event: TimelineEvent
+  thread: ChatThread
+  review: Review
+}
+
+"What an action or a change was. kind names it, and says which of the other fields it has. An issue's events have those of IssueEvent. Clients show a kind they don't know by its name."
+type TimelineEvent {
+  "On an issue, a kind of IssueEvent. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due."
+  kind: String!
+  "The fields an issue.changed changed."
+  changes: [IssueChange!]
+  statusOrigin: StatusOrigin
+  cause: IssueEventCause
+  branch: IssueEventBranch
+  task: IssueEventTask
+  relation: IssueEventRelation
+  artifact: IssueEventArtifact
+  drive: IssueEventDrive
+  issueLink: TimelineIssueLink
+  "The commit it is about: the one a push brought the branch to; the branch's head as it was merged, delivered, in conflict, archived or restored; or the one a run, a check or a delivery was of."
+  sha: String
+  push: TimelinePush
+  "Why a branch.archived archived the branch."
+  archiveCause: ArchiveCause
+  "The name a branch.restored had when it was archived."
+  archivedName: String
+  "What main requires that a branch.bypassed went past, in words."
+  brokenRequirements: [String!]
+  autoMerge: TimelineAutoMerge
+  run: TimelineRun
+  check: TimelineCheck
+  delivery: TimelineDelivery
+  root: TimelineRoot
+  "When a delivery.retry_due tries the delivery again."
+  retryAt: Time
+}
+
+"The issue that a branch was linked to or unlinked from, as it is now, and how, as IssueEventBranch says it on the issue. The entry is left out for a viewer who doesn't read the issue."
+type TimelineIssueLink {
+  issue: RelatedIssue!
+  origin: LinkOrigin!
+  verb: LinkVerb
+  "The verb it had before, for a link whose verb changed."
+  previousVerb: LinkVerb
+}
+
+"What a branch.pushed did to the branch."
+type TimelinePush {
+  "The commit the branch was at before; null for a new branch."
+  previousSHA: String
+  "How many commits the push was the first to bring to the repository."
+  commitCount: Int!
+}
+
+"What an auto_merge.changed did to the branch's auto-merge. The entry is left out for a visitor, who reads no auto-merge."
+type TimelineAutoMerge {
+  action: TimelineAutoMergeAction!
+  method: MergeMethod
+  "Why it went off; null otherwise."
+  reason: AutoMergeEndedReason
+  "What refused the merge, or why the merge queue ejected the branch; null otherwise."
+  message: String
+}
+
+"What a change to a branch's auto-merge did."
+enum TimelineAutoMergeAction {
+  "Someone turned it on."
+  ON
+  "Someone else took it over."
+  TAKEN_OVER
+  "The branch joined the merge queue."
+  QUEUED
+  "The branch left the merge queue, with auto-merge still on."
+  UNQUEUED
+  "It went off."
+  OFF
+}
+
+"The job's run a run.ended is of. The entry's actor is the job."
+type TimelineRun {
+  id: ID!
+  number: Int!
+  state: RunState!
+}
+
+"The annotation a check.ended is of, which a person, an agent or an API key set."
+type TimelineCheck {
+  id: ID!
+  "Its name; null once it is gone."
+  name: String
+  status: AnnotationStatus!
+}
+
+"The delivery that was queued, started or ended. The entry's actor is its target, or who asked for it."
+type TimelineDelivery {
+  id: ID!
+  number: Int!
+  kind: DeliveryKind!
+  trigger: DeliveryTrigger!
+  dryRun: Boolean!
+  "How it ended; null before."
+  state: DeliveryState
+  environmentID: ID!
+  "The branch its environment delivers; null for one that delivers tags."
+  branch: String
+}
+
+"The delivery's root a delivery.root_ended is of. The entry is left out for a visitor, who reads no roots."
+type TimelineRoot {
+  id: ID!
+  name: String!
+  "How it ended."
+  state: DeliveryRootState!
+  "When it started; null when it ended without starting."
+  startedAt: Time
+}
+`, BuiltIn: false},
 	{Name: "../../../../api/graphql/today.graphqls", Input: `# What an organization's work comes to right now, for the page Today
 # (https://github.com/arikkfir-org/cobranch/blob/main/docs/cobranch/designs/flow.mdx, "The slices").
 
@@ -8482,6 +8660,8 @@ func (ec *executionContext) childFields_Issue(ctx context.Context, field graphql
 		return ec.fieldContext_Issue_artifacts(ctx, field)
 	case "chat":
 		return ec.fieldContext_Issue_chat(ctx, field)
+	case "timeline":
+		return ec.fieldContext_Issue_timeline(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type Issue", field.Name)
 }
@@ -10570,6 +10750,8 @@ func (ec *executionContext) childFields_Repository(ctx context.Context, field gr
 		return ec.fieldContext_Repository_secrets(ctx, field)
 	case "jobPrincipals":
 		return ec.fieldContext_Repository_jobPrincipals(ctx, field)
+	case "timeline":
+		return ec.fieldContext_Repository_timeline(ctx, field)
 	case "standing":
 		return ec.fieldContext_Repository_standing(ctx, field)
 	case "statistics":
@@ -11370,6 +11552,196 @@ func (ec *executionContext) childFields_TaskTranscriptEvent(ctx context.Context,
 		return ec.fieldContext_TaskTranscriptEvent_entries(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type TaskTranscriptEvent", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineAutoMerge(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "action":
+		return ec.fieldContext_TimelineAutoMerge_action(ctx, field)
+	case "method":
+		return ec.fieldContext_TimelineAutoMerge_method(ctx, field)
+	case "reason":
+		return ec.fieldContext_TimelineAutoMerge_reason(ctx, field)
+	case "message":
+		return ec.fieldContext_TimelineAutoMerge_message(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineAutoMerge", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineCheck(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_TimelineCheck_id(ctx, field)
+	case "name":
+		return ec.fieldContext_TimelineCheck_name(ctx, field)
+	case "status":
+		return ec.fieldContext_TimelineCheck_status(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineCheck", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineDelivery(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_TimelineDelivery_id(ctx, field)
+	case "number":
+		return ec.fieldContext_TimelineDelivery_number(ctx, field)
+	case "kind":
+		return ec.fieldContext_TimelineDelivery_kind(ctx, field)
+	case "trigger":
+		return ec.fieldContext_TimelineDelivery_trigger(ctx, field)
+	case "dryRun":
+		return ec.fieldContext_TimelineDelivery_dryRun(ctx, field)
+	case "state":
+		return ec.fieldContext_TimelineDelivery_state(ctx, field)
+	case "environmentID":
+		return ec.fieldContext_TimelineDelivery_environmentID(ctx, field)
+	case "branch":
+		return ec.fieldContext_TimelineDelivery_branch(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineDelivery", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineEntry(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_TimelineEntry_id(ctx, field)
+	case "type":
+		return ec.fieldContext_TimelineEntry_type(ctx, field)
+	case "at":
+		return ec.fieldContext_TimelineEntry_at(ctx, field)
+	case "actor":
+		return ec.fieldContext_TimelineEntry_actor(ctx, field)
+	case "app":
+		return ec.fieldContext_TimelineEntry_app(ctx, field)
+	case "event":
+		return ec.fieldContext_TimelineEntry_event(ctx, field)
+	case "thread":
+		return ec.fieldContext_TimelineEntry_thread(ctx, field)
+	case "review":
+		return ec.fieldContext_TimelineEntry_review(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineEntry", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineEvent(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kind":
+		return ec.fieldContext_TimelineEvent_kind(ctx, field)
+	case "changes":
+		return ec.fieldContext_TimelineEvent_changes(ctx, field)
+	case "statusOrigin":
+		return ec.fieldContext_TimelineEvent_statusOrigin(ctx, field)
+	case "cause":
+		return ec.fieldContext_TimelineEvent_cause(ctx, field)
+	case "branch":
+		return ec.fieldContext_TimelineEvent_branch(ctx, field)
+	case "task":
+		return ec.fieldContext_TimelineEvent_task(ctx, field)
+	case "relation":
+		return ec.fieldContext_TimelineEvent_relation(ctx, field)
+	case "artifact":
+		return ec.fieldContext_TimelineEvent_artifact(ctx, field)
+	case "drive":
+		return ec.fieldContext_TimelineEvent_drive(ctx, field)
+	case "issueLink":
+		return ec.fieldContext_TimelineEvent_issueLink(ctx, field)
+	case "sha":
+		return ec.fieldContext_TimelineEvent_sha(ctx, field)
+	case "push":
+		return ec.fieldContext_TimelineEvent_push(ctx, field)
+	case "archiveCause":
+		return ec.fieldContext_TimelineEvent_archiveCause(ctx, field)
+	case "archivedName":
+		return ec.fieldContext_TimelineEvent_archivedName(ctx, field)
+	case "brokenRequirements":
+		return ec.fieldContext_TimelineEvent_brokenRequirements(ctx, field)
+	case "autoMerge":
+		return ec.fieldContext_TimelineEvent_autoMerge(ctx, field)
+	case "run":
+		return ec.fieldContext_TimelineEvent_run(ctx, field)
+	case "check":
+		return ec.fieldContext_TimelineEvent_check(ctx, field)
+	case "delivery":
+		return ec.fieldContext_TimelineEvent_delivery(ctx, field)
+	case "root":
+		return ec.fieldContext_TimelineEvent_root(ctx, field)
+	case "retryAt":
+		return ec.fieldContext_TimelineEvent_retryAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineEvent", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineIssueLink(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "issue":
+		return ec.fieldContext_TimelineIssueLink_issue(ctx, field)
+	case "origin":
+		return ec.fieldContext_TimelineIssueLink_origin(ctx, field)
+	case "verb":
+		return ec.fieldContext_TimelineIssueLink_verb(ctx, field)
+	case "previousVerb":
+		return ec.fieldContext_TimelineIssueLink_previousVerb(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineIssueLink", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelinePage(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "entries":
+		return ec.fieldContext_TimelinePage_entries(ctx, field)
+	case "nextCursor":
+		return ec.fieldContext_TimelinePage_nextCursor(ctx, field)
+	case "updatesCursor":
+		return ec.fieldContext_TimelinePage_updatesCursor(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelinePage", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelinePush(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "previousSHA":
+		return ec.fieldContext_TimelinePush_previousSHA(ctx, field)
+	case "commitCount":
+		return ec.fieldContext_TimelinePush_commitCount(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelinePush", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineRoot(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_TimelineRoot_id(ctx, field)
+	case "name":
+		return ec.fieldContext_TimelineRoot_name(ctx, field)
+	case "state":
+		return ec.fieldContext_TimelineRoot_state(ctx, field)
+	case "startedAt":
+		return ec.fieldContext_TimelineRoot_startedAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineRoot", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineRun(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "id":
+		return ec.fieldContext_TimelineRun_id(ctx, field)
+	case "number":
+		return ec.fieldContext_TimelineRun_number(ctx, field)
+	case "state":
+		return ec.fieldContext_TimelineRun_state(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineRun", field.Name)
+}
+
+func (ec *executionContext) childFields_TimelineUpdate(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "cursor":
+		return ec.fieldContext_TimelineUpdate_cursor(ctx, field)
+	case "entry":
+		return ec.fieldContext_TimelineUpdate_entry(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type TimelineUpdate", field.Name)
 }
 
 func (ec *executionContext) childFields_TranscriptEntry(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {

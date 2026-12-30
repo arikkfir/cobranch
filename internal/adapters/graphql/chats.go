@@ -295,7 +295,7 @@ func (r *Resolver) followChat(ctx context.Context, v chats.Viewer, subj chats.Su
 	if err != nil {
 		return nil, fail(ctx, err, subjectKind(subj), "following the chat")
 	}
-	return follow(ctx, updates), nil
+	return follow(ctx, updates, chatUpdate), nil
 }
 
 // chatInput is in as the chats' service takes it.
@@ -398,14 +398,14 @@ func cursor(ctx context.Context, after string) (int64, error) {
 	return c, nil
 }
 
-// follow sends the updates as the API shows them until updates closes or ctx ends, then closes the channel it returns.
-func follow(ctx context.Context, updates <-chan chats.Update) <-chan *models.ChatUpdate {
-	out := make(chan *models.ChatUpdate)
+// follow sends each of updates as shown shows it, until ctx ends or updates closes, then closes the channel.
+func follow[U, M any](ctx context.Context, updates <-chan U, shown func(U) M) <-chan M {
+	out := make(chan M)
 	go func() {
 		defer close(out)
 		for u := range updates {
 			select {
-			case out <- chatUpdate(u):
+			case out <- shown(u):
 			case <-ctx.Done():
 				return
 			}

@@ -1517,6 +1517,8 @@ type Issue struct {
 	Artifacts []*IssueArtifact `json:"artifacts"`
 	// A page of its chat, its comments: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. first is 1 to 100.
 	Chat *ChatPage `json:"chat"`
+	// A page of its activity, newest first, from the newest entry or from after, where the previous page's nextCursor says the next one starts; takes issues.read, on the issue, its repository or the organization. types keeps the entries of those types, all of them when it is left out. authors, at most 100 principals by ID, keeps the messages and review comments whose thread holds a message of one of them, and their reviews, so no action and no change. open leaves out the review comments that are resolved. first is 1 to 100.
+	Timeline *TimelinePage `json:"timeline"`
 }
 
 // An artifact on an issue, as whoever reads the issue sees it. Who may not open it sees its title and that it is there.
@@ -3462,6 +3464,8 @@ type Repository struct {
 	Secrets []*Secret `json:"secrets"`
 	// The repository's jobs, the principals its secrets are granted to, by name; takes repo.read. A job becomes a principal when it first queues a run.
 	JobPrincipals []*Grantee `json:"jobPrincipals"`
+	// A page of the activity of one of the repository's branches or deliveries, read and filtered as Issue.timeline is: by branch, a branch's name as chat takes it; by archivedBranchID, an archived branch's ID; or by deliveryNumber, a delivery's number. Name it one way (BAD_USER_INPUT, subject.invalid otherwise). Null unless it is there; takes repo.read.
+	Timeline *TimelinePage `json:"timeline,omitempty"`
 	// How the repository stands now: where main runs, and its open branches, who works on them, running runs and open issues; takes repo.read.
 	Standing *RepositoryStanding `json:"standing"`
 	// What the repository did over the days from from to to, both included, written as 2026-11-01, in the IANA time zone zone: to is today there when absent, from the 30th day before to, to itself counted, and zone UTC. At most 92 days; takes repo.read.
@@ -4158,6 +4162,136 @@ type TaskUsageInput struct {
 	ReasoningTokens *int `json:"reasoningTokens,omitempty"`
 	// What the provider said the call cost, in US dollars such as 0.0042, when its answer says; the call then costs that rather than its tokens at their prices.
 	CostUsd *string `json:"costUSD,omitempty"`
+}
+
+// What an auto_merge.changed did to the branch's auto-merge. The entry is left out for a visitor, who reads no auto-merge.
+type TimelineAutoMerge struct {
+	Action TimelineAutoMergeAction `json:"action"`
+	Method *MergeMethod            `json:"method,omitempty"`
+	// Why it went off; null otherwise.
+	Reason *AutoMergeEndedReason `json:"reason,omitempty"`
+	// What refused the merge, or why the merge queue ejected the branch; null otherwise.
+	Message *string `json:"message,omitempty"`
+}
+
+// The annotation a check.ended is of, which a person, an agent or an API key set.
+type TimelineCheck struct {
+	ID string `json:"id"`
+	// Its name; null once it is gone.
+	Name   *string          `json:"name,omitempty"`
+	Status AnnotationStatus `json:"status"`
+}
+
+// The delivery that was queued, started or ended. The entry's actor is its target, or who asked for it.
+type TimelineDelivery struct {
+	ID      string          `json:"id"`
+	Number  int             `json:"number"`
+	Kind    DeliveryKind    `json:"kind"`
+	Trigger DeliveryTrigger `json:"trigger"`
+	DryRun  bool            `json:"dryRun"`
+	// How it ended; null before.
+	State         *DeliveryState `json:"state,omitempty"`
+	EnvironmentID string         `json:"environmentID"`
+	// The branch its environment delivers; null for one that delivers tags.
+	Branch *string `json:"branch,omitempty"`
+}
+
+// One entry of the activity of an issue, a branch or a delivery. An action and a change have an event, a message and a review comment a thread, and a review its review. A review's comments are entries of their own, whose thread names the review as reviewID.
+type TimelineEntry struct {
+	ID   string            `json:"id"`
+	Type TimelineEntryType `json:"type"`
+	// When it happened, or when a thread's latest message was posted, by which the entries are sorted.
+	At time.Time `json:"at"`
+	// Who did it, or who started the thread; null once they are gone, and when nobody did.
+	Actor *PrincipalRef `json:"actor,omitempty"`
+	// The app the actor did it through, if they let one act as them; null for none.
+	App    *App           `json:"app,omitempty"`
+	Event  *TimelineEvent `json:"event,omitempty"`
+	Thread *ChatThread    `json:"thread,omitempty"`
+	Review *Review        `json:"review,omitempty"`
+}
+
+// What an action or a change was. kind names it, and says which of the other fields it has. An issue's events have those of IssueEvent. Clients show a kind they don't know by its name.
+type TimelineEvent struct {
+	// On an issue, a kind of IssueEvent. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due.
+	Kind string `json:"kind"`
+	// The fields an issue.changed changed.
+	Changes      []*IssueChange      `json:"changes,omitempty"`
+	StatusOrigin *StatusOrigin       `json:"statusOrigin,omitempty"`
+	Cause        *IssueEventCause    `json:"cause,omitempty"`
+	Branch       *IssueEventBranch   `json:"branch,omitempty"`
+	Task         *IssueEventTask     `json:"task,omitempty"`
+	Relation     *IssueEventRelation `json:"relation,omitempty"`
+	Artifact     *IssueEventArtifact `json:"artifact,omitempty"`
+	Drive        *IssueEventDrive    `json:"drive,omitempty"`
+	IssueLink    *TimelineIssueLink  `json:"issueLink,omitempty"`
+	// The commit it is about: the one a push brought the branch to; the branch's head as it was merged, delivered, in conflict, archived or restored; or the one a run, a check or a delivery was of.
+	Sha  *string       `json:"sha,omitempty"`
+	Push *TimelinePush `json:"push,omitempty"`
+	// Why a branch.archived archived the branch.
+	ArchiveCause *ArchiveCause `json:"archiveCause,omitempty"`
+	// The name a branch.restored had when it was archived.
+	ArchivedName *string `json:"archivedName,omitempty"`
+	// What main requires that a branch.bypassed went past, in words.
+	BrokenRequirements []string           `json:"brokenRequirements,omitempty"`
+	AutoMerge          *TimelineAutoMerge `json:"autoMerge,omitempty"`
+	Run                *TimelineRun       `json:"run,omitempty"`
+	Check              *TimelineCheck     `json:"check,omitempty"`
+	Delivery           *TimelineDelivery  `json:"delivery,omitempty"`
+	Root               *TimelineRoot      `json:"root,omitempty"`
+	// When a delivery.retry_due tries the delivery again.
+	RetryAt *time.Time `json:"retryAt,omitempty"`
+}
+
+// The issue that a branch was linked to or unlinked from, as it is now, and how, as IssueEventBranch says it on the issue. The entry is left out for a viewer who doesn't read the issue.
+type TimelineIssueLink struct {
+	Issue  *RelatedIssue `json:"issue"`
+	Origin LinkOrigin    `json:"origin"`
+	Verb   *LinkVerb     `json:"verb,omitempty"`
+	// The verb it had before, for a link whose verb changed.
+	PreviousVerb *LinkVerb `json:"previousVerb,omitempty"`
+}
+
+// A page of the activity of an issue, a branch or a delivery.
+type TimelinePage struct {
+	// Its entries, newest first. They leave out those the viewer may not see, so they may be fewer than first though another page follows.
+	Entries []*TimelineEntry `json:"entries"`
+	// Where the next page starts, as timeline's after; null after the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+	// Where the activity's updates stood when the page was read: timelineUpdates after it sends every change the page may lack.
+	UpdatesCursor string `json:"updatesCursor"`
+}
+
+// What a branch.pushed did to the branch.
+type TimelinePush struct {
+	// The commit the branch was at before; null for a new branch.
+	PreviousSha *string `json:"previousSHA,omitempty"`
+	// How many commits the push was the first to bring to the repository.
+	CommitCount int `json:"commitCount"`
+}
+
+// The delivery's root a delivery.root_ended is of. The entry is left out for a visitor, who reads no roots.
+type TimelineRoot struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// How it ended.
+	State DeliveryRootState `json:"state"`
+	// When it started; null when it ended without starting.
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+}
+
+// The job's run a run.ended is of. The entry's actor is the job.
+type TimelineRun struct {
+	ID     string   `json:"id"`
+	Number int      `json:"number"`
+	State  RunState `json:"state"`
+}
+
+// An entry that is new or changed. Replacing entries by ID, and sorting by at, holds the activity as it is.
+type TimelineUpdate struct {
+	// Where it stands among the activity's updates: timelineUpdates after it sends those that follow.
+	Cursor string         `json:"cursor"`
+	Entry  *TimelineEntry `json:"entry"`
 }
 
 // A step of a task's transcript, numbered from 1 in its task; entries never change.
@@ -10424,6 +10558,139 @@ func (e *Theme) UnmarshalJSON(b []byte) error {
 }
 
 func (e Theme) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// What a change to a branch's auto-merge did.
+type TimelineAutoMergeAction string
+
+const (
+	// Someone turned it on.
+	TimelineAutoMergeActionOn TimelineAutoMergeAction = "ON"
+	// Someone else took it over.
+	TimelineAutoMergeActionTakenOver TimelineAutoMergeAction = "TAKEN_OVER"
+	// The branch joined the merge queue.
+	TimelineAutoMergeActionQueued TimelineAutoMergeAction = "QUEUED"
+	// The branch left the merge queue, with auto-merge still on.
+	TimelineAutoMergeActionUnqueued TimelineAutoMergeAction = "UNQUEUED"
+	// It went off.
+	TimelineAutoMergeActionOff TimelineAutoMergeAction = "OFF"
+)
+
+var AllTimelineAutoMergeAction = []TimelineAutoMergeAction{
+	TimelineAutoMergeActionOn,
+	TimelineAutoMergeActionTakenOver,
+	TimelineAutoMergeActionQueued,
+	TimelineAutoMergeActionUnqueued,
+	TimelineAutoMergeActionOff,
+}
+
+func (e TimelineAutoMergeAction) IsValid() bool {
+	switch e {
+	case TimelineAutoMergeActionOn, TimelineAutoMergeActionTakenOver, TimelineAutoMergeActionQueued, TimelineAutoMergeActionUnqueued, TimelineAutoMergeActionOff:
+		return true
+	}
+	return false
+}
+
+func (e TimelineAutoMergeAction) String() string {
+	return string(e)
+}
+
+func (e *TimelineAutoMergeAction) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = TimelineAutoMergeAction(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid TimelineAutoMergeAction", str)
+	}
+	return nil
+}
+
+func (e TimelineAutoMergeAction) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *TimelineAutoMergeAction) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e TimelineAutoMergeAction) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// What an entry of an activity is.
+type TimelineEntryType string
+
+const (
+	// Something done to the issue, the branch or the delivery.
+	TimelineEntryTypeAction TimelineEntryType = "ACTION"
+	// A change of its fields or its links.
+	TimelineEntryTypeChange TimelineEntryType = "CHANGE"
+	// A thread of its chat.
+	TimelineEntryTypeMessage TimelineEntryType = "MESSAGE"
+	// A thread of its chat on lines of a file.
+	TimelineEntryTypeReviewComment TimelineEntryType = "REVIEW_COMMENT"
+	TimelineEntryTypeReview        TimelineEntryType = "REVIEW"
+)
+
+var AllTimelineEntryType = []TimelineEntryType{
+	TimelineEntryTypeAction,
+	TimelineEntryTypeChange,
+	TimelineEntryTypeMessage,
+	TimelineEntryTypeReviewComment,
+	TimelineEntryTypeReview,
+}
+
+func (e TimelineEntryType) IsValid() bool {
+	switch e {
+	case TimelineEntryTypeAction, TimelineEntryTypeChange, TimelineEntryTypeMessage, TimelineEntryTypeReviewComment, TimelineEntryTypeReview:
+		return true
+	}
+	return false
+}
+
+func (e TimelineEntryType) String() string {
+	return string(e)
+}
+
+func (e *TimelineEntryType) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = TimelineEntryType(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid TimelineEntryType", str)
+	}
+	return nil
+}
+
+func (e TimelineEntryType) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *TimelineEntryType) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e TimelineEntryType) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

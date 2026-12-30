@@ -66,6 +66,7 @@ type RepositoryResolver interface {
 	Reviewers(ctx context.Context, obj *models.Repository) ([]*models.RepositoryReviewer, error)
 	Secrets(ctx context.Context, obj *models.Repository) ([]*models.Secret, error)
 	JobPrincipals(ctx context.Context, obj *models.Repository) ([]*models.Grantee, error)
+	Timeline(ctx context.Context, obj *models.Repository, branch *string, archivedBranchID *string, deliveryNumber *int, types []models.TimelineEntryType, authors []string, open bool, first int, after *string) (*models.TimelinePage, error)
 	Standing(ctx context.Context, obj *models.Repository) (*models.RepositoryStanding, error)
 	Statistics(ctx context.Context, obj *models.Repository, from *string, to *string, zone *string) (*models.RepositoryStatistics, error)
 	Webhooks(ctx context.Context, obj *models.Repository) ([]*models.Webhook, error)
@@ -878,6 +879,76 @@ func (ec *executionContext) field_Repository_statistics_args(ctx context.Context
 		return nil, err
 	}
 	args["zone"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Repository_timeline_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "branch",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["branch"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "archivedBranchID",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOID2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["archivedBranchID"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "deliveryNumber",
+		func(ctx context.Context, v any) (*int, error) {
+			return ec.unmarshalOInt2ᚖint(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["deliveryNumber"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "types",
+		func(ctx context.Context, v any) ([]models.TimelineEntryType, error) {
+			return ec.unmarshalOTimelineEntryType2ᚕcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelineEntryTypeᚄ(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["types"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "authors",
+		func(ctx context.Context, v any) ([]string, error) {
+			return ec.unmarshalOID2ᚕstringᚄ(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["authors"] = arg4
+	arg5, err := graphql.ProcessArgField(ctx, rawArgs, "open",
+		func(ctx context.Context, v any) (bool, error) {
+			return ec.unmarshalNBoolean2bool(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["open"] = arg5
+	arg6, err := graphql.ProcessArgField(ctx, rawArgs, "first",
+		func(ctx context.Context, v any) (int, error) {
+			return ec.unmarshalNInt2int(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["first"] = arg6
+	arg7, err := graphql.ProcessArgField(ctx, rawArgs, "after",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["after"] = arg7
 	return args, nil
 }
 
@@ -3129,6 +3200,50 @@ func (ec *executionContext) fieldContext_Repository_jobPrincipals(_ context.Cont
 	return fc, nil
 }
 
+func (ec *executionContext) _Repository_timeline(ctx context.Context, field graphql.CollectedField, obj *models.Repository) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Repository_timeline(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Repository().Timeline(ctx, obj, fc.Args["branch"].(*string), fc.Args["archivedBranchID"].(*string), fc.Args["deliveryNumber"].(*int), fc.Args["types"].([]models.TimelineEntryType), fc.Args["authors"].([]string), fc.Args["open"].(bool), fc.Args["first"].(int), fc.Args["after"].(*string))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *models.TimelinePage) graphql.Marshaler {
+			return ec.marshalOTimelinePage2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐTimelinePage(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_Repository_timeline(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Repository",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_TimelinePage(ctx, field)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Repository_timeline_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Repository_standing(ctx context.Context, field graphql.CollectedField, obj *models.Repository) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -4025,6 +4140,12 @@ func (ec *executionContext) _Repository(ctx context.Context, sel ast.SelectionSe
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Repository_jobPrincipals(ctx, field, obj)
+				})
+		case "timeline":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, false,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Repository_timeline(ctx, field, obj)
 				})
 		case "standing":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,

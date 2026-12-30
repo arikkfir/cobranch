@@ -70,10 +70,11 @@ func TestVisitorsReadChats(t *testing.T) {
 }
 
 // checkSubscription subscribes to subscription as caller, named in tokens or anyone without a credential, and checks
-// that the first message the server sends holds want.
+// that the server sends a message that holds want before any that isn't an update.
 func (s *leakStack) checkSubscription(t *testing.T, caller, subscription, want string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// An activity's update waits for every older transaction of the server, those of other packages' tests too.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	srv := httptest.NewServer(s.handler)
 	defer srv.Close()
@@ -88,7 +89,10 @@ func (s *leakStack) checkSubscription(t *testing.T, caller, subscription, want s
 	defer func() { _ = conn.CloseNow() }() // the check is done with it
 	c := &wsClient{t: t, ctx: ctx, conn: conn}
 	c.subscribe(`subscription { ` + subscription + ` }`)
-	if m := c.read(); !strings.Contains(string(m.Payload), want) {
-		t.Errorf("%s: %s: first message %s %s, want %s", caller, subscription, m.Type, m.Payload, want)
+	for m := c.read(); !strings.Contains(string(m.Payload), want); m = c.read() {
+		if m.Type != "next" {
+			t.Errorf("%s: %s: message %s %s, want %s", caller, subscription, m.Type, m.Payload, want)
+			return
+		}
 	}
 }

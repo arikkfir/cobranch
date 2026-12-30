@@ -115,7 +115,7 @@ var (
 	// operator mounts it at a host or at a path prefix that the route strips.
 	graphqlServer = api{workload: "graphql-server", pattern: "/{$}", pages: console, follows: true, servesLogs: true, handler: func(version, pages string, s services) http.Handler {
 		return graphql.NewHandler(version, pages, s.sessions, s.organizations, s.repositories, s.code, s.issues, s.chats, s.agents, s.secrets, s.mirrors, s.publication, s.artifacts, s.overview,
-			graphql.WithWebhooks(s.webhooks), graphql.WithReviewers(s.reviewers))
+			graphql.WithWebhooks(s.webhooks), graphql.WithTimeline(s.timeline), graphql.WithReviewers(s.reviewers))
 	}}
 	// adminServer serves the Admin API, which the Back-office's pages call, at every path but the health endpoints.
 	adminServer = api{workload: "admin-server", pattern: "/", pages: backOffice, handler: func(version, _ string, s services) http.Handler {

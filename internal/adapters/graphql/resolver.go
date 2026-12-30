@@ -59,6 +59,8 @@ type Resolver struct {
 	Overview Overview
 	// Webhooks is the service of the organizations' and repositories' webhooks; nil serves none.
 	Webhooks Webhooks
+	// Timeline is the service of the issues', the branches' and the deliveries' activity; nil serves none.
+	Timeline Timeline
 	// Reviewers is the service of the organizations' and repositories' reviewers; nil serves none.
 	Reviewers Reviewers
 }

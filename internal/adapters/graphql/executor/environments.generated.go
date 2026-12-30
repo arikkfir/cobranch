@@ -4505,6 +4505,22 @@ func (ec *executionContext) marshalODeliveryRootRelease2ᚖcobranchᚗdevᚋinte
 	return ec._DeliveryRootRelease(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalODeliveryState2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐDeliveryState(ctx context.Context, v any) (*models.DeliveryState, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(models.DeliveryState)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalODeliveryState2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐDeliveryState(ctx context.Context, sel ast.SelectionSet, v *models.DeliveryState) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
 func (ec *executionContext) marshalOEnvironment2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐEnvironment(ctx context.Context, sel ast.SelectionSet, v *models.Environment) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null

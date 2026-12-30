@@ -92,6 +92,8 @@ type orgFixture struct {
 	reviewers        *reviewers.Service
 	// providerKey and deployKey are Acme's own secret and website's, as the agents' store knows them.
 	providerKey, deployKey uuid.UUID
+	// timeline, when set, is the service of the activity.
+	timeline Timeline
 }
 
 func viewerOf(name, email string) auth.Authentication {
@@ -238,7 +240,7 @@ func (f *orgFixture) query(viewer *auth.Authentication, document string) string 
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	as(viewer, NewHandler("v1", "", nil, f.service, f.repos, f.code, f.issues, f.chats, f.agents, f.secrets, f.mirrors, f.publication, f.artifacts, f.overview,
-		WithWebhooks(f.webhooks), WithReviewers(f.reviewers))).ServeHTTP(rec, req)
+		WithWebhooks(f.webhooks), WithReviewers(f.reviewers), WithTimeline(f.timeline))).ServeHTTP(rec, req)
 	return rec.Body.String()
 }
 
