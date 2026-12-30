@@ -1,5 +1,4 @@
 import { plainText } from "./ansi.js";
-import { h } from "./dom.js";
 import { link } from "./ui/actions.js";
 
 export const when = (at) => new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
@@ -20,9 +19,6 @@ export const shortSHA = (sha) => sha.slice(0, 7);
 export const commitLink = (at, sha) => at && at.commit
   ? link(shortSHA(sha), at.commit(sha), { inSentence: true, "data-nav": "", title: sha }) : shortSHA(sha);
 export const subject = (message) => message.split("\n")[0] || "(no message)";
-// who is a commit's author or committer by the name the commit gives, with the user behind them when they differ.
-export const who = (person) => person.principal && person.principal.displayName !== person.name
-  ? [person.name, " ", h("span", { class: "chip", title: "The user who holds " + person.email }, person.principal.displayName)] : person.name;
 
 // size is a file's size as people read it.
 export function size(bytes) {
