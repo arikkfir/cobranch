@@ -55,6 +55,13 @@ export function stateOf(olds, news, active) {
   return state;
 }
 
+// passFocus gives the focus of active to the element that stands for it now, if one does, and leaves the page where it is.
+export function passFocus(active, focused) {
+  if (!focused?.isConnected) return;
+  if (active.tabIndex < 0) focused.tabIndex = -1; // a heading takes the focus from code alone (lib/layout.js)
+  focused.focus({ preventScroll: true });
+}
+
 // replaceKeeping replaces el's children with nodes, as replaceChildren does, in one step, and keeps what stateOf finds
 // in those shown, and how far the page was scrolled. An element stays only where the
 // browser can move it without loading it again (moveBefore); elsewhere its new one takes its place, as before. A new
@@ -78,9 +85,6 @@ export function replaceKeeping(el, nodes) {
     replace.call(el, ...nodes);
   }
   for (const [now, partTop, partLeft] of state.scrolled) Object.assign(now, { scrollTop: partTop, scrollLeft: partLeft });
-  if (state.focused && state.focused.isConnected) {
-    if (active.tabIndex < 0) state.focused.tabIndex = -1; // a heading takes the focus from code alone (lib/layout.js)
-    state.focused.focus({ preventScroll: true });
-  }
+  passFocus(active, state.focused);
   if (el.isConnected && before.length) setScrollTop(top);
 }

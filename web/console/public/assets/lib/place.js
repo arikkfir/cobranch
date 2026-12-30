@@ -4,7 +4,7 @@
 // a part of the page shown goes there, without drawing it again.
 //
 // What an address names opens each time the reader arrives at it, and once. A page that draws itself again, as it does
-// after an action on it, is no arrival, and doesn't take the reader back to it.
+// after an action on it, is no arrival: it stays where its reader is, and doesn't take them back to its part.
 //
 // The place is in the entry that the browser's history has for the address (history.state), so whoever writes over that
 // entry keeps its state. With it is how much the page had read of each list that reads on as it scrolls, or a page that
@@ -28,8 +28,9 @@ const keepIntervalMillis = 400;
 // module that opens what an address names keeps the arrival it did so in, to do it once in each. settled is whether the
 // page has stopped going to its part or to its place; place is where it was left: how far it was scrolled (scrollTop),
 // whether its end showed (atEnd), and how many pages it had read of each of its lists, by the list's path in the API
-// (pageCounts). It is null when the page is new to the reader, or once it goes to its part.
-export let arrival = { settled: true, place: null };
+// (pageCounts). It is null when the page is new to the reader, or once it goes to its part. isRedraw is whether the place
+// is where the reader was as the page drew itself again.
+export let arrival = { settled: true, place: null, isRedraw: false };
 // page is the page the shell shows: its main element, its address when it opened, without the fragment, and its lists'
 // pageCounts; null from an arrival until its page opens.
 let page = null;
@@ -67,8 +68,11 @@ export function keepPlace() {
   clearTimeout(keepTimer);
   keepTimer = 0;
   if (!page || !arrival.settled || !shows(page.main)) return;
-  history.replaceState({ ...history.state, place: { scrollTop: scrollTop(), atEnd: endShows(), pageCounts: page.pageCounts } }, "");
+  history.replaceState({ ...history.state, place: placeNow() }, "");
 }
+
+// placeNow is where the reader is on the page shown.
+const placeNow = () => ({ scrollTop: scrollTop(), atEnd: endShows(), pageCounts: page.pageCounts });
 
 // keepPageCount keeps, with the place, that the page has read count pages of its list at path, and keptPageCount is how
 // many it had read when the reader left it: 0 for a page that isn't going back to its place.
@@ -84,7 +88,7 @@ export const keptPageCount = (path) => (goesBack() && arrival.place.pageCounts[p
 export function arrive() {
   stopWatching();
   const place = history.state?.place ?? null;
-  arrival = { settled: !place && !namesPart(), place };
+  arrival = { settled: !place && !namesPart(), place, isRedraw: false };
   page = null;
 }
 
@@ -93,6 +97,14 @@ export function arrive() {
 export function settle() {
   arrival.settled = true;
   stopWatching();
+}
+
+// goTo brings el, a part of the page shown, into view by itself: what an action has the page say above where its reader is.
+// Once they moved on from that page, which may still show, it leaves them where they go.
+export function goTo(el) {
+  if (!page?.main.contains(el)) return;
+  settle();
+  reveal(el, "center");
 }
 
 // goesBack is whether the page is going back to the place that its reader left it at, and holdsPlace whether that place
@@ -158,9 +170,11 @@ function toPlace(place) {
 // openAtPlace opens the page that draws into main, which has read pageCounts of its lists. The page of an arrival opens at
 // the part its address names, or at the place it was left at, and goes there again as it grows, until the reader scrolls
 // or settleMillis pass since it drew. With both, it opens at the place until the part shows, which a page that changed
-// since may no longer have. It answers whether the page is at its part already.
+// since may no longer have. A page drawn again opens where its reader is, and goes to its part no more once it went there.
+// It answers whether the page is at its part already.
 export function openAtPlace(main, pageCounts = {}) {
   stopWatching();
+  if (arrival.settled && page && scrollTop() > 0 && shows(page.main)) Object.assign(arrival, { settled: false, isRedraw: true, place: placeNow() });
   page = { main, address: addressOfPage(), pageCounts };
   if (arrival.settled) return false;
   let timer = 0;
@@ -170,7 +184,7 @@ export function openAtPlace(main, pageCounts = {}) {
     // The shell holds a page back until it draws (lib/swap.js).
     if (!main.childNodes.length || !shows(main)) return false;
     timer ||= setTimeout(settle, settleMillis);
-    const atPart = part.isShown();
+    const atPart = !arrival.isRedraw && part.isShown();
     if (atPart) {
       arrival.place = null;
       setAnchored(true);
@@ -178,7 +192,10 @@ export function openAtPlace(main, pageCounts = {}) {
     } else if (arrival.place) back.go();
     return atPart;
   };
-  const unhear = onScroll(() => { if (shows(main) && (arrival.place ? back : part).left()) settle(); });
+  const unhear = onScroll(() => {
+    if (!shows(main)) { if (arrival.isRedraw) Object.assign(arrival.place, { scrollTop: scrollTop(), atEnd: endShows() }); } // the page before still shows, and its reader reads on
+    else if ((arrival.place ? back : part).left()) settle();
+  });
   // The browser would hold what shows of a page still as it draws, and so move the page off its place.
   if (arrival.place) setAnchored(false);
   stopWatching = () => {

@@ -1,5 +1,5 @@
 // Tests of the shell's frame as the viewer moves (lib/layout.js): what changes at the click and what with the page, which
-// menus close, where the focus goes, and what a phone's header leads back to. What the island and its menus hold is in
+// menus close, where the focus goes, what a page drawn again keeps, and what a phone's header leads back to. What the island and its menus hold is in
 // island.test.js, and the breadcrumbs in crumbs.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
@@ -127,6 +127,27 @@ test("the focus after a move", async (t) => {
     main.replaceChildren(h("h1", {}, "Rotate every key"));
     assert.deepEqual([focused(), document.activeElement.tabIndex], ["Rotate every key", -1], "a browser gives a heading the focus only with a tab index");
   });
+});
+
+test("a page drawn again whole, without a move, keeps the focus on what had it", async (t) => {
+  const word = (words) => h("button", { class: "editable-word" }, words);
+  const draws = (title, ...words) => page(title).draws(...words.map(word));
+  const cases = [
+    { name: "on the word that a rename changed", title: "Acme 2", words: ["Acme 2", "acme"], want: "Acme 2" },
+    { name: "on the page's heading", from: "h1", title: "Acme Labs", words: ["Acme 2", "acme"], want: "Acme Labs" },
+    { name: "or on nothing, where nothing stands for it", title: "Acme 2", words: ["acme"], want: "" },
+    { name: "but not after a move, whose page takes it on its heading", title: "Members", words: ["Acme", "acme"], moves: () => moveTo("/acme/settings/members"), want: "Members" },
+    { name: "nor after one whose page is drawn twice before it shows", title: "Members", words: ["Acme", "acme"], moves() { moveTo("/acme/settings/members"); page("Members"); }, want: "Members" },
+  ];
+  for (const { name, from = ".editable-word", title, words, moves = () => {}, want } of cases) {
+    await t.test(name, () => {
+      draws("Acme", "Acme", "acme");
+      app.querySelector(".app-content " + from).focus();
+      moves();
+      draws(title, ...words);
+      assert.equal(focused(), want);
+    });
+  }
 });
 
 test("a page outside the shell names the window", () => {
