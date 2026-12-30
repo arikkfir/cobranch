@@ -62,7 +62,7 @@ test("the viewer's own page says you, and leads to what they may change", async 
   Object.assign(answers, { "/orgs/acme/today": today(moving(421, 10, "merge")), "/orgs/acme/issues": { issues: [webhook] } });
   await drawNoa();
   assert.equal(textOf(".hero-under"), "A Developer in Acme. This is your page: others open it from your name.");
-  assert.equal(main.querySelector(".hero a").getAttribute("href"), "/settings");
+  assert.equal(main.querySelector(".hero a").getAttribute("href"), "/settings/profile");
   assert.deepEqual([textOf(".section-header"), rows()[1][1], textOf(".side-section-title")], ["What you have moving", "An issue of yours, in progress", "Your organizations"]);
 });
 

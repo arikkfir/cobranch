@@ -138,6 +138,10 @@ test("each part of a repository's settings says how it stands, and whether somet
   for (const { name, part, summary, want, waits = false } of cases) {
     await t.test(name, () => assert.deepEqual(repositorySettings(web, { summary: { ...calm, ...summary }, requirements: asks }, () => true).lines[part], { note: want, waits }));
   }
+  await t.test("mirrors that only someone else can mend wait for no one here", () => {
+    const { lines } = repositorySettings(web, { summary: { ...calm, ...mirrors(2, 1, 1) }, requirements: asks }, () => false);
+    assert.deepEqual(lines.mirrors, { note: "2 mirrors, 1 failing, 1 to review", waits: false });
+  });
   await t.test("what the viewer may not read has no line", () => {
     const { secrets, webhooks: hooks, publication, ...open } = calm;
     const { lines } = repositorySettings(web, { summary: open, requirements: asks }, () => false);

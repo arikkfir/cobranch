@@ -34,7 +34,8 @@ type RepositorySettingsCounts struct {
 // RepositorySettingsSummary is how each part of a repository's settings stands, in a few counts each, for a viewer: a
 // part that takes a permission of its own is nil for a viewer without it, so that nothing hidden reads as none.
 type RepositorySettingsSummary struct {
-	// ArchivePolicy is when Cobranch archives its branches by itself; nil while main's /cobranch.yaml doesn't parse.
+	// ArchivePolicy is when Cobranch archives its branches by itself; nil before the first push to main, and
+	// while main's /cobranch.yaml doesn't parse.
 	ArchivePolicy *code.ArchivePolicy
 	Access        AccessSummary
 	Secrets       *SecretsSummary

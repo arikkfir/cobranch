@@ -1,11 +1,13 @@
-// What the settings of an organization, and those of a repository, open with (lib/settings.js): a sentence on how their parts
-// stand, and a line for each part, from the API's one read of them all. The read leaves out a part that the viewer may not
-// open, and answers nothing where it fails: neither is ever said as none.
+// What the settings of an organization, those of a repository and the viewer's own open with (lib/settings.js): a sentence on
+// how their parts stand, and a line for each part, from the API's one read of them all, or, for the viewer's own, from what each
+// part lists. The read leaves out a part that the viewer may not open, and answers nothing where it fails: neither is ever said
+// as none.
 
 import { capitalized, plural } from "../format.js";
 import { limitTone } from "../ui/data.js";
+import { endsSoon, endWords, hasEnded } from "./account.js";
 import { mainAsks } from "./merging.js";
-import { countOf } from "./words.js";
+import { countOf, inWords } from "./words.js";
 
 // line is what a part says of itself, note, and whether something in it waits for the viewer.
 const line = (note, waits = false) => ({ note, waits });
@@ -93,10 +95,10 @@ function waiting({ members, apiKeys, webhooks, usage: { nearestLimit }, publicat
     doing(apiKeys?.unusedAPIKeyCount, ["API key"], ["was never used", "were never used"])].filter(Boolean);
 }
 
-// said is what settings that belong to name open with: now, the sentence on what they are of, then rest, the two most pressing
+// said is what settings open with: now, the sentence on what they are of, then rest, the two most pressing
 // of clauses, what waits for the viewer, if anything does, and lines, each part's own. unread says that nothing of how they
 // stand is known, because reading it failed or is still on its way.
-const unread = (name, lines, failed) => ({ now: name + ", its settings.", rest: failed ? "How they stand couldn’t be read." : "How they stand is still being read.", waits: false, lines });
+const unread = (now, lines, failed) => ({ now, rest: failed ? "How they stand couldn’t be read." : "How they stand is still being read.", waits: false, lines });
 const said = (now, [first, second], lines) => ({ now, rest: first ? capitalized(joined(", and ", first, second)) + "." : "Nothing here needs you.", waits: !!first, lines });
 
 // organizationSettings is what the settings of org open with, for a viewer who may do what can says, given the API's
@@ -104,7 +106,7 @@ const said = (now, [first, second], lines) => ({ now, rest: first ? capitalized(
 // part's line (organizationLines).
 export function organizationSettings(org, summary, can, failed) {
   const lines = organizationLines(org, summary);
-  if (!summary) return unread(org.name, lines, failed);
+  if (!summary) return unread(org.name + ", its settings.", lines, failed);
   const { members: { memberCount }, agents: { agentCount } } = summary;
   return said(org.name + " is " + joined(" and ", peopleSaid(memberCount), agentCount && plural(agentCount, "agent")) + ".", waiting(summary, can), lines);
 }
@@ -113,13 +115,14 @@ export function organizationSettings(org, summary, can, failed) {
 // and what more there is to say of them.
 const ofItsOwn = (count, ...more) => joined(", ", (count ? count.toLocaleString() : "None") + " of its own", ...more);
 
-// repositoryLines are each part's line of a repository's settings, as organizationLines are an organization's.
-function repositoryLines(repo, summary) {
+// repositoryLines are each part's line of a repository's settings, as organizationLines are an organization's. A mirror waits
+// only for a viewer who manages them, managesMirrors.
+function repositoryLines(repo, summary, managesMirrors) {
   const general = { "": line(capitalized(repo.visibility) + " · merges through the queue") };
   if (!summary) return general;
   const { access, secrets, mirrors, webhooks, reviewers, publication } = summary, check = checkLine(publication?.newestCheck);
   return { ...general, access: line(joined(" · ", peopleSaid(access.memberCount), access.agentCount && plural(access.agentCount, "agent"), access.apiKeyCount && plural(access.apiKeyCount, "API key"))),
-    secrets: secrets && line(ofItsOwn(secrets.secretCount)), mirrors: line(listed(mirrors.mirrorCount, "mirror", counted(mirrors.failingMirrorCount, "failing"), counted(mirrors.waitingMirrorCount, "to review")), mirrors.failingMirrorCount + mirrors.waitingMirrorCount > 0),
+    secrets: secrets && line(ofItsOwn(secrets.secretCount)), mirrors: line(listed(mirrors.mirrorCount, "mirror", counted(mirrors.failingMirrorCount, "failing"), counted(mirrors.waitingMirrorCount, "to review")), managesMirrors && mirrors.failingMirrorCount + mirrors.waitingMirrorCount > 0),
     webhooks: webhooks && line(ofItsOwn(webhooks.webhookCount, counted(webhooks.failingWebhookCount, "failing")), webhooks.failingWebhookCount > 0), reviewers: reviewersLine(reviewers),
     publication: publication && line(capitalized(repo.visibility) + " · " + check.note, check.waits) };
 }
@@ -128,10 +131,33 @@ function repositoryLines(repo, summary) {
 // of them (pages/repo/settings.js), or null: who reads the repository and what a merge into its main needs, where main is
 // there to say it.
 export function repositorySettings(repo, read, can, failed) {
-  const lines = repositoryLines(repo, read?.summary);
-  if (!read) return unread(repo.slug, lines, failed);
-  const { summary: { mirrors, webhooks, publication }, requirements } = read, managesMirrors = can("repo.mirrors.manage");
+  const managesMirrors = can("repo.mirrors.manage"), lines = repositoryLines(repo, read?.summary, managesMirrors);
+  if (!read) return unread(repo.slug + ", its settings.", lines, failed);
+  const { summary: { mirrors, webhooks, publication }, requirements } = read;
   return said(repo.slug + " is " + joined(", and ", repo.visibility, requirements && mainAsks(requirements)) + ".",
     [managesMirrors && doing(mirrors.failingMirrorCount, ["mirror"], ["fails", "fail"]), managesMirrors && doing(mirrors.waitingMirrorCount, ["mirror"], ["waits for its review", "wait for their review"]),
       doing(webhooks?.failingWebhookCount, ["webhook"], ["fails", "fail"]), checkClause(publication?.newestCheck)].filter(Boolean), lines);
+}
+
+// themeWords are how Cobranch looks, by the viewer's theme.
+const themeWords = { system: "As your device looks", light: "Light", dark: "Dark" };
+
+// tokensLine counts the viewer's tokens, and says when the one that ends first of those that end within a week does.
+function tokensLine(tokens, ending) {
+  const endedCount = tokens.filter(hasEnded).length;
+  const soon = ending.length === 1 ? "one " + endWords(ending[0]) : ending.length ? inWords(ending.length) + " end within a week" : null;
+  return line(joined(", ", tokens.length ? tokens.length.toLocaleString() : "None yet", soon, endedCount && inWords(endedCount) + " ended"), ending.length > 0);
+}
+
+// ownSettings is what the viewer's settings open with, as organizationSettings is an organization's, given who they are, their
+// theme and what was read of what acts as them (pages/settings.js), or null: on how many devices they are signed in, and which
+// of their tokens is about to end.
+export function ownSettings({ username }, theme, read, failed) {
+  const lines = { "": line("Known as " + username), preferences: line(themeWords[theme]) };
+  if (!read) return unread("Your settings.", lines, failed);
+  const { sshKeys, tokens, connectedApps, grants, sessions } = read, ending = tokens.filter(endsSoon);
+  return said(sessions.length > 1 ? "You are signed in on " + sessions.length.toLocaleString() + " devices." : "You are signed in here alone.",
+    [ending.length === 1 ? "your token " + ending[0].name + " " + endWords(ending[0]) : ending.length ? inWords(ending.length) + " of your tokens end within a week" : null].filter(Boolean),
+    { ...lines, "ssh-keys": line(listed(sshKeys.length, "key")), tokens: tokensLine(tokens, ending), "connected-apps": line(listed(connectedApps.length, "app")),
+      artifacts: line(grants.length ? grants.length.toLocaleString() + (grants.length === 1 ? " sees" : " see") + " all of them" : "Only you"), sessions: line(plural(sessions.length, "device")) });
 }

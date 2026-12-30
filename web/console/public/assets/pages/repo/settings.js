@@ -28,9 +28,12 @@ export const allowed = (can, orgCan) => orgCan("org.read");
 export const accepts = (rest) => rest.length < 2 && !!tabOf(rest[0])?.tab;
 
 // readRules reads what Settings say of the repository at path beside itself: summary, how each part stands, and requirements,
-// what a merge into main needs, or null where main can't be read, as before the first push to it.
+// what a merge into main needs, or null while there is no main, before the first push to it.
 async function readRules(path) {
-  const [summary, main] = await Promise.all([api("GET", path + "/settings-summary"), api("GET", path + "/branches/main").catch(() => null)]);
+  const [summary, main] = await Promise.all([api("GET", path + "/settings-summary"), api("GET", path + "/branches/main").catch((err) => {
+    if (err.status !== 404) throw err;
+    return null;
+  })]);
   return { summary, requirements: main?.requirements ?? null };
 }
 

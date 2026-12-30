@@ -99,7 +99,7 @@ test("a role shown says what it may do, by area", async (t) => {
 test("defining a role sends its name, what it is for and what it may do", async () => {
   const dialog = opened(await drawnRoles());
   const [name, description] = dialog.querySelectorAll(".form-row input");
-  assert.deepEqual(dialog.querySelectorAll(".role-permissions > .form-field").map((area) => [area.querySelector(".form-field-label").textContent, area.querySelectorAll("input").length]), [["Organization", 3], ["Repositories", 3]]);
+  assert.deepEqual(dialog.querySelectorAll(".permission-picks > .form-field").map((area) => [area.querySelector(".form-field-label").textContent, area.querySelectorAll("input").length]), [["Organization", 3], ["Repositories", 3]]);
   assert.match(dialog.textContent, /Give it only what you hold here yourself\. Changing it later changes it for everyone who holds it\./);
   [name.value, description.value] = ["Merger", "Merges"];
   dialog.querySelectorAll("input").find((box) => box.getAttribute("value") === "repo.merge").checked = true;

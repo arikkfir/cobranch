@@ -1,5 +1,5 @@
-// A page whose views are tabs, as an organization's Settings and a repository's are: each tab a module of the page's own
-// directory, pages/<org|repo>/<page>/<tab>.js, which the shell names (index.html), its index.js the first tab, at the page's
+// A page whose views are tabs, as the Settings of an organization, a repository and an account are: each tab a module of its
+// directory, pages/[<org|repo>/]<page>/<tab>.js, which the shell names (index.html), its index.js the first tab, at the page's
 // own path, and the others at <page>/<tab>. The page's module (pages/org/settings.js) picks the tab its route names and
 // draws it under the tabs' Settings tiles; no list names the tabs, so a new tab is a new file. A tab's module exports tab, {
 // label, order, glyph }, which places it among them and gives its tile's icon; allowed(can), when it has one, which says
