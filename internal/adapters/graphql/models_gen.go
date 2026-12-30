@@ -1159,10 +1159,12 @@ type DrivePlan struct {
 	// Who approved it or asked for changes to it; null while nobody has, and once they are gone.
 	AnsweredBy *IssuePrincipal `json:"answeredBy,omitempty"`
 	AnsweredAt *time.Time      `json:"answeredAt,omitempty"`
-	// The message that asks for changes to it; null for none.
+	// The message whoever answered it wrote with their answer: the changes they ask for, or their answers to its questions; null for none.
 	ReplyID *string `json:"replyID,omitempty"`
 	// The changes asked for, in Markdown; null for none.
 	Request *string `json:"request,omitempty"`
+	// The answers to its questions that came with its approval, in Markdown; null for none.
+	Answers *string `json:"answers,omitempty"`
 }
 
 type Email struct {

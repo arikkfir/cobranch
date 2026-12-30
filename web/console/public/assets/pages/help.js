@@ -10,7 +10,7 @@ import { dataSpecimens } from "../lib/dataspecimens.js";
 import { icon } from "../lib/icons.js";
 import { overlaySpecimens } from "../lib/overlayspecimens.js";
 import { paletteSpecimens } from "../lib/palettespecimens.js";
-import { planAsks, planNotice } from "../lib/plan.js";
+import { answerField, answerSenders, answerWords, planAsks, planNotice } from "../lib/plan.js";
 import { onScroll, shows, viewport } from "../lib/scroll.js";
 import { shellSpecimens } from "../lib/shellspecimens.js";
 import { grid, section } from "../lib/specimens.js";
@@ -287,14 +287,14 @@ function sentenceSpecimens() {
     h("div", { class: "specimens-row" }, panel(), panel(null, true), panel("What is wrong, and what to do"))]);
 }
 
-// planAnswers are what became of a plan in each of its states: it waits for the viewer, with its actions, then with what
-// they ask for, or for someone else, then answered, replaced and closed.
+// planAnswers are what became of a plan in each of its states: it waits for the viewer, with its actions, then with the
+// form of their answer, or for someone else, then answered, replaced and closed.
 const planAnswers = () => {
   const waiting = { number: 1, state: "waiting" }, answered = { number: 1, answeredBy: { id: "noa", displayName: "Noa Levi", username: "noa" }, answeredAt: "2026-12-27T10:00:00Z" };
   const actions = (...words) => h("div", { class: "plan-answer-actions" }, words.map(([word, build]) => build(word, { size: "xs" })));
-  return [planAsks(waiting, actions(["Approve", primaryButton], ["Ask for changes", secondaryButton])),
-    planAsks(waiting, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, textArea({ rows: 4, placeholder: "What should change?", "aria-label": "What should change?" }),
-      actions(["Ask for changes", primaryButton], ["Cancel", ghostButton]))),
+  return [planAsks(waiting, actions(["Approve", primaryButton], [answerWords(false).open, secondaryButton])),
+    planAsks(waiting, h("form", { class: "plan-answer-form", onsubmit: (e) => e.preventDefault() }, answerField(false, 4),
+      h("div", { class: "plan-answer-actions" }, answerSenders(false, "xs"), ghostButton("Cancel", { size: "xs" })))),
     ...[waiting, { ...answered, state: "approved" }, { ...answered, state: "changes_asked" }, { number: 1, state: "replaced" }, { number: 1, state: "closed" }].map((plan) => planNotice(plan)), planNotice({ ...answered, state: "approved" }, { agent: { displayName: "Builder" }, isHeld: true }),
     h("p", { class: "plan-answer-kept" }, "What you wrote waits in your reply")]
     .map((shown) => h("div", { class: "plan-answer" }, shown));

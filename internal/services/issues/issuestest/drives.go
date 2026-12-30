@@ -106,6 +106,13 @@ func (s *Store) IsPlan(id uuid.UUID) bool {
 	})
 }
 
+// IsLivePlanReply reports whether a person answered a plan of one of the live drives with the message of id.
+func (s *Store) IsLivePlanReply(id uuid.UUID) bool {
+	return slices.ContainsFunc(s.Drives, func(d issues.Drive) bool {
+		return d.State != issues.DriveEnded && slices.ContainsFunc(d.Plans, func(p issues.Plan) bool { return p.ReplyID == id })
+	})
+}
+
 // summaryOf is the issue's live drive as its issue shows it; nil for none.
 func (s *Store) summaryOf(issueID uuid.UUID) *issues.DriveSummary {
 	d := s.driveOf(issueID)

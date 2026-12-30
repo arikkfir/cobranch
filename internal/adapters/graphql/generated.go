@@ -762,6 +762,7 @@ type ComplexityRoot struct {
 	DrivePlan struct {
 		AnsweredAt func(childComplexity int) int
 		AnsweredBy func(childComplexity int) int
+		Answers    func(childComplexity int) int
 		Body       func(childComplexity int) int
 		MessageID  func(childComplexity int) int
 		Number     func(childComplexity int) int
@@ -1538,7 +1539,7 @@ type ComplexityRoot struct {
 		AddIssueRelation            func(childComplexity int, organizationID string, number int, kind IssueRelationKind, other int) int
 		AddSSHKey                   func(childComplexity int, input SSHKeyInput) int
 		AppendTranscriptEntry       func(childComplexity int, organizationID string, number int, input TranscriptEntryInput) int
-		ApproveIssuePlan            func(childComplexity int, organizationID string, number int, plan int) int
+		ApproveIssuePlan            func(childComplexity int, organizationID string, number int, plan int, body *string) int
 		ApproveJoinRequest          func(childComplexity int, organizationID string, id string, roleID string) int
 		ArchiveBranch               func(childComplexity int, repositoryID string, branch string, expectedHead *string, cancelTasks *bool) int
 		AssignTask                  func(childComplexity int, organizationID string, input TaskInput) int
@@ -2845,7 +2846,7 @@ type MutationResolver interface {
 	EditConversationMessage(ctx context.Context, scope ConversationScope, threadID string, messageID string, body string, expectedVersion *int) (*ChatMessage, error)
 	DeleteConversationMessage(ctx context.Context, scope ConversationScope, threadID string, messageID string, expectedVersion *int) (bool, error)
 	ResolveConversationThread(ctx context.Context, scope ConversationScope, threadID string, resolved bool, expectedVersion *int) (*ChatThread, error)
-	ApproveIssuePlan(ctx context.Context, organizationID string, number int, plan int) (*Drive, error)
+	ApproveIssuePlan(ctx context.Context, organizationID string, number int, plan int, body *string) (*Drive, error)
 	RequestIssuePlanChanges(ctx context.Context, organizationID string, number int, plan int, body string) (*Drive, error)
 	PauseIssueDrive(ctx context.Context, organizationID string, number int) (*Drive, error)
 	ResumeIssueDrive(ctx context.Context, organizationID string, number int) (*Drive, error)
@@ -6112,6 +6113,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.DrivePlan.AnsweredBy(childComplexity), true
+	case "DrivePlan.answers":
+		if e.ComplexityRoot.DrivePlan.Answers == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DrivePlan.Answers(childComplexity), true
 	case "DrivePlan.body":
 		if e.ComplexityRoot.DrivePlan.Body == nil {
 			break
@@ -9339,7 +9346,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.ApproveIssuePlan(childComplexity, args["organizationID"].(string), args["number"].(int), args["plan"].(int)), true
+		return e.ComplexityRoot.Mutation.ApproveIssuePlan(childComplexity, args["organizationID"].(string), args["number"].(int), args["plan"].(int), args["body"].(*string)), true
 	case "Mutation.approveJoinRequest":
 		if e.ComplexityRoot.Mutation.ApproveJoinRequest == nil {
 			break
@@ -16854,9 +16861,9 @@ extend type Mutation {
   startIssueChatThread(organizationID: ID!, number: Int!, input: ChatThreadInput!): ChatThread!
   "Posts a message to one of the threads of an issue's chat for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message is refused (CONFLICT, chat.id_taken)."
   postIssueChatMessage(organizationID: ID!, number: Int!, threadID: ID!, input: ChatMessageInput!): ChatMessage!
-  "Changes the body of one of the viewer's messages on an issue; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. A deleted message is refused (CONFLICT, message.deleted), and so is an agent's plan (CONFLICT, message.plan), whose agent posts a new version instead; with expectedVersion, so is one at another version (CONFLICT, precondition.failed)."
+  "Changes the body of one of the viewer's messages on an issue; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. A deleted message is refused (CONFLICT, message.deleted), and so is an agent's plan (CONFLICT, message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (CONFLICT, message.plan_reply); with expectedVersion, so is one at another version (CONFLICT, precondition.failed)."
   editIssueChatMessage(organizationID: ID!, number: Int!, threadID: ID!, messageID: ID!, body: String!, expectedVersion: Int): ChatMessage!
-  "Deletes a message on an issue, which empties it and keeps its place in its thread, marked with who deleted it, and answers true; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. With expectedVersion, one at another version is refused (CONFLICT, precondition.failed)."
+  "Deletes a message on an issue, which empties it and keeps its place in its thread, marked with who deleted it, and answers true; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. What a person answered an agent's plan with is refused while the agent works on the issue (CONFLICT, message.plan_reply). With expectedVersion, one at another version is refused (CONFLICT, precondition.failed)."
   deleteIssueChatMessage(organizationID: ID!, number: Int!, threadID: ID!, messageID: ID!, expectedVersion: Int): Boolean!
   "Resolves one of the threads of an issue's chat, or opens it again when resolved is false, and answers it; takes issues.write for a thread the viewer started and issues.manage for another's, on the issue, its repository or the organization. A thread already so is answered as it is; with expectedVersion, one at another version is refused (CONFLICT, precondition.failed)."
   resolveIssueChatThread(organizationID: ID!, number: Int!, threadID: ID!, resolved: Boolean!, expectedVersion: Int): ChatThread!
@@ -18413,10 +18420,12 @@ type DrivePlan {
   "Who approved it or asked for changes to it; null while nobody has, and once they are gone."
   answeredBy: IssuePrincipal
   answeredAt: Time
-  "The message that asks for changes to it; null for none."
+  "The message whoever answered it wrote with their answer: the changes they ask for, or their answers to its questions; null for none."
   replyID: ID
   "The changes asked for, in Markdown; null for none."
   request: String
+  "The answers to its questions that came with its approval, in Markdown; null for none."
+  answers: String
 }
 
 "What became of an agent's plan."
@@ -18443,8 +18452,8 @@ type IssueEventDrive {
 }
 
 extend type Mutation {
-  "Approves the plan an issue's agent waits on, and answers the drive. The task that does what the plan says starts at once, or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits is refused (CONFLICT, plan.answered), as are one whose message was deleted (plan.deleted), a drive that ended (drive.ended), one whose assigner may no longer assign the agent (drive.assigner_gone), and one that another change came first to (drive.changed)."
-  approveIssuePlan(organizationID: ID!, number: Int!, plan: Int!): Drive!
+  "Approves the plan an issue's agent waits on, and answers the drive. The task that does what the plan says starts at once, or once a paused drive resumes. body, in Markdown of at most 20000 characters, answers the plan's questions: it is posted as the viewer's reply in its thread, and the task does what it says where it differs from the plan. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits is refused (CONFLICT, plan.answered), as are one whose message was deleted (plan.deleted), a drive that ended (drive.ended), one whose assigner may no longer assign the agent (drive.assigner_gone), and one that another change came first to (drive.changed)."
+  approveIssuePlan(organizationID: ID!, number: Int!, plan: Int!, body: String): Drive!
   "Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, in Markdown of 1 to 20000 characters, and answers the drive. The task that plans again starts at once, or once a paused drive resumes. Takes what approveIssuePlan takes, and is refused as it is, but for plan.deleted."
   requestIssuePlanChanges(organizationID: ID!, number: Int!, plan: Int!, body: String!): Drive!
   "Pauses an issue's drive and answers it: its task is cancelled, the auto-merges its agent holds on the issue's branches go off, and no task of it starts until a person resumes it. Takes what approveIssuePlan takes. A paused drive is refused (CONFLICT, drive.paused), as are one that ended (drive.ended) and one that another change came first to (drive.changed)."
@@ -23706,6 +23715,8 @@ func (ec *executionContext) childFields_DrivePlan(ctx context.Context, field gra
 		return ec.fieldContext_DrivePlan_replyID(ctx, field)
 	case "request":
 		return ec.fieldContext_DrivePlan_request(ctx, field)
+	case "answers":
+		return ec.fieldContext_DrivePlan_answers(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type DrivePlan", field.Name)
 }
@@ -27695,6 +27706,14 @@ func (ec *executionContext) field_Mutation_approveIssuePlan_args(ctx context.Con
 		return nil, err
 	}
 	args["plan"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "body",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOString2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["body"] = arg3
 	return args, nil
 }
 
@@ -46177,6 +46196,29 @@ func (ec *executionContext) fieldContext_DrivePlan_request(_ context.Context, fi
 	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "String")
 }
 
+func (ec *executionContext) _DrivePlan_answers(ctx context.Context, field graphql.CollectedField, obj *DrivePlan) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DrivePlan_answers(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Answers, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_DrivePlan_answers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DrivePlan", field, false, false, "String")
+}
+
 func (ec *executionContext) _Email_email(ctx context.Context, field graphql.CollectedField, obj *Email) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -61195,7 +61237,7 @@ func (ec *executionContext) _Mutation_approveIssuePlan(ctx context.Context, fiel
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().ApproveIssuePlan(ctx, fc.Args["organizationID"].(string), fc.Args["number"].(int), fc.Args["plan"].(int))
+			return ec.Resolvers.Mutation().ApproveIssuePlan(ctx, fc.Args["organizationID"].(string), fc.Args["number"].(int), fc.Args["plan"].(int), fc.Args["body"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *Drive) graphql.Marshaler {
@@ -93837,6 +93879,11 @@ func (ec *executionContext) _DrivePlan(ctx context.Context, sel ast.SelectionSet
 			}
 		case "request":
 			out.Values[i] = ec._DrivePlan_request(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "answers":
+			out.Values[i] = ec._DrivePlan_answers(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

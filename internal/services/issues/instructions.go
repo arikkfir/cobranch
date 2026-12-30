@@ -11,7 +11,7 @@ import (
 // ToolPostPlan is Cobranch's tool that posts a plan, which the instructions of a drive's tasks name.
 const ToolPostPlan = "post_issue_plan"
 
-// maxQuoted is how much of a plan, of the changes asked for and of the notes a task's instructions quote, in characters,
+// maxQuoted is how much of a plan, of the reply to it and of the notes a task's instructions quote, in characters,
 // so that all three leave room for the issue's description.
 const maxQuoted = 6000
 
@@ -36,6 +36,9 @@ The plan binds you. When the work turns out to need a repository or a branch it 
 
 Before you finish, and before you ask a question, push your work, done or not, and write in the branch's description what it changes and why, how you tested it and what is left. Then rewrite your notes with Cobranch's tool %s: a short page, in Markdown, that says what you did, what you decided and why, and what is next. People read it on the issue, and your next task starts from it if this workspace is lost.`
 
+// answered follows working when whoever approved the plan wrote answers with their yes.
+const answered = `Whoever approved the plan answered its questions, under "The answers to your plan". They are part of the plan: where the two differ, do what the answers say.`
+
 // instructions are those of the next task of d, the drive of issue: what the task is for, the plan it follows or
 // writes again, the notes on what was done of it, and the issue's description, cut to what a task holds.
 func instructions(issue Issue, d Drive) string {
@@ -44,15 +47,21 @@ func instructions(issue Issue, d Drive) string {
 	switch {
 	case d.Phase() == DriveWorking:
 		parts = append(parts, fmt.Sprintf(working, plan.Number, issue.Identifier(), ToolPostPlan, ToolWriteNotes))
+		if plan.Reply != "" {
+			parts = append(parts, answered)
+		}
 		if d.Worked() {
 			parts = append(parts, "An earlier task of yours began this work, and stopped. The workspace is as it left it: go on from there. If it is empty of that work, your notes, the issue's comments and the branches linked to it hold what it wrote and pushed.")
 		}
 		parts = append(parts, quoted(fmt.Sprintf("Plan %d", plan.Number), plan.Body, maxQuoted))
+		if plan.Reply != "" {
+			parts = append(parts, quoted("The answers to your plan", plan.Reply, maxQuoted))
+		}
 	default:
 		parts = append(parts, fmt.Sprintf(planning, issue.Identifier(), issue.Repository.Slug, ToolPostPlan))
 		if plan != nil && plan.State == PlanChangesAsked {
 			parts = append(parts, fmt.Sprintf("A person asked for changes to your plan %d. Post a new version of the whole plan that follows them.", plan.Number),
-				quoted("The changes asked for", plan.Request, maxQuoted), quoted(fmt.Sprintf("Plan %d", plan.Number), plan.Body, maxQuoted))
+				quoted("The changes asked for", plan.Reply, maxQuoted), quoted(fmt.Sprintf("Plan %d", plan.Number), plan.Body, maxQuoted))
 		}
 	}
 	if d.Notes != nil {

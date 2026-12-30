@@ -254,7 +254,7 @@ function drawnOverlays() {
   showDraftFact(labels, "Labels", { shown: [] });
   return [menu("More", [menuGroup("Name", [menuItem("Rename", { glyph: "pencil", tail: "3" }), menuItem("Status", { checked: true }), menuItem("rotate.go", { code: true })]), menuDivider(), menuItem("Archive", { danger: true, why: "It is main." }), menuNote("It asks first.")]),
     filesMenu(fileItem("web/app.js", [4])), searchMenu("Labels", "", []), searchMenu("Repository", "", [], { isOfField: true }), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", body: dialogNote("By email."), action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", ""),
-    dialog({ draft: true, title: "A new issue", body: [draftWords(draftSubject({}), draftText({})), draftFacts("Properties", [status, labels])], action: "Create", other: draftAgentButton("Give it") }).el,
+    dialog({ title: "Answer or ask for changes", body: "", action: "Approve with answers", also: "Ask for changes" }).el, dialog({ draft: true, title: "A new issue", body: [draftWords(draftSubject({}), draftText({})), draftFacts("Properties", [status, labels])], action: "Create", other: draftAgentButton("Give it") }).el,
     dialog({ title: "Labels", body: dialogRows("Labels", [dialogRow({ tag: "bug", words: "What is wrong", aside: "2 issues", href: "/" })]), foot: dialogAdd({ name: dialogAddName({}) }, "Add") }).el];
 }
 function drawnShell() {

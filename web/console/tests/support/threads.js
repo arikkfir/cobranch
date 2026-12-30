@@ -7,13 +7,14 @@ Object.assign(globalThis, { window: globalThis, location: { href: "http://consol
   HTMLTextAreaElement: class { get value() { return this.text || ""; } set value(text) { this.text = text; } setRangeText() {} } });
 Object.assign(document, { hidden: false, createTextNode: (text) => text });
 
-// api is what the API answers: the organization's agents, the task that a message asked for, the artifact that one brought
-// and the thread, each as it is now, and what each change it is sent makes, one after the other.
-export const api = { agents: [], task: null, artifact: null, thread: null, changed: [] };
-const answer = (json, status = 200) => Promise.resolve({ status, ok: status < 400, headers: { get: () => null }, json: async () => json });
+// api is what the API answers: the organization's agents, the task that a message asked for, the artifact that one brought,
+// the work of an issue's agent and the thread, each as it is now, and what each change it is sent makes, one after the other.
+export const api = { agents: [], task: null, artifact: null, drive: null, thread: null, changed: [] };
+const answer = (json, status = 200, tag = null) => Promise.resolve({ status, ok: status < 400, headers: { get: (name) => (name === "ETag" ? tag : null) }, json: async () => json });
 globalThis.fetch = (url, { method = "GET" } = {}) => {
   if (method !== "GET") return answer(api.changed.shift());
   if (url.endsWith("/chat")) return answer({ detail: "Not found." }, 404); // the board draws threads; none is read here
+  if (url.includes("/drive")) return url.includes("waitSeconds") ? new Promise(() => {}) : answer(api.drive, 200, '"1"'); // it never changes
   if (url.includes("/threads/")) return answer(api.thread);
   if (url.includes("/tasks/")) return answer(api.task);
   if (url.includes("/artifacts/")) return api.artifact ? answer(api.artifact) : answer({ detail: "Not found." }, 404);

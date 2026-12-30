@@ -5619,6 +5619,9 @@ type DrivePlan struct {
 	// AnsweredBy Who approved it or asked for changes to it; absent while nobody has, and once they are gone.
 	AnsweredBy *Principal `json:"answeredBy,omitempty"`
 
+	// Answers The answers to its questions that came with its approval, in Markdown; absent for none.
+	Answers *string `json:"answers,omitempty"`
+
 	// Body What it says, in Markdown; empty once its message was deleted.
 	Body      string             `json:"body"`
 	MessageID openapi_types.UUID `json:"messageID"`
@@ -5627,7 +5630,7 @@ type DrivePlan struct {
 	Number   int       `json:"number"`
 	PostedAt time.Time `json:"postedAt"`
 
-	// ReplyID The message that asks for changes to it; absent for none.
+	// ReplyID The message whoever answered it wrote with their answer: the changes they ask for, or their answers to its questions; absent for none.
 	ReplyID *openapi_types.UUID `json:"replyID,omitempty"`
 
 	// Request The changes asked for, in Markdown; absent for none.
@@ -6667,6 +6670,12 @@ type IssuePlace struct {
 
 	// BeforeNumber The number of the issue it goes right before.
 	BeforeNumber *int `json:"beforeNumber,omitempty"`
+}
+
+// IssuePlanApprovalInput What a person who approves an agent's plan answers its questions.
+type IssuePlanApprovalInput struct {
+	// Body The answers, in Markdown, at most 20000 characters; none when left out or empty. The agent does what they say where they differ from the plan.
+	Body *string `json:"body,omitempty"`
 }
 
 // IssuePlanChangesInput The changes a person wants in an agent's plan.
@@ -12892,6 +12901,9 @@ type WriteIssueNotesJSONRequestBody = IssueNotesInput
 // PostIssuePlanJSONRequestBody defines body for PostIssuePlan for application/json ContentType.
 type PostIssuePlanJSONRequestBody = IssuePlanInput
 
+// ApproveIssuePlanJSONRequestBody defines body for ApproveIssuePlan for application/json ContentType.
+type ApproveIssuePlanJSONRequestBody = IssuePlanApprovalInput
+
 // RequestIssuePlanChangesJSONRequestBody defines body for RequestIssuePlanChanges for application/json ContentType.
 type RequestIssuePlanChangesJSONRequestBody = IssuePlanChangesInput
 
@@ -13440,13 +13452,13 @@ type ServerInterface interface {
 	// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 	// (POST /orgs/{org}/issues/{number}/chat/threads/{thread}/messages)
 	PostIssueChatMessage(w http.ResponseWriter, r *http.Request, org Org, number Number, threadID ThreadID)
-	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428. What a person answered an agent's plan with answers 409 while the agent works on the issue (message.plan_reply).
 	// (DELETE /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	DeleteIssueChatMessage(w http.ResponseWriter, r *http.Request, org Org, number Number, threadID ThreadID, messageID MessageID, params DeleteIssueChatMessageParams)
 	// GetIssueChatMessage One of the messages of one of the issue's chat threads; takes issues.read, on the issue, its repository or the organization.
 	// (GET /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	GetIssueChatMessage(w http.ResponseWriter, r *http.Request, org Org, number Number, threadID ThreadID, messageID MessageID, params GetIssueChatMessageParams)
-	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead.
+	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	EditIssueChatMessage(w http.ResponseWriter, r *http.Request, org Org, number Number, threadID ThreadID, messageID MessageID, params EditIssueChatMessageParams)
 	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
@@ -13464,7 +13476,7 @@ type ServerInterface interface {
 	// PostIssuePlan Posts the plan of an issue's agent as a message of the issue's chat, which then waits for a person's answer in place of any plan that waited. Only the newest task of the issue's drive posts one, with its own token, and it takes issues.write on the issue. Posting the plan that waits again answers it as it is. A paused drive answers 409 drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
 	// (POST /orgs/{org}/issues/{number}/drive/plans)
 	PostIssuePlan(w http.ResponseWriter, r *http.Request, org Org, number Number)
-	// ApproveIssuePlan Approves the plan an issue's agent waits on, and starts the task that does what it says, at once or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits answers 409 plan.answered, one whose message was deleted plan.deleted, a drive that ended drive.ended, one whose assigner may no longer assign the agent drive.assigner_gone, and one that another change came first to drive.changed.
+	// ApproveIssuePlan Approves the plan an issue's agent waits on, and starts the task that does what it says, at once or once a paused drive resumes. The answers to the plan's questions, if any, are posted as the viewer's reply in its thread, and the task follows them with the plan. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits answers 409 plan.answered, one whose message was deleted plan.deleted, a drive that ended drive.ended, one whose assigner may no longer assign the agent drive.assigner_gone, and one that another change came first to drive.changed.
 	// (POST /orgs/{org}/issues/{number}/drive/plans/{plan}/approve)
 	ApproveIssuePlan(w http.ResponseWriter, r *http.Request, org Org, number Number, plan Plan)
 	// RequestIssuePlanChanges Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, and starts a task that plans again, at once or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A plan that no longer waits answers 409 plan.answered, a drive that ended drive.ended, one whose assigner may no longer assign the agent drive.assigner_gone, and one that another change came first to drive.changed.
@@ -47778,6 +47790,20 @@ func (response DeleteIssueChatMessage404ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type DeleteIssueChatMessage409ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteIssueChatMessage409ApplicationProblemPlusJSONResponse) VisitDeleteIssueChatMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteIssueChatMessage412ApplicationProblemPlusJSONResponse Problem
 
 func (response DeleteIssueChatMessage412ApplicationProblemPlusJSONResponse) VisitDeleteIssueChatMessageResponse(w http.ResponseWriter) error {
@@ -48651,6 +48677,7 @@ type ApproveIssuePlanRequestObject struct {
 	Org    Org    `json:"org"`
 	Number Number `json:"number"`
 	Plan   Plan   `json:"plan"`
+	Body   *ApproveIssuePlanJSONRequestBody
 }
 
 type ApproveIssuePlanResponseObject interface {
@@ -75002,13 +75029,13 @@ type StrictServerInterface interface {
 	// PostIssueChatMessage Posts a message to one of the issue's chat threads for the viewer; takes issues.write, on the issue, its repository or the organization. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
 	// (POST /orgs/{org}/issues/{number}/chat/threads/{thread}/messages)
 	PostIssueChatMessage(ctx context.Context, request PostIssueChatMessageRequestObject) (PostIssueChatMessageResponseObject, error)
-	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+	// DeleteIssueChatMessage Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the organization. The deletion names the message's ETag in If-Match; without it, the answer is 428. What a person answered an agent's plan with answers 409 while the agent works on the issue (message.plan_reply).
 	// (DELETE /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	DeleteIssueChatMessage(ctx context.Context, request DeleteIssueChatMessageRequestObject) (DeleteIssueChatMessageResponseObject, error)
 	// GetIssueChatMessage One of the messages of one of the issue's chat threads; takes issues.read, on the issue, its repository or the organization.
 	// (GET /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	GetIssueChatMessage(ctx context.Context, request GetIssueChatMessageRequestObject) (GetIssueChatMessageResponseObject, error)
-	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead.
+	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	EditIssueChatMessage(ctx context.Context, request EditIssueChatMessageRequestObject) (EditIssueChatMessageResponseObject, error)
 	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
@@ -75026,7 +75053,7 @@ type StrictServerInterface interface {
 	// PostIssuePlan Posts the plan of an issue's agent as a message of the issue's chat, which then waits for a person's answer in place of any plan that waited. Only the newest task of the issue's drive posts one, with its own token, and it takes issues.write on the issue. Posting the plan that waits again answers it as it is. A paused drive answers 409 drive.paused, one that ended drive.ended, and one that another change came first to drive.changed.
 	// (POST /orgs/{org}/issues/{number}/drive/plans)
 	PostIssuePlan(ctx context.Context, request PostIssuePlanRequestObject) (PostIssuePlanResponseObject, error)
-	// ApproveIssuePlan Approves the plan an issue's agent waits on, and starts the task that does what it says, at once or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits answers 409 plan.answered, one whose message was deleted plan.deleted, a drive that ended drive.ended, one whose assigner may no longer assign the agent drive.assigner_gone, and one that another change came first to drive.changed.
+	// ApproveIssuePlan Approves the plan an issue's agent waits on, and starts the task that does what it says, at once or once a paused drive resumes. The answers to the plan's questions, if any, are posted as the viewer's reply in its thread, and the task follows them with the plan. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan that no longer waits answers 409 plan.answered, one whose message was deleted plan.deleted, a drive that ended drive.ended, one whose assigner may no longer assign the agent drive.assigner_gone, and one that another change came first to drive.changed.
 	// (POST /orgs/{org}/issues/{number}/drive/plans/{plan}/approve)
 	ApproveIssuePlan(ctx context.Context, request ApproveIssuePlanRequestObject) (ApproveIssuePlanResponseObject, error)
 	// RequestIssuePlanChanges Asks for changes to the plan an issue's agent waits on, posted as the viewer's reply in its thread, and starts a task that plans again, at once or once a paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its repository, and a person: an agent directs no agent's work. A plan that no longer waits answers 409 plan.answered, a drive that ended drive.ended, one whose assigner may no longer assign the agent drive.assigner_gone, and one that another change came first to drive.changed.
@@ -79485,6 +79512,16 @@ func (sh *strictHandler) ApproveIssuePlan(w http.ResponseWriter, r *http.Request
 	request.Org = org
 	request.Number = number
 	request.Plan = plan
+
+	var body ApproveIssuePlanJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ApproveIssuePlan(ctx, request.(ApproveIssuePlanRequestObject))

@@ -97,7 +97,7 @@ func namedPrincipal(id *uuid.UUID, displayName, username *string) *issues.Princi
 // planOf is the domain's view of a plan's row.
 func planOf(r queries.DrivePlansRow) issues.Plan {
 	p := issues.Plan{Number: int(r.Number), State: issues.PlanState(r.State), MessageID: r.MessageID, ThreadID: r.ThreadID, Body: r.Body, PostedAt: r.PostedAt,
-		AnsweredBy: namedPrincipal(r.AnsweredBy, r.AnswererName, r.AnswererUsername), AnsweredAt: r.AnsweredAt, ReplyID: orNil(r.ReplyID), Request: r.Reply}
+		AnsweredBy: namedPrincipal(r.AnsweredBy, r.AnswererName, r.AnswererUsername), AnsweredAt: r.AnsweredAt, ReplyID: orNil(r.ReplyID), Reply: r.Reply}
 	if r.TaskNumber != nil {
 		p.TaskNumber = *r.TaskNumber
 	}

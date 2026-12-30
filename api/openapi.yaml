@@ -6238,15 +6238,22 @@ paths:
       operationId: approveIssuePlan
       summary: >-
         Approves the plan an issue's agent waits on, and starts the task that does what it says, at once or once a
-        paused drive resumes. Takes agents.assign at the organization, issues.write on the issue and repo.read on its
-        repository, and a person: an agent directs no agent's work. No comment approves a plan, whatever it says. A plan
-        that no longer waits answers 409 plan.answered, one whose message was deleted plan.deleted, a drive that ended
-        drive.ended, one whose assigner may no longer assign the agent drive.assigner_gone, and one that another change
-        came first to drive.changed.
+        paused drive resumes. The answers to the plan's questions, if any, are posted as the viewer's reply in its
+        thread, and the task follows them with the plan. Takes agents.assign at the organization, issues.write on the
+        issue and repo.read on its repository, and a person: an agent directs no agent's work. No comment approves a
+        plan, whatever it says. A plan that no longer waits answers 409 plan.answered, one whose message was deleted
+        plan.deleted, a drive that ended drive.ended, one whose assigner may no longer assign the agent
+        drive.assigner_gone, and one that another change came first to drive.changed.
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
         - $ref: "#/components/parameters/plan"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssuePlanApprovalInput"
       responses:
         "200":
           description: The drive, which works.
@@ -6661,7 +6668,7 @@ paths:
         Changes the body of one of the viewer's messages; takes issues.write, on the issue, its repository or the
         organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the
         answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new
-        version instead.
+        version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
@@ -6705,7 +6712,8 @@ paths:
       summary: >-
         Deletes a message, which empties it and keeps its place in its thread, marked with who deleted it; takes
         issues.write for the viewer's own and issues.manage for another's, on the issue, its repository or the
-        organization. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+        organization. The deletion names the message's ETag in If-Match; without it, the answer is 428. What a person
+        answered an agent's plan with answers 409 while the agent works on the issue (message.plan_reply).
       parameters:
         - $ref: "#/components/parameters/org"
         - $ref: "#/components/parameters/number"
@@ -6720,6 +6728,8 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
         "404":
+          $ref: "#/components/responses/Problem"
+        "409":
           $ref: "#/components/responses/Problem"
         "412":
           $ref: "#/components/responses/Problem"
@@ -17461,10 +17471,15 @@ components:
         replyID:
           type: string
           format: uuid
-          description: The message that asks for changes to it; absent for none.
+          description: >-
+            The message whoever answered it wrote with their answer: the changes they ask for, or their answers to its
+            questions; absent for none.
         request:
           type: string
           description: The changes asked for, in Markdown; absent for none.
+        answers:
+          type: string
+          description: The answers to its questions that came with its approval, in Markdown; absent for none.
     IssuePlanInput:
       type: object
       description: What an agent means to do about an issue.
@@ -17483,6 +17498,15 @@ components:
           type: string
           minLength: 1
           description: The whole page, in Markdown, 1 to 6000 characters, in place of what the notes said before.
+    IssuePlanApprovalInput:
+      type: object
+      description: What a person who approves an agent's plan answers its questions.
+      properties:
+        body:
+          type: string
+          description: >-
+            The answers, in Markdown, at most 20000 characters; none when left out or empty. The agent does what they
+            say where they differ from the plan.
     IssuePlanChangesInput:
       type: object
       description: The changes a person wants in an agent's plan.

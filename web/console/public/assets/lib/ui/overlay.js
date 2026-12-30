@@ -195,22 +195,24 @@ const escapeCalls = (leave) => ({
 // table or many fields. The x, Cancel and a press on the scrim close it, unless done names the one button that does, for
 // what is lost once it closes, or leave is what they do instead, such as ask first. With draft, it is something written in
 // it, such as a new issue: 720 wide, its title a small line beside tools, over what draftWords and draftFacts draw, and its
-// actions under a line. other, where given, stands in Cancel's place: another way to send it, or null. With foot, it lists
-// things (dialogRows): 640 wide, and foot, what adds one (dialogAdd), or null for who may not, stands in its actions'
-// place. It answers its element, its form and its action's button, and refusal, the failure at its body's head.
-export function dialog({ title, body, action, danger = false, ai = false, lead, wide = false, done, leave, draft = false, tools, other, foot }) {
+// actions under a line. other, where given, stands in Cancel's place: another way to send it, or null. So does also, the
+// words of a second action. With foot, it lists things (dialogRows): 640 wide, and foot, what adds one (dialogAdd), or null
+// for who may not, stands in its actions' place. It answers its element, its form, its action's button, second, that of its
+// second action, and refusal, the failure at its body's head.
+export function dialog({ title, body, action, danger = false, ai = false, lead, wide = false, done, leave, draft = false, tools, other, also, foot }) {
   const id = "dialog-" + ++dialogCount;
   const refusal = failure();
   const close = leave ?? (() => el.close());
   const button = action ? (danger ? destructiveButton : ai ? aiButton : primaryButton)(action, { size: "l", type: "submit", form: id + "-form" }) : null;
+  const second = also ? secondaryButton(also, { size: "l" }) : null;
   const form = h("form", { class: "dialog-body", id: id + "-form" }, refusal.el, body);
   // A browser that doesn't know closedby has Escape cancel the dialog, which oncancel stops.
   const closing = done ? { closedby: "none", oncancel: (e) => e.preventDefault() } : { ...scrimClose(leave), ...(leave ? escapeCalls(leave) : {}) };
   const kind = draft ? " dialog-wide dialog-draft" : foot !== undefined ? " dialog-listing" : wide ? " dialog-wide" : "";
   const el = h("dialog", { class: "dialog" + kind, "aria-labelledby": id + "-title", ...closing, onclose: () => closeMenu() },
     h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title), tools, done ? null : iconButton("x", "Close", { size: 32, onclick: close })),
-    form, foot !== undefined ? foot : h("footer", { class: "dialog-actions" }, lead ? h("div", { class: "dialog-lead" }, lead) : null, other !== undefined ? other : secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
-  return { el, form, button, refusal };
+    form, foot !== undefined ? foot : h("footer", { class: "dialog-actions" + (second ? " dialog-actions-two" : "") }, lead ? h("div", { class: "dialog-lead" }, lead) : null, other !== undefined ? other : second ?? secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
+  return { el, form, button, second, refusal };
 }
 
 // dialogNote is a word at the end of a Dialog's body on what is over it.

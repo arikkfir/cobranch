@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -60,7 +61,9 @@ func TestDriveAPI(t *testing.T) {
 		post("nothing to resume", maxim, "/resume", "", 409, "drive.runs"),
 		post("Max pauses Scout", maxim, "/pause", "", 200, "", `"pausedAt":"`, `"pausedBy":{"displayName":"Max"`, `"state":"needs_you"`),
 		post("who is paused", maxim, "/pause", "", 409, "drive.paused"),
-		post("and approves meanwhile, which starts nothing", maxim, "/plans/2/approve", "", 200, "", `"state":"working"`, `"state":"approved"`, `"task":{"number":5,`),
+		post("answers longer than a comment", maxim, "/plans/2/approve", `{"body":"`+strings.Repeat("x", 20001)+`"}`, 400, "body.too_long"),
+		post("and approves meanwhile, which starts nothing", maxim, "/plans/2/approve", `{"body":"Option B."}`, 200, "", `"state":"working"`, `"state":"approved"`,
+			`"answers":"Option B."`, `"task":{"number":5,`),
 		post("until Max resumes", maxim, "/resume", "", 200, "", `"state":"working"`, `"task":{"number":6,"state":"queued"}`),
 		{name: "the activity tells it", viewer: maxim, method: http.MethodGet, path: "/activity", wantStatus: 200, want: []string{
 			`"drive":{"agentName":"Scout","needs":"approval","plan":1}`, `"kind":"issue.drive_needs_you"`, `"kind":"issue.drive_changes_asked"`, `"drive":{"agentName":"Scout","plan":2}`,
@@ -74,6 +77,35 @@ func TestDriveAPI(t *testing.T) {
 	var ids chatIDs
 	for _, s := range steps {
 		s.run(t, f, "/v1/orgs/acme/issues/1", &ids)
+	}
+}
+
+// TestPlanReplyAPI has Max answer Scout's plan of ACME-1, and then change his mind: his words stay while Scout works.
+func TestPlanReplyAPI(t *testing.T) {
+	t.Parallel()
+	f := newOrgFixture(t)
+	withScoutsIssue(maxim)(f)
+	const issue = "/v1/orgs/acme/issues/1"
+	if rec := f.call(agentOnTask(4)(f), http.MethodPost, issue+"/drive/plans", `{"body":"I fix it."}`); rec.Code != http.StatusCreated {
+		t.Fatalf("Scout's plan: %d, %s", rec.Code, rec.Body)
+	}
+	var drive struct {
+		Plans []struct{ ThreadID, ReplyID string }
+	}
+	rec := f.call(&f.max, http.MethodPost, issue+"/drive/plans/1/approve", `{"body":"Option B."}`)
+	if err := json.Unmarshal(rec.Body.Bytes(), &drive); err != nil || len(drive.Plans) != 1 || drive.Plans[0].ReplyID == "" {
+		t.Fatalf("Max's answers: %d, %s, %v", rec.Code, rec.Body, err)
+	}
+	ids := chatIDs{thread: drive.Plans[0].ThreadID, message: drive.Plans[0].ReplyID}
+	const reply = "/chat/threads/{thread}/messages/{message}"
+	for _, s := range []chatStep{
+		{name: "nobody edits them", viewer: maxim, method: http.MethodPatch, path: reply, body: `{"body":"Option A."}`, ifMatch: "*", wantStatus: 409, wantCode: "message.plan_reply"},
+		{name: "or deletes them", viewer: maxim, method: http.MethodDelete, path: reply, ifMatch: "*", wantStatus: 409, wantCode: "message.plan_reply"},
+		{name: "Max takes the issue away", viewer: maxim, method: http.MethodPatch, body: `{"assigneeID":null}`, ifMatch: "*", wantStatus: 200},
+		{name: "and edits them", viewer: maxim, method: http.MethodPatch, path: reply, body: `{"body":"Option A."}`, ifMatch: "*", wantStatus: 200},
+		{name: "and deletes them", viewer: maxim, method: http.MethodDelete, path: reply, ifMatch: "*", wantStatus: 204},
+	} {
+		s.run(t, f, issue, &ids)
 	}
 }
 

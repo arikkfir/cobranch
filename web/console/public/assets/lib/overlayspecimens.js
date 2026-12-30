@@ -11,7 +11,7 @@ import { grid, section, states } from "./specimens.js";
 import { issueStatuses } from "./statusicons.js";
 import { iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
-import { checkbox, copyField, formField, groupField, option, optionsField, searchField, select, swatches, textField } from "./ui/forms.js";
+import { checkbox, copyField, formField, groupField, option, optionsField, searchField, select, swatches, textArea, textField } from "./ui/forms.js";
 import { choicesButton, choicesValue, dialog, dialogAdd, dialogAddName, dialogNote, dialogRow, dialogRows, draftAgentButton, draftFact, draftFacts, draftSubject, draftText, draftWords, fileItem, filesMenu, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote,
   moreButton, popover, popoverButton, searchMenu, showDraftFact, showSaving, tooltip } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
@@ -143,6 +143,7 @@ export const overlaySpecimens = () => [
       ["Shown once", drawn(dialog({ title: "deploy-bot is ready", done: "I copied it", body: [h("p", {}, "Copy its secret now. Cobranch keeps only a hash of it, so nobody sees it again."), copyField("cbk_live_example", { name: "Secret" }),
         dialogNote("Role: Release manager. Ends Dec 28, 2027.")] }).el)],
       ["With another action", drawn(dialog({ title: "Edit the webhook", action: "Save", body: formField("Address", textField({ size: "l", type: "url", value: "https://hooks.example.com/cobranch" })), lead: secondaryButton("New signing secret", { size: "l" }) }).el)],
+      ["With two actions", drawn(dialog({ title: "Answer or ask for changes", action: "Approve with answers", also: "Ask for changes", body: textArea({ rows: 3, placeholder: "Your answers, or what should change", "aria-label": "Your answers, or what should change" }) }).el)],
       ["Draft, just opened", draft(false)], ["Draft, written", draft(true)],
       ["Lists things", listing(true)], ["Lists things, to a reader", listing(false)],
       ["Wide", drawn(dialog(month()).el)], ["Full size", drawn(fullSizeDialog("Diagram at full size", rotation()))]),

@@ -101,6 +101,8 @@ html:has(dialog:modal) { overflow: hidden; }
 .dialog-body > .dialog-note { color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-8); flex: none; padding: var(--space-20) var(--space-28) var(--space-24); }
 .dialog-lead { margin-right: auto; }
+/* On a phone, two actions stand one over the other, the first on top. */
+@media screen and (max-width: 767px) { .dialog-actions-two { flex-direction: column-reverse; align-items: stretch; } }
 /* One that lists things: its words stay, its rows scroll by themselves, and the row that adds one stands in its actions'
    place. The rows' own padding hangs out of the dialog's, and a ring around one has room on every side. */
 .dialog-listing { --row-inset: var(--space-10); --ring-room: var(--space-4); width: min(640px, 100% - 2 * var(--space-16)); padding-bottom: var(--space-20); }
