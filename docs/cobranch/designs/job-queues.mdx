@@ -195,7 +195,7 @@ jobs:
 </Flow>
 
 - **The run's reason names the run ahead,** worked out as the run is read: `waits for #42 in queue terraform`. The run ahead is the queued run that joined just before it, or else the one running. A run with nothing ahead keeps its own reason, such as waiting for room in the quota.
-- **Nothing new to draw.** The Jobs tab, the branch's Jobs tab, the run's page and the APIs already show a queued run's reason. The run's Definition card shows its `queue`.
+- **Nothing new to draw.** The Jobs tab, the branch's Jobs tab, the run's page and the APIs already show a queued run's reason. The job's definition, on the run's page, shows its `queue`.
 - **The job's annotation says it waits its turn,** `Waits its turn in queue terraform`, when a run is ahead as it is queued, and `Queued` otherwise. It names no run, so it stays true until the run starts, with no annotation written as the queue moves.
 
 ## Data and APIs

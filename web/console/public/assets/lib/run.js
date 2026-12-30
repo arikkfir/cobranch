@@ -16,6 +16,7 @@ import { logFindingsNotice, logFindingsPath } from "./publication.js";
 import { render } from "./router.js";
 import { runActions } from "./runs.js";
 import { lastRunCount, lastRuns, stepContainer, whatItLeft, whatRan } from "./runside.js";
+import { reveal, viewport } from "./scroll.js";
 import { active, noLog, nothingYet, queuedStop, runLead, stepStop, stepWords } from "./sentences/run.js";
 import { base, config, follows } from "./state.js";
 import { followStream } from "./stream.js";
@@ -73,10 +74,13 @@ export async function repositoryRun(ctx) {
     if (view.task && !showsDefinition()) view.task.transcript.redraw(view.task.t);
   };
   // select shows a step's log, or the definition for null, and names it in the address, so that a reload or a link keeps it.
+  // The definition's top shows, however far down the page the link to it was, and the focus returns there from Close.
   const select = (step) => (e) => {
     e?.preventDefault();
     history.replaceState(history.state, "", location.pathname + (step === null ? "?definition" : step ? "?step=" + encodeURIComponent(step) : ""));
     draw();
+    if (step === null && main.getBoundingClientRect().top < viewport().top) reveal(main, "start");
+    if (document.activeElement === document.body) side.querySelector('[href="?definition"]').focus({ preventScroll: step === null });
   };
   draw();
   requestAnimationFrame(() => showPicked(line));

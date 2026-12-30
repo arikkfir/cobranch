@@ -69,7 +69,7 @@ test("a run that isn't there says so", async () => {
 
 test("a run that failed says why, opens the log that says so, and offers what helps", async () => {
   const lines = Array.from({ length: 100 }, (_, i) => "line " + (i + 1)).join("\n") + "\n";
-  answer(run("failed", { reason: "container test exited with code 1" }), {
+  answer(run("failed", { reason: "container test exited 1: Error" }), {
     steps: [step("clone", "succeeded"), step("test", "failed", { exitCode: 1, reason: "Error" }), step("artifacts", "waiting")],
     logs: [{ container: "clone", text: "cloned\n", times: [] }, { container: "test", text: lines, times: [] }], artifacts: [{ name: "report", sizeBytes: 3 << 20, held: true }],
     runs: [run("failed"), run("succeeded", { number: 39, ref: "refs/heads/main" })],
@@ -77,7 +77,7 @@ test("a run that failed says why, opens the log that says so, and offers what he
   passes = [run("succeeded", { number: 39, ref: "refs/heads/main", endedAt: ago(7200) })];
   const { el, crumbs } = await shown();
   assert.deepEqual(crumbs, ["web \u2192 /acme/web", "#7 feature/a \u2192 /acme/web/branches/feature/a", "ci/test #40"]);
-  assert.equal(el.querySelector("h1").textContent, "ci/test failed after 1 min 05 s. Container test exited with code 1. The same job passed on main 2 hours ago.");
+  assert.equal(el.querySelector("h1").textContent, "ci/test failed after 1 min 05 s. Container test exited 1. The same job passed on main 2 hours ago.");
   assert.deepEqual(words(el, ".hero-lead-toned.tone-danger"), ["ci/test failed after 1 min 05 s."]);
   assert.deepEqual(buttons(el, ".run-actions"), ["Run it again"]);
   assert.ok(el.querySelector(".run-actions .button").className.includes("button-primary"), "what helps leads");
@@ -172,6 +172,17 @@ test("a run that hasn't ended is followed in place", async () => {
   assert.equal(el.querySelector(".log-card-words").textContent, "Running for 4 min 50 s");
   assert.deepEqual(buttons(el, ".run-actions"), ["Cancel"]);
   assert.ok(!asked.includes(path + "/runs/40/steps") && !asked.includes(path + "/runs/40/logs"), "its steps and its logs come from its stream alone");
+});
+
+test("whoever watched a run's log grow keeps all of it once it fails, and whoever opens it later sees its last lines", async () => {
+  const failed = run("failed"), kept = { steps: [step("test", "failed", { exitCode: 1 })], logs: [{ container: "test", text: "a line\n".repeat(100), times: [] }] };
+  answer(run("running"));
+  stream = "event: steps\ndata: " + JSON.stringify({ steps: [step("test", "running")] }) + "\n\n";
+  await shown();
+  answer(failed, kept);
+  assert.equal(words((await shown()).el, ".log-text").length, 100);
+  answer({ ...failed, number: 41 }, kept);
+  assert.equal(words((await shown(undefined, 41)).el, ".log-text").length, 40);
 });
 
 test("expiry says when an artifact goes", () => {

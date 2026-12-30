@@ -6,6 +6,7 @@ import { cantStart, capitalized, fromNow, spelledUnits, startProblemText } from 
 import { candidateFor, candidateWords } from "../mergequeue.js";
 import { began, duration, ran, runLeft, waited } from "../runs.js";
 import { unstopped } from "./environments.js";
+import { reasonOf } from "./runs.js";
 import { inWords } from "./words.js";
 
 // sentence is what the server, or an estimate, says of something as a sentence of its own, and none for nothing; sentences
@@ -28,14 +29,14 @@ function lastPass(r, pass) {
 // left, what its job said or why it failed. steps are its steps as far as the page has them, mayStart says that its viewer may start it, and
 // pass is the newest run of its job that passed on main. runNumber is another run that the rest names.
 export function runLead(r, steps = [], { mayStart = false, pass } = {}) {
-  const job = r.job.displayName, left = sentence(runLeft(r, steps, spelledUnits)), reason = r.reason && r.reason !== "Succeeded" ? r.reason : "";
+  const job = r.job.displayName, left = sentence(runLeft(r, steps, spelledUnits)), reason = r.reason === "Succeeded" ? "" : reasonOf(r);
   const after = (verb, how) => job + " " + verb + (began(r, steps) ? " " + how + " " + ran(r, steps, spelledUnits) : " before it started") + ".";
   if (cantStart(r)) return { now: job + " can't start.", rest: capitalized(startProblemText(r.startProblem)), tone: "warning" };
   const cancelledBy = /^cancelled by (.+)$/.exec(reason);
   const named = r.state === "queued" || r.state === "cancelled" ? Number(/#(\d+)/.exec(reason)?.[1]) || undefined : undefined;
   return { runNumber: named, ...{
     waiting: () => ({ now: job + " waits for " + (mayStart ? "you" : "a member") + " to start it.", rest: "It was pushed from outside the organization, so a member looks at it first.", tone: "warning" }),
-    queued: () => ({ now: job + " waits its turn.", rest: sentences(reason && "It " + unstopped(plainText(reason)) + ".", left), tone: "info" }),
+    queued: () => ({ now: job + " waits its turn.", rest: sentences(reason && "It " + unstopped(reason) + ".", left), tone: "info" }),
     running: () => (began(r, steps) ? { now: job + " has run for " + ran(r, steps, spelledUnits) + ".", rest: left, tone: "info" }
       : { now: job + " is starting.", rest: sentences(sentence(r.startProblem?.reason), left), tone: "info" }),
     succeeded: () => ({ now: after("passed", "in"), rest: sentence(reason), tone: "success" }),
