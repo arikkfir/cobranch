@@ -77,6 +77,7 @@ export default [
     ['Issue import', 'issue-import'],
     ['Files on issues', 'issue-files'],
     ['Conversations', 'conversations'],
+    ['Activity', 'activity'],
     ['Artifacts', 'artifacts'],
   ] },
   { label: 'Console and operations', designs: [

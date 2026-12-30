@@ -1,0 +1,126 @@
+---
+title: Activity
+description: "One record of everything that happened to each issue, branch and delivery, written as it happens."
+---
+
+import { Badge } from '@astrojs/starlight/components';
+import { Flow, Sequence } from './components/index.js';
+
+<Badge text="Agreed 2026-12-30" variant="success" /> · The record under the [conversations](./conversations.mdx) and the [events](./architecture.mdx#events-and-background-work) of issues, branches and deliveries
+
+Everything that happens to an issue, a branch or a delivery leaves an entry in its activity: what someone did, what changed, the threads of its chat, and its reviews. A page then reads one table, in one order, whatever the entries are.
+
+## Scope
+
+What happened to a branch is spread over some ten tables: its pushes are events, its chat is threads and messages, its reviews, runs and deliveries have tables of their own, and its merge is a column. A timeline that merges them for each page would read all of them, sort them, and page through them with a cursor into each. This design gives the timelines one table, `timeline_entries`. It covers the table, what writes it, and the entries of what happened before it. Nothing reads it yet: the API and the Console's timelines come next.
+
+<Flow
+  id="fig-writers"
+  title="Each table that records something also writes its entry, as the transaction commits"
+  label="Tables events, chat_threads, chat_messages, reviews, annotations, branches, job_runs, deliveries, delivery_roots, environments and agent_tasks each have a trigger write_timeline, which runs as the transaction commits and writes table timeline_entries. An entry belongs to one issue, branch or delivery, whose timeline reads the entries by their time"
+  groups={[
+      { x: 8, y: 8, w: 290, h: 380, label: 'What records it' },
+      { x: 562, y: 8, w: 190, h: 380, label: 'Whose timeline' },
+    ]}
+  nodes={[
+      { id: 'ev', x: 24, y: 40, w: 258, h: 52, title: '`events`', lines: ['pushes, archiving, an issue’s changes'] },
+      { id: 'chat', x: 24, y: 106, w: 258, h: 52, title: '`chat_threads`, `chat_messages`', lines: ['messages and review comments'] },
+      { id: 'rev', x: 24, y: 172, w: 258, h: 52, title: '`reviews`, `annotations`', lines: ['reviews, and checks people set'] },
+      { id: 'br', x: 24, y: 238, w: 258, h: 52, title: '`branches`, `job_runs`', lines: ['merges, conflicts, ends of runs'] },
+      { id: 'del', x: 24, y: 304, w: 258, h: 68, title: '`deliveries` and their roots', lines: ['with `environments` for retries,', 'and `agent_tasks`'] },
+      { id: 'tl', kind: 'store', x: 346, y: 150, w: 168, h: 96, title: '`timeline_entries`', lines: ['one row per entry', 'and subject'], tone: 'accent' },
+      { id: 'issue', x: 578, y: 72, w: 158, h: 44, title: 'An issue’s' },
+      { id: 'branch', x: 578, y: 176, w: 158, h: 44, title: 'A branch’s' },
+      { id: 'delivery', x: 578, y: 280, w: 158, h: 44, title: 'A delivery’s' },
+    ]}
+  edges={[
+      { from: 'ev', to: 'tl', from_side: 'right', to_side: 'left', mid: 322 },
+      { from: 'chat', to: 'tl', from_side: 'right', to_side: 'left', mid: 322 },
+      { from: 'rev', to: 'tl', from_side: 'right', to_side: 'left', mid: 322 },
+      { from: 'br', to: 'tl', from_side: 'right', to_side: 'left', mid: 322 },
+      { from: 'del', to: 'tl', from_side: 'right', to_side: 'left', mid: 322 },
+      { from: 'tl', to: 'issue', from_side: 'right', to_side: 'left', mid: 538 },
+      { from: 'tl', to: 'branch', from_side: 'right', to_side: 'left', mid: 538 },
+      { from: 'tl', to: 'delivery', from_side: 'right', to_side: 'left', mid: 538 },
+    ]}
+/>
+
+## An entry
+
+An entry belongs to exactly one issue, branch or delivery. What happened to two of them, as an issue's link to a branch, has an entry on each.
+
+| Column                                 | What it holds                                                                                                                                                                      |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issue_id`, `branch_id`, `delivery_id` | Whose timeline it is on: one of the three                                                                                                                                          |
+| `type`                                 | `action`, `change`, `message`, `review_comment` or `review`: what a timeline filters by                                                                                            |
+| `at`                                   | When it happened. A thread's is when its newest message was posted, so a reply raises the whole thread. An edit, a deletion or a resolve leaves it                                 |
+| `actor_id`                             | Who did it: a person, an agent, a job, a delivery's target or Cobranch itself. A thread's is whoever started it. Null once they are gone                                           |
+| `thread_id`                            | The thread, for a `message` and a `review_comment`, which is a thread on a commit. The text stays in the chat's tables                                                             |
+| `review_id`                            | The review, for a `review`                                                                                                                                                         |
+| `event`                                | What happened, for an `action` and a `change`: its `kind`, and the IDs, commits, numbers and states it needs. Of a text it holds only what `events` holds of it                    |
+| `pushed_head`                          | The commit a push brought the branch to, worked out from `event`, by which a review of the commit finds its branches                                                               |
+
+### What leaves an entry
+
+| Timeline | `action`                                                                                                                                                                                                                                                                                                                                      | `change`                                                                                                  |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Issue    | `issue.created`, `issue.imported`, `issue.drive_…`, `issue.task_started`                                                                                                                                                                                                                                                                      | Every other `issue.…` event: its fields, labels, relations, plan, artifacts, and its branches             |
+| Branch   | `branch.pushed`, `branch.merged`, `branch.delivered`, `branch.archived`, `branch.restored`, `branch.bypassed`, `branch.conflicted`, `auto_merge.changed`, `run.ended`, `check.ended`, and `delivery.started` and `delivery.ended` of its environment, but for a resync's                                                                      | `branch.description_changed`, without the text; `issue.branch_linked`, `issue.branch_unlinked`            |
+| Delivery | `delivery.queued`, `delivery.approved`, `delivery.started`, `delivery.root_ended`, `delivery.ended`, `delivery.retry_due`                                                                                                                                                                                                                     | None                                                                                                      |
+
+- **A push** is an entry on each branch it moved, with how many commits the whole push was the first to bring. Counting those of each branch would walk the history that a first push brings, which can be tens of thousands of commits, before the push is answered. A push that only restores a branch is `branch.restored` alone.
+- **A review**, and a check that a person, an agent or an API key set, belongs to a commit. It has an entry on each live branch that a push had brought to that commit. A job's check is its run's entry, and a target's is its delivery's.
+- **A run and a delivery** name a branch, not its ID, and a later branch may take the name. The entry goes to the branch that had the name when the run or the delivery was queued.
+- **A delivery that waits for a member** has `delivery.queued` from when it was asked for, and `delivery.approved` once a member lets it start.
+- **A hidden branch**, such as a merge queue's candidate, has no timeline.
+- **Sharing an issue** leaves no entry: who else may read it takes a permission of its own to see. It stays among the issue's events.
+
+## How it is written
+
+Triggers write the entries, each named `write_timeline`. What the entries of a row are is said once, by a view for each source, `timeline_of_…`: the trigger reads the one row it runs for, and the migration read all of them for what had happened before.
+
+<Sequence
+  id="fig-commit"
+  title="An entry is written in the transaction of what happened, after all its other locks"
+  label="A transaction ends a run: it locks the run queue and the run, updates the run and its annotation, and asks to commit. The database then runs the trigger, which reads view timeline_of_runs for the run and inserts the entry, holding its branch, and commits both"
+  actors={[
+      { id: 'w', name: 'A writer', tone: 'accent' },
+      { id: 'd', name: 'The run and its check' },
+      { id: 't', name: '`timeline_entries`' },
+    ]}
+  steps={[
+      { from: 'w', to: 'd', text: 'lock the run queue, end the run, set its check' },
+      { from: 'w', to: 'd', text: 'commit' },
+      { from: 'd', to: 't', text: 'the trigger writes the entry, which holds the branch' },
+      { from: 'd', to: 'w', text: 'committed, both or neither', reply: true },
+    ]}
+/>
+
+The triggers wait for the commit because an entry's foreign key holds its branch. Every transaction locks the run queue and the annotations before the branches ([job queues](./job-queues.mdx)). An entry written at once would hold the branch first, and two transactions could wait for each other.
+
+## Decisions
+
+| Decision                                                   | Why                                                                                                                                                                                      | Instead of                                                                                                                                         |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A table of entries                                         | One index gives a page of a timeline in order, whatever its entries are, and its filters                                                                                                 | Merging some ten tables at each read, which grows with the history and needs a cursor into each                                                    |
+| Triggers                                                   | They run wherever a row is written, so no writer forgets one, today's or a later one                                                                                                     | Calls in each store: more than thirty places, and a new one is easily missed                                                                       |
+| A table beside `events`                                    | `events` is the outbox of webhooks and jobs, with one subject and no order that a reply changes. Runs, reviews and messages aren't all in it                                             | More kinds of events, which every subscriber would then have to skip                                                                               |
+| Threads and reviews by reference                           | Their texts are edited and deleted in one place                                                                                                                                          | A copy in the entry, which would keep a deleted text                                                                                               |
+| One view for each source, for triggers and migration alike | What happened before the table and after it read the same, which a test holds: it writes one of everything, then runs the migration over it again                                          | A mapping in the triggers and another in the migration                                                                                             |
+
+## Security and failure modes
+
+- **Tenants.** The table has row-level security like every table of an organization ([tenant isolation](./tenant-isolation.mdx)). The views read as whoever queries them.
+- **Visitors** read the entries of the issues, branches and deliveries they read, but for what they don't see there: an agent's drive and its tasks, a delivery's roots, an artifact that is closed to them, and an issue they don't read ([public access](./public-access.mdx)).
+- **A trigger that fails** fails the transaction, so nothing happens without its entry. That is also the risk: a bug in a view stops the writes of its table. One such failure is expected: a branch deleted for good in the instant that its run ends, whose end is then tried again.
+- **Deleting** an issue, a branch, a delivery, a thread or a review deletes its entries. An archived branch keeps them.
+
+## Rollout
+
+Migration `00201_timeline_entries.sql` makes the table, its triggers and the entries of what is kept: messages, reviews, pushes, merges, an issue's changes, and the ends of runs and deliveries. Some things were never kept with their time, so only new ones have entries: a branch's conflict with `main`, a description's change, a delivery's next retry, and all but the last of a branch's merges and of the results of a check. A branch that is in conflict as the migration runs still says so in its checks.
+
+While it runs, pages still read, and every write to those tables waits. On generated data of cobranch.app's size (15,000 runs, 3,000 deliveries, 37,500 events, 22,500 messages), it took 3 seconds and wrote 96,000 entries, which take 40 MB with their indexes.
+
+## Open questions
+
+- **How long entries are kept.** They stay as long as their subject, though the logs and artifacts of a run are dropped earlier. A year of them at today's rate is still small.
