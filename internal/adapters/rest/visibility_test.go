@@ -113,7 +113,7 @@ func TestInstallationSettings(t *testing.T) {
 			want: Installation{PublicAccess: InstallationPublicAccessForbidden, ConsoleURL: optional("https://cobranch.example.com")}},
 		{name: "the agents' tasks' limits", opts: []Option{WithTaskLimits(200, 24*time.Hour)},
 			want: Installation{PublicAccess: InstallationPublicAccessForbidden, TaskLimits: &TaskLimits{TurnCount: 200, TimeoutSeconds: 86_400}}},
-		{name: "a time limit between two seconds, rounded up", opts: []Option{WithTaskLimits(200, 500*time.Millisecond)},
+		{name: "a time limit under a second, rounded up to one", opts: []Option{WithTaskLimits(200, 500*time.Millisecond)},
 			want: Installation{PublicAccess: InstallationPublicAccessForbidden, TaskLimits: &TaskLimits{TurnCount: 200, TimeoutSeconds: 1}}},
 		{name: "one limit alone", opts: []Option{WithTaskLimits(200, 0)}, want: Installation{PublicAccess: InstallationPublicAccessForbidden}},
 	}

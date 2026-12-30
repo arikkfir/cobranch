@@ -1,69 +1,57 @@
-import { apiPage } from "../../../lib/api.js";
-import { dollars, eventIcon, eventParts, eventText, events, micros, taskTitle, taskTitleLink, usd } from "../../../lib/agent.js";
+import { micros } from "../../../lib/agent.js";
+import { directsAgents } from "../../../lib/agentatwork.js";
+import { dayMillis, heldIssues, recentTasks, taskEvent, waitingEvent, whosePicker } from "../../../lib/agentfeed.js";
+import { eventsSince, needCounts, startOfDay, waitingIssues } from "../../../lib/agentstanding.js";
 import { h } from "../../../lib/dom.js";
-import { ago, plural, shownTask } from "../../../lib/format.js";
+import { plural } from "../../../lib/format.js";
 import { drawAgain, followLists } from "../../../lib/live.js";
-import { principal } from "../../../lib/principal.js";
-import { rowSearch } from "../../../lib/rowsearch.js";
-import { emptyCard } from "../../../lib/ui/containers.js";
-import { cell, cellNothing, mutedCell, numberCell, table, tableBody, tableRow } from "../../../lib/ui/data.js";
+import { lastDay } from "../../../lib/sentences/agents.js";
+import { eventsOf, hero } from "../../../lib/ui/containers.js";
+import { searchField } from "../../../lib/ui/forms.js";
 
-export const tab = { label: "Activity", order: 10 };
+export const tab = { label: "The last 24 hours", order: 10 };
 export const view = "organization.agents-activity";
-export default ({ org, main }) => showActivity(org, main);
 
-const day = 24 * 60 * 60 * 1000;
+// namedAgentCount is how many agents the page offers to pick by name, those that did the most: the field finds any other.
+const namedAgentCount = 4;
 
-// newest is the API's path of the page of the organization's newest tasks, which Agents · Activity follows.
-const newest = (org) => "/orgs/" + org.slug + "/tasks?limit=100";
-
-// recentTasks are the organization's tasks queued in the last two days, newest first, read a page at a time, and the
-// ETag of their first page: what happened to its tasks in the last day is in them, but for a task that ran longer than
-// a day.
-async function recentTasks(org) {
-  const tasks = [];
-  let next = newest(org), tag = null;
-  for (let pages = 0; next && pages < 5; pages++) {
-    const { data, next: after, tag: pageTag } = await apiPage(next);
-    tag = tag || pageTag;
-    tasks.push(...data.tasks);
-    const oldest = data.tasks[data.tasks.length - 1];
-    next = oldest && Date.now() - new Date(oldest.createdAt).getTime() < 2 * day ? after : null;
-  }
-  return { tasks, tag };
+// The last 24 hours, at agents/activity: all that happened to the organization's tasks, newest first, by day, each given,
+// started or ended, with what the agent said of it or why it stopped, and what it spent. The field and the choices beside it
+// keep some of them, whose words or whose agent they name. It follows the newest tasks while it shows. picked is what the
+// viewer picked in it, which outlives a draw.
+export default async function show({ org, main, can }, picked = { did: "" }) {
+  const [{ tasks, follow }, issues] = await Promise.all([recentTasks(org), heldIssues(org, can)]);
+  const directs = directsAgents(can), happened = eventsSince(tasks, issues, Date.now() - dayMillis), again = () => show({ org, main, can }, picked);
+  const ended = happened.filter(({ at, task }) => at === task.endedAt);
+  const [now, rest, waits] = lastDay({ eventCount: happened.length, endedCount: ended.length, failedCount: ended.filter(({ kind }) => kind === "failed").length,
+    spentUSD: ended.reduce((sum, { task }) => sum + micros(task.spentUSD), 0) / 1e6 }, directs ? needCounts(issues) : null);
+  main.replaceChildren(h("div", { class: "agents" }, hero(now, rest, { waits }), happened.length ? listing(org, happened, directs ? waitingIssues(issues) : [], directs, picked) : null));
+  const drawn = main.firstElementChild, still = () => drawn.isConnected;
+  followLists([follow], still, () => drawAgain(again, still));
 }
 
-// showActivity lists what happened to the organization's tasks in the last 24 hours (Agents · Activity), newest first:
-// each was queued, started and ended, by agent, with what a task that ended spent, filtered by agent, event or task;
-// it follows the newest tasks while it shows.
-async function showActivity(org, main) {
-  const { tasks, tag } = await recentTasks(org);
-  const all = events(tasks.map((t) => shownTask(t))).filter((e) => Date.now() - new Date(e.at).getTime() < day);
-  const follow = () => {
-    const drawn = main.firstElementChild;
-    const still = () => drawn.isConnected;
-    followLists([[newest(org), tag]], still, () => drawAgain(() => showActivity(org, main), still));
+// listing is happened, by day, under what picks among it, and how many of it show. waiting are the issues that wait for the
+// viewer: one that waits since none of what happened, such as while its task still asks, shows once they pick those.
+function listing(org, happened, waiting, directs, picked) {
+  const today = startOfDay(), rows = happened.map((event) => ({ event, row: taskEvent(org, event, { directs, whole: true }) }));
+  const days = [["Today", (at) => at >= today], ["Yesterday", (at) => at < today]].map(([name, holds]) => {
+    const own = rows.filter(({ event }) => holds(new Date(event.at).getTime()));
+    return { own, el: h("section", { "aria-label": name }, h("h2", { class: "agents-day-name" }, name), eventsOf(own.map(({ row }) => row), { onLine: true })) };
+  });
+  const others = waiting.filter((issue) => !happened.some((event) => event.waiting === issue)).map((issue) => ({ event: null, row: waitingEvent(org, issue) }));
+  const sections = others.length ? [{ own: others, el: h("section", { "aria-label": "Waiting for you" }, eventsOf(others.map(({ row }) => row), { onLine: true })) }, ...days] : days;
+  const count = h("span", { class: "filters-count agents-count", role: "status" }), none = h("p", { class: "agents-nothing" }, "No event matches.");
+  let typed = "";
+  const keep = () => {
+    const isPicked = (event) => (picked.did === "waiting" ? !event || event.waiting : event && (!picked.did || event.task.agent.id === picked.did));
+    for (const { event, row } of [...others, ...rows]) row.hidden = !row.dataset.filter.includes(typed) || !isPicked(event);
+    for (const { own, el } of sections) el.hidden = own.every(({ row }) => row.hidden);
+    const shownCount = [...others, ...rows].filter(({ row }) => !row.hidden).length;
+    none.hidden = shownCount > 0;
+    count.textContent = picked.did === "waiting" ? plural(shownCount, "issue") + " waiting" : shownCount === rows.length ? plural(rows.length, "event") : shownCount + " of " + plural(rows.length, "event");
   };
-  const ended = (e) => !["queued", "started"].includes(e.kind);
-  const total = all.filter(ended).reduce((sum, e) => sum + micros(e.task.spentUSD), 0);
-  if (!all.length) {
-    main.replaceChildren(emptyCard("activity", "Nothing in the last 24 hours",
-      "When an agent's task is queued, starts or ends, it shows here."));
-    return follow();
-  }
-  const row = (e) => tableRow([
-    mutedCell(ago(e.at), { cut: true }),
-    cell(principal(e.task.agent, { agent: true, org })),
-    cell(h("span", { class: "activity-event", title: eventText(e) }, eventIcon(e), h("span", {}, eventParts(e, false, principal)))),
-    cell(taskTitleLink(org, e.task, "activity-task")),
-    numberCell(ended(e) ? dollars(e.task.spentUSD) : cellNothing())],
-  { "data-filter": [e.task.agent.displayName, eventText(e), "#" + e.task.number, taskTitle(e.task)].join(" ").toLowerCase() });
-  const rows = all.map(row);
-  const listing = table("Activity", ["When", "Agent", "Event", "Task", { name: "Spend", number: true }], tableBody(rows), { class: "activity-table" });
-  const none = h("p", { class: "filters-count", hidden: true }, "No event matches.");
-  main.replaceChildren(h("div", { class: "filters" }, rowSearch("Filter events", rows, listing, none),
-    h("span", { class: "filters-count", title: "What the tasks that ended in the last 24 hours spent in all" },
-      "Last 24 hours · " + plural(all.length, "event") + " · " + usd(total))),
-  listing, none);
-  follow();
+  const whose = whosePicker(happened, namedAgentCount, directs, picked, keep);
+  keep();
+  return [h("div", { class: "filters" }, searchField("Filter what they did", (words) => { typed = words.toLowerCase(); keep(); }, { class: "agents-find" }),
+    whose && h("div", { class: "agents-whose" }, whose), count), sections.map(({ el }) => el), none];
 }

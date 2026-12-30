@@ -12,7 +12,7 @@ import { logo, mark } from "../public/assets/lib/brand.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { ghostButton } from "../public/assets/lib/ui/actions.js";
-import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, fact, factsOf,
+import { appAndPerson, arrival, card, cardBody, cardFooter, cardFootnote, cardHeader, cardNote, cardSection, cover, coverCard, coverCards, emptyCard, emptyState, eventRow, eventsOf, eventSubject, fact, factsOf,
   failure, hero, hint, inkTile, invitation, invitations, leadSentence, listOf, listRow, mixedValue, notice, noticeWith, pageHeader, pageTitle, panel, panelButtons, panelForm, panelNote, panelOr,
   panelSection, panelViewer, rowAside, sectionHeader, sectionTitle, settingsCard, showLead, sideLine, sideLines, sideSection, standing, standings, statusSentence, wayIn, waysForward, waysIn,
   well } from "../public/assets/lib/ui/containers.js";
@@ -57,6 +57,7 @@ for (const { name, drawn, markup } of [
   { name: "a Card without a header", drawn: card({}, h("i"), null), markup: `<section class="card"><i></i></section>` },
   { name: "a Card with a title, laid out by its page and named", drawn: card({ title: "Files", class: "diff-files", "aria-label": "Files", hidden: true }, h("i")),
     markup: `<section class="card diff-files" aria-label="Files" hidden><header class="card-header"><h2 class="card-title">Files</h2></header><i></i></section>` },
+  { name: "a large Card", drawn: card({ title: "Where it went", large: true }, h("i")), markup: `<section class="card card-large"><header class="card-header"><h2 class="card-title">Where it went</h2></header><i></i></section>` },
   { name: "a Card of another element", drawn: card({ tag: "aside" }), markup: `<aside class="card"></aside>` },
   { name: "a Card that is submitted, a form", drawn: card({ title: "Name", onsubmit() {} }), markup: `<form class="card"><header class="card-header"><h2 class="card-title">Name</h2></header></form>` },
   { name: "a Card header of all it may hold", drawn: cardHeader({ lead: h("i"), title: "Builder", mark: h("s"), meta: "works on it now", actions: [null, retry()], class: "task-header" }),
@@ -102,6 +103,10 @@ for (const { name, drawn, markup } of [
   { name: "a Fact on which several things differ", drawn: mixedValue(), markup: `<span class="fact-mixed">Mixed</span>` },
   { name: "Events", drawn: eventsOf([eventRow({ face: h("i"), name: "Noa", when: { at: "2026-12-29T10:00:00Z", words: "now", exactly: "10:00" }, "data-event-id": "e1" }, " pushed")]),
     markup: `<ol class="events"><li class="event" data-event-id="e1"><i></i><span class="event-words"><span class="event-name">Noa</span> pushed</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="10:00">now</time></li></ol>` },
+  { name: "Events on a line, one of which says more, what it needs and what it cost, and one that no time is known of",
+    drawn: eventsOf([eventRow({ name: "Builder", when: { at: "2026-12-29T10:00:00Z", words: "10:00", exactly: "today" }, more: "In two parts.", aside: h("b", {}, "waits"), amount: "$1" }, " finished ", eventSubject("KF-1", { href: "/i" })), eventRow({}, eventSubject("KF-2"))], { onLine: true }),
+    markup: `<ol class="events events-on-line"><li class="event"><span class="event-words"><span class="event-name">Builder</span> finished <a class="event-subject" href="/i">KF-1</a><span class="event-more">In two parts.</span></span><span class="event-aside"><b>waits</b></span>` +
+      `<span class="event-amount">$1</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="today">10:00</time></li><li class="event"><span class="event-words"><span class="event-subject">KF-2</span></span></li></ol>` },
   { name: "an Event of nobody", drawn: eventRow({ when: { at: "2026-12-29T10:00:00Z", words: "now", exactly: "10:00" } }, "It was created"),
     markup: `<li class="event"><span class="event-words">It was created</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="10:00">now</time></li>` },
   { name: "a Page header of a title", drawn: pageHeader({ title: "Artifacts" }),
@@ -127,6 +132,9 @@ for (const { name, drawn, markup } of [
       `<li class="side-line side-line-by-agent">${glyph("git-branch")}<span class="side-line-words">main</span><i></i></li><li class="side-line">${glyph("database")}<span class="side-line-words">84 MiB</span></li></ul></section>` },
   { name: "a Hero", drawn: hero("Two branches wait.", "Everything else moves."),
     markup: `<header class="hero"><h1 class="hero-title">Two branches wait. <span class="hero-rest">Everything else moves.</span></h1></header>` },
+  { name: "a Hero that says one thing", drawn: hero("Nothing spent."), markup: `<header class="hero"><h1 class="hero-title">Nothing spent.</h1></header>` },
+  { name: "a Hero with a control at its end", drawn: hero("December so far.", "Spend is level.", { end: retry() }),
+    markup: `<header class="hero hero-ended"><div class="hero-line"><h1 class="hero-title">December so far. <span class="hero-rest">Spend is level.</span></h1>${retry().outerHTML}</div></header>` },
   { name: "a Hero of one thing among others, with nothing more to say", drawn: hero("rotate.go changed today.", null, { size: "m" }), markup: '<header class="hero hero-m"><h1 class="hero-title">rotate.go changed today.</h1></header>' },
   { name: "a Hero whose rest waits for the viewer, under a line, with actions", drawn: hero("Production runs.", "Its next delivery waits.", { over: "storefront", waits: true, actions: [retry(), null] }),
     markup: `<header class="hero"><p class="hero-over">storefront</p><h1 class="hero-title">Production runs. <span class="hero-rest hero-rest-waits">Its next delivery waits.</span></h1><div class="hero-actions">${retry().outerHTML}</div></header>` },

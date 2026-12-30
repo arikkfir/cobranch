@@ -85,7 +85,6 @@ test("a crumb that has the focus", async (t) => {
 test("a page names itself once it has read what it shows, unless the viewer left it meanwhile", async (t) => {
   const repo = { id: "r1", slug: "web", name: "Website", visibility: "private", viewerPermissions: ["repo.read"] };
   Object.assign(answers, { "/orgs/acme/agents/a1": { id: "a1", name: "Builder", secrets: {}, permissions: [] }, "/orgs/acme/tasks": { tasks: [] }, "/orgs/acme/spend": { agents: [] },
-    "/orgs/acme/model-providers": { modelProviders: [] },
     "/orgs/acme/tasks/9": { number: 9, title: "Fix the build", state: "succeeded", agent: { id: "a1", displayName: "Builder" } },
     "/orgs/acme/artifacts/f1": { id: "f1", title: "The plan", repository: { slug: "web" } }, "/orgs/acme/repos/web": repo,
     "/orgs/acme/repos/web/runs/24": { number: 24, job: { displayName: "Build" }, definition: { kind: "pod" }, state: "succeeded", sha: "", ref: "refs/tags/v1" },
@@ -95,7 +94,7 @@ test("a page names itself once it has read what it shows, unless the viewer left
   const agents = { label: "Agents", href: "/acme/agents" };
   const repositoryPage = (sub, of) => showRepository(member, nobody, { label: "Acme", href: "/acme" }, null, "web", sub, [of]);
   const cases = [
-    { name: "an agent's page", path: "/orgs/acme/agents/a1", draw: () => showAgent(member, page(member, agents, { label: "Agent" }), nobody, "a1"),
+    { name: "an agent's page", path: "/orgs/acme/agents/a1", draw: () => showAgent(member, page(member, agents, { label: "Agent" }), nobody, "a1", ""),
       want: { crumbs: ["Acme → /acme", "Agents → /acme/agents", "Builder"], title: "Builder · Cobranch" } },
     { name: "a task's page", path: "/orgs/acme/tasks/9", draw: () => showTask(member, page(member, agents, { label: "Agent", href: "/acme/agents/a1" }, { label: "#9" }), nobody, "a1", "9"),
       want: { crumbs: ["Acme → /acme", "Agents → /acme/agents", "Builder → /acme/agents/a1", "#9"], title: "#9 Fix the build · Cobranch" } },

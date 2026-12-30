@@ -6,8 +6,8 @@
 // is its place among those the viewer opened last, 0 the last, or undefined.
 //
 // An agent to give work to is such a thing too, of kind work, with isBusy, whether a task of its is queued, runs or waits,
-// where that is known, repositoryID, the one repository that it works in, if it is a repository's, and title, the title of
-// the task that its row gives it, or "".
+// where that is known, cap, the most that a task of its may spend, if it has one, repositoryID, the one repository that it
+// works in, if it is a repository's, and title, the title of the task that its row gives it, or "".
 //
 // It draws nothing, so its tests run in Node (web/console/tests/palettedata.test.js).
 

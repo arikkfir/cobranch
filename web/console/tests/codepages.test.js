@@ -69,7 +69,7 @@ test("a thread's diagram is drawn for the ground the thread stands on", async (t
 
 test("a task's transcript", async (t) => {
   const task = { number: 7, kind: "conversation", state: "succeeded", agent: { id: "a1", kind: "agent", displayName: "Builder", slug: "builder" }, createdAt: "2026-12-28T10:00:00Z", startedAt: "2026-12-28T10:00:00Z", endedAt: "2026-12-28T10:05:00Z", spentUSD: 0 };
-  // drawnOf is the transcript of entries, as task.js reads and draws it.
+  // drawnOf is the transcript of entries, as lib/transcript.js reads and draws it.
   const drawnOf = async (...entries) => {
     answers["/transcript"] = { entries: entries.map((entry, i) => ({ seq: i + 1, createdAt: "2026-12-28T10:01:00Z", ...entry })) };
     const card = transcriptCard(task, null);
