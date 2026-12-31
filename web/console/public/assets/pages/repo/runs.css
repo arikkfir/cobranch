@@ -13,10 +13,12 @@
 .run-side-words { margin: var(--space-6) 0 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 @container (max-width: 900px) {
   .run-parts { grid-template-columns: minmax(0, 1fr); }
-  .run-side { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: var(--space-20) var(--space-28); }
+  .run-side { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: var(--space-20) var(--space-28); }
 }
 @media screen and (max-width: 767px) {
   .run-steps { padding: var(--space-8); }
+  .page[data-part="activity"] .run-page { --hero-rest-display: none; gap: var(--space-16); }
+  .page[data-part="activity"] .run-actions { display: none; }
 }
 
 /* The Jobs of a repository: how its runs stand, over their filters, with their count across from them, and the runs. */

@@ -1,7 +1,7 @@
 // The filter of an activity (lib/activity.js), which the page's address holds as types and authors: { types, authors }, the
 // types of entries that show, null for all, and the IDs of those whose threads show, none for anyone's.
 
-// typeWords name the types of entries that an issue's activity holds.
+// typeWords name the types of entries that an activity holds.
 export const typeWords = { message: "Messages", action: "Actions", change: "Changes" };
 
 // idPattern is what the ID of somebody looks like. The API refuses a filter by any other.

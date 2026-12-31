@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { repoPages } from "./assets.js";
 import { linkedMessage, linkedThread, privateSubject } from "./chat.js";
+import { putChildren } from "./dom.js";
 import { frame, nameCrumb, recrumb } from "./layout.js";
 import { drawAgain, followLists } from "./live.js";
 import { crumbsOf, subjectOf, visiting } from "./organization.js";
@@ -37,7 +38,8 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 // answers false for the list as it is then. again says that the page is drawn again, in place of itself as it shows.
 // A page that follows two queries of one list names a key for one of them,
 // ctx.follow(path, tag, same, key), so that the other doesn't take its place. main is where its sections show, for one with an
-// activity beside it (lib/pageactivity.js). Any
+// activity beside it (lib/pageactivity.js), redraw draws the page again, as a list that it follows does, and kept holds what it
+// keeps from one draw to the next: a section that it answers again stays where it is, with its scroll and its focus. Any
 // other route opens the repository's home, but a number alone opens the page of the branch that has it.
 export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, sub, rest) {
   let repo;
@@ -93,12 +95,13 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   // query, or under that key, and the page follows them anew; one a page drawn since follows is no longer its own, and
   // is dropped.
   let drawing = 0;
+  const kept = {};
   const draw = async (again) => {
     const generation = ++drawing;
     const lists = new Map();
     let drawn = false;
-    const followAll = () => followLists([...lists.values()], still,
-      () => drawAgain(() => lists.has(path) ? render() : draw(true).catch((err) => { if (err.status !== 404) throw err; render(); }), still), { gone: true });
+    const redraw = () => drawAgain(() => lists.has(path) ? render() : draw(true).catch((err) => { if (err.status !== 404) throw err; render(); }), still);
+    const followAll = () => followLists([...lists.values()], still, redraw, { gone: true });
     const followList = (path, tag, same, key) => {
       const at = key || path.split("?")[0];
       if (!tag || generation !== drawing || (lists.get(at)?.[0] === path && lists.get(at)[1] === tag)) return;
@@ -115,9 +118,9 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     // A repository's first page keeps its heading hidden until all it says was read, so it draws once, with it.
     if (!again && heading) busyUntil(head, heading.settled && heading.mirrors.settled, [...heading.reads, mirrorsRead].filter(Boolean));
     if (again) standing.forget();
-    const sections = await pageModule.default({ ...ctx, main, fail, follow, again, nameCrumb: (crumb) => nameCrumb(main, crumb), recrumb: (crumbs) => recrumb(main, [orgCrumb, ...crumbs]) });
+    const sections = await pageModule.default({ ...ctx, main, kept, redraw, fail, follow, again, nameCrumb: (crumb) => nameCrumb(main, crumb), recrumb: (crumbs) => recrumb(main, [orgCrumb, ...crumbs]) });
     if (!still() || generation !== drawing) return;
-    main.replaceChildren(error, ...sections.filter(Boolean));
+    putChildren(main, [error, ...sections.filter(Boolean)]);
     if (again) heading?.readAgain();
     drawn = true;
     if (lists.size) followAll();

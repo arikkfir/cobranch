@@ -1,10 +1,11 @@
 // A delivery's page (Repository · Delivery · an environment's; Figma "A delivery"): a sentence on how the delivery stands, which
 // is its title, with what can be done about it; its roots, as the stops of a line, or in columns where some go side by side; what
 // became of the root that matters or that its viewer picks (lib/deliveryroots.js), over that root's log; and beside that what it
-// delivered and where (lib/deliveryside.js).
+// delivered and where (lib/deliveryside.js). Its activity stands at the page's right (lib/deliveryactivity.js).
 
 import { api, apiPage } from "./api.js";
 import { ended } from "./deliveries.js";
+import { deliveryActivity, factsOf, readBefore } from "./deliveryactivity.js";
 import { rootCard } from "./deliveryroots.js";
 import { droppedRoots, targetRates, whatItDelivered, whereTo } from "./deliveryside.js";
 import { endedRoots, isLine, isPruned, rootRanks } from "./deliverystops.js";
@@ -16,7 +17,8 @@ import { replaceKeeping } from "./keepstate.js";
 import { setupContainers, shownLog } from "./livelog.js";
 import { logReader } from "./logreader.js";
 import { addLogLines, streamedLog, wholeLog } from "./logview.js";
-import { go, render, unlessLeft } from "./router.js";
+import { pageActivity, pageTabs } from "./pageactivity.js";
+import { go, unlessLeft } from "./router.js";
 import { pickedShower } from "./scroll.js";
 import { deliveryLead, failureText, foundText, logWords, noRootLog, noRoots, noVisitors, rootName, rootStop } from "./sentences/delivery.js";
 import { environmentName } from "./sentences/environments.js";
@@ -32,10 +34,11 @@ const failedLineCount = 40;
 let followedPath = null;
 
 // deliveryPage is the page of a delivery. Until the delivery ends, the page follows its stream: its roots, and their logs' lines as
-// they are written (followDelivery). It draws again whole once the delivery's state changes. It follows its environment, ended or
-// not. A visitor sees how it stands, what it delivered and where, without its roots.
+// they are written (followDelivery). It draws again whole once the delivery's state changes, all but its activity, which it
+// keeps in ctx.kept. It follows its environment, ended or not. A visitor sees how it stands, what it delivered and where, without
+// its roots.
 export async function deliveryPage(ctx) {
-  const { path, at, rest, orgCan, can, root, repo, recrumb } = ctx, deliveryPath = path + "/deliveries/" + rest[1], environmentPath = path + "/environments/" + rest[0];
+  const { path, at, rest, orgCan, can, root, repo, recrumb, kept } = ctx, deliveryPath = path + "/deliveries/" + rest[1], environmentPath = path + "/environments/" + rest[0];
   const d = /^[1-9][0-9]*$/.test(rest[1]) ? await unlessLeft(api("GET", deliveryPath).catch((err) => {
     if (err.status !== 404 && err.status !== 400) throw err;
     return null;
@@ -56,6 +59,7 @@ export async function deliveryPage(ctx) {
     line.hidden = !stops;
     replaceKeeping(line, stops ? [stops] : []);
     showPicked();
+    if (view.roots.length || !view.live) kept.activity?.tell(factsOf(view)); // the stream has yet to send them
     replaceKeeping(side, [whatItDelivered(at, view.d, view.e), whereTo(at, view.d, view.e, member), droppedRoots(view.d, view.roots, view.picked, select), targetRates(view.d)].filter(Boolean));
   };
   const drawReport = () => replaceKeeping(report, [rootCard(view.d, view.picked, view.roots, view)]);
@@ -78,7 +82,9 @@ export async function deliveryPage(ctx) {
   // select shows a root, and names it in the address, so that a reload or a link keeps it.
   const select = (name) => (event) => {
     event?.preventDefault();
-    history.replaceState(history.state, "", location.pathname + "?root=" + encodeURIComponent(name));
+    const params = new URLSearchParams(location.search); // the activity's filter is there too
+    params.set("root", name);
+    history.replaceState(history.state, "", location.pathname + "?" + params);
     draw();
   };
   // sayEnvironment says what becomes of the environment, now e, beside the log, which stays as it is: whether it tries the delivery
@@ -89,20 +95,24 @@ export async function deliveryPage(ctx) {
     return true;
   };
   draw();
+  const tabs = kept.tabs ??= pageTabs(ctx.main);
+  const activity = deliveryActivity(ctx, d, factsOf(view), { kept: kept.activity, show: () => tabs.show("activity"), onCount: tabs.count });
+  if (activity !== kept.activity) Object.assign(kept, { activity, activityBox: pageActivity(activity.el) });
   ctx.follow(environmentPath, read.environmentTag, sayEnvironment);
-  if (streamed) await followDelivery(path, deliveryPath, view, refresh);
+  if (streamed) await followDelivery(path, deliveryPath, view, refresh, ctx.redraw);
   showPicked();
-  return [h("div", { class: "run-page" }, title, line, h("div", { class: "run-parts" }, main, side))];
+  return [h("div", { class: "run-page" }, title, tabs.el, line, h("div", { class: "run-parts" }, main, side)), kept.activityBox];
 }
 
 // readOf reads what the page of d says beside d itself, all at once: its environment, with the ETag that the page follows it by, or
-// null for one torn down since; what it waits for; and, with whole, its roots, their logs, and what they reported. Of a delivery whose stream the page follows, the roots and the
-// logs come from there. Roots that can't be read are left out, and logs that can't be are the error, which says why in their place.
+// null for one torn down since; what it waits for; what came before it (readBefore); and, with whole, its roots, their logs, and
+// what they reported. Of a delivery whose stream the page follows, the roots and the logs come from there. Roots that can't be read
+// are left out, and logs that can't be are the error, which says why in their place.
 async function readOf(path, d, whole) {
   const deliveryPath = path + "/deliveries/" + d.number;
-  const [environment, roots, logs, awaited] = await Promise.all([apiPage(path + "/environments/" + d.environmentID).catch(() => ({ data: null, tag: null })), whole ? api("GET", deliveryPath + "/roots").then((answer) => endedRoots(d, answer.roots), () => []) : [],
-    whole ? api("GET", deliveryPath + "/logs").then((answer) => answer.logs, (err) => err) : [], waitsOn(path, d)]);
-  return { e: environment.data, environmentTag: environment.tag, roots, logs, awaited, reports: await rootReports(path, d, roots) };
+  const [environment, roots, logs, awaited, before] = await Promise.all([apiPage(path + "/environments/" + d.environmentID).catch(() => ({ data: null, tag: null })), whole ? api("GET", deliveryPath + "/roots").then((answer) => endedRoots(d, answer.roots), () => []) : [],
+    whole ? api("GET", deliveryPath + "/logs").then((answer) => answer.logs, (err) => err) : [], waitsOn(path, d), readBefore(path, d)]);
+  return { e: environment.data, environmentTag: environment.tag, roots, logs, awaited, ...before, reports: await rootReports(path, d, roots) };
 }
 
 // rootReports reads what a delivery's page shows of its roots beyond how each stands: what its pods reported of its image,
@@ -239,11 +249,11 @@ export function addRootLines(live, lines) {
 }
 
 // followDelivery follows a delivery that hasn't ended through its stream (lib/stream.js), while its page shows. The page draws
-// again whole once the delivery's state changes or it ends. How the delivery and its roots stand is said again in place (refresh)
-// when its roots change, and every five seconds, for their durations and for what their pods reported, which is read again each
-// time. Each log's new lines are added to its end. A visitor's stream holds the delivery alone. followDelivery answers once the
-// page can draw: at once for a visitor, else once the roots came, within a second and a half.
-function followDelivery(path, deliveryPath, view, refresh) {
+// again whole, with redraw, once the delivery's state changes or it ends. How the delivery and its roots stand is said again in
+// place (refresh) when its roots change, and every five seconds, for their durations and for what their pods reported, which is
+// read again each time. Each log's new lines are added to its end. A visitor's stream holds the delivery alone. followDelivery
+// answers once the page can draw: at once for a visitor, else once the roots came, within a second and a half.
+function followDelivery(path, deliveryPath, view, refresh, redraw) {
   followedPath = deliveryPath;
   const stop = new AbortController();
   follows(stop, "own");
@@ -276,7 +286,11 @@ function followDelivery(path, deliveryPath, view, refresh) {
     if (kind === "end" || (kind === "state" && data.state !== view.d.state)) {
       ready();
       // After the page that waited for its roots has drawn, if it did.
-      setTimeout(() => { if (!stop.signal.aborted) render(); });
+      setTimeout(() => {
+        if (stop.signal.aborted) return;
+        stop.abort();
+        redraw();
+      });
       return true;
     }
     if (kind === "state") {

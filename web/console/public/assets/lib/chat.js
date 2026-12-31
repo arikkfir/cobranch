@@ -177,6 +177,13 @@ export const issueSubject = (org, number, identifier, can) => ({
   readers: everyoneWhoReads("this issue", identifier),
 });
 
+// deliverySubject is what is said about a delivery, in its activity (lib/deliveryactivity.js), to everyone who reads its
+// repository, agents included. The activity says what its viewer may do there.
+export const deliverySubject = (org, repo, path, number) => ({
+  key: "delivery:" + org.slug + "/" + repo.slug + "/" + number, title: "Delivery " + number,
+  chat: path + "/deliveries/" + number + "/chat", placeholder: "Write a message", readers: everyoneWhoReads("this delivery", "delivery " + number),
+});
+
 // pageHrefOf is the address of the Conversation page of the viewer's own conversation that the API has at path chat.
 const pageHrefOf = (chat) => base + chat.replace(/^\/orgs\//, "").replace("/repos/", "/");
 

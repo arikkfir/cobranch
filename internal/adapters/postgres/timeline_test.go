@@ -134,8 +134,8 @@ func (f *timelineFixture) livePreview(t *testing.T) uuid.UUID {
 		t.Fatal(err)
 	}
 	exec(ctx, t, f.pool, `INSERT INTO delivery_roots (id, delivery_id, org_id, name, kind, position, state)
-		VALUES (uuidv7(), $1, $2, 'deploy', 'kubernetes', 0, 'applying')`, d.ID, f.acme.ID)
-	exec(ctx, t, f.pool, "UPDATE delivery_roots SET state = 'succeeded', ended_at = now() WHERE delivery_id = $1", d.ID)
+		VALUES (uuidv7(), $1, $2, 'deploy', 'kubernetes', 0, 'applying'), (uuidv7(), $1, $2, 'smoke', 'kubernetes', 1, 'waiting')`, d.ID, f.acme.ID)
+	exec(ctx, t, f.pool, "UPDATE delivery_roots SET state = CASE name WHEN 'smoke' THEN 'skipped' ELSE 'succeeded' END, ended_at = now() WHERE delivery_id = $1", d.ID)
 	f.pushFacts(t, git.Facts{Branch: "feature/pay", Ahead: 1, Behind: 1, ConflictPaths: []string{"pay.go"}})
 	if _, err := f.enable(ctx, auth.Principal{ID: f.olivia}, "feature/pay", 0, "", nil); err != nil {
 		t.Fatal(err)
