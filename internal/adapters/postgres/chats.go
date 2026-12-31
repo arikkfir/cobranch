@@ -203,6 +203,35 @@ func (s *ChatStore) Thread(ctx context.Context, subj chats.Subject, id uuid.UUID
 	return chatThread(ctx, s.db.In(subj.OrgID).Queries, subj, id)
 }
 
+// ThreadAnswered finds one of the subject's threads with the message alone whose readers a reply to messageID starts
+// with (chats.Store).
+func (s *ChatStore) ThreadAnswered(ctx context.Context, subj chats.Subject, id, messageID uuid.UUID) (chats.Thread, error) {
+	q := s.db.In(subj.OrgID).Queries
+	threads, err := chatThreads(ctx, q, subj, []uuid.UUID{id})
+	if err != nil {
+		return chats.Thread{}, err
+	}
+	t, found := threads[id]
+	if !found {
+		return chats.Thread{}, repos.ErrNotFound
+	}
+	if messageID == uuid.Nil {
+		messageID = t.ReadersMessageID
+	}
+	if messageID == uuid.Nil {
+		return t, nil
+	}
+	m, err := chatMessage(ctx, q, subj, messageID)
+	switch {
+	case errors.Is(err, repos.ErrNotFound), err == nil && m.ThreadID != id:
+		return t, nil
+	case err != nil:
+		return chats.Thread{}, err
+	}
+	t.Messages = []chats.Message{m}
+	return t, nil
+}
+
 // ThreadsByID finds those of the subject's threads that ids name, each with its messages (chats.Store).
 func (s *ChatStore) ThreadsByID(ctx context.Context, subj chats.Subject, ids []uuid.UUID) ([]chats.Thread, error) {
 	threads, err := chatThreads(ctx, s.db.In(subj.OrgID).Queries, subj, ids)

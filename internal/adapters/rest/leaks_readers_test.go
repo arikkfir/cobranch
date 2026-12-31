@@ -240,12 +240,15 @@ func TestMessagesForSomeLeaveNoTrace(t *testing.T) {
 }
 
 // TestMessagesForSomeAreNotThere checks that whoever a message doesn't name is told it isn't there, by its address, and
-// so its thread, whatever they may do in the chat; and that nobody, its author included, names other readers later.
+// so its thread, whatever they may do in the chat; and that nobody, its author included, names other readers later, nor a
+// visitor ever.
 func TestMessagesForSomeAreNotThere(t *testing.T) {
 	t.Parallel()
 	s := newReadersStack(t)
 	for name, path := range s.activities {
 		t.Run(name, func(t *testing.T) {
+			// Nia reads what is public as a visitor, to whom no message for some would ever be shown.
+			s.do(t, "max", http.MethodPost, path+"/chat/threads", fmt.Sprintf(`{"body": %q, "readerIDs": [%q]}`, whispered, stacktest.Nia), http.StatusBadRequest)
 			started := s.start(t, "max", path, s.forGwen)
 			thread := path + "/chat/threads/" + started.Id.String()
 			narrow := path + "/chat/threads/" + s.threads[name] + "/messages/" + s.post(t, "max", name, s.forGwen).Id.String()

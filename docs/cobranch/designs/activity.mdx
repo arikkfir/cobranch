@@ -222,7 +222,7 @@ A message is for everyone who reads its subject, unless whoever posts it names w
   Every query of the servers runs under the policy, today’s and a later one’s, so one that forgets the readers still finds nothing.
 </Flow>
 
-- **Named before it is posted, fixed after.** `readerIDs` names them, on what starts a thread or posts a message, in every API: at most 50, each of whom reads the subject. The answer gives them as `readers`. Nothing changes them later, and the database refuses a write that would.
+- **Named before it is posted, fixed after.** `readerIDs` names them, on what starts a thread or posts a message, in every API: at most 50, each of whom reads the subject as more than a [visitor](./public-access.mdx), who reads messages for everyone alone. The answer gives them as `readers`. Nothing changes them later, and the database refuses a write that would.
 - **A reply starts with the readers of the message it answers** and can only narrow them. So whoever reads a message reads every message above it. Without `readerIDs`, it is for the same ones.
 - **No role reads it,** an organization's Owner included. Who runs the installation still can, in its database and its audit log. A reader who loses the subject loses its messages too.
 - **The order is each reader's own.** A reply for fewer people than its thread raises the thread, and changes its version and its updates, for them alone. For everyone else the thread stays where it was, with the `ETag` it had. The reply keeps its transaction (`chat_messages.transaction_id`), and a read of the activity takes the later of the entry's and of the replies' that the viewer reads.
@@ -232,15 +232,15 @@ A message is for everyone who reads its subject, unless whoever posts it names w
 - **A run's job, a delivery and a preview** read messages for everyone alone, and post none for some: more people see what they do than the one they act as.
 - **A branch** is archived by its age as if the message weren't there, or its staying would tell of it. Deleting an archived branch cancels a task that whoever deletes it can't see, rather than name it as at work.
 
-| Refused with          | When                                                                                     |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| `readers.not_reader`  | Someone named isn't there, or doesn't read the subject: one answer for both              |
-| `readers.wider`       | A reply names someone who doesn't read what it answers                                   |
-| `readers.alone`       | It names nobody but its poster                                                           |
-| `readers.too_many`    | It names more than 50                                                                    |
-| `readers.not_allowed` | On a review's comment, or in a private conversation                                      |
-| `readers.unseen`      | More people see what its poster does than it names, such as those who read a run's log   |
-| `ask.not_reader`      | It asks an agent that isn't among its readers                                            |
+| Refused with          | When                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| `readers.not_reader`  | Someone named isn't there, doesn't read the subject, or reads it as a visitor alone: one answer for all |
+| `readers.wider`       | A reply names someone who doesn't read what it answers                                                  |
+| `readers.alone`       | It names nobody but its poster                                                                          |
+| `readers.too_many`    | It names more than 50                                                                                   |
+| `readers.not_allowed` | On a review's comment, or in a private conversation                                                     |
+| `readers.unseen`      | More people see what its poster does than it names, such as those who read a run's log                  |
+| `ask.not_reader`      | It asks an agent that isn't among its readers                                                           |
 
 ## Decisions
 

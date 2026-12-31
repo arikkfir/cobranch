@@ -117,6 +117,38 @@ func (tc readersCase) run(t *testing.T) {
 	}
 }
 
+// TestVisitorsAreNoReaders checks who may be named on what anyone reads, a public repository's branch and issue: not who
+// reads it as a visitor, who would never be shown the message, but whoever holds something of their own there.
+func TestVisitorsAreNoReaders(t *testing.T) {
+	t.Parallel()
+	f := newAskFixture(t)
+	f.o.AllowPublicAccess(true)
+	f.o.Grant(auth.AnonymousID, auth.RoleVisitor, auth.ScopeOrganization, f.org)
+	f.o.Grant(auth.AnonymousID, auth.RolePublicReader, auth.ScopeRepository, f.repo)
+	visitor, neighbour, other := uuid.New(), uuid.New(), uuid.New()
+	f.o.Repos[other] = f.org
+	f.store.Names[visitor], f.store.Names[neighbour] = "Vic", "Ned"
+	f.o.Grant(neighbour, auth.RoleReader, auth.ScopeRepository, other)
+	for _, tt := range []struct {
+		name string
+		id   uuid.UUID
+		subj chats.Subject
+		want bool
+	}{
+		{"a visitor on the issue", visitor, f.issue, false},
+		{"a visitor on the branch", visitor, f.feature, false},
+		{"the organization's guest on the issue", f.scout, f.issue, true},
+		{"the organization's guest on the branch", f.scout, f.feature, true},
+		{"another repository's reader on the issue, which reads the organization as its own", neighbour, f.issue, true},
+		{"another repository's reader on the branch", neighbour, f.feature, false},
+	} {
+		_, err := f.service.StartThread(signedIn(f.mem), f.mem, tt.subj, chats.ThreadInput{Body: "Between us", ReaderIDs: []uuid.UUID{tt.id}})
+		if tt.want && err != nil || !tt.want && !is(err, invalid("readers.not_reader")) {
+			t.Errorf("%s: %v, want it a reader: %t", tt.name, err, tt.want)
+		}
+	}
+}
+
 func TestReadersWhereNoneAreChosen(t *testing.T) {
 	t.Parallel()
 	f := newAskFixture(t)

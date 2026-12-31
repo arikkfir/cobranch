@@ -27,12 +27,15 @@ type draft struct {
 }
 
 // drafted checks that v may post content in the subject's chat, asking agentID unless it is uuid.Nil, and answers the
-// message to post: of thread, or the first of a new one when it is nil, whose lines anchored says it is on.
+// message to post: of thread, which holds the message it answers (Store.ThreadAnswered), or the first of a new one when
+// it is nil, whose lines anchored says it is on.
 func (s *Service) drafted(ctx context.Context, v Viewer, subj Subject, thread *Thread, anchored bool, content MessageContent, agentID uuid.UUID) (draft, error) {
 	var answered *Message
 	if thread != nil {
 		anchored = thread.Anchor != nil || thread.ReviewID != nil
-		answered = thread.answeredBy(content)
+		if len(thread.Messages) > 0 {
+			answered = &thread.Messages[0]
+		}
 	}
 	var err error
 	if content.ReaderIDs, err = s.readers(ctx, v, subj, content.ReaderIDs, answered, anchored); err != nil {
@@ -43,17 +46,6 @@ func (s *Service) drafted(ctx context.Context, v Viewer, subj Subject, thread *T
 		return draft{}, err
 	}
 	return d, s.card(ctx, v, subj, content.ArtifactID)
-}
-
-// answeredBy is the thread's message that a message of content answers: the one it names, or the thread's first; nil
-// for one the thread doesn't have, which the store refuses.
-func (t *Thread) answeredBy(content MessageContent) *Message {
-	for i := range t.Messages {
-		if content.AnsweredMessageID == uuid.Nil || t.Messages[i].ID == content.AnsweredMessageID {
-			return &t.Messages[i]
-		}
-	}
-	return nil
 }
 
 // readers answers who alone reads a message v posts in the subject's chat, v among them, or none for everyone who reads
@@ -111,8 +103,8 @@ func askedForReaders(ctx context.Context, v Viewer) []uuid.UUID {
 	return nil
 }
 
-// readsSubject answers ErrNotReader for a principal who doesn't read the subject. Nobody signed in reads nothing for
-// some alone.
+// readsSubject answers ErrNotReader for a principal who doesn't read the subject, or reads it only as a visitor: nobody
+// signed in, or someone who reads what is public there and holds nothing of their own, reads nothing for some alone.
 func (s *Service) readsSubject(ctx context.Context, principalID uuid.UUID, subj Subject) error {
 	if principalID == uuid.Nil || principalID == auth.AnonymousID {
 		return ErrNotReader
@@ -125,7 +117,29 @@ func (s *Service) readsSubject(ctx context.Context, principalID uuid.UUID, subj 
 	if !slices.Contains(permissions, r.view) || !slices.Contains(permissions, r.read) {
 		return ErrNotReader
 	}
+	visits, err := s.visits(ctx, principalID, subj, r.scope, scopeID)
+	if err != nil {
+		return fmt.Errorf("reading whether %s visits the chat: %w", principalID, err)
+	}
+	if visits {
+		return ErrNotReader
+	}
 	return nil
+}
+
+// visits reports whether principalID would read the subject, whose rules hold at scopeID, as a visitor, who reads no
+// message for some: on an issue, for whoever visits the organization, and in a repository, for whoever visits it, as
+// repos.Service.Visiting has it.
+func (s *Service) visits(ctx context.Context, principalID uuid.UUID, subj Subject, scope auth.Scope, scopeID uuid.UUID) (bool, error) {
+	if subj.OfIssue() {
+		return s.authz.Outsider(ctx, principalID, subj.OrgID) //nolint:wrapcheck // its caller says whose reads it asks of
+	}
+	own, err := s.authz.Own(ctx, principalID, scope, scopeID)
+	if err != nil || len(own) > 0 {
+		return false, err //nolint:wrapcheck // its caller says whose reads it asks of
+	}
+	own, err = s.authz.Own(ctx, principalID, auth.ScopeOrganization, subj.OrgID)
+	return len(own) == 0, err //nolint:wrapcheck // its caller says whose reads it asks of
 }
 
 // readerIDs are the principals who alone read the message; nil for a message for everyone, and for no message.

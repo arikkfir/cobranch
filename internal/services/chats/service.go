@@ -57,6 +57,10 @@ type Store interface {
 	ThreadsByID(ctx context.Context, subj Subject, ids []uuid.UUID) ([]Thread, error)
 	// Thread finds one of the subject's threads with its messages, or repos.ErrNotFound.
 	Thread(ctx context.Context, subj Subject, id uuid.UUID) (Thread, error)
+	// ThreadAnswered finds one of the subject's threads, or repos.ErrNotFound, with one message alone, whose readers a
+	// reply to messageID starts with: that message, or for uuid.Nil the thread's first, which it leaves out when that is
+	// for everyone; none for a message the thread doesn't have.
+	ThreadAnswered(ctx context.Context, subj Subject, id, messageID uuid.UUID) (Thread, error)
 	// Message finds a message of one of the subject's threads, or repos.ErrNotFound.
 	Message(ctx context.Context, subj Subject, id uuid.UUID) (Message, error)
 	// StartThread starts the subject's thread id with its first message, messageID, for by, and answers it and true;
@@ -661,7 +665,7 @@ func (s *Service) Post(ctx context.Context, v Viewer, subj Subject, threadID uui
 	if err := ValidateBody(in.Body); err != nil {
 		return Message{}, recordFailure(span, "posting the message", err)
 	}
-	thread, err := s.store.Thread(ctx, subj, threadID)
+	thread, err := s.store.ThreadAnswered(ctx, subj, threadID, in.AnsweredMessageID)
 	if err != nil {
 		return Message{}, recordFailure(span, "posting the message", err)
 	}

@@ -21,6 +21,7 @@ import (
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/orgs"
+	"cobranch.dev/internal/services/repos"
 	"cobranch.dev/internal/services/webhooks"
 )
 
@@ -93,6 +94,44 @@ func whisperedRow(ctx context.Context, t *testing.T, pool *pgxpool.Pool, thread,
 	// A batch is one transaction, at whose end the readers' message is there.
 	if err := pool.SendBatch(ctx, &b).Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestThreadAnswered checks which message a reply to a thread starts from, whose readers it takes: the one it names,
+// for some or for everyone, or the thread's first when that is for some; and none that its poster doesn't read or the
+// thread doesn't have.
+func TestThreadAnswered(t *testing.T) {
+	t.Parallel()
+	f := newAgentFixture(t)
+	everyones := f.everyones(t, f.feature)
+	_, aside := f.whisper(t, f.feature, everyones, nil, f.max, f.nia)
+	whispers, first := f.whisper(t, f.feature, uuid.Nil, nil, f.max, f.nia)
+	for _, tt := range []struct {
+		name                  string
+		reader                uuid.UUID
+		threadID, id, message uuid.UUID
+		readerCount           int
+		err                   error
+	}{
+		{"a thread for everyone", f.nia, everyones, uuid.Nil, uuid.Nil, 0, nil},
+		{"a message for some in it", f.nia, everyones, aside.ID, aside.ID, 2, nil},
+		{"one its poster doesn't read", f.olivia, everyones, aside.ID, uuid.Nil, 0, nil},
+		{"a thread for some", f.nia, whispers, uuid.Nil, first.ID, 2, nil},
+		{"one its poster doesn't read either", f.olivia, whispers, uuid.Nil, uuid.Nil, 0, repos.ErrNotFound},
+		{"another thread's message", f.nia, whispers, aside.ID, uuid.Nil, 0, nil},
+	} {
+		got, err := f.s.ThreadAnswered(asReader(tt.reader), f.feature, tt.threadID, tt.id)
+		if !errors.Is(err, tt.err) {
+			t.Errorf("%s: %v, want %v", tt.name, err, tt.err)
+			continue
+		}
+		var m chats.Message
+		if len(got.Messages) > 0 {
+			m = got.Messages[0]
+		}
+		if len(got.Messages) > 1 || m.ID != tt.message || len(m.Readers) != tt.readerCount {
+			t.Errorf("%s: %+v, want message %s with %d readers", tt.name, got.Messages, tt.message, tt.readerCount)
+		}
 	}
 }
 

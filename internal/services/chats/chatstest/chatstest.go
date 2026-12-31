@@ -356,6 +356,15 @@ func (s *Store) Thread(_ context.Context, subj chats.Subject, id uuid.UUID) (cha
 	return s.withMessages(t.Thread), nil
 }
 
+// ThreadAnswered finds one of the subject's threads with the message a reply to messageID starts from.
+func (s *Store) ThreadAnswered(ctx context.Context, subj chats.Subject, id, messageID uuid.UUID) (chats.Thread, error) {
+	t, err := s.Thread(ctx, subj, id)
+	t.Messages = slices.DeleteFunc(t.Messages, func(m chats.Message) bool {
+		return m.ID != messageID && (messageID != uuid.Nil || m.ID != t.ReadersMessageID)
+	})
+	return t, err
+}
+
 // ThreadsByID finds those of the subject's threads that ids name, with their messages.
 func (s *Store) ThreadsByID(_ context.Context, subj chats.Subject, ids []uuid.UUID) ([]chats.Thread, error) {
 	s.mu.Lock()
