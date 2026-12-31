@@ -107,6 +107,8 @@ func TestMentionLine(t *testing.T) {
 		want string
 	}{
 		{name: "the line that names them", body: "Hi all\n\n  Can @Mem look?  \nThanks", want: "Can @Mem look?"},
+		{name: "not one that names somebody whose username theirs starts", body: "Can @memo look?\n@mem-2 too\nAnd you, @mem.", want: "And you, @mem."},
+		{name: "not one that holds their name in an address, a host or code", body: "mem@mem.example\nhttps://x.example/@mem\n@mem.example\nRun `npm i @mem`\n(@mem) see above", want: "(@mem) see above"},
 		{name: "the first that says anything", body: "\n \nThe old name\nMore", want: "The old name"},
 		{name: "its first 1,000 characters", body: long, want: long[:2000]},
 	}

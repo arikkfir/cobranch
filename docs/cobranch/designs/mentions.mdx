@@ -103,7 +103,7 @@ A person finds the messages that mention them on [Today](./today.mdx), under Men
 - **Nobody is told of a message they can't read.** What a person reads is asked each time Today is read, not when they were mentioned. A message for others, or on an issue, a branch or a delivery that is no longer theirs to read, isn't in the list or its count, and is there again if they may read it later.
 - **Opened is seen.** The Console says that a mention is opened once the person's name in the message is on their screen, or the message itself where the address names it, however they came to it. In a folded thread, under a filter or further down, it stays listed.
 - **Reading through the API opens nothing.** An agent may read a person's messages for them, which isn't the person's reading: a client says that a mention was opened with a call of its own.
-- **The list is its person's alone.** Nothing answers another's mentions, nor whether they opened one. An agent's are written too, and shown nowhere.
+- **The list is its person's alone.** Nothing answers another's mentions, nor whether they opened one. An agent's are written too: no page shows them, and the agent finds them in its own `get_organization_today`.
 
 | It does               | REST                                                                         | GraphQL                      | MCP                      |
 | --------------------- | ---------------------------------------------------------------------------- | ---------------------------- | ------------------------ |
@@ -164,7 +164,7 @@ The first two need no migration beyond one lookup function; nothing to set up.
 
 ## Risks
 
-- **A rename breaks old mentions.** They name nobody, or whoever in the organization takes the name next. GitHub has the same; the alternative, storing who was meant at write time, needs a table and a rule for edits.
+- **A rename breaks old mentions.** They name nobody, or whoever in the organization takes the name next. GitHub has the same. Whom a message meant is stored, but [for telling them alone](#telling-who-was-mentioned): the text itself still links whoever holds the name now.
 - **A message that never shows stays listed,** such as one in a file's old version that the Console no longer draws in place. A press on Today leads to it by its address, which opens it.
 - **Rendering reads the organization's people.** One small query per rendered text that has a `@` candidate, by its usernames; a text without one costs nothing.
 
@@ -174,7 +174,7 @@ The first two need no migration beyond one lookup function; nothing to set up.
 | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
 | A mention shows as people and agents do everywhere: avatar and name, linked, with its card              | The owner's rule, 2026-12-14: always avatar and name                                                                                      | Agreed 2026-12-15 |
 | A mention names only the text's organization's members and agents                                       | Usernames are installation-wide; a text must not say who holds a name elsewhere                                                           | Agreed 2026-12-15 |
-| A text resolves a mention when it is read                                                               | No table; renames show at once. Rejected: storing who was meant at write time                                                             | Agreed 2026-12-15 |
+| A text resolves a mention when it is read                                                               | A rename shows at once. Rejected: linking whom the writer meant, which is stored for telling them alone, and not for messages of before   | Agreed 2026-12-15 |
 | A person's address is their page, which closes [ENG-414](https://linear.app/arikkfir/issue/ENG-414) too | The address must show who a person is, which is the page [ENG-414](https://linear.app/arikkfir/issue/ENG-414) asks for: one page, not two | Agreed 2026-12-15 |
 | The address is `/@username`                                                                             | No organization slug holds `@`; one path for people and agents. Rejected: `/users/dana`, a reserved slug and a second path for agents     | Agreed 2026-12-15 |
 | A message tells whom it mentions, on Today and nowhere else, until they open it                         | The owner, 2026-12-31, on [KFIRS-1069](https://cobranch.app/kfirs/issues/KFIRS-1069). Rejected: email as well                             | Agreed 2026-12-31 |

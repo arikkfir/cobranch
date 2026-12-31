@@ -3,6 +3,7 @@ package chats
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -82,10 +83,11 @@ func (s *Service) Mentions(ctx context.Context, v Viewer, orgID uuid.UUID) (Ment
 	if err != nil {
 		return Mentions{}, recordFailure(span, "listing the mentions", err)
 	}
+	named := namesUsername(v.Username)
 	for i := range mentions.Mentions {
 		m := &mentions.Mentions[i]
 		m.Message.URL = s.consoleURL + "/" + m.Subject.MessagePath(m.Message)
-		m.Message.Body = mentionLine(m.Message.Body, v.Username)
+		m.Message.Body = mentionLine(m.Message.Body, named)
 	}
 	return mentions, nil
 }
@@ -114,16 +116,23 @@ func (s *Service) membership(ctx context.Context, v Viewer, orgID uuid.UUID) ([]
 	return permissions, nil
 }
 
-// mentionLine is the first line of body that mentions username, its first characters, or the first that says anything,
-// for a mention by a username they no longer hold.
-func mentionLine(body, username string) string {
+// codeSpan matches inline code in a line of Markdown, which mentions nobody.
+var codeSpan = regexp.MustCompile("`[^`]*`")
+
+// namesUsername matches a line that mentions username: @ and the username, in any case, as a word of its own, as the
+// Renderer finds a mention. A longer username, an email's address, a path and a host mention somebody else, or nobody.
+func namesUsername(username string) *regexp.Regexp {
+	return regexp.MustCompile(`(?i)(?:^|[^\w@./+=-])@` + regexp.QuoteMeta(username) + `(?:$|[^\w@/.-]|\.(?:$|[^\w@/+=-]))`)
+}
+
+// mentionLine is the first line of body that named matches (namesUsername), its first characters, or the first that says
+// anything, for a mention by a username they no longer hold.
+func mentionLine(body string, named *regexp.Regexp) string {
 	lines := slices.DeleteFunc(strings.Split(body, "\n"), func(line string) bool { return strings.TrimSpace(line) == "" })
 	if len(lines) == 0 {
 		return ""
 	}
-	at := slices.IndexFunc(lines, func(line string) bool {
-		return username != "" && strings.Contains(strings.ToLower(line), "@"+username)
-	})
+	at := slices.IndexFunc(lines, func(line string) bool { return named.MatchString(codeSpan.ReplaceAllString(line, "")) })
 	line := []rune(strings.TrimSpace(lines[max(at, 0)]))
 	return string(line[:min(len(line), maxMentionLine)])
 }
