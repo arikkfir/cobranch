@@ -254,9 +254,10 @@ FROM branches b JOIN repositories r ON r.id = b.repo_id JOIN organizations o ON 
 LEFT JOIN commits c ON c.repo_id = b.repo_id AND c.sha = b.head LEFT JOIN pushes p ON p.id = c.first_push_id
 WHERE b.id = $1;
 
--- BranchArchived reports whether a branch is archived.
--- name: BranchArchived :one
-SELECT (archived_at IS NOT NULL)::boolean AS archived FROM branches WHERE id = $1;
+-- HoldBranch keeps a branch, live or archived, from being deleted until the transaction ends, so that a change to its chat
+-- doesn't race its deletion, and answers whether it is archived.
+-- name: HoldBranch :one
+SELECT (archived_at IS NOT NULL)::boolean AS archived FROM branches WHERE id = $1 FOR KEY SHARE;
 
 -- HoldIssue finds an issue and keeps it from being deleted until the transaction ends, so that a change to its chat
 -- doesn't race its deletion.

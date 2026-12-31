@@ -97,7 +97,7 @@ SELECT b.id FROM branches b
 WHERE b.archived_at IS NULL
   AND b.id IN (SELECT l.branch_id FROM branch_issues l JOIN issues i ON i.id = l.issue_id WHERE i.repo_id = @repo_id::uuid AND NOT l.unlinked)
 ORDER BY b.id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- LockRepositoryIssues locks the issues of a repository, and those of other repositories that their deletion changes:
 -- the ones they relate to, the ones in their epics and the epics they are in. It locks them in LockIssues' order, and

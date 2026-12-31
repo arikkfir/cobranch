@@ -8,9 +8,10 @@ SELECT
     coalesce((SELECT array_agg(p.upload_id ORDER BY p.created_at, p.name) FROM packs p WHERE p.repo_id = $1 AND p.state = 'active'), '{}')::uuid[] AS pack_uploads;
 
 -- LockRepository locks a repository's row for a push, so pushes into one repository apply one at a time: no row once
--- it is being deleted, which waits for the push it holds.
+-- it is being deleted, which waits for the push it holds. It locks FOR NO KEY UPDATE, for the reason LockLiveBranches
+-- gives.
 -- name: LockRepository :one
-SELECT org_id FROM repositories WHERE id = $1 AND deleting_at IS NULL FOR UPDATE;
+SELECT org_id FROM repositories WHERE id = $1 AND deleting_at IS NULL FOR NO KEY UPDATE;
 
 -- name: PushRecorded :one
 SELECT EXISTS (SELECT 1 FROM pushes WHERE id = $1);
@@ -82,7 +83,7 @@ RETURNING id, head;
 -- lives again, with nothing of its archiving, and without a status until the push's facts give it one. It answers the
 -- name it was archived under; no row for a branch that isn't archived at that head.
 -- name: RestoreBranch :one
-WITH archived AS (SELECT b.id, b.name FROM branches b WHERE b.id = @id AND b.repo_id = @repo_id AND b.head = @head AND b.archived_at IS NOT NULL FOR UPDATE)
+WITH archived AS (SELECT b.id, b.name FROM branches b WHERE b.id = @id AND b.repo_id = @repo_id AND b.head = @head AND b.archived_at IS NOT NULL FOR NO KEY UPDATE)
 UPDATE branches b SET name = @name, archived_at = NULL, archived_by = NULL, archive_cause = NULL, archived_base = NULL,
     updated_at = @at::timestamptz, status = NULL, checks = NULL, pending_push_id = NULL, conflict_paths = '{}'
 FROM archived WHERE b.id = archived.id

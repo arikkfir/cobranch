@@ -17,7 +17,7 @@ SELECT b.id, b.org_id, b.head, b.status, a.principal_id, a.version
 FROM branches b
 LEFT JOIN auto_merges a ON a.branch_id = b.id
 WHERE b.repo_id = $1 AND b.name = $2 AND b.archived_at IS NULL
-FOR UPDATE OF b
+FOR NO KEY UPDATE OF b
 `
 
 type AutoMergeBranchRow struct {

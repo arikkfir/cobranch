@@ -1,8 +1,10 @@
 -- LockLiveBranches locks a repository's live branches, by ID, as every transaction that changes their status locks
 -- them, so that those transactions never wait for each other in a circle. One that locks a run or an annotation, or
--- may queue runs, takes the repository's run queue first (LockRunQueue).
+-- may queue runs, takes the repository's run queue first (LockRunQueue). A branch that stays is locked FOR NO KEY UPDATE,
+-- here and everywhere, which the rows that other transactions write with a key to it, such as a message's entry in its
+-- activity, don't wait for: they are written at commit, when those transactions hold locks this one may still need.
 -- name: LockLiveBranches :exec
-SELECT id FROM branches WHERE repo_id = $1 AND archived_at IS NULL ORDER BY id FOR UPDATE;
+SELECT id FROM branches WHERE repo_id = $1 AND archived_at IS NULL ORDER BY id FOR NO KEY UPDATE;
 
 -- name: DeleteMergeRequirements :exec
 DELETE FROM merge_requirements WHERE repo_id = $1;
@@ -32,7 +34,7 @@ WHERE repo_id = @repo_id AND name = @name AND archived_at IS NULL
 SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, merged_head, changed_paths, conflict_paths FROM branches
 WHERE pending_push_id = $1 AND archived_at IS NULL
 ORDER BY id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- BranchesAt lists a repository's live branches whose head is a commit and that have a base, by ID, locked until the
 -- transaction ends.
@@ -40,7 +42,7 @@ FOR UPDATE;
 SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, merged_head, changed_paths, conflict_paths FROM branches
 WHERE repo_id = $1 AND head = $2 AND archived_at IS NULL AND base IS NOT NULL
 ORDER BY id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- BranchesCommentedOn lists the live branch of an ID, and with a commit those of its repository whose head it is, that
 -- have a base, but those that wait for the push worker, by ID, locked until the transaction ends: those whose status
@@ -50,7 +52,7 @@ SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, me
 WHERE (id = @id OR (repo_id = @repo_id AND head = sqlc.narg(sha)::text))
   AND archived_at IS NULL AND base IS NOT NULL AND pending_push_id IS NULL
 ORDER BY id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- OpenReviewThreads counts the open threads that reviews' comments started in each of the branches' chats.
 -- name: OpenReviewThreads :many
@@ -70,7 +72,7 @@ SELECT b.id, b.repo_id, b.name, b.head, b.base, b.ahead, b.behind, b.merges, b.p
 WHERE b.id = ANY (@branch_ids::uuid[]) AND b.archived_at IS NULL AND b.pending_push_id IS NULL
   AND EXISTS (SELECT 1 FROM merge_requirements r WHERE r.repo_id = b.repo_id AND r.branch = b.base AND r.linked_issue)
 ORDER BY b.id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- OrgBranches lists an organization's live branches that have a base, but those that wait for the push worker, by ID,
 -- locked until the transaction ends: those whose status a change of the organization's reviewers works out again.
@@ -78,7 +80,7 @@ FOR UPDATE;
 SELECT b.id, b.repo_id, b.name, b.head, b.base, b.ahead, b.behind, b.merges, b.pending_push_id, b.merged_head, b.changed_paths, b.conflict_paths FROM branches b
 WHERE b.org_id = $1 AND b.archived_at IS NULL AND b.base IS NOT NULL AND b.pending_push_id IS NULL
 ORDER BY b.id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- BranchesNaming lists the live branches that have a base, but those that wait for the push worker, whose status
 -- requires the review of a username of usernames (lower case), in every organization the scope sees, by ID, locked
@@ -89,7 +91,7 @@ WHERE b.archived_at IS NULL AND b.base IS NOT NULL AND b.pending_push_id IS NULL
   AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE jsonb_typeof(b.checks) WHEN 'array' THEN b.checks ELSE '[]' END) c
     WHERE c->>'kind' = 'reviewer' AND lower(c->>'name') = ANY(@usernames::text[]))
 ORDER BY b.id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- SetChangedPaths stores the paths a live branch's change against main touches at its head, which a push to it
 -- brought: null when they aren't known.

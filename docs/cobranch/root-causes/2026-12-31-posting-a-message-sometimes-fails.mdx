@@ -1,0 +1,69 @@
+---
+title: Posting a message sometimes fails
+description: "A message posted on a branch sometimes answered 500, and a run's steps sometimes weren't kept, since the database ended one of two transactions that waited for each other."
+---
+
+import { Sequence } from '../designs/components/index.js';
+
+**Status**: 🟡 fixed by this page's branch · **Seen in**: cobranch.app · **Since**: before 28 December 2026 for runs, 30 December 2026 for messages · **Issue**: [KFIRS-1086](https://cobranch.app/kfirs/issues/KFIRS-1086)
+
+## 🎯 TL;DR
+
+Whoever posted a message on a branch while someone saved its description or pushed to it sometimes got a 500, and the message wasn't there. Rows were locked against their deletion when only their change mattered, so writes that merely refer to a branch or a repository waited too, and two transactions could wait for each other as they committed.
+
+## 🧭 How it's meant to work
+
+A transaction that works out a branch's status, its links or its head locks the branch's row, and a push locks its repository's. Others that change the same row wait. What a transaction writes at its commit is meant to come after all its locks, and to wait for nobody who waits for it: an [activity's entry](../designs/activity.mdx#how-it-is-written), and `publication_changes`, whose one row for each repository says when what a publication check reads last changed.
+
+## 💥 Root cause
+
+Every row that refers to another, by a foreign key, makes PostgreSQL lock the other `FOR KEY SHARE`, so that it stays. `FOR UPDATE` refuses even that; `FOR NO KEY UPDATE` allows it, and still keeps out every other change. The queries that lock branches and repositories used `FOR UPDATE`, such as `LockBranchText`, `LockLiveBranches` and `LockRepository` in `db/queries`.
+
+<Sequence
+  id="fig-circle"
+  title="Two commits that wait for each other"
+  label="The transaction that saves the description locks the branch. The one that posts a message asks to commit, writes the repository's row of publication_changes, and then waits for the branch, to which its activity entry refers. The first asks to commit, and waits for the row of publication_changes. The database ends one of the two"
+  actors={[
+      { id: 'd', name: 'Saving the description' },
+      { id: 'b', name: 'The branch’s row' },
+      { id: 'c', name: '`publication_changes`' },
+      { id: 'm', name: 'Posting a message', tone: 'accent' },
+    ]}
+  steps={[
+      { from: 'd', to: 'b', text: 'locks it `FOR UPDATE`' },
+      { from: 'm', to: 'c', text: 'commit: writes the repository’s one row' },
+      { from: 'm', to: 'b', text: 'commit: its entry refers to the branch, so it waits' },
+      { from: 'd', to: 'c', text: 'commit: writes the same row, so it waits' },
+    ]}
+/>
+
+A reply touches its thread's entry twice, once to raise it and once to say who reads it, and PostgreSQL checks a row's keys again when its own transaction wrote it before. That is why a mere reply waited for the branch.
+
+## 🔍 Evidence
+
+| Claim                                          | Evidence                                                                                                                                                  | Status |
+|------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|--------|
+| The two waited in their commits, for a branch  | PostgreSQL's log of 31 December, 05:22:37 UTC: `deadlock detected`, both processes in `commit`, `while locking tuple (1,6) in relation "branches"`        | ✅     |
+| The same happens around the repository's row   | 27 deadlocks since 28 December with both in `commit`, `while locking tuple … in relation "repositories"`; the controller failed `keeping the run's steps` | ✅     |
+| Concurrent changes reproduce it                | `TestConcurrentChanges` failed 10 of 10 times with the old locks, and passes with the new ones                                                            | ✅     |
+| Those on issues and deliveries aren't at fault | They hold their issue or delivery before anything else, and posting on both beside every other change deadlocked on neither                               | ✅     |
+
+## 🌍 Blast radius
+
+39 deadlocks on cobranch.app between 28 and 31 December. Two were messages that answered 500, at 03:51 and 05:22 UTC on the 31st, after the activity's entries came. At least 25 were a run's steps, which the controller kept a moment later. Nothing was half-written: the ended transaction left nothing.
+
+A neighbour was found on the way: a message posted on an archived branch while someone deleted the branch for good answered 500 too, since posting didn't hold the branch as it holds an issue or a delivery.
+
+## 🩺 Still on `main`?
+
+🟡 Fixed by the branch this page came with, not deployed when it was written.
+
+## 📊 Confidence
+
+High: the logs name the rows, and the test fails and passes with the locks alone.
+
+## 🏁 Outcome
+
+Branches and repositories that stay are locked `FOR NO KEY UPDATE`. Only what deletes a row locks it `FOR UPDATE`. Posting on a branch holds it from deletion until the message is there.
+
+Two more deadlocks of these days are another matter: a migration that changed busy tables waited for a reader that waited for it, on 31 December at 04:36 UTC, and passed when it was tried again.

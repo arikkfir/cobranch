@@ -126,18 +126,6 @@ func (q *Queries) AskedThreads(ctx context.Context) ([]AskedThreadsRow, error) {
 	return items, nil
 }
 
-const branchArchived = `-- name: BranchArchived :one
-SELECT (archived_at IS NOT NULL)::boolean AS archived FROM branches WHERE id = $1
-`
-
-// BranchArchived reports whether a branch is archived.
-func (q *Queries) BranchArchived(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, branchArchived, id)
-	var archived bool
-	err := row.Scan(&archived)
-	return archived, err
-}
-
 const branchChatSubject = `-- name: BranchChatSubject :one
 SELECT b.id, b.org_id, b.repo_id, b.name, b.head, (b.archived_at IS NOT NULL)::boolean AS archived, r.slug AS repo_slug, o.slug AS org_slug,
     c.author_id AS head_author_id, p.pusher_id AS head_pusher_id
@@ -749,6 +737,19 @@ func (q *Queries) HasCommit(ctx context.Context, repoID uuid.UUID, sha string) (
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const holdBranch = `-- name: HoldBranch :one
+SELECT (archived_at IS NOT NULL)::boolean AS archived FROM branches WHERE id = $1 FOR KEY SHARE
+`
+
+// HoldBranch keeps a branch, live or archived, from being deleted until the transaction ends, so that a change to its chat
+// doesn't race its deletion, and answers whether it is archived.
+func (q *Queries) HoldBranch(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, holdBranch, id)
+	var archived bool
+	err := row.Scan(&archived)
+	return archived, err
 }
 
 const holdConversation = `-- name: HoldConversation :one

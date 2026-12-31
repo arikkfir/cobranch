@@ -441,8 +441,8 @@ func holdChat(ctx context.Context, q *queries.Queries, subj chats.Subject) error
 	return there(ctx, q, subj)
 }
 
-// there checks that the subject's chat takes changes: that its issue or its delivery is there, or its conversation, which it
-// makes the first time, and then holds it from deletion until the transaction ends; or that its branch is, live or archived.
+// there checks that the subject's chat takes changes: that its issue, its delivery or its branch, live or archived, is there,
+// or its conversation, which it makes the first time, and then holds it from deletion until the transaction ends.
 func there(ctx context.Context, q *queries.Queries, subj chats.Subject) error {
 	if subj.Private() {
 		return holdConversation(ctx, q, subj)
@@ -463,12 +463,10 @@ func there(ctx context.Context, q *queries.Queries, subj chats.Subject) error {
 		}
 		return nil
 	}
-	_, err := q.BranchArchived(ctx, subj.BranchID)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
+	if _, err := q.HoldBranch(ctx, subj.BranchID); errors.Is(err, pgx.ErrNoRows) {
 		return repos.ErrNotFound
-	case err != nil:
-		return fmt.Errorf("finding the chat's branch: %w", err)
+	} else if err != nil {
+		return fmt.Errorf("holding the chat's branch: %w", err)
 	}
 	return nil
 }
