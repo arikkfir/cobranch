@@ -103,7 +103,7 @@ func (c Clone) elsewhere() string {
 // PromptedTools are the tool server's tools that the system prompt names, for the tests that hold the two together.
 var PromptedTools = []string{"list_tasks", "create_repository_artifact", "create_organization_artifact", "add_artifact_version",
 	"get_artifact", "get_artifact_version", "set_branch_description", "get_branch", "get_commit", "get_archived_branch", "list_branch_threads",
-	"list_archived_branch_threads"}
+	"list_archived_branch_threads", "get_delivery", "list_delivery_roots", "read_delivery_logs"}
 
 // serverToolUses tells the model when to reach for the tool server's tools.
 func (r *run) serverToolUses() string {
@@ -130,6 +130,10 @@ func (r *run) serverToolUses() string {
 	if t.Branch != "" && !r.work.BranchArchived && !r.kit.Quiet {
 		out += " Once you have pushed to branch " + t.Branch + ", describe what it changes and why with set_branch_description, for whoever " +
 			"reviews it. That replaces the whole description, so read it first with get_branch and keep what people wrote that still holds."
+	}
+	if chat.DeliveryNumber != 0 {
+		out += "\n\nThe thread is about that delivery: get_delivery says what it delivers and how it stands, list_delivery_roots " +
+			"how each of its roots went, and read_delivery_logs what one printed."
 	}
 	if inRepo {
 		out += "\n\nBefore you answer why something is as it is, or how it came to be, trace its lines to the commits that brought them, " +
@@ -163,6 +167,9 @@ func (r *run) followers(chat Chat) string {
 		return "People follow the task in a thread of archived branch " + chat.Branch + "'s chat"
 	case chat.Branch != "":
 		return "People follow the task in a thread of branch " + chat.Branch + "'s chat"
+	case chat.DeliveryNumber != 0:
+		return "People follow the task in a thread of the chat of delivery " + strconv.FormatInt(chat.DeliveryNumber, 10) +
+			" of repository " + chat.Repo
 	}
 	return "People follow the task in a thread of issue #" + strconv.FormatInt(chat.IssueNumber, 10) + "'s chat"
 }

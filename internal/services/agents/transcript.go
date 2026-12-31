@@ -141,6 +141,8 @@ type Work struct {
 	// organization's issue key and its number; empty and 0 for none.
 	IssueKey    string
 	IssueNumber int64
+	// DeliveryNumber is the number, in the task's repository, of the delivery whose chat it talks in; 0 for none.
+	DeliveryNumber int64
 	// Conversation is the private conversation the task talks in, for a task its assigner asked for there; nil
 	// otherwise.
 	Conversation *Conversation

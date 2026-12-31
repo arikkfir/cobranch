@@ -61,14 +61,11 @@ func (s *Service) asking(ctx context.Context, v Viewer, subj Subject, agentID uu
 	if s.agents == nil || s.tasks == nil {
 		return nil, &orgs.ValidationError{Field: "ask", Code: "ask.unavailable", Message: "this installation's chats ask no agents"}
 	}
-	if subj.Kind() == KindDelivery {
-		return nil, &orgs.ValidationError{Field: "ask", Code: "ask.unavailable", Message: "a delivery's chat asks no agents"}
-	}
 	in := agents.TaskInput{Title: taskTitle(body), Instructions: cut(body, agents.MaxInstructions)}
 	switch subj.Kind() {
 	case KindBranch:
 		in.RepoID, in.BranchID, in.Archived = subj.RepoID, subj.BranchID, subj.Archived
-	case KindRepository:
+	case KindRepository, KindDelivery:
 		in.RepoID = subj.RepoID
 	}
 	t, err := s.agents.Prepare(ctx, v, subj.OrgID, agentID, in)

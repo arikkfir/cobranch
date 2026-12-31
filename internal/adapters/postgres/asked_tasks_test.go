@@ -145,6 +145,23 @@ func TestAgentStorePrivateTask(t *testing.T) {
 	}
 }
 
+// deliveryChat records website's delivery 1, of main into production, and answers its chat.
+func (f *agentFixture) deliveryChat(t *testing.T) chats.Subject {
+	t.Helper()
+	ctx, targetID, environmentID := context.Background(), v7(), v7()
+	exec(ctx, t, f.pool, "INSERT INTO principals (id, kind, display_name, org_id) VALUES ($1, 'target', 'production', $2)", targetID, f.acme.ID)
+	exec(ctx, t, f.pool, "INSERT INTO delivery_targets (principal_id, org_id, repo_id, name) VALUES ($1, $2, $3, 'production')", targetID, f.acme.ID, f.website.ID)
+	exec(ctx, t, f.pool, "INSERT INTO environments (id, org_id, repo_id, target_id, branch, namespace, service_account) VALUES ($1, $2, $3, $4, 'main', 'website', 'website')",
+		environmentID, f.acme.ID, f.website.ID, targetID)
+	exec(ctx, t, f.pool, `INSERT INTO deliveries (id, org_id, repo_id, number, environment_id, kind, sha, trigger, state)
+		VALUES ($1, $2, $3, 1, $4, 'deliver', $5, 'push', 'queued')`, v7(), f.acme.ID, f.website.ID, environmentID, shaA)
+	subj, err := f.s.Delivery(ctx, f.website.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return subj
+}
+
 // TestAgentStoreTaskByIDWhere finds the work of tasks asked in each kind of chat: where they talk, for the harness.
 func TestAgentStoreTaskByIDWhere(t *testing.T) {
 	t.Parallel()
@@ -159,6 +176,7 @@ func TestAgentStoreTaskByIDWhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	deliveryChat := f.deliveryChat(t)
 	conversation := func(repo, agent uuid.UUID) chats.Subject {
 		subj, err := f.s.Conversation(ctx, f.max, f.acme.ID, repo, agent)
 		if err != nil {
@@ -167,13 +185,15 @@ func TestAgentStoreTaskByIDWhere(t *testing.T) {
 		return subj
 	}
 	tests := []struct {
-		name  string
-		subj  chats.Subject
-		issue int64
-		want  *agents.Conversation
+		name     string
+		subj     chats.Subject
+		issue    int64
+		delivery int64
+		want     *agents.Conversation
 	}{
 		{name: "a branch's chat", subj: f.feature},
 		{name: "an issue's chat", subj: issueChat, issue: int64(issue.Number)},
+		{name: "a delivery's chat", subj: deliveryChat, delivery: 1},
 		{name: "a conversation about the organization", subj: conversation(uuid.Nil, uuid.Nil), want: &agents.Conversation{}},
 		{name: "a conversation about a repository", subj: conversation(f.website.ID, uuid.Nil), want: &agents.Conversation{RepoSlug: "website"}},
 		{name: "a conversation with an agent", subj: conversation(uuid.Nil, f.scout.ID), want: &agents.Conversation{AgentID: f.scout.ID}},
@@ -185,8 +205,9 @@ func TestAgentStoreTaskByIDWhere(t *testing.T) {
 				t.Fatal(err)
 			}
 			w, err := f.a.TaskByID(ctx, task.ID)
-			if err != nil || w.IssueNumber != tt.issue || (w.Conversation == nil) != (tt.want == nil) || tt.want != nil && *w.Conversation != *tt.want {
-				t.Errorf("TaskByID() = issue %d, conversation %+v, %v; want issue %d, conversation %+v", w.IssueNumber, w.Conversation, err, tt.issue, tt.want)
+			if err != nil || w.IssueNumber != tt.issue || w.DeliveryNumber != tt.delivery || (w.Conversation == nil) != (tt.want == nil) || tt.want != nil && *w.Conversation != *tt.want {
+				t.Errorf("TaskByID() = issue %d, delivery %d, conversation %+v, %v; want issue %d, delivery %d, conversation %+v", w.IssueNumber, w.DeliveryNumber,
+					w.Conversation, err, tt.issue, tt.delivery, tt.want)
 			}
 		})
 	}

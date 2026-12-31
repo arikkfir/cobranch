@@ -18,8 +18,8 @@ type reply[T any] struct {
 	body   []byte
 }
 
-// Thread lists the messages of a thread of one of the organization's chats, a branch's, an archived branch's, an
-// issue's or a private conversation, in the order they were posted (harness.Cobranch).
+// Thread lists the messages of a thread of one of the organization's chats, a branch's, an archived branch's, a
+// delivery's, an issue's or a private conversation, in the order they were posted (harness.Cobranch).
 func (c *API) Thread(ctx context.Context, org string, chat harness.Chat, threadID uuid.UUID) ([]harness.ChatMessage, error) {
 	r, err := c.thread(ctx, org, chat, threadID)
 	if err != nil {
@@ -66,6 +66,12 @@ func (c *API) thread(ctx context.Context, org string, chat harness.Chat, id uuid
 		return reply[chatsclient.ChatThread]{r.JSON200, r.StatusCode(), r.Body}, nil
 	case chat.Branch != "":
 		r, err := c.api.chats.GetChatThreadWithResponse(ctx, org, chat.Repo, chat.Branch, id, nil)
+		if err != nil {
+			return reply[chatsclient.ChatThread]{}, err //nolint:wrapcheck // Thread wraps it
+		}
+		return reply[chatsclient.ChatThread]{r.JSON200, r.StatusCode(), r.Body}, nil
+	case chat.DeliveryNumber != 0:
+		r, err := c.api.chats.GetDeliveryChatThreadWithResponse(ctx, org, chat.Repo, chat.DeliveryNumber, id, nil)
 		if err != nil {
 			return reply[chatsclient.ChatThread]{}, err //nolint:wrapcheck // Thread wraps it
 		}
@@ -124,6 +130,12 @@ func (c *API) start(ctx context.Context, org string, chat harness.Chat, in chats
 			return reply[chatsclient.ChatThread]{}, err //nolint:wrapcheck // StartThread wraps it
 		}
 		return reply[chatsclient.ChatThread]{r.JSON201, r.StatusCode(), r.Body}, nil
+	case chat.DeliveryNumber != 0:
+		r, err := c.api.chats.StartDeliveryChatThreadWithResponse(ctx, org, chat.Repo, chat.DeliveryNumber, in)
+		if err != nil {
+			return reply[chatsclient.ChatThread]{}, err //nolint:wrapcheck // StartThread wraps it
+		}
+		return reply[chatsclient.ChatThread]{r.JSON201, r.StatusCode(), r.Body}, nil
 	}
 	r, err := c.api.chats.StartIssueChatThreadWithResponse(ctx, org, int(chat.IssueNumber), in)
 	if err != nil {
@@ -178,6 +190,12 @@ func (c *API) post(ctx context.Context, org string, chat harness.Chat, threadID 
 			return reply[chatsclient.ChatMessage]{}, err //nolint:wrapcheck // Post wraps it
 		}
 		return reply[chatsclient.ChatMessage]{r.JSON201, r.StatusCode(), r.Body}, nil
+	case chat.DeliveryNumber != 0:
+		r, err := c.api.chats.PostDeliveryChatMessageWithResponse(ctx, org, chat.Repo, chat.DeliveryNumber, threadID, in)
+		if err != nil {
+			return reply[chatsclient.ChatMessage]{}, err //nolint:wrapcheck // Post wraps it
+		}
+		return reply[chatsclient.ChatMessage]{r.JSON201, r.StatusCode(), r.Body}, nil
 	}
 	r, err := c.api.chats.PostIssueChatMessageWithResponse(ctx, org, int(chat.IssueNumber), threadID, in)
 	if err != nil {
@@ -220,8 +238,11 @@ type (
 )
 
 // ChatCursor answers where the updates of one of the organization's chats stand now: the updatesCursor of a page of its
-// threads (harness.Cobranch).
+// threads, or of the activity of a delivery, whose chat lists none (harness.Cobranch).
 func (c *API) ChatCursor(ctx context.Context, org string, chat harness.Chat) (string, error) {
+	if chat.DeliveryNumber != 0 {
+		return c.deliveryCursor(ctx, org, chat)
+	}
 	r, err := c.threads(ctx, org, chat, chatsclient.ListChatThreadsParams{Limit: new(1)})
 	if err != nil {
 		return "", fmt.Errorf("reading the chat: %w", err)
@@ -281,6 +302,9 @@ func (c *API) threads(ctx context.Context, org string, chat harness.Chat, p chat
 // ChatUpdates waits up to chatWait seconds for updates of one of the organization's chats after the cursor, and
 // answers the threads they changed, in order and each once, and the cursor after them (harness.Cobranch).
 func (c *API) ChatUpdates(ctx context.Context, org string, chat harness.Chat, after string) ([]uuid.UUID, string, error) {
+	if chat.DeliveryNumber != 0 {
+		return c.deliveryUpdates(ctx, org, chat, after)
+	}
 	r, err := c.updates(ctx, org, chat, chatsclient.ListChatUpdatesParams{UpdatesCursor: after, WaitSeconds: new(chatWait)})
 	if err != nil {
 		return nil, "", fmt.Errorf("waiting for the chat's updates: %w", err)
@@ -341,4 +365,36 @@ func (c *API) updates(ctx context.Context, org string, chat harness.Chat, p chat
 		return reply[updatesJSON]{}, err //nolint:wrapcheck // ChatUpdates wraps it
 	}
 	return reply[updatesJSON]{r.JSON200, r.StatusCode(), r.Body}, nil
+}
+
+// deliveryCursor answers where the updates of a delivery's activity stand now.
+func (c *API) deliveryCursor(ctx context.Context, org string, chat harness.Chat) (string, error) {
+	r, err := c.api.chats.ListDeliveryTimelineWithResponse(ctx, org, chat.Repo, chat.DeliveryNumber, &chatsclient.ListDeliveryTimelineParams{Limit: new(1)})
+	if err != nil {
+		return "", fmt.Errorf("reading the activity of delivery %d: %w", chat.DeliveryNumber, err)
+	}
+	if r.JSON200 == nil {
+		return "", refused(fmt.Sprintf("reading the activity of delivery %d", chat.DeliveryNumber), r.StatusCode(), r.Body)
+	}
+	return r.JSON200.UpdatesCursor, nil
+}
+
+// deliveryUpdates waits up to chatWait seconds for updates of a delivery's activity after the cursor, and answers the
+// threads among them, and the cursor after them. The activity answers each entry once.
+func (c *API) deliveryUpdates(ctx context.Context, org string, chat harness.Chat, after string) ([]uuid.UUID, string, error) {
+	r, err := c.api.chats.ListDeliveryTimelineUpdatesWithResponse(ctx, org, chat.Repo, chat.DeliveryNumber,
+		&chatsclient.ListDeliveryTimelineUpdatesParams{UpdatesCursor: after, WaitSeconds: new(chatWait)})
+	if err != nil {
+		return nil, "", fmt.Errorf("waiting for updates of the activity of delivery %d: %w", chat.DeliveryNumber, err)
+	}
+	if r.JSON200 == nil {
+		return nil, "", refused(fmt.Sprintf("waiting for updates of the activity of delivery %d", chat.DeliveryNumber), r.StatusCode(), r.Body)
+	}
+	var changedIDs []uuid.UUID
+	for _, e := range r.JSON200.Entries {
+		if e.Thread != nil {
+			changedIDs = append(changedIDs, e.Thread.Id)
+		}
+	}
+	return changedIDs, r.JSON200.UpdatesCursor, nil
 }

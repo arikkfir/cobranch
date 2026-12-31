@@ -334,7 +334,7 @@ type ModelSpend struct {
 	Tasks        int64  `json:"tasks"`
 }
 
-// MyTask The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing instructions, which the task starts from, and email, which its commits carry, and the issue or the private conversation whose chat it talks in.
+// MyTask The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing instructions, which the task starts from, and email, which its commits carry, and the issue, the delivery or the private conversation whose chat it talks in.
 type MyTask struct {
 	// AgentEmail The email of the task's agent, verified, so that the commits that carry it are the agent's.
 	AgentEmail string `json:"agentEmail"`
@@ -347,6 +347,9 @@ type MyTask struct {
 
 	// Conversation The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: about the organization, about the repository repositorySlug names, or with the agent agentID names.
 	Conversation *MyTaskConversation `json:"conversation,omitempty"`
+
+	// DeliveryNumber The number, in the task's repository, of the delivery whose chat the task talks in; absent for none.
+	DeliveryNumber *int64 `json:"deliveryNumber,omitempty"`
 
 	// Drive The drive a task works in, whose tasks take turns in one workspace, with one conversation; absent for a task of none.
 	Drive *MyTaskDrive `json:"drive,omitempty"`

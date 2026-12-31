@@ -136,7 +136,7 @@ func TestToolServerTools(t *testing.T) {
 // TestPromptNamesTools checks what each task's system prompt says of the server's tools, and that every tool it names
 // is one the task is offered or one of PromptedTools.
 func TestPromptNamesTools(t *testing.T) {
-	const describes, history, artifact = "set_branch_description", "get_archived_branch", "create_repository_artifact"
+	const describes, history, artifact, delivery = "set_branch_description", "get_archived_branch", "create_repository_artifact", "get_delivery"
 	branch := agents.Task{RepoSlug: "website", Branch: "tidy"}
 	tests := []struct {
 		name   string
@@ -146,8 +146,10 @@ func TestPromptNamesTools(t *testing.T) {
 		want   []string
 		not    []string
 	}{
-		{name: "a branch's task", work: agents.Work{Task: branch}, want: []string{describes, history, artifact, "after get_artifact, whose etag it takes", "Give its ID to post_message"}, not: []string{"list_tasks"}},
+		{name: "a branch's task", work: agents.Work{Task: branch}, want: []string{describes, history, artifact, "after get_artifact, whose etag it takes", "Give its ID to post_message"}, not: []string{"list_tasks", delivery}},
 		{name: "an archived branch's task", work: agents.Work{Task: branch, BranchArchived: true}, want: []string{history, artifact}, not: []string{describes}},
+		{name: "a task asked on a delivery", work: agents.Work{DeliveryNumber: 214, Task: agents.Task{RepoSlug: "website"}},
+			want: []string{delivery, "read_delivery_logs", history, artifact}, not: []string{describes}},
 		{name: "a task in a conversation with its agent", work: agents.Work{Conversation: &agents.Conversation{AgentID: scout}},
 			want: []string{"list_tasks", "create_organization_artifact"}, not: []string{describes, history}},
 		{name: "a task in a conversation with a repository", work: agents.Work{Conversation: &agents.Conversation{RepoSlug: "website"}}, want: []string{history, artifact},
