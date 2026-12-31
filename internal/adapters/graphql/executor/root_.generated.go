@@ -982,7 +982,7 @@ input NewArtifactVersion {
 
 extend type Repository {
   "A page of the chat of one of the repository's branches: by branch, its name without refs/heads/, the live one, or else the one of that name archived last; or by archivedBranchID, an archived branch's ID, which names it whatever took its name since. Name it one way (BAD_USER_INPUT, branch.invalid otherwise). An archived branch's chat stays open. Its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; null unless such a branch is or was there; takes repo.read. first is 1 to 100."
-  chat(branch: String, archivedBranchID: ID, first: Int! = 30, after: String): ChatPage @visitor
+  chat(branch: String, archivedBranchID: ID, first: Int! = 30, after: String): ChatPage @visitor @deprecated(reason: "A branch's messages and review comments are entries of its activity: timeline reads it. Removed after 2027-01-31.")
 }
 
 "A page of a branch's chat."
@@ -1174,14 +1174,14 @@ extend type Mutation {
 
 type Subscription {
   "The changes to the chat of one of the repository's branches, named as Repository.chat names it, after cursor updatesCursor, as a chat page's updatesCursor or an update's cursor names it, in order, as they come; takes repo.read, checked at every read, and ends once the viewer no longer reads the repository. Over WebSocket (graphql-transport-ws)."
-  chatUpdates(repositoryID: ID!, branch: String, archivedBranchID: ID, updatesCursor: String!): ChatUpdate! @visitor
+  chatUpdates(repositoryID: ID!, branch: String, archivedBranchID: ID, updatesCursor: String!): ChatUpdate! @visitor @deprecated(reason: "A branch's messages and review comments are entries of its activity: timelineUpdates follows it. Removed after 2027-01-31.")
 }
 
 # An issue's comments are a chat of its own, whose threads point at no file
 # (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments").
 extend type Issue {
   "A page of its chat, its comments: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. first is 1 to 100."
-  chat(first: Int! = 30, after: String): ChatPage! @visitor
+  chat(first: Int! = 30, after: String): ChatPage! @visitor @deprecated(reason: "An issue's messages are entries of its activity: timeline reads it. Removed after 2027-01-31.")
 }
 
 extend type Mutation {
@@ -1199,7 +1199,7 @@ extend type Mutation {
 
 extend type Subscription {
   "The changes to the chat of one of the organization's issues after cursor updatesCursor, as a chat page's updatesCursor or an update's cursor names it, in order, as they come; takes issues.read, on the issue, its repository or the organization, checked at every read, and ends once the viewer no longer reads the issue or it is deleted. Over WebSocket (graphql-transport-ws)."
-  issueChatUpdates(organizationID: ID!, number: Int!, updatesCursor: String!): ChatUpdate! @visitor
+  issueChatUpdates(organizationID: ID!, number: Int!, updatesCursor: String!): ChatUpdate! @visitor @deprecated(reason: "An issue's messages are entries of its activity: issueTimelineUpdates follows it. Removed after 2027-01-31.")
 }
 
 # A delivery's chat, whose threads point at no file
@@ -3715,7 +3715,7 @@ type Issue {
   "Whom it is shared with: the roles principals hold on the issue itself, by name. Whoever reads its repository's issues reads it too, and isn't listed. Null for a viewer without org.read."
   access: [IssueGrant!]
   "What happened to it, oldest first; takes issues.read. A move between repositories names only those the viewer reads, as a link names only their branches."
-  activity: [IssueEvent!]! @visitor
+  activity: [IssueEvent!]! @visitor @deprecated(reason: "timeline reads its whole activity: what happened to it, beside its messages. Removed after 2027-01-31.")
   "The branches linked to it, those that fix it and those that are part of it, each with its verb: the live ones first, by repository and name. Takes issues.read, and lists only the branches of repositories the viewer reads."
   branches: [IssueBranch!]! @visitor
   "Its relations to the organization's other issues, by kind (BLOCKED_BY, BLOCKS, DUPLICATES, DUPLICATED_BY, RELATED) and then by the other issue's number; takes issues.read, and lists only the relations to issues the viewer reads."

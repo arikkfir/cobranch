@@ -731,11 +731,14 @@ paths:
   /orgs/{org}/issues/{number}/chat:
     get:
       operationId: listIssueChatThreads
+      deprecated: true
+      x-sunset: "2027-01-31"
       x-visitor: true
       summary: >-
         A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they
         were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read:
         listIssueChatUpdates after it answers every change the page may lack.
+        Deprecated, since the issue's activity holds its messages: listIssueTimeline.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/number"
@@ -756,6 +759,14 @@ paths:
         "200":
           description: The page's threads, newest first.
           headers:
+            Deprecation:
+              description: When the route was deprecated, as RFC 9745 says.
+              schema:
+                type: string
+            Sunset:
+              description: When the route goes, as RFC 8594 says.
+              schema:
+                type: string
             Link:
               description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
               schema:
@@ -1051,12 +1062,15 @@ paths:
   /orgs/{org}/issues/{number}/chat/updates:
     get:
       operationId: listIssueChatUpdates
+      deprecated: true
+      x-sunset: "2027-01-31"
       x-visitor: true
       summary: >-
         The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now;
         takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows
         the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID,
         holds the chat as it is.
+        Deprecated, since the updates of the issue's activity hold them: listIssueTimelineUpdates.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/number"
@@ -1077,6 +1091,15 @@ paths:
       responses:
         "200":
           description: The updates, at most 100, in order.
+          headers:
+            Deprecation:
+              description: When the route was deprecated, as RFC 9745 says.
+              schema:
+                type: string
+            Sunset:
+              description: When the route goes, as RFC 8594 says.
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -1217,11 +1240,14 @@ paths:
   /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat:
     get:
       operationId: listArchivedChatThreads
+      deprecated: true
+      x-sunset: "2027-01-31"
       x-visitor: true
       summary: >-
         A page of the archived branch's chat, which stays open: people post to it as to a live branch's. Its threads
         newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listArchivedChatUpdates after it
         answers every change the page may lack.
+        Deprecated, since the branch's activity holds its messages and its review comments: listArchivedBranchTimeline.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -1243,6 +1269,14 @@ paths:
         "200":
           description: The page's threads, newest first.
           headers:
+            Deprecation:
+              description: When the route was deprecated, as RFC 9745 says.
+              schema:
+                type: string
+            Sunset:
+              description: When the route goes, as RFC 8594 says.
+              schema:
+                type: string
             Link:
               description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
               schema:
@@ -1532,12 +1566,15 @@ paths:
   /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/updates:
     get:
       operationId: listArchivedChatUpdates
+      deprecated: true
+      x-sunset: "2027-01-31"
       x-visitor: true
       summary: >-
         The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now;
         takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows
         the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID,
         holds the chat as it is.
+        Deprecated, since the updates of the branch's activity hold them: listArchivedBranchTimelineUpdates.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -1559,6 +1596,15 @@ paths:
       responses:
         "200":
           description: The updates, at most 100, in order.
+          headers:
+            Deprecation:
+              description: When the route was deprecated, as RFC 9745 says.
+              schema:
+                type: string
+            Sunset:
+              description: When the route goes, as RFC 8594 says.
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -1695,11 +1741,14 @@ paths:
   /orgs/{org}/repos/{repo}/branches/{branch}/chat:
     get:
       operationId: listChatThreads
+      deprecated: true
+      x-sunset: "2027-01-31"
       x-visitor: true
       summary: >-
         A page of the branch's chat, its threads newest first, each with its messages in the order they were posted;
         takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listChatUpdates after it
         answers every change the page may lack.
+        Deprecated, since the branch's activity holds its messages and its review comments: listBranchTimeline.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -1721,6 +1770,14 @@ paths:
         "200":
           description: The page's threads, newest first.
           headers:
+            Deprecation:
+              description: When the route was deprecated, as RFC 9745 says.
+              schema:
+                type: string
+            Sunset:
+              description: When the route goes, as RFC 8594 says.
+              schema:
+                type: string
             Link:
               description: The next page, as rel="next" (RFC 8288), relative to this page's URL; absent after the last page.
               schema:
@@ -2010,12 +2067,15 @@ paths:
   /orgs/{org}/repos/{repo}/branches/{branch}/chat/updates:
     get:
       operationId: listChatUpdates
+      deprecated: true
+      x-sunset: "2027-01-31"
       x-visitor: true
       summary: >-
         The changes to the branch's chat after a cursor, in order, each with its thread and message as they are now;
         takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows
         the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID,
         holds the chat as it is.
+        Deprecated, since the updates of the branch's activity hold them: listBranchTimelineUpdates.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -2037,6 +2097,15 @@ paths:
       responses:
         "200":
           description: The updates, at most 100, in order.
+          headers:
+            Deprecation:
+              description: When the route was deprecated, as RFC 9745 says.
+              schema:
+                type: string
+            Sunset:
+              description: When the route goes, as RFC 8594 says.
+              schema:
+                type: string
           content:
             application/json:
               schema:

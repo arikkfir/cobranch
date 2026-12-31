@@ -130,7 +130,7 @@ Every tool that works in an organization takes its slug as `org`, and one that w
 | `pause_issue_drive`, `resume_issue_drive` | Pauses the agent's work on an issue; lets it go on. They take what answering a plan takes |
 | `import_issue` | Brings in an issue from elsewhere, with its number, creator, dates and comments; it takes `issues.import`, which Owner gives |
 | `preview_issue_description` | Shows a draft of an issue's description as the issue will show it, and saves nothing |
-| `list_issue_branches`, `list_issue_activity` | The branches linked to an issue, each with its verb, fixes or part-of; what happened to it |
+| `list_issue_branches`, `list_issue_activity` | The branches linked to an issue, each with its verb, fixes or part-of; what happened to it, deprecated for `list_issue_timeline` |
 | `list_branch_issues`, `link_branch_issue`, `unlink_branch_issue` | The issues a branch fixes or is part of; links it to one by hand, or sets the link's verb; unlinks it from one |
 | `list_issue_relations`, `add_issue_relation`, `remove_issue_relation` | An issue's relations to other issues; relates it to another; removes a relation |
 | `place_issue_in_epic` | Moves an issue before or after another in the order of its epic's issues |
@@ -153,9 +153,9 @@ A branch, an issue and a delivery each have an activity: what happened to them, 
 | --- | --- |
 | `list_branch_timeline`, `list_archived_branch_timeline`, `list_issue_timeline`, `list_delivery_timeline` | The activity of a branch, an archived branch, an issue or a delivery, a page newest first: what happened to it, its messages and its reviews. `types`, `authors` and `open` filter it, and `counts` counts its entries. On a branch, `types` `["review_comment"]` with `open` true answers every review comment that is still open |
 | `…_timeline_updates` | The entries of an activity that are new or changed after `updatesCursor`, which its page answers, to follow it |
-| `list_branch_threads`, `get_branch_thread`, `get_branch_message` | A branch's chat, a page of threads newest first; one thread with its messages; one message |
+| `list_branch_threads`, `get_branch_thread`, `get_branch_message` | A branch's messages and review comments, a page of threads newest first, deprecated for `list_branch_timeline`; one thread with its messages; one message |
 | `start_branch_thread`, `post_branch_message` | Starts a thread, on lines of a file at a commit with `anchor`; replies in one |
-| `list_branch_chat_updates` | The chat's changes after `updatesCursor`, which a list's page answers, to follow it |
+| `list_branch_chat_updates` | The changes after `updatesCursor`, which a list's page answers, to follow it. Deprecated for `list_branch_timeline_updates` |
 | `resolve_branch_thread` | Resolves a thread, or with `resolved` false opens it again |
 | `edit_branch_message`, `delete_branch_message` | Changes the body of one of the caller's messages; deletes a message, which keeps its place marked deleted |
 | `…_archived_branch_…` | The same for an archived branch's chat, by its `archivedBranchID` |
@@ -167,7 +167,7 @@ A branch, an issue and a delivery each have an activity: what happened to them, 
 | `request_review` | Asks one of the agents reviewing a branch's head, by username or the only one, to review it again |
 | `get_viewed_files`, `update_viewed_files` | The files of a branch the caller marked Viewed; marks files or, with `null`, takes their marks off |
 
-A message that names `askedAgentID` asks one of the organization's agents, whose task answers in the thread. A reply answers its thread's first message, or the one `answeredMessageID` names. Resolving a thread and editing or deleting a message take `ifMatch`: its `version`, as the activity shows it, or its `etag`. Reading a branch's activity or a delivery's takes `repo.read`, reading an issue's `issues.read`, and writing in any of them `messages.post`, and resolving another's thread or deleting another's message `messages.moderate`, but a review's comment on a branch whose head you wrote or pushed, which `messages.post` resolves; submitting a review takes `reviews.submit`.
+A message that names `askedAgentID` asks one of the organization's agents, whose task answers in the thread. A reply answers its thread's first message, or the one `answeredMessageID` names. The deprecated tools work until 31 January 2027. Resolving a thread and editing or deleting a message take `ifMatch`: its `version`, as the activity shows it, or its `etag`. Reading a branch's activity or a delivery's takes `repo.read`, reading an issue's `issues.read`, and writing in any of them `messages.post`, and resolving another's thread or deleting another's message `messages.moderate`, but a review's comment on a branch whose head you wrote or pushed, which `messages.post` resolves; submitting a review takes `reviews.submit`.
 
 ### Organizations, members and keys
 
