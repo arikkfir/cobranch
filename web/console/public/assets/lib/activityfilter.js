@@ -4,11 +4,15 @@
 // typeWords name the types of entries that an issue's activity holds.
 export const typeWords = { message: "Messages", action: "Actions", change: "Changes" };
 
-// filterIn is the filter that search, an address's, holds, and filterParams are the names and values that it holds it as.
+// idPattern is what the ID of somebody looks like. The API refuses a filter by any other.
+const idPattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+// filterIn is the filter that search, an address's, holds, without what the API wouldn't take, and filterParams are the names
+// and values that it holds it as.
 export function filterIn(search) {
-  const params = new URLSearchParams(search), listOf = (name) => (params.get(name) ?? "").split(",").filter(Boolean);
-  const types = listOf("types").filter((type) => type in typeWords);
-  return { types: types.length ? types : null, authors: listOf("authors") };
+  const params = new URLSearchParams(search), listOf = (name) => [...new Set((params.get(name) ?? "").split(","))];
+  const types = listOf("types").filter((type) => Object.hasOwn(typeWords, type));
+  return { types: types.length ? types : null, authors: listOf("authors").filter((id) => idPattern.test(id)) };
 }
 export const filterParams = ({ types, authors }) => Object.entries({ types: types ?? [], authors }).filter(([, values]) => values.length).map(([name, values]) => [name, values.join(",")]);
 

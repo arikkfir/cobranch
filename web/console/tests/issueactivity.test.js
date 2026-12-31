@@ -3,9 +3,11 @@
 // written in. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { builder, noa, omer, said, threadOf } from "./support/threads.js";
+import { builder as agent, noa, omer, said, threadOf } from "./support/threads.js";
 
 const { body } = document;
+// The agent has an ID as the API's are, since an address is asked for no other.
+const builder = { ...agent, id: "01a2c93a-9b33-7efd-b206-bffc289da36a" };
 globalThis.location = new URL("http://console.test/acme/issues/ACME-2");
 globalThis.history = { state: null, replaceState(state, title, address) { location.href = new URL(address, location.href).href; } };
 Object.assign(body.constructor.prototype, { setSelectionRange() {}, requestSubmit() { this.dispatchEvent({ type: "submit", preventDefault() {} }); } });
@@ -158,7 +160,7 @@ test("the menu of the filter", async () => {
   await press("Changes");
   assert.deepEqual([asked.at(-1), chipsOf(el)], ["types=message&types=action&counts=true", ["Messages", "Actions"]]);
   await press("Builder");
-  assert.deepEqual([location.search, asked.at(-1)], ["?types=message%2Caction&authors=a1", "types=message&types=action&authors=a1&counts=true"]);
+  assert.deepEqual([location.search, asked.at(-1)], ["?types=message%2Caction&authors=" + builder.id, "types=message&types=action&authors=" + builder.id + "&counts=true"]);
   assert.deepEqual(rows().slice(0, 4), [["Messages", true, true], ["Actions", false, true], ["Changes", false, true], ["Anyone", false, false]], "nobody writes an action");
   assert.equal(wordsOf(body.querySelector(".filter-menu-note")), "Actions and changes hide, because nobody writes them.");
   body.querySelector(".filter-menu-clear").click();
@@ -167,7 +169,7 @@ test("the menu of the filter", async () => {
 });
 
 test("a filter that keeps nothing says of what there is none", async (t) => {
-  for (const [search, want] of [["?types=change", "ACME-2 has no changes."], ["?types=change,action", "ACME-2 has no changes and no actions."], ["?authors=a1", "Builder wrote no message on ACME-2."]]) {
+  for (const [search, want] of [["?types=change", "ACME-2 has no changes."], ["?types=change,action", "ACME-2 has no changes and no actions."], ["?authors=" + builder.id, "Builder wrote no message on ACME-2."]]) {
     await t.test(search, async () => {
       location.search = search;
       const { el } = await opened([]);
@@ -177,10 +179,12 @@ test("a filter that keeps nothing says of what there is none", async (t) => {
 });
 
 test("the filter that an address holds", () => {
-  for (const [search, filter] of [["", { types: null, authors: [] }], ["?types=action,change", { types: ["action", "change"], authors: [] }], ["?authors=p1,a1", { types: null, authors: ["p1", "a1"] }]]) {
+  const one = "01a2c93a-9070-751c-ba8a-57e0f11c8238", other = "01a2c93a-9b33-7efd-b206-bffc289da36a";
+  for (const [search, filter] of [["", { types: null, authors: [] }], ["?types=action,change", { types: ["action", "change"], authors: [] }], [`?authors=${one},${other}`, { types: null, authors: [one, other] }]]) {
     assert.deepEqual(filterIn(search), filter);
     assert.deepEqual(filterIn("?" + new URLSearchParams(filterParams(filter))), filter);
   }
+  for (const [search, filter] of [["?types=constructor,__proto__", { types: null, authors: [] }], [`?authors=nope,${one},${one}`, { types: null, authors: [one] }]]) assert.deepEqual(filterIn(search), filter, "what the API would refuse goes");
 });
 
 test("a message posted shows at the top at once, with what waited", async () => {
@@ -194,6 +198,16 @@ test("a message posted shows at the top at once, with what waited", async () => 
   assert.deepEqual(sent, [[place + "/chat/threads", { body: "Ready." }]]);
   assert.deepEqual([entriesOf(el)[0], entriesOf(el).length, text.value], ["Ready.", 3, ""]);
   assert.equal(asked.at(-1), "limit=1&counts=true", "how many there are is asked again");
+});
+
+test("a message posted that the filter would hide shows, and the filter goes", async () => {
+  location.search = "?types=action";
+  const { el } = await opened([did(3), talk("t1", 1, said("m1", omer))]);
+  const text = el.querySelector("textarea");
+  text.value = "Ready.";
+  text.closest("form").requestSubmit();
+  await settled();
+  assert.deepEqual([entriesOf(el), chipsOf(el), location.search], [["Ready.", "Omer Katz renamed it to “Name 3”", "Words."], [], ""]);
 });
 
 test("any message can be answered, under it", async () => {
@@ -236,6 +250,48 @@ test("an activity that can't be read says so in place of the rest, and is read a
   t.mock.timers.tick(3000);
   await flush();
   assert.deepEqual([shown(), entriesOf(el).length], [[false, false, false], 1]);
+});
+
+test("an activity that the API refuses says why, and isn't asked for again", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const flush = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
+  for (const refusal of [400, 401, 403, 404]) {
+    asked = [];
+    timeline.refusal = refusal;
+    const { el } = issueActivity({ org: { slug: "acme", name: "Acme", viewerPermissions: member }, issue: { number: 2, identifier: "ACME-2", repository: web }, can: (p) => member.includes(p), choices: { repositories: [] } }, [], "activity");
+    body.replaceChildren(el);
+    await flush();
+    t.mock.timers.tick(60000);
+    await flush();
+    assert.deepEqual([asked.length, wordsOf(el.querySelector(".notice-danger:not([hidden])"))], [1, "The activity can’t be read: Broken"], String(refusal));
+  }
+});
+
+test("a link to a message shows it once a read that failed at first succeeds", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const flush = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
+  Object.assign(location, { search: "?types=message", hash: "#message-m1" });
+  Object.assign(timeline, { refusal: 500, entries: [talk("t1", 1, said("m1", omer, { body: "Here." }))] });
+  const { el } = issueActivity({ org: { slug: "acme", name: "Acme", viewerPermissions: member }, issue: { number: 2, identifier: "ACME-2", repository: web }, can: (p) => member.includes(p), choices: { repositories: [] } }, [], "activity");
+  body.replaceChildren(el);
+  await flush();
+  const isMissing = () => el.querySelectorAll(".notice:not([hidden])").some((notice) => /isn.t in this/.test(wordsOf(notice)));
+  assert.deepEqual([isMissing(), location.search], [false, "?types=message"]);
+  timeline.refusal = null;
+  t.mock.timers.tick(3000);
+  await flush();
+  assert.deepEqual([isMissing(), location.search, entriesOf(el)], [false, "?types=message", ["Here."]]);
+});
+
+test("a pill of what waited goes with the filter that changes", async () => {
+  const { el } = await opened([did(3)]);
+  readOn(el);
+  await come(did(7));
+  assert.notEqual(wordsOf(el.querySelector(".activity-news")), "");
+  el.querySelector(".activity-heading > button").click();
+  body.querySelectorAll(".filter-row").find((row) => row.getAttribute("aria-label") === "Changes").click();
+  await settled();
+  assert.equal(wordsOf(el.querySelector(".activity-news")), "");
 });
 
 test("a link to a message that the filter hides, or on an older page, shows it", async () => {

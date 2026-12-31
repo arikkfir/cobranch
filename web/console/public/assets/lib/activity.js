@@ -42,7 +42,7 @@ const isMe = (person) => Boolean(me && person?.id === me.id);
 // activity is the activity of s, a subject as the conversation host takes it (lib/conversationhost.js), whose timeline is its
 // activity's path in the API, eventLine(entry) the line of something that happened, and noteAction what stands beside its
 // note, for a viewer who may not post. It follows it until signal stops it. el is its column, ready settles once it was
-// read, or couldn't be, reveal shows the thread or the message that the address names, and answers whether it has it, and
+// read, or was refused, reveal shows the thread or the message that the address names, and answers whether it has it, and
 // redraw draws its lines anew, once what eventLine draws them from changed. onCount hears how many entries it holds.
 export function activity(s, signal, { onCount = () => {} } = {}) {
   const a = { s, signal, onCount, filter: filterIn(location.search), entries: new Map(), order: [], waiting: new Map(), newIDs: new Set(), openKeys: new Set(), lines: new Map(), counts: null, chipWords: "", next: null, following: null, ...conversationNotices() };
@@ -58,18 +58,18 @@ export function activity(s, signal, { onCount = () => {} } = {}) {
   a.list = activityEntries();
   a.empty = h("div", { hidden: true });
   a.more = ghostButton("Older activity", { size: "s", hidden: true, onclick: () => readMore(a).catch(a.fail) });
-  a.unread = notice("danger", null, "The activity can\u2019t be read right now. Trying again.");
+  a.unread = notice("danger", null, "The activity can\u2019t be read.");
   a.el = activityColumn(a.heading, a.chips, a.composer, a.error, a.missing, a.live, a.unread, activityList(a.news, a.list, a.empty, a.more));
   a.unread.hidden = true;
   // What scrolls is the column, what holds it or the page, and no scroll but the page's bubbles.
   document.addEventListener("scroll", () => { if (a.waiting.size && startShows(a.list)) showWaiting(a); }, { capture: true, passive: true, signal });
   showFilter(a);
-  const ready = load(a);
+  a.loaded = load(a);
   const redraw = () => {
     for (const key of a.lines.keys()) if (!a.entries.get(key)?.thread) a.lines.delete(key);
     draw(a);
   };
-  return { el: a.el, ready, redraw, reveal: () => ready.then(() => reveal(a)) };
+  return { el: a.el, ready: a.loaded, redraw, reveal: () => reveal(a) };
 }
 
 // queryOf is the query of what a's filter keeps, with the rest of what a read asks.
@@ -79,39 +79,40 @@ const isFiltered = ({ filter }) => Boolean(filter.types || filter.authors.length
 const passes = ({ filter: { types, authors } }, { type, thread }) => (!types || types.includes(type)) && (!authors.length || Boolean(thread?.messages.some((m) => authors.includes(m.author?.id))));
 
 // load reads the first page of a, by its filter, in place of what shows, and follows a from there. A read that fails is
-// tried again, longer and longer after, until another replaces it; what it answers settles with the first.
-function load(a) {
+// tried again, longer and longer after, unless the API refused it. It settles once a was read or was refused, or another
+// read replaced this one.
+async function load(a) {
   a.following?.abort();
   const own = a.following = new AbortController(), signal = AbortSignal.any([a.signal, own.signal]);
   a.list.setAttribute("aria-busy", "true");
-  return new Promise((settle) => {
-    const read = async (delay = 1000) => {
-      try {
-        const { data, next } = await apiPage(a.s.timeline + "?" + queryOf(a, { counts: true }), signal);
-        if (signal.aborted) return;
-        showUnread(a, false);
-        Object.assign(a, { entries: new Map(), order: [], next, counts: data.counts });
-        a.waiting.clear();
-        data.entries.forEach((entry) => put(a, entry));
-        draw(a);
-        a.list.removeAttribute("aria-busy");
-        followUpdates(a.s.timeline + "/updates", data.updatesCursor, ({ entries }) => receive(a, entries), a.live, signal, "This activity is gone.");
-      } catch (err) {
-        if (signal.aborted) return;
-        showUnread(a, true);
-        if (err.status !== 404) pause(delay, signal).then((longer) => { if (!signal.aborted) read(longer); });
-      } finally {
-        settle();
-      }
-    };
-    read();
-  });
+  for (let delay = 1000; !signal.aborted;) {
+    try {
+      const { data, next } = await apiPage(a.s.timeline + "?" + queryOf(a, { counts: true }), signal);
+      if (signal.aborted) return;
+      showUnread(a, null);
+      Object.assign(a, { entries: new Map(), order: [], next, counts: data.counts });
+      a.waiting.clear();
+      showNews(a);
+      data.entries.forEach((entry) => put(a, entry));
+      draw(a);
+      a.list.removeAttribute("aria-busy");
+      followUpdates(a.s.timeline + "/updates", data.updatesCursor, ({ entries }) => receive(a, entries), a.live, signal, "This activity is gone.");
+      return;
+    } catch (err) {
+      if (signal.aborted) return;
+      const isRefused = err.status >= 400 && err.status < 500 && err.status !== 429;
+      showUnread(a, isRefused ? "The activity can\u2019t be read: " + err.message : "The activity can\u2019t be read right now. Trying again.");
+      if (isRefused) return;
+      delay = await pause(delay, signal);
+    }
+  }
 }
 
-// showUnread shows that a couldn't be read, in place of all but its name.
-function showUnread(a, isUnread) {
-  a.unread.hidden = !isUnread;
-  for (const el of [a.filterButton, a.composer, a.heading.querySelector(".activity-heading-count")]) if (el) el.hidden = isUnread;
+// showUnread shows why a couldn't be read, in place of all but its name, or, given null, that it was.
+function showUnread(a, reason) {
+  a.unread.hidden = reason === null;
+  if (reason) a.unread.querySelector("p").textContent = reason;
+  for (const el of [a.filterButton, a.composer, a.heading.querySelector(".activity-heading-count")]) if (el) el.hidden = reason !== null;
 }
 
 // readMore reads the page of a after the last one read.
@@ -189,9 +190,12 @@ async function count(a) {
   } catch { /* the next change asks again */ }
 }
 
-// showPosted shows t, a thread that the viewer started, at the top of a, with what waited there.
-function showPosted(a, t) {
-  put(a, { type: "message", at: t.messages[0].createdAt, thread: t });
+// showPosted shows t, a thread that the viewer started, at the top of a, with what waited there. A filter that would hide it
+// goes.
+async function showPosted(a, t) {
+  const entry = { type: "message", at: t.messages[0].createdAt, thread: t };
+  if (!passes(a, entry)) await setFilter(a, { types: null, authors: [] });
+  if (!a.entries.has(t.id)) put(a, entry);
   showWaiting(a);
   count(a);
 }
@@ -309,7 +313,7 @@ function setFilter(a, filter) {
   showInAddress(filter);
   showFilter(a);
   a.redrawMenu?.();
-  return load(a);
+  return (a.loaded = load(a));
 }
 
 // menuOf is the menu of a's filter. Asking for somebody's threads leaves out what nobody writes, which the menu then says.
@@ -334,6 +338,8 @@ function menuOf(a) {
 // reveal shows the thread or the message that the address names, wherever a has it: among what waits, on a page that it hasn't
 // read, or behind its filter, which then goes. It answers whether a has it.
 async function reveal(a) {
+  for (let loaded; loaded !== a.loaded;) await (loaded = a.loaded);
+  if (!a.unread.hidden) return false;
   const isNamed = linkedThread() || linkedMessage();
   const find = () => { const v = a.board.linked(); return v && a.entries.has(v.t.id) ? v : null; };
   let v = find();
