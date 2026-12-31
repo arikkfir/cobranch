@@ -88,10 +88,11 @@ type Store interface {
 	// message as they are now.
 	Updates(ctx context.Context, subj Subject, after int64, limit int) ([]Update, error)
 	// AskedThreads lists the threads, in every organization, of the conversations about organizations and repositories
-	// that asked an agent and whose tasks have all ended.
+	// that asked an agent.
 	AskedThreads(ctx context.Context) ([]AskedThread, error)
 	// MoveAskedThread moves a thread with its updates to its owner's conversation with its agent, and answers whether it
-	// did: not once the thread left its conversation, a task works in it again, or the agent is gone.
+	// did: not once the thread left its conversation, while a task works in it, or once the agent is gone. A task that waits
+	// for an answer without a pod doesn't work, and its next pod follows the thread.
 	MoveAskedThread(ctx context.Context, t AskedThread) (bool, error)
 	// Transact runs fn in one transaction that acts for actor, which the store's changes and the agents' store's join
 	// through fn's context: none of them commits unless fn succeeds.

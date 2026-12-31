@@ -11,7 +11,7 @@ import (
 )
 
 // AskedThread is a thread of a person's conversation about their organization or one of its repositories in which they
-// asked an agent, whose tasks there have all ended.
+// asked an agent.
 type AskedThread struct {
 	ID uuid.UUID
 	// Conversation is the conversation the thread is in, without the names of what it is about.
@@ -28,9 +28,10 @@ func (t AskedThread) AgentConversation() Subject {
 
 // MoveAskedThreads moves each thread of the conversations about organizations and repositories in which its owner asked
 // an agent into their conversation with that agent, in every organization, and answers how many it moved. The hourly
-// maintenance run calls it, so a thread whose task runs meanwhile moves once the task has ended. It is Cobranch's own
-// work, but it moves a thread only while its owner reads both conversations: the repository's takes repo.read, and the
-// agent's org.read. A thread that fails doesn't stop the others, but the call fails.
+// maintenance run calls it, so a thread whose task works meanwhile moves once the task has ended, or waits for an answer
+// without a pod. It is Cobranch's own work, but it moves a thread only while its owner reads both conversations: the
+// repository's takes repo.read, and the agent's org.read. A thread that fails doesn't stop the others, but the call
+// fails.
 func (s *Service) MoveAskedThreads(ctx context.Context) (int, error) {
 	ctx, span := tracer.Start(ctx, "chats.Service.MoveAskedThreads")
 	defer span.End()

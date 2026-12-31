@@ -695,8 +695,7 @@ func (n *Notifier) Watching(subjectID uuid.UUID) int {
 	return len(n.watchers[subjectID])
 }
 
-// AskedThreads lists the threads of the conversations about organizations and repositories that asked an agent. The fake
-// keeps no task's state, so each one's tasks have ended.
+// AskedThreads lists the threads of the conversations about organizations and repositories that asked an agent.
 func (s *Store) AskedThreads(context.Context) ([]chats.AskedThread, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -717,6 +716,7 @@ func (s *Store) AskedThreads(context.Context) ([]chats.AskedThread, error) {
 }
 
 // MoveAskedThread moves a thread with its updates to its owner's conversation with its agent, unless it left its own.
+// The fake keeps no task's state, so each thread's tasks have ended.
 func (s *Store) MoveAskedThread(_ context.Context, t chats.AskedThread) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
