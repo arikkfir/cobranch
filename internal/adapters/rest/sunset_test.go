@@ -43,6 +43,7 @@ func TestSunsets(t *testing.T) {
 func TestOldListsAnnounceTheirEnd(t *testing.T) {
 	t.Parallel()
 	const branchPath, issueChatPath = "/v1/orgs/acme/repos/website/branches/feature%2Flogin", "/v1/orgs/acme/issues/7/chat"
+	const eventsPath = "/v1/orgs/acme/issues/1/activity"
 	announced := http.Header{"Deprecation": {chatListsDeprecation}, "Sunset": {chatListsSunset}}
 	archivedPath := func(f *orgFixture) string {
 		return "/v1/orgs/acme/repos/website/archived-branches/" + archivedLogin(t, f).String()
@@ -56,6 +57,8 @@ func TestOldListsAnnounceTheirEnd(t *testing.T) {
 			wantStatus: 200, wantHeader: announced},
 		{name: "an issue's threads", viewer: olivia, method: "GET", path: fixed(issueChatPath), wantStatus: 200, wantHeader: announced},
 		{name: "an issue's updates", viewer: olivia, method: "GET", path: fixed(issueChatPath + "/updates?updatesCursor=0"), wantStatus: 200, wantHeader: announced},
-		{name: "an issue's events", viewer: withIssues(maxim), method: "GET", path: fixed("/v1/orgs/acme/issues/1/activity"), wantStatus: 200, wantHeader: announced},
+		{name: "an issue's events", viewer: withIssues(maxim), method: "GET", path: fixed(eventsPath), wantStatus: 200, wantHeader: announced},
+		{name: "an issue's events, still those the caller holds", viewer: withIssues(olivia), method: "GET", path: fixed(eventsPath), wantStatus: 304,
+			headerFor: held(olivia, fixed(eventsPath)), wantHeader: announced},
 	})
 }

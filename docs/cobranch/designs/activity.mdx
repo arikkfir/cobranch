@@ -160,7 +160,7 @@ One way to read what happened means one place to say who sees what. So every cli
 
 ### The lists it takes the place of
 
-Older lists hold parts of an activity: a branch's or an issue's threads, their updates, and an issue's events. They answer until 31 January 2027, so what was built on them has a month to move. In the meantime their answers carry `Deprecation` (RFC 9745) and `Sunset` (RFC 8594), and their GraphQL fields and MCP tools say in their descriptions what to use in their place. [KFIRS-1084](https://cobranch.app/kfirs/issues/KFIRS-1084) removes them after that date.
+Older lists hold parts of an activity: a branch's or an issue's threads, their updates, and an issue's events. They answer until 31 January 2027, so what was built on them has a month to move. In the meantime their answers carry `Deprecation` (RFC 9745) and `Sunset` (RFC 8594), their GraphQL fields are `@deprecated` with what to read instead, and the descriptions of their MCP tools say it too. [KFIRS-1084](https://cobranch.app/kfirs/issues/KFIRS-1084) removes them after that date.
 
 | Deprecated                                                                        | GraphQL            | MCP tool                                                        | In its place                                                     |
 | --------------------------------------------------------------------------------- | ------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------- |
