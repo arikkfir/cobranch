@@ -83,14 +83,14 @@ test("the way to the commits, and what they open with", async (t) => {
   const sha = "c0ffee".repeat(7).slice(0, 40), one = listed([second]);
   const cases = [
     { name: "main", commits: main, crumbs: ["web /acme/web", "Commits"], hero: /^The last branch landed 1 hour ago\. Builder merged it\.$/ },
-    { name: "a branch", ref: "uses", commits: { "ref=uses&parents=all": one }, crumbs: ["web /acme/web", "#423 uses /acme/web/branches/uses", "Commits"], hero: /^uses is 3 commits ahead of main\. Noa Levi committed last, 2 hours ago\.$/ },
+    { name: "a branch", ref: "uses", commits: { "ref=uses&parents=all": one }, crumbs: ["web /acme/web", "Branches /acme/web/branches", "#423 uses /acme/web/branches/uses", "Commits"], hero: /^uses is 3 commits ahead of main\. Noa Levi committed last, 2 hours ago\.$/ },
     { name: "a tag", ref: "v1", commits: { "ref=v1&parents=all": one }, crumbs: ["web /acme/web", "Commits"], hero: /^v1 holds 1 commit\./ },
     { name: "a commit", ref: sha, commits: { [`ref=${sha}&parents=all`]: one }, crumbs: ["web /acme/web", "Commits"], hero: /^1 commit leads to c0ffeec\./ },
-    { name: "a file", search: "?path=src/a.go", others: { "/blob": goFile }, commits: { "ref=main&parents=all&path=src/a.go": one }, crumbs: ["web /acme/web/tree/main/", "src /acme/web/tree/main/src", "a.go /acme/web/tree/main/src/a.go"], hero: /^One commit changed a\.go\. Noa Levi made the last change 2 hours ago\.$/,
+    { name: "a file", search: "?path=src/a.go", others: { "/blob": goFile }, commits: { "ref=main&parents=all&path=src/a.go": one }, crumbs: ["web /acme/web", "Files /acme/web/tree/main/", "src /acme/web/tree/main/src", "a.go /acme/web/tree/main/src/a.go"], hero: /^One commit changed a\.go\. Noa Levi made the last change 2 hours ago\.$/,
       tiles: ["File 2 lines of Go /acme/web/blob/main/src/a.go", "Blame Who wrote each line, and why /acme/web/blob/main/src/a.go?blame", "Commits Every change to this file /acme/web/commits/main?path=src/a.go"] },
     { name: "a file without lines", search: "?path=src/a.go", others: { "/blob": { ...goFile, text: undefined, binary: true, size: 2048 } }, commits: { "ref=main&parents=all&path=src/a.go": one }, hero: /a\.go/,
       tiles: ["File 2.0 KiB /acme/web/blob/main/src/a.go", "Commits Every change to this file /acme/web/commits/main?path=src/a.go"] },
-    { name: "a directory", search: "?path=src", others: { "/blob": refused("path.directory", 400) }, commits: { "ref=main&parents=all&path=src": one }, crumbs: ["web /acme/web/tree/main/", "src /acme/web/tree/main/src", "Commits"], hero: /^One commit changed src\./ },
+    { name: "a directory", search: "?path=src", others: { "/blob": refused("path.directory", 400) }, commits: { "ref=main&parents=all&path=src": one }, crumbs: ["web /acme/web", "Files /acme/web/tree/main/", "src /acme/web/tree/main/src", "Commits"], hero: /^One commit changed src\./ },
   ];
   for (const { name, commits, ref, search, others, tiles = [], ...want } of cases) {
     await t.test(name, async () => {

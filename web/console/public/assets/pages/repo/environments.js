@@ -13,9 +13,9 @@ export const told = (standing) => ({ note: deliveryCaption(standing) });
 export const accepts = (rest) => rest.length <= 2;
 // An environment's page and a delivery's have titles of their own in place of the repository's heading.
 export const heading = (rest) => !rest.length;
-// crumbs name the Delivery tab, and under it an environment, which its page and its deliveries' name once they read it, and one of
+// crumbs name the list of deliveries, and under it an environment, which its page and its deliveries' name once they read it, and one of
 // its deliveries, by its number.
-export const crumbs = ({ root, rest, at }) => [{ label: "Delivery", href: root + "/environments" }, ...(rest.length ? [{ label: "Environment", href: at.environment(rest[0]) }] : []), ...(rest.length > 1 ? [{ label: rest[1] }] : [])];
+export const crumbs = ({ root, rest, at }) => [{ label: "Deliveries", href: root + "/environments" }, ...(rest.length ? [{ label: "Environment", href: at.environment(rest[0]) }] : []), ...(rest.length > 1 ? [{ label: rest[1] }] : [])];
 // list is the Delivery tab, for an environment's page, and the environment, for one of its deliveries.
 export const list = ({ root, at, rest }) => rest.length > 1 ? at.environment(rest[0]) : rest.length ? root + "/environments" : null;
 export default (ctx) => ctx.rest.length === 2 ? deliveryOf(ctx) : ctx.rest.length ? environmentPage(ctx, ctx.rest[0]) : deliveryPage(ctx);

@@ -27,14 +27,13 @@ export const under = "branches";
 // Its own sentence opens it, in place of the repository's heading.
 export const heading = false;
 export const accepts = (rest) => rest.length === 1;
-export const crumbs = ({ rest }) => [{ label: shortSHA(rest[0]), code: true }];
+export const crumbs = ({ root, rest }) => [{ label: "Commits", href: root + "/commits" }, { label: shortSHA(rest[0]), code: true }];
 export const list = ({ root }) => root + "/commits";
 
 // The page follows its annotations and its reviews. A visitor reads only the commits that a live branch or a tag reaches,
 // so one that the API answers 404 for is not public to them, as far as they can tell.
 export default async function (ctx) {
-  const { repo, path, at, rest, can, fail, follow, recrumb } = ctx, commitPath = path + "/commits/" + encodeURIComponent(rest[0]);
-  const way = [{ label: repo.slug, href: ctx.root, code: true }];
+  const { path, at, rest, can, fail, follow, nameCrumb } = ctx, commitPath = path + "/commits/" + encodeURIComponent(rest[0]);
   let c;
   try {
     const [commit, annotations, reviews] = await Promise.all([api("GET", commitPath), readTagged(commitPath + "/annotations"), readTagged(commitPath + "/reviews")]);
@@ -43,11 +42,10 @@ export default async function (ctx) {
     follow(commitPath + "/reviews", reviews.tag);
   } catch (err) {
     if (err.status !== 404 && err.status !== 400) throw err;
-    recrumb([...way, { label: shortSHA(rest[0]), code: true }]);
     return [noCommit(ctx, shortSHA(rest[0]))];
   }
   const b = branchOf(c);
-  recrumb([...way, ...(b ? [{ label: "#" + b.number + " " + b.name, href: branchHref(at, b), code: true }] : []), { label: shortSHA(c.sha), code: true }]);
+  nameCrumb({ label: shortSHA(c.sha), code: true });
   const [changes, around] = await Promise.all([commitChanges(ctx, c.sha), readAround(ctx, c)]);
   const reviews = c.reviews.length ? commitReviews(path, c, (permission) => permission !== "reviews.submit" && can(permission), fail,
     { action: b && !b.archived ? secondaryButton("Review it on #" + b.number, { size: "xs", href: at.changes(b.name), "data-nav": "" }) : null }) : null;

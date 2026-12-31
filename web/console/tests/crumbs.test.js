@@ -16,6 +16,7 @@ const issues = await import("../public/assets/pages/org/issues.js");
 // Branches, the page an archived branch's is under.
 repoPages.set("branches", await import("../public/assets/pages/repo/branches.js"));
 repoPages.set("runs", await import("../public/assets/pages/repo/runs.js"));
+for (const name of ["blob", "commit", "environments"]) repoPages.set(name, await import("../public/assets/pages/repo/" + name + ".js"));
 repoPages.set("archived", await import("../public/assets/pages/repo/archived.js"));
 
 const member = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read"] }, visitor = { ...member, viewerPermissions: [] };
@@ -103,7 +104,7 @@ test("a page names itself once it has read what it shows, unless the viewer left
     { name: "an artifact's page", path: "/orgs/acme/artifacts/f1", draw: () => showArtifact(member, page(member, { label: "Artifacts", href: "/acme/artifacts" }, { label: "Artifact" }), nobody, "f1"),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Artifacts → /acme/web/artifacts", "The plan"], title: "The plan · Cobranch" } },
     { name: "a run's page", path: "/orgs/acme/repos/web/runs/24", draw: () => repositoryPage("runs", "24"),
-      want: { crumbs: ["Acme → /acme", "web → /acme/web", "v1 → /acme/web/tree/v1", "Build #24"], title: "Build #24 · Cobranch" } },
+      want: { crumbs: ["Acme → /acme", "web → /acme/web", "Runs → /acme/web/runs", "Build #24"], title: "Build #24 · Cobranch" } },
     { name: "an archived branch's page", path: "/orgs/acme/repos/web/archived-branches/b1", draw: () => repositoryPage("archived", "b1"),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Branches → /acme/web/branches?state=archived"], title: "fix/login · Cobranch" } },
     { name: "an issue's page as a visitor reads it", path: "/orgs/acme/issues/2", draw: () => issues.default({ org: visitor, main: page(visitor, { label: "ACME-2" }), can: nobody, sub: "ACME-2", rest: [] }),
@@ -132,6 +133,25 @@ test("a page names itself once it has read what it shows, unless the viewer left
       for (const { name, leave } of leavings) {
         await t.test("left " + name, async () => assert.deepEqual(await drawn(draw, path, leave), said()));
       }
+    });
+  }
+});
+
+test("a page of one thing in a repository stands under the list of its kind", async (t) => {
+  const at = { environment: (id) => "/acme/web/environments/" + id };
+  const cases = [
+    { name: "the runs", of: "runs", rest: [], want: ["Runs"] },
+    { name: "a run", of: "runs", rest: ["24"], want: ["Runs → /acme/web/runs", "#24"] },
+    { name: "the deliveries", of: "environments", rest: [], want: ["Deliveries"] },
+    { name: "an environment", of: "environments", rest: ["e1"], want: ["Deliveries → /acme/web/environments", "Environment"] },
+    { name: "a delivery", of: "environments", rest: ["e1", "18"], want: ["Deliveries → /acme/web/environments", "Environment → /acme/web/environments/e1", "18"] },
+    { name: "a commit", of: "commit", rest: ["a7c41d0".padEnd(40, "0")], want: ["Commits → /acme/web/commits", "a7c41d0"] },
+    { name: "a file", of: "blob", rest: ["main", "a.go"], want: ["Files → /acme/web/tree", "a.go"] },
+  ];
+  for (const { name, of, rest, want } of cases) {
+    await t.test(name, () => {
+      page(member, ...repoPages.get(of).crumbs({ root: "/acme/web", at, rest }));
+      assert.deepEqual(said().crumbs, ["Acme → /acme", ...want]);
     });
   }
 });

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { api, dana, fileOf, noa, omer, settled } from "./support/review.js";
 
-const { default: commitPage } = await import("../public/assets/pages/repo/commit.js");
+const { default: commitPage, crumbs: crumbsOf } = await import("../public/assets/pages/repo/commit.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { arrive } = await import("../public/assets/lib/place.js");
 const { setMe } = await import("../public/assets/lib/state.js");
@@ -31,9 +31,9 @@ async function pageOf(c = commitOf(), { files = [fileOf("a.go"), fileOf("b.go")]
   Object.assign(location, { hash: "", search: "", pathname: "/acme/web/commit/" + sha });
   Object.assign(api, { sent: [], reads: [], answers: { ["/commits/" + sha]: c, ["/" + sha + "/annotations"]: { annotations: [] }, ["/" + sha + "/reviews"]: { reviews: [] }, "/commits/3f09c12": { message: "Rotate a key\n\nBody" }, "/runs": { runs: [], total: 0 }, "/environments": { environments: [] },
     ["/" + sha + "/diff"]: files instanceof Error ? files : { additions: files.length, deletions: 0, filesLeftOut: 0, files }, ...answers } });
-  let crumbs = [];
+  let crumbs = crumbsOf({ root: "/acme/web", rest: [sha] });
   const followed = [], ctx = { org: { id: "o1", slug: "acme", name: "Acme", viewerPermissions: isVisitor ? [] : ["org.read"] }, repo: { slug: "web", name: "Web" }, root: "/acme/web", path, at, rest: [sha], can: (permission) => allowed.includes(permission),
-    fail() {}, follow: (read) => followed.push(read), recrumb: (steps) => { crumbs = steps; } };
+    fail() {}, follow: (read) => followed.push(read), nameCrumb: (step) => { crumbs = [...crumbs.slice(0, -1), step]; } };
   const page = h("main", {}, await commitPage(ctx));
   document.body.replaceChildren(page);
   await settled();
@@ -45,14 +45,15 @@ async function pageOf(c = commitOf(), { files = [fileOf("a.go"), fileOf("b.go")]
 
 test("where a commit's page says it stands", async (t) => {
   const cases = [
-    { name: "on its way to main", c: commitOf(), crumbs: ["web /acme/web", "#419 keys /acme/web/branches/keys", "a7c41d0"] },
-    { name: "in main", c: commitOf(landed), crumbs: ["web /acme/web", "#419 keys /acme/web/archived/b1", "a7c41d0"] },
-    { name: "with no branch", c: commitOf({ branch: undefined }), crumbs: ["web /acme/web", "a7c41d0"] },
+    { name: "on its way to main", c: commitOf(), around: "/acme/web/branches/keys" },
+    { name: "in main", c: commitOf(landed), around: "/acme/web/archived/b1" },
+    { name: "with no branch", c: commitOf({ branch: undefined }) },
   ];
-  for (const { name, c, crumbs } of cases) {
+  for (const { name, c, around } of cases) {
     await t.test(name, async () => {
       const drawn = await pageOf(c);
-      assert.deepEqual(drawn.crumbs.map(({ label, href }) => [label, href].filter(Boolean).join(" ")), crumbs);
+      assert.deepEqual(drawn.crumbs.map(({ label, href }) => [label, href].filter(Boolean).join(" ")), ["Commits /acme/web/commits", "a7c41d0"]);
+      assert.equal(drawn.linkOf("#419"), around, "its branch, which stands around it");
       assert.equal(drawn.words(".commit-changes h2"), "2 files changed");
       assert.deepEqual(drawn.followed, [path + "/commits/" + sha + "/annotations", path + "/commits/" + sha + "/reviews"]);
     });
@@ -148,7 +149,7 @@ test("why no commit shows", async (t) => {
       const { page, words, crumbs } = await pageOf(refused(404), options), link = page.querySelector("a");
       assert.equal(words("h1"), says);
       assert.deepEqual(link ? [link.textContent, link.getAttribute("href")] : undefined, action);
-      assert.deepEqual(crumbs.map(({ label }) => label), ["web", "a7c41d0"]);
+      assert.deepEqual(crumbs.map(({ label }) => label), ["Commits", "a7c41d0"]);
     });
   }
   await t.test("a commit that can't be read fails as every page does", () => assert.rejects(pageOf(refused(500)), { status: 500 }));

@@ -21,8 +21,8 @@ export const nav = { label: "Jobs", order: 20 };
 export const heading = (rest) => !rest.length;
 export const told = (standing) => ({ note: runsCaption(standing), count: standing.runningRunCount || null });
 export const accepts = (rest) => rest.length <= 1;
-// crumbs name the Jobs list, or a run by its number until its page reads its job's name.
-export const crumbs = ({ rest }) => [{ label: rest.length ? "#" + rest[0] : "Jobs" }];
+// crumbs name the list of runs, and under it a run, by its number until its page reads its job's name.
+export const crumbs = ({ root, rest }) => [{ label: "Runs", href: root + "/runs" }, ...(rest.length ? [{ label: "#" + rest[0] }] : [])];
 export const list = ({ root, rest }) => rest.length ? root + "/runs" : null;
 export default async (ctx) => ctx.rest.length ? repositoryRun(ctx) : [await jobsList(ctx)];
 

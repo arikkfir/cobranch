@@ -58,7 +58,7 @@ async function filePage(f = goFile, { ref = "main", path = f.path ?? "a.go", oth
   answers = { ...repository, "/blob": f, ...others };
   Object.assign(location, { search, hash });
   let crumbs = [];
-  const ctx = { org: { slug: "acme" }, repo: { slug: "web", name: "Web" }, path: "/orgs/acme/repos/web", at, rest: [ref, ...path.split("/")], can: () => mayPost, follow() {}, again, recrumb: (steps) => { crumbs = steps; } };
+  const ctx = { org: { slug: "acme" }, repo: { slug: "web", name: "Web" }, root: "/acme/web", path: "/orgs/acme/repos/web", at, rest: [ref, ...path.split("/")], can: () => mayPost, follow() {}, again, recrumb: (steps) => { crumbs = steps; } };
   const page = h("main", {}, await repositoryFiles(ctx, true));
   if (!again) document.body.replaceChildren(page);
   await settled();
@@ -295,14 +295,14 @@ test("the threads on a file", async (t) => {
 test("the way to a file, and what lies beside each step", async (t) => {
   const file = { ...goFile, name: "a.go", path: "cmd/web/a.go" };
   const { crumbs } = await filePage(file);
-  assert.deepEqual(crumbs.map(({ label, href, beside }) => [label, href, beside.name]), [
-    ["web", "/acme/web/tree/main/", "Repositories beside web"], ["cmd", "/acme/web/tree/main/cmd", "Files beside cmd"],
+  assert.deepEqual(crumbs.map(({ label, href, beside }) => [label, href, beside?.name]), [
+    ["web", "/acme/web", "Repositories beside web"], ["Files", "/acme/web/tree/main/", undefined], ["cmd", "/acme/web/tree/main/cmd", "Files beside cmd"],
     ["web", "/acme/web/tree/main/cmd/web", "Files beside web"], ["a.go", "/acme/web/tree/main/cmd/web/a.go", "Files beside a.go"],
   ]);
   const rowsOf = async (step) => h("div", {}, await crumbs[step].beside.rows()).querySelectorAll(".menu-item").map((row) => [row.querySelector(".menu-item-words").textContent, row.getAttribute("href"), row.getAttribute("aria-current")]);
   answers["/tree?ref=main&path=cmd%2Fweb"] = { entries: [{ kind: "blob", name: "b.go", path: "cmd/web/b.go" }, { kind: "blob", name: "a.go", path: "cmd/web/a.go" }, { kind: "submodule", name: "vendor", path: "cmd/web/vendor" }, { kind: "tree", name: "sub", path: "cmd/web/sub" }] };
   await t.test("a directory's entries, directories first, the file shown the current one", async () => {
-    assert.deepEqual(await rowsOf(3), [["sub", "/acme/web/tree/main/cmd/web/sub", null], ["vendor", null, null], ["a.go", "/acme/web/blob/main/cmd/web/a.go", "true"], ["b.go", "/acme/web/blob/main/cmd/web/b.go", null]]);
+    assert.deepEqual(await rowsOf(4), [["sub", "/acme/web/tree/main/cmd/web/sub", null], ["vendor", null, null], ["a.go", "/acme/web/blob/main/cmd/web/a.go", "true"], ["b.go", "/acme/web/blob/main/cmd/web/b.go", null]]);
   });
   await t.test("the organization's repositories", async () => {
     answers["/orgs/acme/repos"] = { repositories: [{ slug: "api" }, { slug: "web" }] };
@@ -310,13 +310,13 @@ test("the way to a file, and what lies beside each step", async (t) => {
   });
   await t.test("one that can't be read says why, and is read again next time", async () => {
     answers["/tree?ref=main&path="] = { status: 502, detail: "The Git server is away." };
-    const failed = h("div", {}, await crumbs[1].beside.rows());
+    const failed = h("div", {}, await crumbs[2].beside.rows());
     assert.equal(failed.textContent, "What lies here can’t be read: The Git server is away.");
     answers["/tree?ref=main&path="] = { entries: [{ kind: "tree", name: "cmd", path: "cmd" }] };
-    assert.deepEqual(await rowsOf(1), [["cmd", "/acme/web/tree/main/cmd", "true"]]);
+    assert.deepEqual(await rowsOf(2), [["cmd", "/acme/web/tree/main/cmd", "true"]]);
   });
   await t.test("drawn, the last step is a button and the others lead on", () => {
-    assert.deepEqual(crumbTrail(crumbs).querySelectorAll(".crumbs-step").map((step) => [step.tagName, step.getAttribute("aria-haspopup")]), [["A", "menu"], ["A", "menu"], ["A", "menu"], ["BUTTON", "menu"]]);
+    assert.deepEqual(crumbTrail(crumbs).querySelectorAll(".crumbs-step").map((step) => [step.tagName, step.getAttribute("aria-haspopup")]), [["A", "menu"], ["A", null], ["A", "menu"], ["A", "menu"], ["BUTTON", "menu"]]);
   });
 });
 

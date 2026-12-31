@@ -3,7 +3,7 @@ import { firstPush } from "./clone.js";
 import { entryRows, readDirectory, readmeCard, unreadable } from "./directory.js";
 import { h } from "./dom.js";
 import { repositoryFile } from "./file.js";
-import { fileCrumbs } from "./filecrumbs.js";
+import { fileCrumbs, filePageCrumbs } from "./filecrumbs.js";
 import { fromNow, shortSHA, subject, whenExactly } from "./format.js";
 import { goToFile } from "./gotofile.js";
 import { followingBranch } from "./listchange.js";
@@ -34,9 +34,10 @@ export async function repositoryFiles(ctx, isFile) {
   const [ref, shownPath] = splitRef(rest, [...branches.map((b) => b.name), ...tags.map((t) => t.name)]);
   const onBranch = branches.some((b) => b.name === ref) ? ref : null;
   if (onBranch) follow(path + "/branches", tag, followingBranch(branches, ref));
-  const crumbs = fileCrumbs(ctx, ref, shownPath), dir = isFile ? shownPath.split("/").slice(0, -1).join("/") : shownPath;
+  const dir = isFile ? shownPath.split("/").slice(0, -1).join("/") : shownPath;
   const picker = refPicker(branches, tags, ref, (r) => (isFile ? at.blob(r, shownPath) : at.tree(r, shownPath)), { align: isFile ? "end" : "start" }), finder = goToFile(path, at, ref, dir);
-  if (!isFile) return repositoryTree(ctx, ref, dir, { picker, finder, crumbs });
+  if (!isFile) return repositoryTree(ctx, ref, dir, { picker, finder, crumbs: fileCrumbs(ctx, ref, shownPath) });
+  const crumbs = filePageCrumbs(ctx, ref, shownPath);
   recrumb([...crumbs.slice(0, -1), { ...crumbs.at(-1), tools: [finder, picker] }]);
   return repositoryFile(ctx, ref, shownPath, onBranch);
 }

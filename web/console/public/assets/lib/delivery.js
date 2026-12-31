@@ -46,7 +46,7 @@ export async function deliveryPage(ctx) {
   if (d?.environmentID !== rest[0]) return [emptyCard("search", "No delivery #" + rest[1], "This environment has no delivery with that number.", secondaryButton("All its deliveries", { href: at.environment(rest[0]), "data-nav": "" }), { titleTag: "h1" })];
   const member = orgCan("org.read"), streamed = !ended(d), read = await unlessLeft(readOf(path, d, member && !streamed));
   const target = read.e ? environmentName(read.e) : capitalized(d.target);
-  recrumb([{ label: repo.slug, href: root, code: true }, { label: "Delivery", href: root + "/environments" }, { label: target, ...(read.e ? { href: at.environment(d.environmentID) } : {}) },
+  recrumb([{ label: repo.slug, href: root, code: true }, { label: "Deliveries", href: root + "/environments" }, { label: target, ...(read.e ? { href: at.environment(d.environmentID) } : {}) },
     { label: String(d.number), windowTitle: "Delivery " + d.number + " to " + target }]);
   const view = { ...read, d, member, isWhole: followedPath === deliveryPath, reportsReadCount: 0, live: streamed && member ? new Map() : null, unfolded: new Set(), picked: null, log: null, drawn: null, card: null };
   const mayDeliver = can("delivery.run"), title = h("div"), line = h("div"), report = h("div"), main = h("div", { class: "run-main" }), side = h("div", { class: "run-side" });

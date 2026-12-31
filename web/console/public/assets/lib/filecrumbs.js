@@ -1,5 +1,5 @@
-// The way to a directory or a file, from its repository: the steps of the Crumbs over a file's page (lib/file.js) and over
-// a directory's entries (lib/code.js), each of which leads to its directory and opens what lies beside it.
+// The way to a directory or a file, from its repository: the steps of the Crumbs over a file's page (lib/file.js), its
+// commits' (pages/repo/commits.js) and a directory's entries (lib/code.js), each of which leads to its directory and opens what lies beside it.
 
 import { api } from "./api.js";
 import { inOrder } from "./directory.js";
@@ -23,6 +23,13 @@ export function fileCrumbs({ org, repo, path, at }, ref, shownPath) {
     return all.map((r) => besideItem("folder-git-2", r.slug, base + org.slug + "/" + r.slug, r.slug === repo.slug));
   });
   return [{ label: repo.slug, code: true, href: at.tree(ref, ""), beside: { name: "Repositories beside " + repo.slug, rows: repositories } }, ...steps];
+}
+
+// filePageCrumbs are the breadcrumbs of a page about what lies at shownPath of ref, a file's or its commits': the repository,
+// its Files, and then the steps of fileCrumbs.
+export function filePageCrumbs(ctx, ref, shownPath) {
+  const [repository, ...steps] = fileCrumbs(ctx, ref, shownPath);
+  return [{ ...repository, href: ctx.root }, { label: "Files", href: ctx.at.tree(ref, "") }, ...steps];
 }
 
 // entryItem is one of a directory's entries in a step's menu. A submodule's files are another repository's, so it leads
