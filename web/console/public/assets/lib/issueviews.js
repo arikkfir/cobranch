@@ -39,6 +39,10 @@ export function agentStateOf(drive) {
   return drive.paused || drive.pausedAt ? "paused" : drive.state;
 }
 
+// answerPermission is what a person who gives agents work needs besides, on the issue, to have the agent whose work on it is
+// drive go on: to post there where it asked something, and to write on the issue where it waits for a yes or for a start.
+export const answerPermission = (drive) => (agentStateOf(drive) === "needs_you" && drive.needs === "answer" ? "messages.post" : "issues.write");
+
 // propertyWords name each property of an issue that a view shows, filters, groups or sorts by.
 export const propertyWords = {
   identifier: "Identifier", kind: "Kind", title: "Subject line", status: "Status", priority: "Priority", estimate: "Size", assignee: "Assignee",

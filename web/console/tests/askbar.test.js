@@ -128,7 +128,6 @@ test("it says who reads what is written, before a word and beside the words", as
     { of: "branch", want: "#419 everyone who reads it", hint: "Ask about this change: why, what else it touches, what it risks", unasking: "Write to everyone who reads this branch" },
     { of: "main", want: "main everyone who reads it", hint: "Ask about main, or give an agent work", unasking: "Write to everyone who reads this branch" },
     { of: "an archived branch", want: "#400 everyone who reads it", hint: "Ask about this change: why, what else it touches, what it risks", unasking: "Write to everyone who reads this branch" },
-    { of: "issue", want: "ACME-42 everyone who reads it", hint: "Ask about this issue, or give an agent work", unasking: "Write to everyone who reads this issue" },
   ];
   for (const { of, want, hint, unasking } of cases) {
     await t.test(of, async () => {

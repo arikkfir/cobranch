@@ -53,14 +53,14 @@ beforeEach(() => {
   [asked.length, sent.length] = [0, 0];
 });
 
-test("the page shows an issue's parts from what it is to what happened to it", async (t) => {
+test("the page shows an issue's parts from what it is to its activity", async (t) => {
   const full = { relations: [relation], artifacts: [file] };
   const cases = [
-    { name: "a writer, an issue that has everything", viewer: "writer", lists: full, parts: ["head", "Fixed by", "Give ACME-2 to an agent", "issue-text", "Relations", "Files", "What happened"] },
-    { name: "a writer, a new one, whose parts say how to fill them", viewer: "writer", parts: ["head", "Fixed by", "Give ACME-2 to an agent", "issue-text", "Relations", "Files", "What happened"] },
-    { name: "a reader, an issue that has everything", viewer: "reader", lists: full, parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "What happened"] },
-    { name: "a reader, a new one, without what is empty", viewer: "reader", parts: ["head", "Fixed by", "issue-text", "What happened"] },
-    { name: "a visitor", viewer: "visitor", lists: full, parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "What happened"] },
+    { name: "a writer, an issue that has everything", viewer: "writer", lists: full, parts: ["head", "Fixed by", "Give ACME-2 to an agent", "issue-text", "Relations", "Files", "Activity"] },
+    { name: "a writer, a new one, whose parts say how to fill them", viewer: "writer", parts: ["head", "Fixed by", "Give ACME-2 to an agent", "issue-text", "Relations", "Files", "Activity"] },
+    { name: "a reader, an issue that has everything", viewer: "reader", lists: full, parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "Activity"] },
+    { name: "a reader, a new one, without what is empty", viewer: "reader", parts: ["head", "Fixed by", "issue-text", "Activity"] },
+    { name: "a visitor", viewer: "visitor", lists: full, parts: ["head", "Fixed by", "issue-text", "Relations", "Files", "Activity"] },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
@@ -131,6 +131,23 @@ test("More copies the issue's key, a branch's name and its link, and deletes it 
   assert.equal(wordsOf(more().at(-1)), "Delete issue");
 });
 
+test("a narrow window has the page's details and its activity in two tabs, which a link to a message picks", async (t) => {
+  t.after(() => { location.hash = ""; });
+  answersFor();
+  answers[place + "/timeline"] = { entries: [{ id: "e1", type: "message", at, thread: { id: "t1", version: 1, createdAt: at, messages: [{ id: "m1", version: 1, body: "Words.", author: noa, createdAt: at }] } }], updatesCursor: "1",
+    counts: { types: [{ type: "message", entryCount: 1 }], authors: [], keptCount: 1 } };
+  let main = await show();
+  await settled();
+  const tabs = () => main.querySelector(".issue-tabs").querySelectorAll("button");
+  assert.deepEqual([main.dataset.part, tabs().map(wordsOf)], ["details", ["Details", "Activity1"]]);
+  tabs()[1].click();
+  assert.equal(main.dataset.part, "activity");
+  location.hash = "#message-m1";
+  main = await show();
+  await settled();
+  assert.equal(main.dataset.part, "activity");
+});
+
 test("a change saves from the version the page shows, and the page draws itself again", async () => {
   answersFor();
   const main = await show("writer"), priority = main.querySelector(".issue-facts").querySelectorAll("button").find((button) => button.getAttribute("aria-label").startsWith("Priority"));
@@ -146,8 +163,8 @@ test("a change saves from the version the page shows, and the page draws itself 
 test("an epic's page says how far its issues are, and shows them under its description", async (t) => {
   const its = [{ ...issue, id: "i3", number: 3, identifier: "ACME-3", title: "Fold the log", status: "delivered" }, { ...issue, id: "i4", number: 4, identifier: "ACME-4", title: "Search the log" }];
   const cases = [
-    { name: "a writer", viewer: "writer", parts: ["issue-head", "card", "issue-text", "epic-section", "Relations", "Files", "What happened"], says: /^One of two issues is delivered\. ACME-4 is next, and nobody has it\./ },
-    { name: "a reader", viewer: "reader", parts: ["issue-head", "card", "issue-text", "epic-section", "What happened"], says: /^One of two issues is delivered\. ACME-4 is next, and nobody has it\./ },
+    { name: "a writer", viewer: "writer", parts: ["issue-head", "card", "issue-text", "epic-section", "Relations", "Files", "Activity"], says: /^One of two issues is delivered\. ACME-4 is next, and nobody has it\./ },
+    { name: "a reader", viewer: "reader", parts: ["issue-head", "card", "issue-text", "epic-section", "Activity"], says: /^One of two issues is delivered\. ACME-4 is next, and nobody has it\./ },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {

@@ -34,7 +34,7 @@ test("what lies over what", async (t) => {
   const cases = [
     { name: "a menu over the conversation, over the content", over: ".app-popover", under: ".app-conversation" },
     { name: "the way past the island over it", over: ".app-skip", under: ".island, .phone-header" },
-    { name: "the ask bar over what a page opens over itself", over: ".app-ask-bar", under: ".issue-panel" },
+    { name: "the ask bar over what a page opens over itself", over: ".app-ask-bar", under: ".issue-side" },
     { name: "the conversation over the ask bar", over: ".app-conversation", under: ".app-ask-bar" },
     { name: "the palette over the conversation", over: ".app-palette", under: ".app-conversation" },
     ...[".island, .phone-header", ".app-phone-foot"].flatMap((bars) => [

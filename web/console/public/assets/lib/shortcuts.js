@@ -62,9 +62,11 @@ export function leavePage(e, leave) {
 }
 
 // sendKey is whether key event e is the shortcut that sends a text area's form: ⌘Enter on a Mac, Ctrl+Enter elsewhere,
-// and no other modifier. sendKeyName is it as a title says it, and sendKeyARIA as aria-keyshortcuts names it.
+// and no other modifier. sendKeyName is it as a title says it, sendKeyGlyphs as a Key does, and sendKeyARIA as
+// aria-keyshortcuts names it.
 export const sendKey = (e, onMac = mac()) => e.key === "Enter" && e.metaKey === onMac && e.ctrlKey === !onMac && !e.altKey && !e.shiftKey;
 export const sendKeyName = (onMac = mac()) => (onMac ? "⌘Enter" : "Ctrl+Enter");
+export const sendKeyGlyphs = (onMac = mac()) => (onMac ? "⌘↵" : "Ctrl ↵");
 export const sendKeyARIA = (onMac = mac()) => (onMac ? "Meta+Enter" : "Control+Enter");
 
 // sendButton is the button that sends text area text's form, the one Enter in its fields would press: the form's first

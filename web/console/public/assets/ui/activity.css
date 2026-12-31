@@ -1,0 +1,76 @@
+/* Activity: what happened to an issue, a branch or a delivery and what was said about it, as the page "Activity and agent
+   chats" of the design's Figma file draws it (docs/cobranch/designs/flow.mdx, "The activity"), which the builders of
+   lib/ui/activity.js draw. Its threads and its composer are ui/conversation.css's. Whatever holds it says how high and how
+   wide it is, and whether its list scrolls by itself. */
+.activity-column { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; min-height: 0; }
+.activity-heading { display: flex; align-items: center; gap: var(--space-8); min-height: var(--size-control-sm); }
+.activity-heading > button { margin-left: auto; }
+.activity-heading > button[aria-expanded="true"] { background: var(--color-bg-sunken); }
+.activity-heading-words { margin: 0; color: var(--color-fg-default); font: var(--text-heading-semibold); letter-spacing: var(--text-heading-semibold-tracking); }
+.activity-heading-words:focus { box-shadow: none; }
+.activity-heading-count { color: var(--color-fg-subtle); font: var(--text-body-regular); }
+
+/* The chips of its filter, and what lets all of it go. */
+.activity-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.activity-chips[hidden] { display: none; }
+.activity-chip { display: inline-flex; align-items: center; gap: var(--space-6); box-sizing: border-box; max-width: 100%; height: var(--size-control-xs); padding: 0 var(--space-4) 0 var(--space-12); border-radius: var(--radius-full); background: var(--color-bg-surface); --fill-bg: initial; color: var(--color-fg-default); font: var(--text-caption-medium); box-shadow: var(--shadow-raised); }
+.activity-chip-words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.activity-list { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
+.activity-list > button { align-self: center; }
+.activity-entries { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.activity-entries:empty { display: none; }
+.activity-entry { min-width: 0; }
+.activity-entry:has(> .activity-line, > .activity-fold) + .activity-entry:has(> .activity-line, > .activity-fold) { margin-top: calc(-1 * var(--space-8)); }
+
+/* New activity: how much came while its reader read, over the top of the list, whose place it takes none of. What the page itself
+   scrolls has the shell over its top, which --activity-top says. */
+.activity-news { position: sticky; z-index: var(--layer-part-header); top: var(--activity-top, 0px); display: flex; justify-content: center; height: 0; margin-bottom: calc(-1 * var(--space-12)); }
+.activity-pill { display: inline-flex; align-items: center; gap: var(--space-8); box-sizing: border-box; max-width: calc(100% - 2 * var(--space-16)); height: var(--size-control-sm); margin-top: var(--space-12); padding: 0 var(--space-14) 0 var(--space-10); border: 0; border-radius: var(--radius-full); background: var(--color-bg-inverse); color: var(--color-fg-inverse); font: var(--text-small-medium); box-shadow: var(--shadow-floating); cursor: pointer; }
+.activity-pill > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-pill > .icon { color: inherit; }
+.activity-pill:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+
+/* Activity line: something that happened, its words where a message's are. */
+.activity-line, .activity-fold { display: flex; align-items: flex-start; gap: var(--space-12); box-sizing: border-box; min-height: var(--size-control-md); padding: var(--space-4) var(--space-16); }
+.activity-line-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--space-28); height: var(--space-28); border-radius: var(--radius-full); background: var(--color-bg-surface); color: var(--color-fg-muted); }
+.activity-line-mark > .icon { color: inherit; }
+.activity-line-mark > .icon svg { width: var(--space-14); height: var(--space-14); }
+.activity-line-success > .activity-line-mark { background: var(--color-status-success-bg); color: var(--color-status-success-fg); }
+.activity-line-danger > .activity-line-mark { background: var(--color-status-danger-bg); color: var(--color-status-danger-fg); }
+.activity-line-ai > .activity-line-mark { background: var(--color-status-ai-bg); color: var(--color-status-ai-fg); }
+.activity-line-words { flex: 1; min-width: 0; max-width: none; margin: 0; padding: var(--space-4) 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
+.activity-line-words > b, .activity-line-words > .principal { color: var(--color-fg-default); font: var(--text-small-semibold); }
+.activity-line-words > code { color: var(--color-fg-default); font: var(--text-code-small-regular); }
+.activity-line-words > a.link { font: var(--text-code-small-regular); }
+.activity-line > time { flex: none; padding-top: 5px; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.activity-fold { width: 100%; align-items: center; border: 0; border-radius: var(--radius-2xl); background: none; color: var(--color-fg-muted); font: var(--text-small-medium); text-align: left; cursor: pointer; }
+.activity-fold:hover { color: var(--color-fg-default); }
+.activity-fold:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+
+.activity-empty { padding: var(--space-40) var(--space-48); color: var(--color-fg-muted); font: var(--text-body-regular); text-align: center; }
+.activity-empty > p { max-width: none; margin: 0; overflow-wrap: anywhere; }
+.activity-empty > .activity-empty-title { margin-bottom: var(--space-6); color: var(--color-fg-default); font: var(--text-body-large-semibold); }
+
+/* The menu of its filter, whose rows have their boxes first. On a phone it is a sheet at the window's foot. */
+.filter-menu { width: min(300px, 100vw - 2 * var(--space-8)); padding: var(--space-12) var(--space-8); }
+.filter-menu-head { display: flex; align-items: center; justify-content: space-between; }
+.filter-menu-title { padding: var(--space-4) var(--space-8); color: var(--color-fg-muted); font: var(--text-caption-semibold); }
+.filter-menu-clear { padding: var(--space-4) var(--space-8); border: 0; border-radius: var(--radius-lg); background: none; color: var(--color-fg-link); font: var(--text-caption-medium); cursor: pointer; }
+.filter-menu-clear:hover { text-decoration: underline; }
+.filter-menu-note { width: 0; min-width: 100%; box-sizing: border-box; margin: 0; padding: var(--space-8) var(--space-8) 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.filter-row { display: flex; align-items: center; gap: var(--space-10); box-sizing: border-box; width: 100%; min-height: var(--size-control-sm); padding: 0 var(--space-8); border: 0; border-radius: var(--radius-lg); background: none; color: var(--color-fg-default); font: var(--text-small-medium); text-align: left; cursor: pointer; }
+.filter-row:hover:not([aria-disabled="true"]) { background: var(--color-bg-sunken); }
+.filter-row-box { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 18px; height: 18px; border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); }
+.filter-row[aria-checked="true"] > .filter-row-box { border-color: transparent; background: var(--color-action-primary-bg); color: var(--color-action-primary-fg); }
+.filter-row-box > .icon { color: inherit; }
+.filter-row-box > .icon svg { width: var(--space-12); height: var(--space-12); stroke-width: 2; }
+.filter-row-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-row-count { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.filter-row[aria-disabled="true"] { color: var(--color-fg-disabled); cursor: default; }
+.filter-row[aria-disabled="true"] > .filter-row-box { border-color: var(--color-border-default); background: var(--color-bg-sunken); color: var(--color-fg-disabled); }
+:is(.filter-row, .filter-menu-clear):focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+@media screen and (max-width: 767px) {
+  .filter-menu.filter-menu { inset: auto 0 0 !important; width: auto; max-width: none; max-height: 80dvh !important; padding: var(--space-16) var(--space-12) calc(var(--space-16) + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: var(--radius-4xl) var(--radius-4xl) 0 0; box-shadow: 0 0 0 100vmax var(--color-bg-overlay); }
+  .filter-row { min-height: var(--size-control-lg); }
+}

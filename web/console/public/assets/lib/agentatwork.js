@@ -9,14 +9,14 @@ import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { agentStateOf, agentStates } from "./issueviews.js";
+import { agentStateOf, agentStates, answerPermission } from "./issueviews.js";
 import { me } from "./state.js";
 import { ghostButton, link, secondaryButton, showBusy, showReady } from "./ui/actions.js";
 import { noticeWith } from "./ui/containers.js";
 
-// directsAgents is whether the viewer, who may do what can answers, may answer the agent of an issue, pause it and let it
-// go on: whoever may assign the issue to one.
-export const directsAgents = (can) => can("issues.write") && can("agents.assign");
+// directsAgents is whether the viewer, who may do what can answers, may assign an issue to an agent, pause it and let it go
+// on, or, given drive, its work on the issue, have it go on from what it waits for.
+export const directsAgents = (can, drive = null) => can("agents.assign") && can(answerPermission(drive));
 
 // waitsForResume is whether the work of drive starts again only once a person says so: it is paused, or its task stopped
 // before it was done.
@@ -74,7 +74,7 @@ function doingOf(org, drive, state) {
   switch (state) {
     case "planning": return plan?.state === "changes_asked" ? ["It writes another plan, with the changes asked for to ", planLink, "."] : "Nothing starts until its plan gets a yes.";
     case "working": return [task || "It", planLink ? [" does what ", planLink, " says."] : " works on the issue."];
-    case "asleep": return "Nothing wakes it by itself. To have it do more, ask it in the comments.";
+    case "asleep": return "Nothing wakes it by itself. To have it do more, ask it in the activity.";
   }
   return [drive.pausedBy ? drive.pausedBy.displayName : "Someone since gone", " paused it ", h("span", { title: whenExactly(drive.pausedAt) }, since(drive.pausedAt)), "."];
 }
@@ -86,7 +86,7 @@ export function agentNotice(page, drive) {
   if (!drive) return null;
   const state = agentStateOf(drive), { tone, icon: glyph } = agentStates[state];
   const [text, action = null] = state === "needs_you" ? needOf(page.org, drive) : [doingOf(page.org, drive, state)];
-  const says = state === "needs_you" && !directsAgents(page.can) ? "waits for a person" : stateWords[state];
+  const says = state === "needs_you" && !directsAgents(page.can, drive) ? "waits for a person" : stateWords[state];
   const buttons = [action, pauseButton(page, drive)].filter(Boolean);
   return noticeWith({ tone, lead: icon(glyph), title: drive.agent.displayName + " " + says, text, beneath: buttons.length ? buttons : null });
 }

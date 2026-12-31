@@ -9,7 +9,7 @@ globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
 const { factsRow, issueFacts } = await import("../public/assets/lib/issuefacts.js");
 const { shareDialog } = await import("../public/assets/lib/issueshare.js");
 const { issueCan, mayMove } = await import("../public/assets/lib/issues.js");
-const { subject } = await import("../public/assets/pages/org/issues.js");
+const { issueActivity } = await import("../public/assets/lib/issueactivity.js");
 const { setMe } = await import("../public/assets/lib/state.js");
 setMe({ id: "u9" });
 
@@ -117,13 +117,11 @@ test("an issue whose repository the viewer can't read says so", () => {
   assert.ok(facts.some((f) => f && f.textContent === "RepositoryOne you can’t read"), facts.map((f) => f?.textContent).join(" | "));
 });
 
-test("whoever posts on the issue comments on it, with a role on it alone too", async (t) => {
-  const org = { slug: "acme", viewerPermissions: ["org.view", "org.read"], viewerIssuePermissions: ["issues.read"] };
+test("whoever posts on the issue writes in its activity, with a role on it alone too", async (t) => {
   for (const [name, permissions, post] of [["an editor", ["issues.read", "issues.write", "messages.post"], true], ["a reader", ["issues.read"], false]]) {
-    await t.test(name, async () => {
-      answers["/orgs/acme/issues/2"] = { ...issue, viewerPermissions: permissions };
-      const conversation = await subject({ org, can: () => false, sub: "ACME-2" });
-      assert.deepEqual([conversation.post, conversation.moderate], [post, false]);
+    await t.test(name, () => {
+      const p = page(permissions, {}, []), { el } = issueActivity({ ...p, org: { ...p.org, viewerPermissions: ["org.view", "org.read"] } }, [], "activity");
+      assert.deepEqual([Boolean(el.querySelector(".composer-card")), Boolean(el.querySelector(".composer-card-note"))], [post, !post]);
     });
   }
 });

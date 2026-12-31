@@ -24,7 +24,7 @@ const tasks = [task(builder, 3, "running", "Sort the week", 5, null, { inputToke
   task(builder, 1, "succeeded", "Plan KF-61 Rotate `keys`", 90, 60, { issue, spentUSD: "0.42", summary: "Two parts." })];
 const held = { ...issue, id: uuid(61), kind: "issue", assignee: nameOf(builder), drive: { paused: false, state: "needs_you", needs: "approval" } };
 const spend = { agents: [{ agent: nameOf(builder), tasks: 2, spentUSD: "0.42", cap: "8.00" }, { agent: nameOf(reader), tasks: 1, spentUSD: "5" }], models: [{ model: "small", tasks: 3, inputTokens: 5000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 90, spentUSD: "5.42" }] };
-const everything = ["org.read", "issues.read", "issues.write", "agents.assign", "agents.create", "org.manage"];
+const everything = ["org.read", "issues.read", "issues.write", "messages.post", "agents.assign", "agents.create", "org.manage"];
 
 beforeEach(() => {
   asked.length = 0;
@@ -37,7 +37,7 @@ beforeEach(() => {
 async function drawn(show, permissions = everything, held = permissions) {
   const main = h("main"), viewerPermissions = held.filter((p) => p.startsWith("issues."));
   org.viewerIssuePermissions = viewerPermissions;
-  answers[prefix + "/issues"] = { issues: answers[prefix + "/issues"].issues.map((of) => ({ viewerPermissions, ...of })) };
+  answers[prefix + "/issues"] = { issues: answers[prefix + "/issues"].issues.map((of) => ({ viewerPermissions: held.filter((p) => /^(issues|messages)\./.test(p)), ...of })) };
   document.body.append(main);
   await show({ org, main, can: (p) => permissions.includes(p) });
   await settled();

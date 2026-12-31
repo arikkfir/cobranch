@@ -30,18 +30,18 @@ const peopleOf = (slug) => {
 let menus = 0;
 
 // mentionMenu gives text, a Markdown text box, the @ menu, as wide as anchor (the box's own element when not given)
-// and above it, and answers text. picked, when given, hears each choice picked ({ id, kind, name, username }): a chat
-// asks the agent picked.
-export function mentionMenu(text, { anchor = null, picked = null } = {}) {
+// and above it, or with under, at its end under it, and answers text. picked, when given, hears each choice picked ({ id, kind,
+// name, username }): a chat asks the agent picked.
+export function mentionMenu(text, { anchor = null, under = false, picked = null } = {}) {
   const id = "mention-menu-" + ++menus;
   let el = null, choices = [], active = 0, at = null, dismissed = -1, query = null;
   text.setAttribute("aria-autocomplete", "list");
   text.setAttribute("aria-expanded", "false");
-  // stand puts the menu over anchor, or under it where only that has the room.
+  // stand puts the menu there, or on anchor's other side where only that has the room.
   const stand = () => {
     const box = anchor || text.parentElement || text;
-    el.style.width = box.offsetWidth + "px";
-    place(el, box, "above");
+    el.style.width = (under ? Math.min(320, box.offsetWidth) : box.offsetWidth) + "px";
+    place(el, box, under ? "end" : "above");
   };
   const close = () => {
     if (el) el.remove();

@@ -5,7 +5,7 @@ import { citationLink } from "./branchlinks.js";
 import { markCode } from "./codemarks.js";
 import { ask } from "./dialog.js";
 import { diagramSource } from "./diagrams.js";
-import { h } from "./dom.js";
+import { h, putChildren } from "./dom.js";
 import { ago, commitLink, separated, shortSHA, shownTask, whenExactly } from "./format.js";
 import { takeFiles } from "./issuefiles.js";
 import { stateOf } from "./keepstate.js";
@@ -15,17 +15,19 @@ import { mentionMenu } from "./mentionmenu.js";
 import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { shownPrincipal } from "./principaldata.js";
+import { replyTree } from "./replytree.js";
 import { revealInPart } from "./scroll.js";
+import { sendKeyGlyphs, sendKeyName } from "./shortcuts.js";
 import { agents, base, isConsolePage, me } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { emptyState, failure, notice } from "./ui/containers.js";
-import { answering, artifactCard, askMenu, askMenuNobody, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty, conversationFrame, conversationMessages,
-  conversationThreads, fitText, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, showAsked, statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines,
-  threadMessages } from "./ui/conversation.js";
+import { answering, artifactCard, askedState as askedStateLink, askMenu, askMenuNobody, askMenuNote, askMenuRow, cardComposer, composer, composerAsk, composerNote, composerReaders, composerSend, composerText, conversationEmpty,
+  conversationFrame, conversationMessages, conversationThreads, fitText, markLinked, message, messageAsked, messageAsks, messageBody, messageDeleted, messageForm, messageQuote, messageReply, showAsked, showAskedState,
+  statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages, threadReplies, threadReply } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
-import { menuDivider, menuHeading } from "./ui/overlay.js";
+import { menuDivider, menuHeading, menuItem, moreButton } from "./ui/overlay.js";
 import { agentAvatar, unclaimedAvatar } from "./ui/people.js";
-import { statusWord } from "./ui/status.js";
+import { key, statusWord } from "./ui/status.js";
 
 // lineLabel names lines of a file a thread is on: its path, then its line or its first and last.
 export const lineLabel = (a) => a.path + ":" + a.startLine + (a.endLine > a.startLine ? "–" + a.endLine : "");
@@ -102,8 +104,8 @@ const readOnlyBranchChat = "Threads on the branch show here, for everyone who re
 
 // A subject's readers are who reads what is written there, as the ask bar's mark says it: everyone who reads thing, such as
 // "this branch", or the viewer alone; name tells the thing from the others of its kind. Its hint is what the bar says
-// before anything is written, to a viewer who may ask an agent (lib/askbar.js).
-const everyoneWhoReads = (thing, name) => ({ thing, name, words: "everyone who reads it" });
+// before anything is written, to a viewer who may ask an agent (lib/askbar.js). A narrow composer says firstWords alone.
+const everyoneWhoReads = (thing, name) => ({ thing, name, words: "everyone who reads it", firstWords: "everyone" });
 const onlyYou = (name = null) => ({ thing: null, name, words: name ? "only you" : "Only you" });
 const changeHint = "Ask about this change: why, what else it touches, what it risks";
 
@@ -164,15 +166,15 @@ export const archivedSubject = (org, repo, path, at, b, can) => ({
   none: can("messages.post") ? "Start a thread here: the branch is archived, and its conversation stays open." : readOnlyBranchChat,
 });
 
-// issueSubject is an issue's conversation, its comments: shared with everyone who may see the issue, agents
-// included, to which a viewer with messages.post on it posts, and which one with messages.moderate moderates. A file pasted
-// or dropped into the text of a comment goes on the issue (takeFiles). A plan the issue's agent posted there is answered
-// under it (drive).
+// issueSubject is what is said about an issue, in its activity (lib/issueactivity.js), to everyone who may see the issue,
+// agents included: a viewer with messages.post on it posts there, and one with messages.moderate moderates. A file pasted or
+// dropped into the text of a comment goes on the issue (takeFiles). A plan the issue's agent posted there is answered under it
+// (drive).
 export const issueSubject = (org, number, identifier, can) => ({
-  key: "issue:" + org.slug + "/" + number, title: identifier, code: true, scope: "Shared with everyone who can see the issue",
+  key: "issue:" + org.slug + "/" + number, title: identifier,
   chat: "/orgs/" + org.slug + "/issues/" + number + "/chat", drive: "/orgs/" + org.slug + "/issues/" + number + "/drive", post: can("messages.post"), moderate: can("messages.moderate"),
-  takeFiles: (text, fail) => takeFiles(text, org, number, fail), placeholder: "Comment on the issue", none: "Comments on the issue show here, to everyone who can see it.",
-  readers: everyoneWhoReads("this issue", identifier), hint: "Ask about this issue, or give an agent work",
+  takeFiles: (text, fail) => takeFiles(text, org, number, fail), placeholder: "Write a message",
+  readers: everyoneWhoReads("this issue", identifier),
 });
 
 // pageHrefOf is the address of the Conversation page of the viewer's own conversation that the API has at path chat.
@@ -227,6 +229,9 @@ const together = (...drafts) => ({ words: joined(...drafts.map((draft) => draft?
 // in a card that holds what the viewer may do with it: resolveButton(v, button, look) makes the button that resolves or
 // reopens it, and replyBox(v) the composer that answers it. o.drawn(v) then hears of each message drawn too, which its
 // row in the list of threads tells of.
+// With o.nested, an activity's (lib/activity.js), each reply stands under the message it answers (lib/replytree.js), and any
+// can be answered; a thread is a card of its own, which is never resolved, and o.isNew(m) says of a reply that it came while
+// the viewer read.
 // o.drafts is a Map that keeps what the viewer wrote and hasn't sent once signal stops the board, for the next that draws
 // the conversation: { words, agent }, agent the one it asks, by the ID of the thread it replies to, "" for one it starts.
 export function threadBoard(s, o) {
@@ -291,7 +296,7 @@ export function threadBoard(s, o) {
 
   // plans shows, under a message of an issue's agent, the plan it may hold: the viewer answers one when they may post here
   // and ask the organization's agents. It is null for a conversation about anything else.
-  const plans = s.drive ? planAnswers(s.drive, { answers: post && s.ask, takeFiles: s.takeFiles, signal, fail, atBottom, keepDown, keepWords: (words, v) => keepReply(v, words),
+  const plans = s.drive ? planAnswers(s.drive, { answers: s.directs ?? (post && s.ask), takeFiles: s.takeFiles, signal, fail, atBottom, keepDown, keepWords: (words, v) => keepReply(v, words),
     changed: () => threadViews.forEach((v) => {
       v.messages.forEach(offerChanges);
       settle(v);
@@ -325,7 +330,7 @@ export function threadBoard(s, o) {
       if (ask) {
         ask.hidden = !!a;
         send.hidden = !a;
-      } else if (a) send.removeAttribute("aria-haspopup");
+      } else if (a || !unasked) send.removeAttribute("aria-haspopup");
       else send.setAttribute("aria-haspopup", "menu");
       text.placeholder = a ? "Ask " + a.name : placeholder;
       showAsked(form, a && a.name, () => { pick(null); text.focus(); });
@@ -361,19 +366,67 @@ export function threadBoard(s, o) {
   };
   // refocus gives the focus to control, which follows the one the viewer used, now gone, unless they moved it since.
   const refocus = (control) => { if (!document.activeElement || document.activeElement === document.body) control?.focus({ preventScroll: true }); };
-  // placeMessage draws one of a thread's messages, or draws it again as it is now, unless its author is editing it.
-  const placeMessage = (v, m) => {
+  // drawMessage draws one of a thread's messages, or draws it again as it is now, unless its author is editing it, and
+  // placeMessage puts it where it stands in the thread too.
+  const drawMessage = (v, m) => {
     const old = v.messages.get(m.id);
     if (old && old.m.version > m.version) return;
     if (old && old.editing) return void (old.pending = m);
     const entry = { m, ...messageView(v, m) };
     if (old) put(old.el, entry.el);
-    else v.list.append(entry.el);
+    else if (!o.nested) v.list.append(entry.el);
     v.messages.set(m.id, entry);
     offerChanges(entry);
     settle(v);
     if (o.single) o.drawn(v);
   };
+  const placeMessage = (v, m) => {
+    drawMessage(v, m);
+    if (o.nested) arrange(v);
+  };
+  // standOf is what stands by the message of ID id in v's thread, nested, however often the message is drawn again: el, the
+  // reply it is, replies, those under it, the composer that answers it (reply), if it is open, and the quote over it.
+  const standOf = (v, id) => {
+    if (!v.stands.has(id)) v.stands.set(id, { el: threadReply(), replies: threadReplies(), reply: null, quote: null, quoted: null });
+    return v.stands.get(id);
+  };
+  // arrange puts the messages of v's thread where they stand, nested. What a long thread leaves out as it is first drawn
+  // waits for its viewer to ask for it, or for a link to it; no message goes from view because another came.
+  const arrange = (v) => {
+    const messages = [...v.messages.values()].map(({ m }) => m), draws = !v.hiddenIDs;
+    const { replies, hidden } = replyTree(messages, { keeps: (m) => (draws ? m.id === linkedMessage() || !!v.stands.get(m.id)?.reply : !v.hiddenIDs.has(m.id)) });
+    v.hiddenIDs = new Set(hidden.map(({ id }) => id));
+    const branchOf = ({ m, quoted, replies: under }) => {
+      const stand = standOf(v, m.id);
+      if (quoted !== stand.quoted) Object.assign(stand, { quoted, quote: quoted && quoteOf(quoted) });
+      putChildren(stand.replies, under.map(branchOf));
+      putChildren(stand.el, [stand.quote, v.messages.get(m.id).el, under.length ? stand.replies : null, stand.reply?.form].filter(Boolean));
+      return stand.el;
+    };
+    putChildren(v.under, replies.map(branchOf));
+    const earlier = hidden.length ? ghostButton("Show " + (hidden.length === 1 ? "1 earlier reply" : hidden.length + " earlier replies"), { size: "xs", onclick: () => {
+      const [first] = v.hiddenIDs;
+      showEarlier(v, v.hiddenIDs);
+      refocus(v.messages.get(first).replyButton);
+    } }) : null;
+    putChildren(v.list, [v.messages.values().next().value?.el, earlier, replies.length ? v.under : null].filter(Boolean));
+  };
+  // showEarlier shows the messages of ids that v's thread, a long one, left out. Each is drawn again, since nothing followed
+  // the task that it asked for meanwhile.
+  const showEarlier = (v, ids) => {
+    const shown = [...ids].filter((id) => v.hiddenIDs.has(id));
+    shown.forEach((id) => drawMessage(v, v.messages.get(id).m));
+    v.hiddenIDs = new Set([...v.hiddenIDs].filter((id) => !shown.includes(id)));
+    if (shown.length) arrange(v);
+  };
+  // quoteOf quotes m over a reply that is too deep to stand under it.
+  const quoteOf = (m) => messageQuote(m.author ? shownPrincipal(m.author).name : "Someone since gone", m.deletedAt ? "a deleted message" : m.body.split("\n").find((line) => line.trim()) ?? "",
+    { href: "#message-" + m.id, onclick: (e) => {
+      const el = [...threadViews.values()].map((v) => v.messages.get(m.id)?.el).find(Boolean);
+      if (!el?.isConnected) return;
+      e.preventDefault();
+      revealInPart(el, "center");
+    } });
   // offerChanges shows the buttons that edit and delete a message to a viewer who may, unless an issue's agent works from what it says.
   const offerChanges = ({ m, editButton, deleteButton }) => [editButton, deleteButton].forEach((b) => { if (b) b.hidden = Boolean(plans?.holds(m.id)); });
   // byAgent says whether an agent posted m.
@@ -419,7 +472,7 @@ export function threadBoard(s, o) {
     const at = ms.findLastIndex((m) => m.askedTaskNumber);
     if (at >= 0) {
       const e = askedTasks.get(ms[at].askedTaskNumber), t = e && e.task;
-      if (t && t.state === "running" && t.agent) return answering(agentAvatar(nameOf(t.agent), { size: faceSize }), nameOf(t.agent) + " is answering" + (ms[at].author ? " " + nameOf(ms[at].author) : ""),
+      if (t && t.state === "running" && t.agent) return o.nested ? null : answering(agentAvatar(nameOf(t.agent), { size: faceSize }), nameOf(t.agent) + " is answering" + (ms[at].author ? " " + nameOf(ms[at].author) : ""),
         o.single ? { href: taskAt(t.agent, t.number), "data-nav": "" } : null);
       if (!t || !ended(t)) return null;
       // A task that failed or was cancelled says so whatever its agent posted first; one that succeeded, only when its
@@ -448,7 +501,9 @@ export function threadBoard(s, o) {
   };
   // taskState shows task t's state in askedState, under a message that asked for it.
   const taskState = (askedState, t) => {
-    askedState.replaceChildren(statusWord(...(taskStates[t.state] || ["neutral", "circle-dashed", t.state]), { title: t.reason || null }));
+    const [tone, glyph, word] = taskStates[t.state] || ["neutral", "circle-dashed", t.state];
+    if (o.nested) return showAskedState(askedState, tone, word, t.reason);
+    askedState.replaceChildren(statusWord(tone, glyph, word, { title: t.reason || null }));
     askedState.hidden = false;
   };
   // messageView is the element of m, one of the messages of v's thread, and the buttons that edit and delete it, if the viewer may.
@@ -469,7 +524,8 @@ export function threadBoard(s, o) {
         entry.pending = null;
         if (latest) placeMessage(v, latest);
         else form.replaceWith(content);
-        refocus(v.messages.get(m.id).editButton);
+        const now = v.messages.get(m.id);
+        refocus(now.editButton ?? now.moreButton);
       };
       const form = messageForm(markCode(text), [ghostButton("Cancel", { size: "xs", onclick: () => done(entry.pending) }), save], (e) => {
         e.preventDefault();
@@ -492,29 +548,37 @@ export function threadBoard(s, o) {
         setTimeout(() => setIcon(button, glyph, label), 1500);
       }, (err) => fail(err, v));
     };
-    const editButton = mine && post && !m.deletedAt ? act("pencil", "Edit", edit) : null;
-    const deleteButton = !m.deletedAt && ((mine && post) || moderate) ? act("x", "Delete", remove) : null;
-    const actions = m.deletedAt ? [] : [act("copy", "Copy", copy(m.body, "copy", "Copy")),
-      m.url ? act("link", "Copy link", copy(new URL(m.url, location.href).href, "link", "Copy link")) : null,
+    const edits = mine && post && !m.deletedAt, deletes = !m.deletedAt && ((mine && post) || moderate), address = m.url && new URL(m.url, location.href).href;
+    const editButton = edits && !o.nested ? act("pencil", "Edit", edit) : null;
+    const deleteButton = deletes && !o.nested ? act("x", "Delete", remove) : null;
+    // Nested, a message that is a reply is answered on its own, and the rest is in a menu.
+    const isFirst = !v.messages.size || v.messages.keys().next().value === m.id;
+    const replyButton = o.nested && post && !isFirst && !m.deletedAt ? messageReply({ "aria-label": "Reply to " + (m.author ? shownPrincipal(m.author).name : "this"), onclick: () => replyingTo(v, m.id) }) : null;
+    const copyOf = (words, glyph, text) => menuItem(words, { glyph, onclick: () => navigator.clipboard.writeText(text).catch((err) => fail(err, v)) });
+    const nestedMoreButton = o.nested && !m.deletedAt ? moreButton("More on this message", () => [copyOf("Copy", "copy", m.body), address ? copyOf("Copy link", "link", address) : null,
+      ...(plans?.holds(m.id) ? [] : [edits ? menuItem("Edit", { glyph: "pencil", onclick: edit }) : null, deletes ? menuItem("Delete", { glyph: "trash-2", danger: true, onclick: remove }) : null])].filter(Boolean), { size: 24 }) : null;
+    const actions = o.nested ? [replyButton, nestedMoreButton].filter(Boolean) : m.deletedAt ? [] : [act("copy", "Copy", copy(m.body, "copy", "Copy")),
+      address ? act("link", "Copy link", copy(address, "link", "Copy link")) : null,
       editButton, deleteButton].filter(Boolean);
-    const gone = "Someone since gone";
-    const who = m.author ? principalParts(m.author, { agent, size: faceSize }) : { avatar: agent ? agentAvatar(gone, { size: faceSize }) : unclaimedAvatar("", { size: faceSize }), name: gone };
+    const gone = "Someone since gone", size = o.nested && !isFirst ? 24 : faceSize;
+    const who = m.author ? principalParts(m.author, { agent, size }) : { avatar: agent ? agentAvatar(gone, { size }) : unclaimedAvatar("", { size }), name: gone };
     // A message that asked an agent names it, links the task it asked for, and shows the task's state as it changes.
-    const askedState = h("span", { hidden: true });
+    const taskHref = m.askedTaskNumber ? taskAt(m.askedAgent, m.askedTaskNumber) : null;
+    const askedState = o.nested ? askedStateLink({ href: taskHref, "data-nav": "" }) : h("span", { hidden: true });
     if (m.askedTaskNumber && !m.deletedAt) {
       const e = follow(m.askedTaskNumber, v);
       e.askedStates.add(askedState);
       if (e.task) taskState(askedState, e.task);
     }
+    const askedAgent = m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone";
     // The lines a thread is on stand under the message that started it.
-    const isFirst = !v.messages.size || v.messages.keys().next().value === m.id;
-    const el = message({ ...who, label: m.author ? shownPrincipal(m.author).name : gone, when: timeOf(m.createdAt), edited: m.editedAt ? "Edited " + whenExactly(m.editedAt) : null, actions, onLine, id: idOf("message-" + m.id),
+    const el = message({ ...who, nested: !!o.nested, isNew: !isFirst && !m.deletedAt && !!o.isNew?.(m), label: m.author ? shownPrincipal(m.author).name : gone, when: timeOf(m.createdAt), edited: m.editedAt ? "Edited " + whenExactly(m.editedAt) : null, actions, onLine, id: idOf("message-" + m.id),
       agent: !agent ? null : m.taskNumber ? { href: taskAt(m.author, m.taskNumber), "data-nav": "", title: "An agent posted it, working task #" + m.taskNumber + "." } : {} },
     content, m.artifact && !m.deletedAt ? artifactOf(m.artifact) : null, isFirst ? v.anchor : null, m.taskNumber ? plans?.under(m, v) : null,
-    m.askedTaskNumber ? messageAsked(m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone", link("#" + m.askedTaskNumber, taskAt(m.askedAgent, m.askedTaskNumber), { "data-nav": "" }), askedState) : null);
+    !m.askedTaskNumber || (o.nested && m.deletedAt) ? null : o.nested ? messageAsks(askedAgent, askedState) : messageAsked(askedAgent, link("#" + m.askedTaskNumber, taskHref, { "data-nav": "" }), askedState));
     // The message a link names is marked, wherever it shows.
     markLinked(el, m.id === linkedMessage());
-    return { el, editButton, deleteButton };
+    return { el, editButton, deleteButton, replyButton, moreButton: nestedMoreButton };
   };
   // linesOf is the link to the lines thread t is on, by its file's name, with its whole path and commit under the pointer;
   // null for one on none, and in a diff, which shows them.
@@ -542,7 +606,7 @@ export function threadBoard(s, o) {
   };
   // fold shows a resolved thread, and one o.folded names, as its row until the viewer opens it, and any other whole.
   const fold = (v) => {
-    const folds = !o.single && (!!v.t.resolvedAt || !!(o.folded && o.folded(v.t))), folded = folds && !v.open;
+    const folds = !o.single && !o.nested && (!!v.t.resolvedAt || !!(o.folded && o.folded(v.t))), folded = folds && !v.open;
     const row = folds ? foldedRow(v) : h("span", { hidden: true });
     put(v.row, row);
     v.row = row;
@@ -570,7 +634,7 @@ export function threadBoard(s, o) {
   };
   // foot is a thread's actions: replying, for a viewer who may post, and resolving or reopening it.
   const foot = (v) => {
-    const resolve = o.single ? null : resolveButton(v), more = o.actions ? o.actions(v) : null;
+    const resolve = o.single || o.nested ? null : resolveButton(v), more = o.actions ? o.actions(v) : null;
     v.replyButton = post && !o.single ? ghostButton("Reply", { size: "xs", onclick: () => replying(v) }) : null;
     return v.replyButton || resolve || more ? threadFoot(v.replyButton, resolve, more) : null;
   };
@@ -586,16 +650,31 @@ export function threadBoard(s, o) {
     if (!writers.get(drafts)?.get(v.t.id)?.isWriting()) openReply(v);
     writers.get(drafts).get(v.t.id).fill(words);
   };
+  // replyingTo opens the composer that answers the message of ID id, a reply of v's thread, nested, under that message.
+  const replyingTo = (v, id) => {
+    if (!standOf(v, id).reply) openReplyTo(v, id);
+    arrange(v);
+    standOf(v, id).reply.text.focus();
+  };
+  const openReplyTo = (v, id) => {
+    const stand = standOf(v, id), { author } = v.messages.get(id).m;
+    const close = () => { stand.reply.form.remove(); stand.reply = null; refocus(v.messages.get(id).replyButton); };
+    stand.reply = replyBox(v, { cancel: close, sent: close, answeredMessageID: id, placeholder: author ? "Reply to " + shownPrincipal(author).name : "Reply" });
+  };
   const openReply = (v) => {
-    const close = () => { v.reply.form.remove(); v.reply = null; refocus(v.replyButton); };
+    const close = () => { v.reply.form.remove(); v.reply = null; showFoot(v); refocus(v.replyButton); };
     const addToReview = o.draftReply && ((text) => secondaryButton("Add to review", { size: "xs", title: "Send it with your review, its comments and verdict", onclick: () => { if (text.value.trim()) { o.draftReply(v, text.value); close(); } } }));
     v.reply = replyBox(v, { cancel: close, extra: addToReview, sent: close });
     v.el.append(v.reply.form);
+    showFoot(v);
   };
-  // replyBox is the composer that answers a thread, by what composerBox takes; sent runs once a reply was sent.
-  const replyBox = (v, { sent = () => {}, ...options } = {}) => composerBox("Reply", "Reply", { asks: s.ask, threadID: v.t.id, ...options }, (body, asked) => {
+  // showFoot hides the foot of v's thread, nested, while the composer that answers the thread stands in its place.
+  const showFoot = (v) => { if (o.nested) v.foot.hidden = !!v.reply; };
+  // replyBox is the composer that answers a thread, or the one of its messages that answeredMessageID names, by what
+  // composerBox takes; sent runs once a reply was sent.
+  const replyBox = (v, { sent = () => {}, answeredMessageID, ...options } = {}) => composerBox("Reply", "Reply", { asks: s.ask, threadID: answeredMessageID ?? v.t.id, ...options }, (body, asked) => {
     const was = atBottom();
-    return api("POST", chat + "/threads/" + v.t.id + "/messages", { body, ...asked }).then((m) => {
+    return api("POST", chat + "/threads/" + v.t.id + "/messages", { body, answeredMessageID, ...asked }).then((m) => {
       sent();
       placeMessage(v, m);
       keepDown(was || o.single);
@@ -606,17 +685,17 @@ export function threadBoard(s, o) {
   // composerBox is a form that writes one message, called label, with the button that sends it, called sends, and, when
   // asks, Ask, whose agent the message asks; extra answers what goes before them, given the form's text. submit(body,
   // asked) sends it, with what the API is told of the agent asked. Its text and ask let a page start one, and fill puts
-  // words in it, after those that its viewer wrote, for them to finish. It starts with the draft of its thread (threadID,
-  // none for a new one), which it takes from drafts, and leaves its own there when the board stops, unless cancel closed
-  // it. unasked has a message that asks no agent ask which first (asker), sendSize is the size of the button that sends,
-  // and onSent hears what submit answered, once the form is empty again.
+  // words in it, after those that its viewer wrote, for them to finish. It starts with the draft of its thread, or of the
+  // message it answers (threadID, none for a new thread), which it takes from drafts, and leaves its own there when the board
+  // stops, unless cancel closed it. unasked has a message that asks no agent ask which first (asker), sendSize is the size of
+  // the button that sends, and onSent hears what submit answered, once the form is empty again.
   //
   // The words stay as they are while they are sent, and are no draft meanwhile. Where the board stopped by the time they
   // couldn't be, the form that writes there now takes them back (writers), or else the drafts do. failed hears why, and
   // whether they are in the form it is of.
   const composerBox = (sends, label, { asks, cancel, extra, placeholder = label, threadID = "", unasked = null, sendSize, onSent }, submit, failed = fail) => {
     const text = composerText(label, placeholder, { name: "body", required: true, maxlength: 20000 });
-    const send = composerSend(sends, sendSize), ask = asks && !unasked ? composerAsk() : null;
+    const send = composerSend(sends, sendSize, o.nested ? " (" + sendKeyName() + "), in Markdown" : undefined), ask = asks && !unasked && !o.nested ? composerAsk() : null;
     let busy = false;
     const written = () => ({ words: text.value, agent: picker?.agent() });
     const write = ({ words, agent = null }) => { text.value = words; fitText(text); picker?.pick(agent); };
@@ -642,14 +721,23 @@ export function threadBoard(s, o) {
         failed(err, false);
       });
     };
-    const form = composer(text, { field: markCode(text), end: [extra && extra(text), ask, send].filter(Boolean), cancel, onsubmit: (e) => {
+    // Nested, the @ that starts a mention has a button of its own, and the composer says who reads what it sends.
+    const mentionButton = o.nested ? iconButton("at-sign", "Mention someone", { onclick: () => {
+      const { value, selectionStart: at, selectionEnd: end } = text, lead = !at || /\s/.test(value[at - 1]) ? "@" : " @";
+      text.value = value.slice(0, at) + lead + value.slice(end);
+      text.focus();
+      text.setSelectionRange(at + lead.length, at + lead.length);
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+    } }) : null;
+    const form = (o.nested ? cardComposer : composer)(text, { field: markCode(text), marks: o.nested ? [composerReaders(s.readers.name, s.readers.words, s.readers.firstWords), mentionButton] : undefined,
+      end: [extra && extra(text), ask, o.nested ? key(sendKeyGlyphs()) : null, send].filter(Boolean), cancel, onsubmit: (e) => {
       e.preventDefault();
       if (busy || !text.value.trim()) return;
       if (unasked && !picker.agent()) picker.choose(deliver);
       else deliver();
     } });
     const picker = asks ? asker(form, text, ask, send, unasked) : null;
-    mentionMenu(text, { anchor: form, picked: picker && picker.askMentioned });
+    mentionMenu(text, { anchor: form, under: Boolean(o.nested), picked: picker && picker.askMentioned });
     s.takeFiles?.(text, failed);
     const draft = drafts.get(threadID);
     if (draft) {
@@ -679,9 +767,9 @@ export function threadBoard(s, o) {
   const place = (t, older) => {
     let v = threadViews.get(t.id);
     if (!v) {
-      v = { t, list: threadMessages(), status: threadEnd(), messages: new Map(), reply: null, open: false, row: h("span", { hidden: true }), anchor: anchorOf(t) };
+      v = { t, list: threadMessages(), under: threadReplies(), status: threadEnd(), messages: new Map(), stands: new Map(), hiddenIDs: null, reply: null, open: false, row: h("span", { hidden: true }), anchor: anchorOf(t) };
       v.foot = foot(v) || h("span", { hidden: true });
-      v.el = thread({ label: t.anchor ? "Thread on " + lineLabel(t.anchor) : "Thread", onLine, id: idOf("thread-" + t.id) }, v.row, v.list, v.status, v.foot);
+      v.el = thread({ label: t.anchor ? "Thread on " + lineLabel(t.anchor) : "Thread", onLine, nested: !!o.nested, id: idOf("thread-" + t.id) }, v.row, v.list, v.status, v.foot);
       threadViews.set(t.id, v);
       if (post && !o.single && drafts.has(t.id)) openReply(v);
       o.attach(v, older);
@@ -693,8 +781,13 @@ export function threadBoard(s, o) {
       const after = foot(v) || h("span", { hidden: true });
       put(v.foot, after);
       v.foot = after;
+      showFoot(v);
     }
-    (t.messages || []).forEach((m) => placeMessage(v, m));
+    (t.messages || []).forEach((m) => drawMessage(v, m));
+    if (o.nested) {
+      if (post) for (const id of v.messages.keys()) if (drafts.has(id) && !standOf(v, id).reply) openReplyTo(v, id);
+      arrange(v);
+    }
     if (location.hash === "#thread-" + t.id || v.messages.has(linkedMessage())) v.open = true;
     fold(v);
     if (o.drawn) o.drawn(v);
@@ -711,7 +804,7 @@ export function threadBoard(s, o) {
   // newThreadBox is the composer that starts a thread, which goes to started; null for a viewer who may start none, as in
   // an agent's conversation, where every thread asks the agent, one who may not ask it.
   const newThreadBox = (started) => !post || (s.asks && !s.ask) ? null
-    : composerBox("Send", "New thread", { asks: s.ask && !s.asks, placeholder: (s.placeholder || "Message, in Markdown") + (s.ask && !s.asks ? ", or @mention an agent" : "") },
+    : composerBox("Send", "New thread", { asks: s.ask && !s.asks, placeholder: (s.placeholder || "Message, in Markdown") + (o.nested ? ", or @mention someone" : s.ask && !s.asks ? ", or @mention an agent" : "") },
       (body, asked) => api("POST", chat + "/threads", { body, ...asked }).then(started));
   // linked is the view of the thread that the page's address names, by its ID or by one of its messages', among those read.
   // It marks that message, and no other: the address may name another than when the conversation was drawn.
@@ -722,6 +815,7 @@ export function threadBoard(s, o) {
       for (const [id, { el }] of v.messages) markLinked(el, id === messageID);
       if (v.messages.has(messageID)) named = v;
     }
+    if (o.nested && named) showEarlier(named, [messageID]);
     return named ?? null;
   };
   return { views: threadViews, place, apply, fold, composerBox, newThreadBox, replyBox, resolveButton, linked };
@@ -855,23 +949,28 @@ const goneState = (s) => emptyState("circle-x", "This branch was archived",
 const goneNotice = (s) => notice("info", null,
   [h("code", {}, s.title), " was archived. Its conversation shows here as it was, and carries on from its page, under the archived branches."]);
 
-// followChat applies a chat's updates after cursor after as they come, until signal stops it (the host stops it when it
-// closes, shows another conversation or a card replaces the shell) or the chat is gone; its notice, live, says when it doesn't follow, and it tries again,
-// waiting longer each time, when a read fails.
-export async function followChat(chat, after, apply, live, signal) {
+// followChat applies a chat's updates after cursor after as they come (followUpdates).
+export const followChat = (chat, after, apply, live, signal) => followUpdates(chat + "/updates", after, ({ updates }) => updates.forEach(apply), live, signal);
+
+// followUpdates applies what changed after cursor after in what the API follows at path, a chat or an activity, as it comes,
+// until signal stops it (the host stops it when it closes, shows another conversation or a card replaces the shell) or what it
+// follows is gone; its notice, live, says when it doesn't follow, and it tries again, waiting longer each time, when a read
+// fails.
+export async function followUpdates(path, after, apply, live, signal, gone = "This conversation is gone.") {
   let delay = 1000;
   while (!signal.aborted) {
     try {
-      const d = await api("GET", chat + "/updates?" + new URLSearchParams({ updatesCursor: after, waitSeconds: 15 }), undefined, {}, signal);
-      d.updates.forEach(apply);
+      const d = await api("GET", path + "?" + new URLSearchParams({ updatesCursor: after, waitSeconds: 15 }), undefined, {}, signal);
+      if (signal.aborted) return;
+      apply(d);
       after = d.updatesCursor;
       delay = 1000;
       live.hidden = true;
     } catch (err) {
       if (signal.aborted) return;
       live.hidden = false;
-      if (err.status === 404) return void (live.querySelector("p").textContent = "This conversation is gone.");
-      live.querySelector("p").textContent = "Reconnecting…";
+      if (err.status === 404) return void (live.querySelector("p").textContent = gone);
+      live.querySelector("p").textContent = "Reconnecting\u2026";
       await new Promise((resolve) => setTimeout(resolve, delay));
       delay = Math.min(delay * 2, 60000);
     }

@@ -1,5 +1,4 @@
 import { api } from "../../lib/api.js";
-import { issueSubject } from "../../lib/chat.js";
 import { leadsTo } from "../../lib/island.js";
 import { showIssue } from "../../lib/issuepage.js";
 import { holdsIssues, issueCan, issueChoices, issueItem, issueStatuses, latestIssueOrder, latestIssuePaths } from "../../lib/issues.js";
@@ -52,18 +51,9 @@ export const crumbs = ({ org, sub }) => visiting(org) ? [{ label: sub, code: tru
   ...(namesIssue(sub) ? [{ label: sub, code: true }] : [])];
 // list is the issues that the page of an issue is under, or the epics.
 export const list = ({ sub }) => namesIssue(sub) && "above";
-// visitorsSeeSubject says that a visitor reads an issue's comments on its page; subject is that conversation, where what
-// the viewer may do is what the issue says, unless they may do everything at the organization, or only visit it.
-export const visitorsSeeSubject = true;
-export const placement = "beside";
+// hasActivity is whether the page has an activity of its own in place of a conversation: an issue's does.
+export const hasActivity = ({ sub }) => namesIssue(sub);
 export const hint = "Ask about these issues, or give an agent work";
-export const subject = ({ org, can, sub }) => {
-  const number = sub && /^(?:[A-Za-z][A-Za-z0-9]*-)?(\d+)$/.exec(sub);
-  if (!number) return null;
-  const subjectFor = (canHere) => issueSubject(org, Number(number[1]), sub, canHere);
-  if (visiting(org) || can("issues.manage")) return subjectFor(can);
-  return api("GET", "/orgs/" + org.slug + "/issues/" + number[1]).then((issue) => subjectFor((p) => issueCan(can, [])(p, issue)));
-};
 
 export default ({ org, main, can, sub, rest }) => showIssues(org, main, can, sub, rest);
 

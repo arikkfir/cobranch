@@ -1,23 +1,23 @@
 // The side panel beside a view of issues (Figma "Issue panel", and "What the side panel shows"), whichever layout draws
 // the view. With one issue selected it shows the issue in full, as its page does (lib/issue.js), in sections of its
-// own, and the page's conversation its comments. With several, it shows the properties they share,
+// own, with its activity beneath it. With several, it shows the properties they share,
 // Mixed where they differ, and changes one on all of them: each issue changes on its own, from the version read, and the
 // panel says which didn't and why. It asks before an agent starts on several. It follows what it shows, live, and draws
 // again only the parts that changed, so a description stays as it is while its issue's status moves.
 
 import { worksIn } from "./agent.js";
+import { dropFilter } from "./activityfilter.js";
 import { agentNotice } from "./agentatwork.js";
-import { issueSubject } from "./chat.js";
-import { converseOn, setOpen } from "./conversationhost.js";
+import { converseOn } from "./conversationhost.js";
 import { openDialog } from "./dialog.js";
-import { h } from "./dom.js";
+import { h, putChildren } from "./dom.js";
 import { epicIssues, issueLine } from "./epic.js";
 import { andList, plural } from "./format.js";
 import { icon } from "./icons.js";
 import { descriptionView, issueContext, noDescription, readIssue } from "./issue.js";
+import { issueActivity } from "./issueactivity.js";
 import { branchesInPanel } from "./issuebranches.js";
 import { editButton } from "./issuedraft.js";
-import { happenedInPanel } from "./issueevents.js";
 import { assigneeItems, choiceItems, issueFacts, labelChoices, labelsMenu, labelsValue, propertyChoices, propertyValue, taskAtWork, valueMenu } from "./issuefacts.js";
 import { filesInPanel } from "./issuefiles.js";
 import { changeIssue, settled } from "./issuegroups.js";
@@ -26,10 +26,9 @@ import { relationsInPanel } from "./issuerelations.js";
 import { blockedByMark, closedStatuses, epicIcon, epicItems, issuePath, issuesPath } from "./issues.js";
 import { keepSidePanel } from "./layout.js";
 import { pause, readTagged, watchLists } from "./live.js";
-import { readOnly, visiting } from "./organization.js";
 import { base, follows } from "./state.js";
 import { subjectLine } from "./subjectline.js";
-import { iconButton } from "./ui/actions.js";
+import { ghostButton, iconButton } from "./ui/actions.js";
 import { fact, failure, mixedValue, notice, sideFacts, sideLines, sideSection } from "./ui/containers.js";
 import { showSaving } from "./ui/overlay.js";
 
@@ -46,8 +45,9 @@ const changesAtOnce = 6;
 // they changed, hides the panel when none is, and answers once it shows. onName hears the identifier of the one issue
 // it shows, or its number while a read of it fails, null for none or several, and onClose drops the selection.
 export function issuePanel({ org, can, choices, selection, onName, onClose }) {
-  const p = { org, can, choices, selection, onName, onClose, key: "", conversationNumber: null, epicIssues: null, parts: new Map(), failures: null, error: failure(),
-    el: h("aside", { class: "issue-panel", "aria-label": "Selected issues", hidden: true }) };
+  const p = { org, can, choices, selection, onName, onClose, key: "", activity: null, isOpened: false, epicIssues: null, parts: new Map(), failures: null, error: failure(),
+    card: h("aside", { class: "issue-panel", "aria-label": "Selected issues" }) };
+  p.el = h("div", { class: "issue-side", hidden: true }, p.card);
   keepSidePanel(p.el, onClose);
   return { el: p.el, show: () => show(p) };
 }
@@ -59,10 +59,15 @@ function followed() {
   return stop.signal;
 }
 
-// converse gives the page's conversation subject, the issue of number's, or its own again for null.
-function converse(p, number, subject = null, ask) {
-  p.conversationNumber = number;
-  converseOn(subject, ask, p.selection.numbers.size > 0);
+// showActivity shows activity, that of the one issue that the panel shows, beneath the panel, in place of the page's
+// conversation, or none for null.
+function showActivity(p, activity) {
+  if (p.activity === activity) return;
+  p.activity?.stop();
+  p.activity?.el.remove();
+  p.activity = activity;
+  if (activity) p.el.append(activity.el);
+  converseOn(!activity);
 }
 
 async function show(p) {
@@ -72,7 +77,7 @@ async function show(p) {
   if (size !== 1) {
     dropEpicIssues(p);
     p.onName(null);
-    converse(p, null);
+    showActivity(p, null);
   }
   if (!size) {
     p.el.hidden = true;
@@ -83,8 +88,8 @@ async function show(p) {
 }
 
 // draw reads the issues selected, draws them, and follows them. A read that fails says why in their place, and is
-// tried again after delay, then longer, unless the viewer may not read them. The page's conversation leaves another
-// issue's comments, and keeps this one's, with what the viewer writes there.
+// tried again after delay, then longer, unless the viewer may not read them. Another issue's activity goes, and this one's
+// stays, with what the viewer writes there.
 async function draw(p, signal, said = null, delay = 1000) {
   const numbers = [...p.selection.numbers];
   try {
@@ -98,7 +103,7 @@ async function draw(p, signal, said = null, delay = 1000) {
       ["failed", err.message, () => notice("danger", err.status ? null : "Cobranch didn’t answer", (err.status ? err.message + (/[.!?]$/.test(err.message) ? " " : ". ") : "")
         + (refused ? "" : "The panel asks again by itself, and shows the " + what + " once it can."))]]);
     if (numbers.length === 1) p.onName(numbers[0]);
-    if (numbers[0] !== p.conversationNumber) converse(p, null);
+    if (numbers.length === 1 && Number(numbers[0]) !== p.activity?.number) showActivity(p, null);
     if (refused) return;
     pause(delay).then((longer) => { if (!signal.aborted) draw(p, signal, said, longer); });
   }
@@ -116,7 +121,7 @@ async function follow(p, lists, signal) {
 // again. The focus stays on the button that held it, by its label, though the button was drawn again.
 function place(p, key, parts) {
   const again = p.key === key;
-  const focused = p.el.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
+  const focused = p.card.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
   const old = again ? p.parts : new Map();
   p.key = key;
   p.error.el.hidden = true;
@@ -125,11 +130,10 @@ function place(p, key, parts) {
     return [name, old.get(name)?.source === source ? old.get(name) : { source, els: [build()].flat().filter(Boolean) }];
   }));
   const els = [...p.parts.values()].flatMap((part) => part.els);
-  for (const el of [...p.el.children]) if (!els.includes(el)) el.remove();
-  els.forEach((el, n) => { if (p.el.children[n] !== el) p.el.insertBefore(el, p.el.children[n] || null); });
+  putChildren(p.card, els);
   if (!again) p.el.scrollTop = 0;
   if (parts.length) p.el.hidden = false;
-  if (focused && !p.el.contains(document.activeElement)) p.el.querySelector('[aria-label="' + CSS.escape(focused) + '"]')?.focus({ preventScroll: true });
+  if (focused && !p.card.contains(document.activeElement)) p.card.querySelector('[aria-label="' + CSS.escape(focused) + '"]')?.focus({ preventScroll: true });
 }
 
 // identifierOf is how the issue of number is called where it wasn't read.
@@ -142,13 +146,13 @@ const panelHead = (p, named, ...buttons) => h("header", { class: "issue-panel-he
 const panelTitle = (...content) => h("h2", { class: "issue-panel-title" }, content);
 const panelText = (words) => h("p", { class: "issue-panel-text" }, words);
 
-// issueHead is the panel's head over page's issue: its key, after an epic's icon, which opens its page, then Comments,
-// which opens the page's conversation, Edit and More.
+// issueHead is the panel's head over page's issue: its key, after an epic's icon, which opens its page, then Edit
+// and More.
 const issueHead = (p, page) => panelHead(p, [epicIcon(page.issue), h("a", { class: "issue-panel-link", href: base + issuePath(page.org, page.issue).slice(1), "data-nav": "", title: "Open its page" }, page.issue.identifier)],
-  iconButton("message-square", "Comments", { onclick: () => setOpen(true) }), editButton(page, (attrs) => iconButton("pencil", "Edit", attrs)), issueMore(page));
+  editButton(page, (attrs) => iconButton("pencil", "Edit", attrs)), issueMore(page));
 
 // drawIssue shows the issue of number in full, and answers the lists to follow it by; an issue that isn't there says
-// so. The page's conversation shows its comments meanwhile.
+// so. Its activity shows beneath the panel.
 async function drawIssue(p, number, signal, said) {
   const { org, can, choices } = p;
   const key = "issue " + number;
@@ -160,7 +164,7 @@ async function drawIssue(p, number, signal, said) {
     if (signal.aborted) return [];
     dropEpicIssues(p);
     p.onName(null);
-    converse(p, null);
+    showActivity(p, null);
     place(p, key, [["head", "", () => panelHead(p, identifierOf(p, number))], ["title", "", () => panelTitle("No such issue")],
       ["missing", "", () => panelText("It was deleted, or never was in " + org.name + ".")]]);
     return [];
@@ -183,15 +187,28 @@ async function drawIssue(p, number, signal, said) {
     ["give", issue, () => giveToAgent(page)],
     ["epic issues", isEpic, () => p.epicIssues?.el],
     ["description", [issue.description, issue.descriptionHTML], () => descriptionView(org, issue, noDescription(page.can), { compact: true })],
-    ["branches", [issue.identifier, issue.repository, read.branches], () => (isEpic ? null : branchesInPanel(page, read.branches))],
-    ["relations", [issue.identifier, read.relations], () => relationsInPanel(page, read.relations)],
-    ["files", [issue.identifier, issue.repository, read.files], () => filesInPanel(page, read.files)],
-    ["events", read.events, () => happenedInPanel(issue, read.events)],
+    ["linked", [issue.identifier, issue.repository, read.branches, read.relations, read.files], () => linkedParts(p, page, read)],
   ]);
+  if (p.activity && p.activity.number !== issue.number) dropFilter();
   p.onName(issue.identifier);
-  const subject = issueSubject(org, issue.number, issue.identifier, page.can);
-  converse(p, number, visiting(org) ? readOnly(subject, org) : subject, can("agents.assign"));
+  showActivity(p, Object.assign(issueActivity(page, read.branches, "panelActivity", { kept: p.activity }), { number: issue.number }));
   return read.lists;
+}
+
+// linkedParts are the branches of page's issue, its relations and its files, as read has them, under a line that says how many
+// they are and unfolds them, which p keeps for the next issue.
+function linkedParts(p, page, { branches, relations, files }) {
+  const isEpic = page.issue.kind === "epic", counts = [[isEpic ? 0 : branches.length, "branch", "branches"], [relations.length, "relation", "relations"], [files.length, "file", "files"]].filter(([count]) => count);
+  const els = [isEpic ? null : branchesInPanel(page, branches), relationsInPanel(page, relations), filesInPanel(page, files)].filter(Boolean);
+  if (!els.length) return null;
+  const toggle = ghostButton("Show", { size: "xs", onclick: () => { p.isOpened = !p.isOpened; show(); } });
+  const show = () => {
+    els.forEach((el) => { el.hidden = !p.isOpened; });
+    toggle.replaceChildren(p.isOpened ? "Hide" : "Show");
+    toggle.setAttribute("aria-expanded", String(p.isOpened));
+  };
+  show();
+  return [h("div", { class: "issue-panel-linked" }, h("span", {}, counts.length ? counts.map(([count, one, many]) => count + " " + (count === 1 ? one : many)).join(" \u00b7 ") : (isEpic ? "" : "No branch, ") + (isEpic ? "No" : "no") + " relation and no file yet"), toggle), ...els];
 }
 
 // showEpicIssues readies the Issues section of page's issue, an epic: the one the panel shows already, which follows its

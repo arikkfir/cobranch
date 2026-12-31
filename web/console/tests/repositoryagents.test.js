@@ -18,13 +18,13 @@ const others = [{ ...agentNamed("a4", "Builder"), repositoryID: undefined, repos
 const task = ({ id, name }, number, state, title, more) => ({ id: "t" + number, number, agent: { id, kind: "agent", displayName: name }, kind: "job", title, state, reason: "", summary: "", spentUSD: "0", createdAt: ago(9), startedAt: ago(9), repositorySlug: "web", ...more });
 const running = task(checker, 31, "running", "Run 31 of ai/site at 4be1c2a", { inputTokens: 9 }), ended = task(notes, 30, "succeeded", "Notes of #421", { endedAt: ago(4) }), elsewhere = task(others[0], 32, "running", "Sort the week", { inputTokens: 9 });
 // A member who develops this repository, as most do: they hold the issues' permissions on it alone.
-const everything = ["org.read", "agents.assign"], developer = ["repo.read", "issues.read", "issues.write"];
+const everything = ["org.read", "agents.assign"], developer = ["repo.read", "issues.read", "issues.write", "messages.post"];
 
 // drawn is the tab of a repository whose organization has agents and issues, for a viewer who holds permissions at the
 // organization and held on the repository, and what it follows, by path.
 async function drawn(agents, permissions = everything, { issues = [], held = developer } = {}) {
   org.viewerIssuePermissions = held.filter((p) => p.startsWith("issues."));
-  Object.assign(answers, { [prefix + "/agents"]: { agents: [...others, ...agents] }, [prefix + "/tasks"]: { tasks: [elsewhere, running, ended] }, [prefix + "/issues"]: { issues: issues.map((issue) => ({ ...issue, viewerPermissions: org.viewerIssuePermissions })) },
+  Object.assign(answers, { [prefix + "/agents"]: { agents: [...others, ...agents] }, [prefix + "/tasks"]: { tasks: [elsewhere, running, ended] }, [prefix + "/issues"]: { issues: issues.map((issue) => ({ ...issue, viewerPermissions: held })) },
     [prefix + "/spend"]: { agents: [{ agent: { id: "a1" }, tasks: 18, spentUSD: "3.10" }] } });
   const main = h("main"), follows = {};
   document.body.append(main);

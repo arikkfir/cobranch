@@ -161,7 +161,9 @@ func (s *Service) counts(ctx context.Context, v Viewer, subj chats.Subject, q Qu
 		}
 		counts.Authors[i].EntryCount++
 	}
-	maps.DeleteFunc(counts.Types, func(_ Type, count int64) bool { return count == 0 })
+	// An entry written after the counts were read, and hidden, was never counted: it leaves no count below zero.
+	counts.KeptCount = max(counts.KeptCount, 0)
+	maps.DeleteFunc(counts.Types, func(_ Type, count int64) bool { return count <= 0 })
 	slices.SortFunc(counts.Authors, func(a, b AuthorCount) int {
 		return cmp.Or(strings.Compare(strings.ToLower(a.Author.DisplayName), strings.ToLower(b.Author.DisplayName)), strings.Compare(a.Author.ID.String(), b.Author.ID.String()))
 	})

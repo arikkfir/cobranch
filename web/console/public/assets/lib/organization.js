@@ -77,8 +77,10 @@ export const crumbsOf = (m, ctx) => (typeof m.crumbs === "function" ? m.crumbs(c
 // over the page unless a module that has no subject of its own places them, as a Conversation page's does, and whose ask
 // bar says what the module's hint export does, words or a function as crumbs is, as a list's. A visitor has a conversation
 // only where the module says visitors see its subject (visitorsSeeSubject: a branch's chat, an issue's comments), to read;
-// nowhere else, since every other conversation is a member's own.
+// nowhere else, since every other conversation is a member's own. A page that has its activity on it (hasActivity) has no
+// conversation beside it.
 export function subjectOf(m, ctx, fallback) {
+  if (m.hasActivity?.(ctx)) return null;
   const hint = typeof m.hint === "function" ? m.hint(ctx) : m.hint;
   if (fallback && hint) fallback.hint = hint;
   const placed = (s) => s && Object.assign(s, { placement: typeof m.placement === "function" ? m.placement(ctx) : m.placement });

@@ -77,8 +77,9 @@ export async function followLists(lists, still, onChange, { heldCount = lists.le
   if (await changeSettled(read, lists, still, stop.signal, options) && still()) onChange();
 }
 
-// typed are the kinds of the page's fields that take text, its filter aside.
-const typed = (el) => el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["search", "checkbox", "radio", "button", "submit", "reset", "hidden"].includes(el.type));
+// typed are the kinds of the page's fields that take text, its filter aside, and those of its activity, which stays as it is
+// while the rest is drawn again (lib/activity.js).
+const typed = (el) => !el.closest(".activity-column") && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !["search", "checkbox", "radio", "button", "submit", "reset", "hidden"].includes(el.type)));
 
 // writing reports whether the viewer is in the middle of something a draw would lose: any dialog, or a menu of the page,
 // open; the focus in one of the page's fields that takes text other than its filter; or such a field holding what the

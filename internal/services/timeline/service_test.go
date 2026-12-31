@@ -29,6 +29,7 @@ type fake struct {
 	mu      sync.Mutex
 	records []timeline.Record
 	changes []timeline.Change
+	late    []timeline.Record // written after the entries were counted, and before those that may be hidden were read
 	horizon int64
 	query   timeline.Query
 	readErr error
@@ -79,7 +80,7 @@ func (f *fake) Counts(_ context.Context, _ chats.Subject, q timeline.Query) (tim
 			selective = append(selective, r)
 		}
 	}
-	return counts, selective, nil
+	return counts, append(selective, f.late...), nil
 }
 
 func (f *fake) Changes(_ context.Context, _ chats.Subject, after timeline.Position, limit int) ([]timeline.Change, error) {
@@ -302,6 +303,20 @@ func TestCountsGiveNothingAway(t *testing.T) {
 	}
 	if page, err := f.service().Page(t.Context(), timeline.Viewer{}, branch, timeline.Query{Limit: 1}); err != nil || page.Counts != nil {
 		t.Errorf("a page that asks for no counts has %+v, %v", page.Counts, err)
+	}
+}
+
+// TestCountsNeverFallBelowZero checks the counts beside a hidden entry that was written while they were read.
+func TestCountsNeverFallBelowZero(t *testing.T) {
+	t.Parallel()
+	f := newFake()
+	f.late = []timeline.Record{{Entry: timeline.Entry{ID: uuid.New(), Type: timeline.TypeReview}, ReviewID: uuid.New()}}
+	page, err := f.service().Page(t.Context(), timeline.Viewer{}, branch, timeline.Query{Limit: 1, Counted: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := page.Counts; len(c.Types) != 0 || c.KeptCount != 0 {
+		t.Errorf("counts = %+v, want none", c)
 	}
 }
 

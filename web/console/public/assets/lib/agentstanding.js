@@ -5,7 +5,7 @@
 
 import { activeTask, events, workingTask } from "./agent.js";
 import { holdsIssues } from "./issues.js";
-import { agentStateOf } from "./issueviews.js";
+import { agentStateOf, answerPermission } from "./issueviews.js";
 
 // startOfDay is when the day of now began, on the browser's clock.
 export const startOfDay = (now = Date.now()) => new Date(now).setHours(0, 0, 0, 0);
@@ -15,9 +15,9 @@ export const startOfDay = (now = Date.now()) => new Date(now).setHours(0, 0, 0, 
 export const waitingIssues = (issues) => issues.filter((issue) => agentStateOf(issue.drive) === "needs_you");
 
 // directing is whether the viewer, who may do what can answers at org, directs the agent of an issue, as directs(issue): they may
-// give agents work, and write on that issue, which a role on its repository alone may let them do. Of no issue, or of one as a
-// task names it, it is whether they write on any.
-export const directing = (org, can) => (issue) => can("agents.assign") && (issue?.viewerPermissions ? issue.viewerPermissions.includes("issues.write") : holdsIssues(org, "issues.write"));
+// give agents work, and do on that issue what its agent waits for (answerPermission), which a role on its repository alone may
+// let them do. Of no issue, or of one as a task names it, it is whether they write on any.
+export const directing = (org, can) => (issue) => can("agents.assign") && (issue?.viewerPermissions ? issue.viewerPermissions.includes(answerPermission(issue.drive)) : holdsIssues(org, "issues.write"));
 
 // standingOf is where agent stands, among the tasks and the issues with an agent that a page read, and spend, the month's
 // report (lib/agent.js spendReport), or null where that wasn't read. Its state is working, needs_you, queued, paused, asleep,

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
-import { endShows, onScroll, pickedShower, reveal, revealInPart, scrollTop, setScrollTop, showEnd, viewport } from "../public/assets/lib/scroll.js";
+import { endShows, holding, onScroll, pickedShower, reveal, revealInPart, scrollTop, setScrollTop, showEnd, startShows, viewport } from "../public/assets/lib/scroll.js";
 import { ScrolledPage } from "./support/scrolledpage.js";
 
 test("viewport is where the page shows in the window, scrolled or not", async (t) => {
@@ -140,6 +140,44 @@ test("pickedShower brings the stop that is picked into view once, however often 
     { name: "a stop that shows in part comes to the middle", picked: 4, scrollLeft: 450, want: 300 },
   ];
   for (const c of cases) assert.equal(drawn(c.picked, c.scrollLeft), c.want, c.name);
+});
+
+// scrolledPart is a part that scrolls by itself, 100 pixels down from the window's top, and what it holds, at top in the
+// window.
+function scrolledPart(t, top) {
+  const el = Object.assign(h("div"), { top }), part = Object.assign(h("div", {}, el), { top: 100 });
+  document.body.replaceChildren(part);
+  globalThis.getComputedStyle = (one) => (one === part ? { overflowY: "auto" } : one === document.documentElement ? { scrollPaddingTop: "80px" } : {});
+  t.after(() => { delete globalThis.getComputedStyle; });
+  return { el, part };
+}
+
+test("startShows is whether the start of something shows, in the page or in a part that scrolls by itself", async (t) => {
+  const cases = [
+    { name: "at the part's top", top: 100, want: true },
+    { name: "further down it", top: 300, want: true },
+    { name: "scrolled past, though the window shows it", top: 90, want: false },
+    { name: "one that isn't drawn", top: 90, hidden: true, want: true },
+    { name: "in the page, under the shell", top: 90, inPage: true, want: true },
+    { name: "in the page, behind the shell", top: 70, inPage: true, want: false },
+  ];
+  for (const { name, top, hidden = false, inPage, want } of cases) {
+    await t.test(name, (t) => {
+      const { el } = scrolledPart(t, top);
+      if (inPage) document.body.replaceChildren(el);
+      el.hidden = hidden;
+      assert.equal(startShows(el), want);
+    });
+  }
+});
+
+test("holding keeps something where it was in the window while what is over it changes", (t) => {
+  const { el, part } = scrolledPart(t, 150);
+  part.scrollTop = 40;
+  holding(el, () => { el.top = 230; });
+  assert.equal(part.scrollTop, 120);
+  holding(el, () => el.remove());
+  assert.equal(part.scrollTop, 120, "what went leaves it there");
 });
 
 test("onScroll tells its listener of each scroll until it is stopped", () => {

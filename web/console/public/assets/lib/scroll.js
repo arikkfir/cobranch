@@ -56,6 +56,28 @@ export function revealInPart(el, block) {
   if (part !== root()) setScrollTop(top);
 }
 
+// scrollerOf is the part around el that scrolls up and down by itself, or root(), which the page scrolls by.
+function scrollerOf(el) {
+  let part = el.parentElement;
+  while (part && part !== root() && !/auto|scroll/.test(getComputedStyle(part).overflowY)) part = part.parentElement;
+  return part ?? root();
+}
+
+// startShows is whether the start of el shows, at the top of what scrolls it or under that, or would once el is drawn.
+export function startShows(el) {
+  if (!shows(el)) return true;
+  const part = scrollerOf(el);
+  return el.getBoundingClientRect().top >= (part === root() ? viewport().top : part.getBoundingClientRect().top) - 1;
+}
+
+// holding makes change, which moves what is around el, and then scrolls what holds el so that el stays where it was in the
+// window.
+export function holding(el, change) {
+  const { top } = el.getBoundingClientRect();
+  change();
+  if (el.isConnected) scrollerOf(el).scrollTop += el.getBoundingClientRect().top - top;
+}
+
 // showAcross scrolls box, wider than its room when it holds much, until el, which it holds, is in the middle of it. It leaves
 // box where it is while all of el shows.
 export function showAcross(box, el) {

@@ -77,7 +77,7 @@ test("an index in which no component goes by the words says so, and shows all of
   assert.equal(page.querySelector(".empty-state-title").textContent, "No component goes by “carousel”");
   page.querySelectorAll("button").find((button) => button.textContent === "Show all of them").click();
   assert.equal(page.querySelector(".empty-state"), null);
-  assert.equal(Object.keys(namesIn(page)).length, 11);
+  assert.equal(Object.keys(namesIn(page)).length, 12);
 });
 
 test("the components page's index marks what its reader is at", () => {

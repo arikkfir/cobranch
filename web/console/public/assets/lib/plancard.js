@@ -1,6 +1,7 @@
 // A plan that waits for a yes, on the page of the issue that it is for (Figma "What a plan shows", docs/cobranch/designs/issues.mdx,
 // "Agents"): the plan as its agent wrote it, and Approve and Answer or ask for changes for whoever may answer it. The same plan is answered
-// under its message in the comments (lib/plan.js), and an answer in one place shows in the other as each follows the agent's work.
+// under its message in the activity (lib/plan.js), and an answer in one place shows in the other as each follows the agent's
+// work.
 
 import { directsAgents, takeButton } from "./agentatwork.js";
 import { api } from "./api.js";
@@ -113,7 +114,7 @@ export function planCard(page, drive, message, kept, { onClose = null } = {}) {
     onClose ? "" : !directs ? "Whoever may give agents work here can say yes, or ask for changes." : drive.pausedAt ? name + " starts on it once someone resumes it." : isGone ? name + " pushes nothing before a yes." : "The plan binds it. For anything else it posts a new version, and waits again.");
 
   const el = card({ large: true, class: "plan-card" + (onClose ? " plan-card-opened" : ""), lead: statusIcon(directs ? "warning" : "neutral", "hand"), title: (onClose ? name + "\u2019s plan " + plan.number + " for " + issue.identifier : "Plan " + plan.number) + (isGone ? " waits, and nobody can read it" : " waits for a yes"),
-    meta: onClose ? capitalized(atWhen(plan.postedAt)) : h("span", {}, h("span", { class: "plan-card-by" }, "By " + name + ", "), atWhen(plan.postedAt)), actions: onClose || isGone ? null : link("Open it in the comments", "#message-" + plan.messageID, { onclick: (e) => { e.preventDefault(); openMessage(plan.messageID); } }) },
+    meta: onClose ? capitalized(atWhen(plan.postedAt)) : h("span", {}, h("span", { class: "plan-card-by" }, "By " + name + ", "), atWhen(plan.postedAt)), actions: onClose || isGone ? null : link("Open it in the activity", "#message-" + plan.messageID, { onclick: (e) => { e.preventDefault(); openMessage(plan.messageID); } }) },
   cardBody([refused, before && before.number < plan.number ? requestNotice(before) : null,
     isGone ? h("p", { class: "issue-journey-says" }, "Its message was deleted, so there is nothing to say yes to. Ask for another plan, and say what it should hold.") : messageBody(message?.html ? messageNodes(message.html) : plan.body, { plain: !message?.html, class: "issue-journey-reading" }),
     answers, foot].filter(Boolean), { class: "issue-journey" }));

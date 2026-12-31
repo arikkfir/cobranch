@@ -19,8 +19,9 @@ import { pageTitle } from "./ui/containers.js";
 import { menuButton, menuDivider, menuItem, moreButton, showSaving } from "./ui/overlay.js";
 import { agentAvatar } from "./ui/people.js";
 
-// issueHead is the head of the page of page's issue: its subject line over its properties, with grants, whom it is shared with.
-export const issueHead = (page, grants) => h("header", { class: "issue-head" }, pageTitle(subjectLine(page.issue.title, "title"), { large: true }), factsRow(page, grants));
+// issueHead is the head of the page of page's issue: its subject line over its properties, with grants, whom it is shared with,
+// and tabs, which a narrow window has between them.
+export const issueHead = (page, grants, tabs) => h("header", { class: "issue-head" }, pageTitle(subjectLine(page.issue.title, "title"), { large: true }), tabs, factsRow(page, grants));
 
 // issueCrumbs are the breadcrumbs of page's issue, as recrumb takes them, with what a member does with it: under the issues, and
 // an epic under the epics there. A visitor finds it under its repository's issues. footActions are what the page has at a phone's

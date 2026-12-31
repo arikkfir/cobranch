@@ -10,7 +10,7 @@ globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
 const { agentRow, journeyParts, readJourney } = await import("../public/assets/lib/journey.js"), { setAgents } = await import("../public/assets/lib/state.js");
 
 const at = "2026-12-27T10:00:00Z", dana = { id: "u1", displayName: "Dana" }, builder = { id: "a1", displayName: "Builder" }, web = { id: "r1", slug: "web" };
-const org = { id: "o1", slug: "acme" }, place = "/orgs/acme/issues/2", directs = ["issues.read", "issues.write", "agents.assign"];
+const org = { id: "o1", slug: "acme" }, place = "/orgs/acme/issues/2", directs = ["issues.read", "issues.write", "messages.post", "agents.assign"];
 const issueOf = (more) => ({ number: 2, identifier: "ACME-2", kind: "issue", status: "in_progress", assignee: builder, repository: web, blockedBy: [], ...more });
 const driveOf = (state, more) => ({ id: "d1", agent: builder, assignedBy: dana, state, task: { number: 4, state: "running" }, threadID: "t1", plans: [], spentUSD: "0", createdAt: at, updatedAt: at, version: 1, ...more });
 const approved = { number: 1, state: "approved", messageID: "m1", threadID: "t1", body: "Do it", postedAt: at, answeredBy: dana, answeredAt: at };
@@ -79,8 +79,8 @@ test("under where the issue is stands what its agent needs, does or left", async
     { name: "nobody has it", issue: { status: "todo", assignee: null }, journey: null, want: [/^Give ACME-2 to an agent/] },
     { name: "its task waits for its turn", journey: { drive: driveOf("planning", { task: { number: 4, state: "queued" } }), task: { ...task, state: "queued" } }, want: [] },
     { name: "its plan waits", journey: { drive: driveOf("needs_you", { needs: "approval", plans: [waiting] }), message: { html: "<p>Do it</p>" } }, want: [/^Plan 1 waits for a yes/], phone: ["Approve", "Answer or change"] },
-    { name: "it writes another plan", journey: { drive: driveOf("planning", { plans: [changes] }) }, want: [/^Dana asked for changes to plan 1 .*Leave the button\.$/, "", /^Ask it something in the comments/] },
-    { name: "at work: its steps show once read", journey: { drive: working }, want: ["", /^Ask it something in the comments/] },
+    { name: "it writes another plan", journey: { drive: driveOf("planning", { plans: [changes] }) }, want: [/^Dana asked for changes to plan 1 .*Leave the button\.$/, "", /^Ask it something in the activity/] },
+    { name: "at work: its steps show once read", journey: { drive: working }, want: ["", /^Ask it something in the activity/] },
     { name: "at work, to a viewer who reads no task", journey: { drive: working, task: null }, want: [] },
     { name: "asleep", journey: { drive: driveOf("asleep", noted), notes }, want: [/^Its notesWritten .*, by task #4Open themWhat I did$/, /^Nothing wakes it by itself/] },
     { name: "it has a question", journey: { drive: driveOf("needs_you", { needs: "answer" }), message: { html: "<p>Which one?</p>", createdAt: at } }, want: [/^Builder asks.*Which one\?.*Answer/] },
