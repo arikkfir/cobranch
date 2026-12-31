@@ -49,12 +49,14 @@ test("standingOf", async (t) => {
   }
 });
 
-test("directing takes giving agents work, and writing on the issue", () => {
+test("directing takes giving agents work, and writing on the issue, or posting there where its agent asked something", () => {
   const written = { viewerPermissions: ["issues.read", "issues.write"] }, read = { viewerPermissions: ["issues.read"] }, named = { number: 61, identifier: "KF-61" };
   const directs = (viewerIssuePermissions, ...held) => [written, read, named, undefined].map(directing({ viewerIssuePermissions }, (p) => held.includes(p)));
   assert.deepEqual(directs(["issues.read", "issues.write"], "agents.assign"), [true, false, true, true]);
   assert.deepEqual(directs(["issues.read"], "agents.assign"), [true, false, false, false]);
   assert.deepEqual(directs(["issues.read", "issues.write"], "issues.write"), [false, false, false, false]);
+  const asked = (needs, more) => ({ ...asks(61, needs), viewerPermissions: ["issues.read", "messages.post"], ...more }), posts = directing({ viewerIssuePermissions: ["issues.read"] }, () => true);
+  assert.deepEqual([asked("answer"), asked("approval"), asked("resume"), asked("answer", written)].map(posts), [true, false, false, false]);
 });
 
 test("what waits for somebody is counted by what each needs, and what is paused waits for nobody", () => {

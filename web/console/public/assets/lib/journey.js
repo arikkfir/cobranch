@@ -45,7 +45,7 @@ export async function readJourney(org, issue, path, drive) {
 export function agentRow(page, { drive, task }) {
   if (agentStateOf(drive) === null && page.issue.status === "delivered") return null;
   const { org, issue, refresh } = page, name = drive.agent.displayName, state = agentStateOf(drive), directs = directsAgents(page.can), plan = planOf(drive);
-  const { word, tone, since, given } = agentLine(issue, drive, task, directs), isClosed = state === null && ["canceled", "duplicate", "delivered"].includes(issue.status);
+  const { word, tone, since, given } = agentLine(issue, drive, task, directsAgents(page.can, drive)), isClosed = state === null && ["canceled", "duplicate", "delivered"].includes(issue.status);
   const stopped = drive.needs === "resume" && state === "needs_you", isActive = ["planning", "working"].includes(state) && !isQueued(drive);
   const works = [plan ? h("span", {}, planLink(plan), ", " + planStates[plan.state]) : null, drive.task ? link("Task #" + drive.task.number, taskPage(org, drive.task, drive.agent.id), { "data-nav": "" }) : null].filter(Boolean);
   const actions = !directs || isClosed || (stopped && isStranded(drive)) ? [] : [state === null || stopped ? null : pauseButton(page, drive, { buildOf: secondaryButton, size: "m", glyphs: true }), takeButton(org, issue, name, refresh)].filter(Boolean);
@@ -106,7 +106,7 @@ function questionCard(page, drive, message) {
   const name = drive.agent.displayName, lead = agentAvatar(name, { size: 24 }), opens = ghostButton("Open it in the comments", { size: "m", onclick: () => openThread(drive.threadID) });
   const head = { large: true, lead, title: name + " asks", meta: message ? capitalized(atWhen(message.createdAt)) : null };
   const says = message ? messageBody(messageNodes(message.html), { class: "issue-journey-reading" }) : h("p", { class: "issue-journey-foot" }, "Its question is in the comments.");
-  if (!directsAgents(page.can)) return card(head, cardBody([says, h("div", { class: "issue-journey-actions" }, opens)], { class: "issue-journey" }));
+  if (!directsAgents(page.can, drive)) return card(head, cardBody([says, h("div", { class: "issue-journey-actions" }, opens)], { class: "issue-journey" }));
   const text = mentionMenu(textArea({ required: true, maxlength: 20000, rows: 3, placeholder: "Your answer", "aria-label": "Your answer" })), refused = failure(), answer = primaryButton("Answer", { size: "m", type: "submit" });
   return card({ ...head, onsubmit: (e) => {
     e.preventDefault();

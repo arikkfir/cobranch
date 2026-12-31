@@ -10,7 +10,7 @@ globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
 const { agentRow, journeyParts, readJourney } = await import("../public/assets/lib/journey.js"), { setAgents } = await import("../public/assets/lib/state.js");
 
 const at = "2026-12-27T10:00:00Z", dana = { id: "u1", displayName: "Dana" }, builder = { id: "a1", displayName: "Builder" }, web = { id: "r1", slug: "web" };
-const org = { id: "o1", slug: "acme" }, place = "/orgs/acme/issues/2", directs = ["issues.read", "issues.write", "agents.assign"];
+const org = { id: "o1", slug: "acme" }, place = "/orgs/acme/issues/2", directs = ["issues.read", "issues.write", "messages.post", "agents.assign"];
 const issueOf = (more) => ({ number: 2, identifier: "ACME-2", kind: "issue", status: "in_progress", assignee: builder, repository: web, blockedBy: [], ...more });
 const driveOf = (state, more) => ({ id: "d1", agent: builder, assignedBy: dana, state, task: { number: 4, state: "running" }, threadID: "t1", plans: [], spentUSD: "0", createdAt: at, updatedAt: at, version: 1, ...more });
 const approved = { number: 1, state: "approved", messageID: "m1", threadID: "t1", body: "Do it", postedAt: at, answeredBy: dana, answeredAt: at };

@@ -11,7 +11,7 @@ const agent = { id: "a1", displayName: "Builder" }, dana = { id: "u1", displayNa
 const at = "2026-12-27T10:00:00Z";
 const waiting = { number: 2, state: "waiting", messageID: "m2" };
 const driveOf = (more) => ({ id: "d1", agent, assignedBy: dana, state: "planning", task: { number: 4, state: "running" }, threadID: "t1", plans: [], createdAt: at, version: 1, ...more });
-const directs = ["issues.write", "agents.assign"];
+const directs = ["issues.write", "messages.post", "agents.assign"];
 const place = "/orgs/acme/issues/2";
 const buttonNamed = (el, words) => el.querySelectorAll("button").find((x) => x.textContent === words);
 
@@ -77,6 +77,8 @@ test("the notice says where the agent stands, and what leads there", async (t) =
     { name: "its question waits", drive: needs("answer"), title: "Builder needs you", says: "It asked a question, and waits for the answer.", tone: "warning", actions: ["Read the question", "Pause"] },
     { name: "its task stopped", drive: needs("resume"), title: "Builder needs you", says: "Its task ended before the work was done. Resume starts another.", tone: "warning", actions: ["See the task", "Resume"] },
     { name: "its plan waits, for a viewer who may not answer", drive: needs("approval", { plans: [waiting] }), permissions: ["issues.write"], title: "Builder waits for a person", says: "Nothing starts", tone: "warning", actions: ["Read the plan"] },
+    { name: "its question waits, for a viewer who posts on the issue and doesn't write on it", drive: needs("answer"), permissions: ["messages.post", "agents.assign"], title: "Builder needs you", says: "It asked a question", tone: "warning", actions: ["Read the question"] },
+    { name: "its question waits, for a viewer who writes on the issue and doesn't post on it", drive: needs("answer"), permissions: ["issues.write", "agents.assign"], title: "Builder waits for a person", says: "It asked a question", tone: "warning", actions: ["Read the question", "Pause"] },
     { name: "it is asleep", drive: driveOf({ state: "asleep" }), title: "Builder is asleep", says: "Nothing wakes it by itself. To have it do more, ask it in the comments.", tone: "neutral", actions: ["Pause"] },
     { name: "it is paused", drive: driveOf({ state: "working", pausedAt: at, pausedBy: dana }), title: "Builder is paused", says: "Dana paused it ", tone: "neutral", actions: ["Resume"] },
     { name: "someone since gone paused it", drive: driveOf({ pausedAt: at }), permissions: [], title: "Builder is paused", says: "Someone since gone paused it ", tone: "neutral", actions: [] },
