@@ -8,7 +8,7 @@ import { Flow, Sequence } from './components/index.js';
 
 <Badge text="Proposed 2026-11-05" variant="caution" /> · [ENG-234](https://linear.app/arikkfir/issue/ENG-234) · Extends [branch chats](./agents.mdx#branch-chats) and [issues’ comments](./issues.mdx) · Agents take part through [their tasks](./agents.mdx) · Built by [ENG-234](https://linear.app/arikkfir/issue/ENG-234), in three pull requests
 
-An issue’s page shows its chat in [its activity](./flow.mdx#the-activity) since [KFIRS-1073](https://cobranch.app/kfirs/issues/KFIRS-1073). Every other page of the Console has a conversation beside it, and its subject changes with the page. A branch’s and an issue’s are the chats everyone who reads them shares; an organization’s, a repository’s and an agent’s are each person’s own, which only they read. People ask the organization’s agents in any of them, and an agent’s conversation knows its tasks and its queue.
+An issue’s page shows its chat in [its activity](./flow.mdx#the-activity) since [KFIRS-1073](https://cobranch.app/kfirs/issues/KFIRS-1073), and a delivery’s page since [KFIRS-1075](https://cobranch.app/kfirs/issues/KFIRS-1075). Every other page of the Console has a conversation beside it, and its subject changes with the page. A branch’s and an issue’s are the chats everyone who reads them shares; an organization’s, a repository’s and an agent’s are each person’s own, which only they read. People ask the organization’s agents in any of them, and an agent’s conversation knows its tasks and its queue.
 
 ## Scope
 
@@ -45,14 +45,14 @@ The Console shows a conversation with every page, beside it, over it or as [a pa
   Blue marks a private conversation, one per person per subject; the branch’s and the issue’s chats are the ones [ENG-215](https://linear.app/arikkfir/issue/ENG-215) and [ENG-217](https://linear.app/arikkfir/issue/ENG-217) built. Agents take part in all five when someone asks them.
 </Flow>
 
-| Page                                           | The conversation shows                                       | Who reads it                                                          | Who writes in it                            |
-| ---------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------- |
-| An organization's                              | The viewer's conversation about the organization             | Its owner alone, with `org.read`                                      | Its owner, and the agents they ask          |
-| A repository's                                 | The viewer's conversation about the repository               | Its owner alone, with `repo.read`                                     | Its owner, and the agents they ask          |
-| A branch's, and its commits', files' and jobs' | The branch's chat                                            | Everyone with `repo.read`                                             | `messages.post`, and the agents anyone asks |
-| An issue's                                     | The issue's chat, in its [activity](./flow.mdx#the-activity) | Everyone with `issues.read` on it, its repository or the organization | `messages.post`, and the agents anyone asks |
-| A delivery's, in the API alone for now         | The delivery's chat                                          | Everyone with `repo.read`                                             | `messages.post`, and the agents anyone asks |
-| An agent's                                     | The viewer's conversation with the agent                     | Its owner alone, with `org.read`                                      | Its owner, and the agent                    |
+| Page                                           | The conversation shows                                                  | Who reads it                                                          | Who writes in it                            |
+| ---------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------- |
+| An organization's                              | The viewer's conversation about the organization                        | Its owner alone, with `org.read`                                      | Its owner, and the agents they ask          |
+| A repository's                                 | The viewer's conversation about the repository                          | Its owner alone, with `repo.read`                                     | Its owner, and the agents they ask          |
+| A branch's, and its commits', files' and jobs' | The branch's chat                                                       | Everyone with `repo.read`                                             | `messages.post`, and the agents anyone asks |
+| An issue's                                     | The issue's chat, in its [activity](./flow.mdx#the-activity)            | Everyone with `issues.read` on it, its repository or the organization | `messages.post`, and the agents anyone asks |
+| A delivery's                                   | The delivery's chat, in its [activity](./flow.mdx#a-deliverys-activity) | Everyone with `repo.read`                                             | `messages.post`, and the agents anyone asks |
+| An agent's                                     | The viewer's conversation with the agent                                | Its owner alone, with `org.read`                                      | Its owner, and the agent                    |
 
 - **One conversation per person per subject.** Max's conversation about the website repository is one chat, with as many threads as he starts; Nia's about the same repository is another, and neither sees the other's.
 - **The same chat underneath.** A conversation is threads of Markdown messages, edited, deleted, resolved and followed live exactly as a branch's chat is; only who reaches it differs. Its threads point at no file: a repository's conversation is about the repository, not a commit of it, and a question about lines belongs in their branch's chat.
