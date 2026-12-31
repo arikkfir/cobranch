@@ -80,6 +80,54 @@ func (q *Queries) ArchivedChatSubject(ctx context.Context, repoID uuid.UUID, iD 
 	return i, err
 }
 
+const askedThreads = `-- name: AskedThreads :many
+SELECT DISTINCT ON (th.id) th.id AS thread_id, c.id AS conversation_id, c.org_id, c.owner_id, c.repo_id, a.principal_id AS agent_id
+FROM conversations c JOIN chat_threads th ON th.conversation_id = c.id JOIN chat_messages m ON m.thread_id = th.id
+    JOIN agent_tasks t ON t.id = m.asked_task_id JOIN agents a ON a.principal_id = t.agent_id AND a.org_id = c.org_id
+WHERE c.agent_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM agent_tasks active WHERE active.thread_id = th.id AND active.state IN ('queued', 'running', 'waiting'))
+ORDER BY th.id, m.created_at, m.id
+`
+
+type AskedThreadsRow struct {
+	ThreadID       uuid.UUID
+	ConversationID uuid.UUID
+	OrgID          uuid.UUID
+	OwnerID        uuid.UUID
+	RepoID         *uuid.UUID
+	AgentID        uuid.UUID
+}
+
+// AskedThreads lists, in every organization, the threads of people's conversations about an organization or a repository
+// that asked an agent and whose tasks have all ended, each with its conversation and the agent asked first of those the
+// organization still has.
+func (q *Queries) AskedThreads(ctx context.Context) ([]AskedThreadsRow, error) {
+	rows, err := q.db.Query(ctx, askedThreads)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AskedThreadsRow
+	for rows.Next() {
+		var i AskedThreadsRow
+		if err := rows.Scan(
+			&i.ThreadID,
+			&i.ConversationID,
+			&i.OrgID,
+			&i.OwnerID,
+			&i.RepoID,
+			&i.AgentID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const branchArchived = `-- name: BranchArchived :one
 SELECT (archived_at IS NOT NULL)::boolean AS archived FROM branches WHERE id = $1
 `
@@ -906,6 +954,32 @@ SELECT pg_advisory_xact_lock(hashtextextended('cobranch_chats:' || $1::text, 0))
 // commit in the order of their seq and a reader that saw one has seen every one before it.
 func (q *Queries) LockChat(ctx context.Context, subjectID string) error {
 	_, err := q.db.Exec(ctx, lockChat, subjectID)
+	return err
+}
+
+const moveAskedThread = `-- name: MoveAskedThread :execrows
+UPDATE chat_threads th SET conversation_id = $1
+WHERE th.id = $2 AND th.conversation_id = $3
+    AND NOT EXISTS (SELECT 1 FROM agent_tasks active WHERE active.thread_id = th.id AND active.state IN ('queued', 'running', 'waiting'))
+`
+
+// MoveAskedThread moves a thread from one conversation to another, unless it left the first, or a task works in it.
+func (q *Queries) MoveAskedThread(ctx context.Context, toConversationID *uuid.UUID, iD uuid.UUID, fromConversationID *uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, moveAskedThread, toConversationID, iD, fromConversationID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const moveChatEvents = `-- name: MoveChatEvents :exec
+UPDATE events SET subject_id = $1::uuid, details = jsonb_set(details, '{conversation}', to_jsonb($1::uuid))
+WHERE subject_id = $2::uuid AND kind LIKE 'chat.%' AND details ->> 'thread' = $3::text
+`
+
+// MoveChatEvents has the events of a thread name the conversation the thread moved to.
+func (q *Queries) MoveChatEvents(ctx context.Context, toConversationID uuid.UUID, fromConversationID uuid.UUID, threadID string) error {
+	_, err := q.db.Exec(ctx, moveChatEvents, toConversationID, fromConversationID, threadID)
 	return err
 }
 
