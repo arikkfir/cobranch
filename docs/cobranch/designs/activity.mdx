@@ -73,6 +73,7 @@ An entry belongs to exactly one issue, branch or delivery. What happened to two 
 - **A review**, and a check that a person, an agent or an API key set, belongs to a commit. It has an entry on each live branch that a push had brought to that commit. A job's check is its run's entry, and a target's is its delivery's.
 - **A run and a delivery** name a branch, not its ID, and a later branch may take the name. The entry goes to the branch that had the name when the run or the delivery was queued.
 - **A delivery that waits for a member** has `delivery.queued` from when it was asked for, and `delivery.approved` once a member lets it start.
+- **A delivery's root** has `delivery.root_ended` once it failed or finished. One that was skipped has none, since migration `00204`: the line of the root that failed names those that didn't run for it.
 - **A hidden branch**, such as a merge queue's candidate, has no timeline.
 - **Sharing an issue** leaves no entry: who else may read it takes a permission of its own to see. It stays among the issue's events.
 

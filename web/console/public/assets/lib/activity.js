@@ -1,4 +1,4 @@
-// The activity of an issue, and later of a branch and of a delivery: what happened to it and what was said about it, in one
+// The activity of an issue or of a delivery, and later of a branch: what happened to it and what was said about it, in one
 // list, newest first, under the composer that writes there (docs/cobranch/designs/flow.mdx, "The activity"). It draws its
 // threads with the board that draws every conversation (lib/chat.js threadBoard), nested, and what happened as lines.
 //
@@ -10,7 +10,7 @@ import { filterIn, showInAddress, typeWords } from "./activityfilter.js";
 import { api, apiPage } from "./api.js";
 import { conversationNotices, followUpdates, linkedMessage, linkedThread, threadBoard } from "./chat.js";
 import { h, putChildren } from "./dom.js";
-import { andList, plural } from "./format.js";
+import { andList, capitalized, plural } from "./format.js";
 import { pause } from "./listchange.js";
 import { opens } from "./menu.js";
 import { shownPrincipal } from "./principaldata.js";
@@ -24,8 +24,9 @@ import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // writtenTypes are the types of entries that somebody writes, which a filter by author keeps.
 const writtenTypes = ["message"];
-// foldedCount is how many actions in a row show whole: more fold into one line under the newest.
-const foldedCount = 3;
+// issueTypes are the types of entries that an issue's activity holds, and issueFoldedCount how many actions in a row show whole
+// there: more fold into one line under the newest. Another subject says its own, as types and foldedCount.
+const issueTypes = ["message", "action", "change"], issueFoldedCount = 3;
 
 // drafts are what the viewer wrote in each activity and hasn't sent, by its subject's key, until the Console loads again.
 const drafts = new Map();
@@ -46,7 +47,8 @@ const isMe = (person) => Boolean(me && person?.id === me.id);
 // redraw draws its lines anew, once what eventLine draws them from changed. filter is what it shows at first, the address's when
 // left out, and onCount hears how many entries it holds.
 export function activity(s, signal, { filter = filterIn(location.search), onCount = () => {} } = {}) {
-  const a = { s, signal, onCount, filter, entries: new Map(), order: [], waiting: new Map(), newIDs: new Set(), openKeys: new Set(), lines: new Map(), counts: null, chipWords: "", next: null, following: null, ...conversationNotices() };
+  const types = s.types ?? issueTypes, known = filter.types?.filter((type) => types.includes(type));
+  const a = { s, signal, types, onCount, filter: { ...filter, types: known?.length ? known : null }, entries: new Map(), order: [], waiting: new Map(), newIDs: new Set(), openKeys: new Set(), lines: new Map(), counts: null, chipWords: "", next: null, following: null, ...conversationNotices() };
   a.board = threadBoard(s, { nested: true, post: s.post, moderate: s.moderate, signal, fail: a.fail, drafts: draftsOf(s.key), attach: () => {}, isNew: (m) => a.newIDs.has(m.id), drawn: (v) => showWritten(a, v) });
   a.filterButton = filterButton();
   a.filterButton.setAttribute("aria-haspopup", "menu");
@@ -137,8 +139,15 @@ function put(a, entry) {
   if (entry.thread) a.board.place(entry.thread);
   a.entries.set(key, entry);
   a.order = a.order.filter((other) => other !== key);
-  const at = Date.parse(entry.at), before = a.order.findIndex((other) => Date.parse(a.entries.get(other).at) <= at);
+  const before = a.order.findIndex((other) => !isNewer(a.entries.get(other), entry));
   a.order.splice(before < 0 ? a.order.length : before, 0, key);
+}
+
+// isNewer is whether entry one stands above entry other, by its time and then its ID, as the API orders them. A message posted
+// here has no ID yet, and is the newest.
+function isNewer(one, other) {
+  const apart = Date.parse(one.at) - Date.parse(other.at);
+  return apart ? apart > 0 : !one.id || Boolean(other.id && one.id > other.id);
 }
 
 // receive takes entries that changed, whole as they are now. What others added waits while a's reader reads; the rest, an edit
@@ -240,7 +249,7 @@ function draw(a) {
     let end = n;
     while (a.entries.get(a.order[end])?.type === "action") end++;
     const run = a.order.slice(n, Math.max(end, n + 1));
-    if (run.length <= foldedCount) nodes.push(...run.map((key) => entryOf(a, key)));
+    if (run.length <= (a.s.foldedCount ?? issueFoldedCount)) nodes.push(...run.map((key) => entryOf(a, key)));
     else nodes.push(entryOf(a, run[0]), ...foldOf(a, run.slice(1)));
     n += run.length;
   }
@@ -319,7 +328,7 @@ function setFilter(a, filter) {
 
 // menuOf is the menu of a's filter. Asking for somebody's threads leaves out what nobody writes, which the menu then says.
 function menuOf(a) {
-  const { filter, counts } = a, { authors } = filter, offered = Object.keys(typeWords), shown = filter.types ?? offered;
+  const { filter, counts } = a, { authors } = filter, offered = a.types, shown = filter.types ?? offered;
   const set = (types, by) => setFilter(a, { types: types.length === offered.length ? null : types, authors: by });
   const typeRows = offered.map((type) => {
     const isLeftOut = authors.length > 0 && !writtenTypes.includes(type), isChecked = shown.includes(type) && !isLeftOut;
@@ -333,7 +342,7 @@ function menuOf(a) {
     return filterRow(name, { face: (agents.has(author.id) ? agentAvatar : personAvatar)(name, { size: 20 }), count: entryCount, isChecked,
       onclick: () => setFilter(a, { types: shown.some((type) => writtenTypes.includes(type)) ? filter.types : null, authors: isChecked ? authors.filter((id) => id !== author.id) : [...authors, author.id] }) });
   })];
-  return filterMenu(typeRows, authorRows, { clear: isFiltered(a) ? () => setFilter(a, { types: null, authors: [] }) : null, note: authors.length ? "Actions and changes hide, because nobody writes them." : null });
+  return filterMenu(typeRows, authorRows, { clear: isFiltered(a) ? () => setFilter(a, { types: null, authors: [] }) : null, note: authors.length ? capitalized(andList(offered.filter((type) => !writtenTypes.includes(type)).map((type) => typeWords[type].toLowerCase()))) + " hide, because nobody writes them." : null });
 }
 
 // reveal shows the thread or the message that the address names, wherever a has it: among what waits, on a page that it hasn't

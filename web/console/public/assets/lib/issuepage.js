@@ -11,15 +11,15 @@ import { relationsOnPage } from "./issuerelations.js";
 import { issueCan, issueChoices, issueItem } from "./issues.js";
 import { standingCard } from "./issuestanding.js";
 import { journeyParts, readJourney } from "./journey.js";
-import { replaceKeeping } from "./keepstate.js";
 import { recrumb } from "./layout.js";
 import { drawAgain, followLists } from "./live.js";
 import { visiting } from "./organization.js";
+import { pageActivity, pageTabs } from "./pageactivity.js";
 import { go, redirect, unlessLeft } from "./router.js";
 import { remember } from "./sections.js";
 import { statusHistory } from "./sentences/issue.js";
 import { base } from "./state.js";
-import { ghostButton, primaryButton, segmentedControl } from "./ui/actions.js";
+import { ghostButton, primaryButton } from "./ui/actions.js";
 import { failure, notice, pageHero } from "./ui/containers.js";
 import { issuesView } from "./viewbar.js";
 import { viewHref } from "./viewchange.js";
@@ -66,29 +66,13 @@ export async function showIssue(org, main, can, identifier, { viewID = "all", me
   // there.
   putChildren(main, [issueHead(page, read.grants, tabs.el), message ? notice("warning", message.title ?? null, message.text ?? message) : null, error.el, its ? epicCard(page, read, its.standing) : standingCard(page, read, journey), ...els,
     issueText(descriptionView(org, issue, noDescription(page.can), { onCanvas: true }), its ? kept : null), section,
-    relationsOnPage(page, read.relations), filesOnPage(page, read.files), kept.activity.box ??= h("div", { class: "issue-activity" }, kept.activity.el)].filter(Boolean));
+    relationsOnPage(page, read.relations), filesOnPage(page, read.files), kept.activity.box ??= pageActivity(kept.activity.el)].filter(Boolean));
   const still = () => error.el.isConnected;
   // An epic's page follows its issues too, by turns with the rest, so that it holds no more requests than an issue's.
   followLists([...read.lists, ...its?.lists ?? []], still, () => {
     kept.check?.();
     return drawAgain(() => again(), still);
   }, { gone: true, heldCount: read.lists.length });
-}
-
-// pageTabs are Details and Activity, of which a window with no room for both shows one (pages/org/issue.css): el, show(part),
-// which shows one of them, and count(entryCount), which says how much is in the activity.
-function pageTabs(main) {
-  const el = h("div", { class: "issue-tabs" });
-  let entryCount;
-  const pick = (part) => { main.dataset.part = part; };
-  const draw = () => replaceKeeping(el, [segmentedControl("Show", [{ value: "details", words: "Details" }, { value: "activity", words: "Activity", count: entryCount }], main.dataset.part, pick)]);
-  pick("details");
-  draw();
-  return { el, show: (part) => { pick(part); draw(); }, count: (count) => {
-    if (count === entryCount) return;
-    entryCount = count;
-    draw();
-  } };
 }
 
 // missing is what stands for an issue that org has none of by identifier, for this viewer.

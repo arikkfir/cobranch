@@ -349,7 +349,7 @@ A message has one element with its ID, whichever page shows it. So one module (`
 ```mermaid
 flowchart LR
   Page["A page declares<br/>its subject and placement"] --> Host{"The conversation host"}
-  Page -->|"an issue, an epic"| Activity["Its activity, on the page"]
+  Page -->|"an issue, an epic,<br/>a delivery"| Activity["Its activity, on the page"]
   Host -->|"a branch"| Aside["Beside the page"]
   Host -->|"a repository, an agent,<br/>an organization, on its<br/>Conversation page"| Own["The page"]
   Host -->|"a file, a run, an environment,<br/>an answer to the ask bar,<br/>and any other"| Over["Over the page"]
@@ -365,22 +365,22 @@ flowchart LR
 - **It comes with its page.** Its place and its room change as the next page takes the place of the last, never before, and a card shows once its messages are read, so nothing is drawn and then replaced.
 - **Pages call it** by `converse`, `converseOn`, `compose`, `openThread` and `openMessage`. A button fills in a message.
 - **An unsent draft survives a redraw,** because no redraw reaches the host: a page that draws itself again keeps the conversation it has while its subject is read anew. It survives the conversation's own going too: closed, or left for another page's, what the viewer wrote and whom it asks wait in the host until the Console loads again, a reply's as a new thread's. A message on its way waits there only if it isn't sent, and what a page starts for the viewer goes after their own words.
-- **An activity takes its place.** An issue's page has [its activity](#the-activity) and no conversation. A table or a board has the organization's or the repository's, which is away while the activity of the issue selected shows (`converseOn`). A page says that it has an activity by `hasActivity`, and a link to a message then opens there.
+- **An activity takes its place.** An issue's page and a delivery's have [their activity](#the-activity) and no conversation. A table or a board has the organization's or the repository's, which is away while the activity of the issue selected shows (`converseOn`). A page says that it has an activity by `hasActivity`, and a link to a message then opens there.
 - **Links keep landing.** `#thread-…` and `#message-…` open one element in each placement. The API's links to what was said in a conversation of the viewer's own name its subject alone, so `/<org>#message-…`, `/<org>/<repo>#message-…` and `/<org>/agents/<id>#message-…` lead to its Conversation page.
 - **What a conversation is doesn't change:** its subjects, who reads it, the mentions, the queue for an agent ([Conversations](./conversations.mdx)).
 
 ### The activity
 
-An issue's page shows what happened to the issue and what is said about it in one list, at its right: its activity ([KFIRS-1066](https://cobranch.app/kfirs/issues/KFIRS-1066), [KFIRS-1073](https://cobranch.app/kfirs/issues/KFIRS-1073)). The side panel of a table or a board shows the same beneath it. Branches and deliveries follow, on the same modules.
+An issue's page shows what happened to the issue and what is said about it in one list, at its right: its activity ([KFIRS-1066](https://cobranch.app/kfirs/issues/KFIRS-1066), [KFIRS-1073](https://cobranch.app/kfirs/issues/KFIRS-1073)). The side panel of a table or a board shows the same beneath it. A delivery's page has [its own](#a-deliverys-activity) at its right ([KFIRS-1075](https://cobranch.app/kfirs/issues/KFIRS-1075)). Branches follow, on the same modules.
 
 ```mermaid
 flowchart LR
   API["The timeline of the API<br/>entries, updates, counts"] --> List["lib/activity.js<br/>the list, its filter,<br/>what waits"]
   List --> Board["lib/chat.js threadBoard<br/>threads, nested<br/>(lib/replytree.js)"]
-  List --> Line["A subject's lines<br/>(lib/issueevents.js)"]
-  Subject["lib/issueactivity.js<br/>whose activity, and<br/>who may write there"] --> List
-  Subject --> Page["An issue's page"]
-  Subject --> Panel["Beneath the side panel"]
+  List --> Line["A subject's lines<br/>(lib/issueevents.js,<br/>lib/deliveryevents.js)"]
+  Subject["lib/issueactivity.js<br/>lib/deliveryactivity.js<br/>whose activity, and<br/>who may write there"] --> List
+  Subject --> Page["An issue's page,<br/>a delivery's page"]
+  Subject --> Panel["Beneath the side panel<br/>of an issue"]
 ```
 
 | Question                    | Answer                                                                                                                                                                                                                                            |
@@ -394,11 +394,28 @@ flowchart LR
 | What if I may not write?    | A line in the composer's place says which permission it takes, or that members write there, with Sign in for a stranger                                                                                                                           |
 | What becomes of the unsent? | It waits, by the thread it answers, until the Console loads again                                                                                                                                                                                 |
 
-- **It scrolls by itself** where it stands at the page's right, and with the page in a window up to 1199, where the page has two tabs, Details and Activity. Beneath a panel, the two scroll together.
+- **It scrolls by itself** where it stands at the page's right, and with the page in a window up to 1199, where the page has two tabs, Details and Activity (`lib/pageactivity.js`). Beneath a panel, the two scroll together.
 - **It is one read and one wait.** The first page of the timeline comes with its counts, and `/timeline/updates` holds one request for all that is written after it, in place of the issue's events and its comments, which the page followed apart.
-- **A subject brings its own words:** the path of its timeline, the line of each event, who may write and what a reader is told. The rest doesn't know what an issue is.
+- **A subject brings its own words:** the path of its timeline, the types of entries that it has, the line of each event, who may write and what a reader is told. The rest doesn't know what an issue is.
 - **Nothing said on an issue is resolved.** The API keeps that for its threads, and the activity shows no such button.
 - **Two things wait for a branch's activity** ([KFIRS-1074](https://cobranch.app/kfirs/issues/KFIRS-1074)): rows of reviews and their comments, and the filter's "Only open ones".
+
+#### A delivery's activity
+
+| What happened               | Its line                                                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Something asked for it      | "#424 merged as b82f0e6, which asked for it", or the push, the tag, the person, the drift or the retry that did                             |
+| Someone approved it         | "Noa Levi let it start"                                                                                                                     |
+| It started                  | "It started after 1 min 12 s behind delivery 213": how long it waited, and the delivery of its environment that ended meanwhile             |
+| A root finished, or failed  | "images was delivered in 2 min 40 s", "infra failed, so platform and docs-site didn't run". One that was skipped has no line of its own     |
+| It ended                    | "It put b82f0e6 live in 3 min 52 s", "It failed after 3 min 52 s", "It was cancelled before it started"                                     |
+| Its environment tries again | "Production tries again in 4 minutes", which becomes "was to try again after 4 minutes" once the time is past or another delivery took over |
+
+- **Its lines say what the page knows.** The API's events hold IDs and states. The page has read the delivery, its roots, the merge of its commit and the deliveries before it, and tells the activity as they change (`tell` in `lib/deliveryactivity.js`), which then draws its lines anew.
+- **The page draws itself again around it.** A delivery's page draws again whole as its state changes. Its activity stays, with its scroll and what is being written there: the page keeps it from one draw to the next (`ctx.kept` in `lib/repository.js`).
+- **Nothing folds.** A delivery has few actions, and each root's end is what its reader came for.
+- **A delivery has no changes,** so its filter offers messages and actions alone.
+- **On a phone** the activity's tab leaves the title its lead alone, without the sentence after it or its button.
 
 ### The Conversation pages
 
@@ -476,7 +493,7 @@ A page is as wide as the window, between paddings of 40, or 16 on a phone (the o
 
 Running text keeps to 760, so that its lines stay readable: a paragraph, an issue's text, a message, a list of a document. `console.css` says it once (`--text-width`); a paragraph takes it from the shell (`lib/shell.css`) unless its class says another width, as a Hero's does, and a document from its own rules (`ui/document.css`). What holds a table, code or a picture there is as wide as the document.
 
-A conversation beside the page is 340. An issue's activity takes about a third of the window, 440 at least and 720 at most (`--activity-width`), and the page ends 40 before it. In a window up to 1199 it has a tab of its own. The panel of the issue selected in the table or on the board is as wide, and the list ends 40 before it too. In a window of 1100 or less it lies over the page.
+A conversation beside the page is 340. An activity takes about a third of the window, 440 at least and 720 at most (`--activity-width`), and the page ends 40 before it. In a window up to 1199 it has a tab of its own. The panel of the issue selected in the table or on the board is as wide, and the list ends 40 before it too. In a window of 1100 or less it lies over the page.
 
 ## The slices
 
