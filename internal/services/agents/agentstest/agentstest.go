@@ -467,12 +467,13 @@ func (s *Store) Assign(_ context.Context, actor uuid.UUID, t agents.Task) (agent
 	return t, nil
 }
 
-// ActiveTask answers the number of a task that talks in the thread and has yet to end, or orgs.ErrNotFound.
-func (s *Store) ActiveTask(_ context.Context, threadID uuid.UUID) (int64, error) {
+// ActiveTask answers the number of a task that talks in the thread, for the readers of message readersMessageID, or for
+// everyone when it is uuid.Nil, and has yet to end, or orgs.ErrNotFound.
+func (s *Store) ActiveTask(_ context.Context, threadID, readersMessageID uuid.UUID) (int64, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, t := range s.tasks {
-		if t.ThreadID == threadID && t.State.Active() {
+		if t.ThreadID == threadID && t.ReadersMessageID == readersMessageID && t.State.Active() {
 			return t.Number, nil
 		}
 	}

@@ -13,17 +13,23 @@ import (
 )
 
 const changedTimelineEntries = `-- name: ChangedTimelineEntries :many
-SELECT e.id, e.type, e.at, e.actor_id, e.thread_id, e.review_id, e.event, e.transaction_id::bigint AS transaction_id,
-    (e.transaction_id < pg_snapshot_xmin(pg_current_snapshot())::text::bigint)::boolean AS settled,
+WITH narrower AS (SELECT m.thread_id, max(m.created_at)::timestamptz AS at, max(m.transaction_id)::bigint AS transaction_id
+    FROM chat_threads t JOIN chat_messages m ON m.thread_id = t.id
+    WHERE (t.issue_id = $1::uuid OR t.branch_id = $2::uuid OR t.delivery_id = $3::uuid)
+        AND m.transaction_id IS NOT NULL
+    GROUP BY m.thread_id)
+SELECT e.id, e.type, greatest(e.at, r.at)::timestamptz AS at, e.actor_id, e.thread_id, e.review_id, e.event,
+    greatest(e.transaction_id, r.transaction_id)::bigint AS transaction_id,
+    (greatest(e.transaction_id, r.transaction_id) < pg_snapshot_xmin(pg_current_snapshot())::text::bigint)::boolean AS settled,
     p.display_name AS actor_name, p.username AS actor_username
-FROM (SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE issue_id = $1::uuid
+FROM (SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE issue_id = $1::uuid
     UNION ALL
-    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE branch_id = $2::uuid
+    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE branch_id = $2::uuid
     UNION ALL
-    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE delivery_id = $3::uuid) e
-LEFT JOIN principals p ON p.id = e.actor_id
-WHERE (e.transaction_id, e.id) > ($4::bigint, $5::uuid)
-ORDER BY e.transaction_id, e.id
+    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE delivery_id = $3::uuid) e
+LEFT JOIN narrower r ON r.thread_id = e.thread_id LEFT JOIN principals p ON p.id = e.actor_id
+WHERE (greatest(e.transaction_id, r.transaction_id), e.id) > ($4::bigint, $5::uuid)
+ORDER BY greatest(e.transaction_id, r.transaction_id), e.id
 LIMIT $6
 `
 
@@ -52,7 +58,8 @@ type ChangedTimelineEntriesRow struct {
 
 // ChangedTimelineEntries lists at most lim of the entries of one issue's, branch's or delivery's timeline that changed
 // after the position (after_transaction_id, after_id), in the order they changed. Those that aren't settled come after
-// every settled one: a transaction older than theirs still runs, and may yet change an entry before them.
+// every settled one: a transaction older than theirs still runs, and may yet change an entry before them. A message for
+// fewer readers than its thread's changes the thread for those who read it.
 func (q *Queries) ChangedTimelineEntries(ctx context.Context, arg ChangedTimelineEntriesParams) ([]ChangedTimelineEntriesRow, error) {
 	rows, err := q.db.Query(ctx, changedTimelineEntries,
 		arg.IssueID,
@@ -94,11 +101,11 @@ func (q *Queries) ChangedTimelineEntries(ctx context.Context, arg ChangedTimelin
 
 const selectiveTimelineEntries = `-- name: SelectiveTimelineEntries :many
 SELECT e.id, e.type, e.at, e.actor_id, e.thread_id, e.review_id, e.event, p.display_name AS actor_name, p.username AS actor_username
-FROM (SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE issue_id = $1::uuid
+FROM (SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE issue_id = $1::uuid
     UNION ALL
-    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE branch_id = $2::uuid
+    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE branch_id = $2::uuid
     UNION ALL
-    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE delivery_id = $3::uuid) e
+    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE delivery_id = $3::uuid) e
 LEFT JOIN principals p ON p.id = e.actor_id
 WHERE e.review_id IS NOT NULL OR e.event ->> 'kind' LIKE 'issue.%'
 `
@@ -229,11 +236,11 @@ SELECT e.type, count(*) AS entry_count, count(*) FILTER (WHERE e.is_open_comment
         AND (NOT $6::boolean OR e.type <> 'review_comment' OR e.is_open_comment))::bigint AS kept_count
 FROM (SELECT a.type, a.actor_id, a.thread_id, a.type = 'review_comment'
         AND a.thread_id IN (SELECT t.id FROM chat_threads t WHERE t.branch_id = $4::uuid AND t.resolved_at IS NULL) AS is_open_comment
-    FROM (SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE issue_id = $3::uuid
+    FROM (SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE issue_id = $3::uuid
         UNION ALL
-        SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE branch_id = $4::uuid
+        SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE branch_id = $4::uuid
         UNION ALL
-        SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE delivery_id = $5::uuid) a) e
+        SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE delivery_id = $5::uuid) a) e
 GROUP BY e.type
 `
 
@@ -319,14 +326,19 @@ func (q *Queries) TimelineDeliveries(ctx context.Context, ids []uuid.UUID) ([]Ti
 }
 
 const timelineEntries = `-- name: TimelineEntries :many
-SELECT e.id, e.type, e.at, e.actor_id, e.thread_id, e.review_id, e.event, p.display_name AS actor_name, p.username AS actor_username
-FROM (SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE issue_id = $1::uuid
+WITH narrower AS (SELECT m.thread_id, max(m.created_at)::timestamptz AS at, max(m.transaction_id)::bigint AS transaction_id
+    FROM chat_threads t JOIN chat_messages m ON m.thread_id = t.id
+    WHERE (t.issue_id = $1::uuid OR t.branch_id = $2::uuid OR t.delivery_id = $3::uuid)
+        AND m.transaction_id IS NOT NULL
+    GROUP BY m.thread_id)
+SELECT e.id, e.type, greatest(e.at, r.at)::timestamptz AS at, e.actor_id, e.thread_id, e.review_id, e.event, p.display_name AS actor_name, p.username AS actor_username
+FROM (SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE issue_id = $1::uuid
     UNION ALL
-    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE branch_id = $2::uuid
+    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE branch_id = $2::uuid
     UNION ALL
-    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id FROM timeline_entries WHERE delivery_id = $3::uuid) e
-LEFT JOIN principals p ON p.id = e.actor_id
-WHERE (e.at, e.id) < ($4::timestamptz, $5::uuid)
+    SELECT id, org_id, issue_id, branch_id, delivery_id, type, at, actor_id, thread_id, review_id, event, pushed_head, transaction_id, readers_message_id FROM timeline_entries WHERE delivery_id = $3::uuid) e
+LEFT JOIN narrower r ON r.thread_id = e.thread_id LEFT JOIN principals p ON p.id = e.actor_id
+WHERE (greatest(e.at, r.at), e.id) < ($4::timestamptz, $5::uuid)
   AND (cardinality($6::text[]) = 0 OR e.type = ANY ($6::text[]))
   AND (cardinality($7::uuid[]) = 0 OR (e.type = 'review' AND e.actor_id = ANY ($7::uuid[]))
       OR e.thread_id IN (SELECT m.thread_id FROM chat_threads t JOIN chat_messages m ON m.thread_id = t.id
@@ -334,7 +346,7 @@ WHERE (e.at, e.id) < ($4::timestamptz, $5::uuid)
             AND m.author_id = ANY ($7::uuid[]) AND m.deleted_at IS NULL))
   AND (NOT $8::boolean OR e.type <> 'review_comment'
       OR e.thread_id IN (SELECT t.id FROM chat_threads t WHERE t.branch_id = $2::uuid AND t.resolved_at IS NULL))
-ORDER BY e.at DESC, e.id DESC
+ORDER BY greatest(e.at, r.at) DESC, e.id DESC
 LIMIT $9
 `
 
@@ -365,7 +377,8 @@ type TimelineEntriesRow struct {
 // TimelineEntries lists at most lim of the entries of one issue's, branch's or delivery's timeline, newest first, from
 // before (before_at, before_id): of types, when it names any; written by authors, when it names any, which are the
 // threads where one of them has a message and their reviews; and with open_only, without the review comments that are
-// resolved. Each comes with who did it. The threads of the two filters are found once, not for each entry: a visitor's
+// resolved. Each comes with who did it. A thread is where its newest message that the reader reads puts it: a reply for
+// fewer readers than the thread's raises it for them alone. The threads of the two filters are found once, not for each entry: a visitor's
 // policies would run again each time.
 func (q *Queries) TimelineEntries(ctx context.Context, arg TimelineEntriesParams) ([]TimelineEntriesRow, error) {
 	rows, err := q.db.Query(ctx, timelineEntries,

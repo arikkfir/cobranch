@@ -65,21 +65,23 @@ ON CONFLICT DO NOTHING;
 SELECT id FROM conversations WHERE id = $1 FOR KEY SHARE;
 
 -- AskedThreads lists, in every organization, the threads of people's conversations about an organization or a repository
--- that asked an agent and whose tasks have all ended, each with its conversation and the agent asked first of those the
--- organization still has.
+-- that asked an agent, each with its conversation and the agent asked first of those the organization still has.
 -- name: AskedThreads :many
 SELECT DISTINCT ON (th.id) th.id AS thread_id, c.id AS conversation_id, c.org_id, c.owner_id, c.repo_id, a.principal_id AS agent_id
 FROM conversations c JOIN chat_threads th ON th.conversation_id = c.id JOIN chat_messages m ON m.thread_id = th.id
     JOIN agent_tasks t ON t.id = m.asked_task_id JOIN agents a ON a.principal_id = t.agent_id AND a.org_id = c.org_id
 WHERE c.agent_id IS NULL
-    AND NOT EXISTS (SELECT 1 FROM agent_tasks active WHERE active.thread_id = th.id AND active.state IN ('queued', 'running', 'waiting'))
 ORDER BY th.id, m.created_at, m.id;
 
--- MoveAskedThread moves a thread from one conversation to another, unless it left the first, or a task works in it.
+-- MoveAskedThread moves a thread from one conversation to another, unless it left the first, or a task works in it. A pod
+-- reads which conversation its thread is in once, as it starts, so a task that waits for an answer lets its thread go only
+-- between two pods: ten minutes after the last one was stopped, by when it has ended, and while none is being started.
 -- name: MoveAskedThread :execrows
 UPDATE chat_threads th SET conversation_id = @to_conversation_id
-WHERE th.id = @id AND th.conversation_id = @from_conversation_id
-    AND NOT EXISTS (SELECT 1 FROM agent_tasks active WHERE active.thread_id = th.id AND active.state IN ('queued', 'running', 'waiting'));
+WHERE th.id = @id AND th.conversation_id = @from_conversation_id AND NOT EXISTS (
+    SELECT 1 FROM agent_tasks t WHERE t.thread_id = th.id AND (t.state IN ('queued', 'running') OR t.state = 'waiting' AND NOT EXISTS (
+        SELECT 1 FROM agent_task_pods p WHERE p.task_id = t.id AND p.stopped_at <= now() - interval '10 minutes'
+            AND coalesce(p.lease_until, '-infinity') <= now())));
 
 -- MoveChatEvents has the events of a thread name the conversation the thread moved to.
 -- name: MoveChatEvents :exec
@@ -116,9 +118,10 @@ ORDER BY seq LIMIT @lim;
 
 -- ChatThreads lists at most lim of the chat threads of an organization's subject, a branch, an issue, a delivery or a
 -- conversation, newest first, from the one before before names, or from the newest when it is null, with the display
--- names of their starters and resolvers, and the commit each one's review reviewed.
+-- names of their starters and resolvers, the commit each one's review reviewed, and each one's version as its reader
+-- sees it.
 -- name: ChatThreads :many
-SELECT sqlc.embed(t), s.display_name AS starter_name, s.username AS starter_username, rb.display_name AS resolver_name,
+SELECT sqlc.embed(t), thread_version(t.id, t.version) AS version, s.display_name AS starter_name, s.username AS starter_username, rb.display_name AS resolver_name,
     rb.username AS resolver_username, rv.sha AS reviewed_sha
 FROM chat_threads t LEFT JOIN principals s ON s.id = t.created_by LEFT JOIN principals rb ON rb.id = t.resolved_by
 LEFT JOIN reviews rv ON rv.id = t.review_id
@@ -129,7 +132,7 @@ ORDER BY t.id DESC LIMIT @lim;
 -- ChatThreadsByID finds those of the chat threads of an organization's subject, a branch, an issue, a delivery or a
 -- conversation, that ids name, with the display names of their starters and resolvers, and the commit each one's review reviewed.
 -- name: ChatThreadsByID :many
-SELECT sqlc.embed(t), s.display_name AS starter_name, s.username AS starter_username, rb.display_name AS resolver_name,
+SELECT sqlc.embed(t), thread_version(t.id, t.version) AS version, s.display_name AS starter_name, s.username AS starter_username, rb.display_name AS resolver_name,
     rb.username AS resolver_username, rv.sha AS reviewed_sha
 FROM chat_threads t LEFT JOIN principals s ON s.id = t.created_by LEFT JOIN principals rb ON rb.id = t.resolved_by
 LEFT JOIN reviews rv ON rv.id = t.review_id
@@ -163,20 +166,22 @@ FROM agent_tasks t LEFT JOIN agents ag ON ag.principal_id = t.agent_id LEFT JOIN
 WHERE t.id = ANY (@ids::uuid[]);
 
 -- InsertChatThread starts a thread of a branch's chat or a delivery's, in its repository, of an issue's or of a
--- conversation, perhaps a comment of a review, now or at created_at: none when one of its ID is there already.
+-- conversation, perhaps a comment of a review, for the readers of its first message when it names them, now or at
+-- created_at: none when one of its ID is there already.
 -- name: InsertChatThread :one
-INSERT INTO chat_threads (id, org_id, repo_id, branch_id, issue_id, conversation_id, delivery_id, sha, path, start_line, end_line, created_by, review_id, created_at)
+INSERT INTO chat_threads (id, org_id, repo_id, branch_id, issue_id, conversation_id, delivery_id, sha, path, start_line, end_line, created_by, review_id, readers_message_id, created_at)
 VALUES (@id, @org_id, sqlc.narg(repo_id), sqlc.narg(branch_id), sqlc.narg(issue_id), sqlc.narg(conversation_id), sqlc.narg(delivery_id), sqlc.narg(sha), sqlc.narg(path),
-        sqlc.narg(start_line), sqlc.narg(end_line), @created_by, sqlc.narg(review_id), coalesce(sqlc.narg(created_at)::timestamptz, now()))
+        sqlc.narg(start_line), sqlc.narg(end_line), @created_by, sqlc.narg(review_id), sqlc.narg(readers_message_id), coalesce(sqlc.narg(created_at)::timestamptz, now()))
 ON CONFLICT (id) DO NOTHING
 RETURNING *;
 
 -- InsertChatMessage posts a message, perhaps from an agent's task, perhaps asking an agent for a task, perhaps naming
--- an artifact, perhaps a reply a review sends, now or at created_at: none when one of its ID is there already. It
--- answers the message answered_message_id names, or its thread's first message, which itself answers none.
+-- an artifact, perhaps a reply a review sends, for the readers of message readers_message_id when it is set, now or at
+-- created_at: none when one of its ID is there already. It answers the message answered_message_id names, or its
+-- thread's first message, which itself answers none.
 -- name: InsertChatMessage :one
-INSERT INTO chat_messages (id, thread_id, org_id, author_id, body, task_id, asked_task_id, artifact_id, review_id, answered_message_id, created_at)
-VALUES (@id, @thread_id, @org_id, @author_id, @body, sqlc.narg(task_id), sqlc.narg(asked_task_id), sqlc.narg(artifact_id), sqlc.narg(review_id),
+INSERT INTO chat_messages (id, thread_id, org_id, author_id, body, task_id, asked_task_id, artifact_id, review_id, readers_message_id, answered_message_id, created_at)
+VALUES (@id, @thread_id, @org_id, @author_id, @body, sqlc.narg(task_id), sqlc.narg(asked_task_id), sqlc.narg(artifact_id), sqlc.narg(review_id), sqlc.narg(readers_message_id),
         coalesce(sqlc.narg(answered_message_id)::uuid, (SELECT f.id FROM chat_messages f WHERE f.thread_id = @thread_id ORDER BY f.created_at, f.id LIMIT 1)),
         coalesce(sqlc.narg(created_at)::timestamptz, now()))
 ON CONFLICT (id) DO NOTHING
@@ -208,12 +213,37 @@ RETURNING *;
 -- version when version is negative: none otherwise.
 -- name: ResolveChatThread :one
 UPDATE chat_threads SET resolved_at = CASE WHEN sqlc.narg(by)::uuid IS NULL THEN NULL ELSE now() END, resolved_by = sqlc.narg(by)::uuid
-WHERE id = @id AND (@version::bigint < 0 OR version = @version::bigint)
+WHERE id = @id AND (@version::bigint < 0 OR thread_version(id, version) = @version::bigint)
 RETURNING *;
 
--- TouchChatThread bumps a thread's version, its ETag, for a change to its messages.
+-- TouchChatThread bumps a thread's version, its ETag, for a change to its messages. A message for fewer readers than
+-- the thread's leaves it, since the others would see it move: thread_version counts it for them.
 -- name: TouchChatThread :exec
-UPDATE chat_threads SET version = version + 1 WHERE id = @id;
+UPDATE chat_threads SET version = version + 1
+WHERE id = (SELECT m.thread_id FROM chat_messages m WHERE m.id = @message_id AND m.transaction_id IS NULL);
+
+-- InsertMessageReaders names who alone reads a message about to be posted: none but those there are, and a unique
+-- violation of chat_message_readers_fixed for a message that is there.
+-- name: InsertMessageReaders :execrows
+INSERT INTO chat_message_readers (message_id, reader_id, org_id)
+SELECT @message_id, p.id, @org_id FROM principals p WHERE p.id = ANY (@reader_ids::uuid[]);
+
+-- MessageOfReaders finds the message of a thread that names reader_ids, and no one else, as who alone reads it: the
+-- first of them.
+-- name: MessageOfReaders :one
+SELECT m.id FROM chat_messages m JOIN chat_message_readers r ON r.message_id = m.id
+WHERE m.thread_id = @thread_id
+GROUP BY m.id
+HAVING count(*) = cardinality(@reader_ids::uuid[]) AND bool_and(r.reader_id = ANY (@reader_ids::uuid[]))
+ORDER BY m.id LIMIT 1;
+
+-- MessageReaders lists who reads the messages that message_ids name, each the one that names its readers, with their
+-- names, by name.
+-- name: MessageReaders :many
+SELECT r.message_id, r.reader_id, p.display_name, p.username
+FROM chat_message_readers r JOIN principals p ON p.id = r.reader_id
+WHERE r.message_id = ANY (@message_ids::uuid[])
+ORDER BY r.message_id, lower(p.display_name), p.id;
 
 -- BranchChatSubject finds a branch by its ID, live or archived, as the subject of its chat, as ChatSubject finds one by
 -- name.

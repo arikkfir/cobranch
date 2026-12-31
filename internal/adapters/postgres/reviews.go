@@ -172,7 +172,7 @@ func openComments(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj
 		if err != nil {
 			return fmt.Errorf("naming the comment's message: %w", err)
 		}
-		if _, err := insertThread(ctx, q, chats.Poster{ID: actor}, subj, id, messageID, &c.Anchor, &reviewID, chats.MessageContent{Body: c.Body}); err != nil {
+		if err := insertThread(ctx, q, chats.Poster{ID: actor}, subj, id, messageID, &c.Anchor, &reviewID, chats.MessageContent{Body: c.Body}); err != nil {
 			return err
 		}
 		if err := chatChanged(ctx, q, actor, subj, chats.ThreadStarted, chatEvent{Thread: id, Message: &messageID}); err != nil {
@@ -184,7 +184,8 @@ func openComments(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj
 
 // postReplies posts the replies of the review reviewID names to their threads of the subject's chat, each a message
 // that names the review, and appends their events; a thread the chat doesn't have is replies[i].threadID's
-// thread.unknown. A resolved thread takes its reply, as it takes one posted on its own, and stays resolved.
+// thread.unknown, and one for some people alone its readers.wider. A resolved thread takes its reply, as it takes one
+// posted on its own, and stays resolved.
 func postReplies(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj chats.Subject, reviewID uuid.UUID, replies []code.ReviewReply) error {
 	if len(replies) == 0 {
 		return nil
@@ -198,8 +199,12 @@ func postReplies(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj 
 		return err
 	}
 	for i, r := range replies {
-		if _, found := threads[r.ThreadID]; !found {
+		switch t, found := threads[r.ThreadID]; {
+		case !found:
 			return &orgs.ValidationError{Field: fmt.Sprintf("replies[%d].threadID", i), Code: "thread.unknown", Message: "the branch's chat has no such thread"}
+		case t.ReadersMessageID != uuid.Nil:
+			return &orgs.ValidationError{Field: fmt.Sprintf("replies[%d].threadID", i), Code: "readers.wider",
+				Message: "the thread is for some people alone, and a review's replies are for everyone who reads the branch"}
 		}
 		id, err := uuid.NewV7()
 		if err != nil {
@@ -209,7 +214,7 @@ func postReplies(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj 
 			ReviewID: &reviewID}); err != nil {
 			return fmt.Errorf("inserting reply %s: %w", id, err)
 		}
-		if err := touchThread(ctx, q, r.ThreadID); err != nil {
+		if err := touchThread(ctx, q, id); err != nil {
 			return err
 		}
 		if err := chatChanged(ctx, q, actor, subj, chats.MessagePosted, chatEvent{Thread: r.ThreadID, Message: &id}); err != nil {

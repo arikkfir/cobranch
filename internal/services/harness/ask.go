@@ -179,7 +179,7 @@ func (r *run) awaitChange(ctx context.Context, chat Chat, after string) error {
 }
 
 // answers are the messages of the thread after the question, the thread's first when it started the thread, that
-// others posted and nobody deleted.
+// others posted and nobody deleted, for the readers of the question: a message for others talks to them, not to the task.
 func (r *run) answers(messages []ChatMessage, question uuid.UUID) ([]ChatMessage, error) {
 	at := slices.IndexFunc(messages, func(m ChatMessage) bool { return m.ID == question })
 	if at < 0 && question == r.thread && len(messages) > 0 {
@@ -190,7 +190,7 @@ func (r *run) answers(messages []ChatMessage, question uuid.UUID) ([]ChatMessage
 	}
 	var out []ChatMessage
 	for _, m := range messages[at+1:] {
-		if !m.Deleted && m.Task != r.work.Task.Number {
+		if !m.Deleted && m.Task != r.work.Task.Number && slices.Equal(m.ReaderIDs, messages[at].ReaderIDs) {
 			out = append(out, m)
 		}
 	}

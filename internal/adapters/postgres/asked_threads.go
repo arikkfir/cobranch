@@ -15,7 +15,7 @@ import (
 )
 
 // AskedThreads lists the threads, in every organization, of the conversations about organizations and repositories that
-// asked an agent and whose tasks have all ended (chats.Store).
+// asked an agent (chats.Store).
 func (s *ChatStore) AskedThreads(ctx context.Context) ([]chats.AskedThread, error) {
 	rows, err := s.db.Everywhere(maintenance).AskedThreads(ctx)
 	if err != nil {
@@ -33,12 +33,11 @@ func (s *ChatStore) AskedThreads(ctx context.Context) ([]chats.AskedThread, erro
 }
 
 // MoveAskedThread moves a thread with its events to its owner's conversation with its agent, which it makes when they
-// have none, and answers whether it did: not once the thread left its conversation, or a task works in it again, or
+// have none, and answers whether it did: not once the thread left its conversation, while a task works in it, or once
 // the agent is gone (chats.Store). It holds both chats, as every change to one does, in the order of their IDs, so that
 // two moves never wait on each other.
 func (s *ChatStore) MoveAskedThread(ctx context.Context, t chats.AskedThread) (bool, error) {
 	from, to := t.Conversation, t.AgentConversation()
-	moved := false
 	err := s.db.In(from.OrgID).Transact(ctx, "moving the thread", uuid.Nil, func(ctx context.Context, q *queries.Queries) error {
 		subjects := []chats.Subject{from, to}
 		slices.SortFunc(subjects, func(a, b chats.Subject) int { return strings.Compare(a.ID().String(), b.ID().String()) })
@@ -54,8 +53,8 @@ func (s *ChatStore) MoveAskedThread(ctx context.Context, t chats.AskedThread) (b
 		if err != nil {
 			return fmt.Errorf("changing its conversation: %w", err)
 		}
-		if moved = movedCount > 0; !moved {
-			return nil
+		if movedCount == 0 {
+			return fmt.Errorf("%w: the thread stays", repos.ErrNotFound) // which leaves no empty conversation behind
 		}
 		if err := q.MoveChatEvents(ctx, to.ConversationID, from.ConversationID, t.ID.String()); err != nil {
 			return fmt.Errorf("moving its events: %w", err)
@@ -70,5 +69,5 @@ func (s *ChatStore) MoveAskedThread(ctx context.Context, t chats.AskedThread) (b
 	if errors.Is(err, repos.ErrNotFound) {
 		return false, nil
 	}
-	return moved && err == nil, err
+	return err == nil, err
 }

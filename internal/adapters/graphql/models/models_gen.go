@@ -682,6 +682,8 @@ type ChatMessage struct {
 	ReviewID *string `json:"reviewID,omitempty"`
 	// The message of its thread it answers, deleted or not; null for the thread's first message, which answers none.
 	AnsweredMessageID *string `json:"answeredMessageID,omitempty"`
+	// Who alone reads it, by name, its author among them; null for a message for everyone who reads what its chat belongs to. They stay as they were when it was posted, and whoever isn't among them finds no trace of it.
+	Readers []*PrincipalRef `json:"readers,omitempty"`
 	// Counts its changes from 1: an edit or a deletion names it as expectedVersion to refuse one made meanwhile.
 	Version int `json:"version"`
 }
@@ -692,12 +694,14 @@ type ChatMessageInput struct {
 	ID *string `json:"id,omitempty"`
 	// Its Markdown, at most 20,000 characters.
 	Body string `json:"body"`
-	// One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation. Refused (BAD_USER_INPUT, ask.busy) while another task talks in the thread, which reads what is posted there.
+	// One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation, and to the readers of a message for some. Refused (BAD_USER_INPUT, ask.busy) while another task talks in the thread to the same readers, which reads what is posted there.
 	AskedAgentID *string `json:"askedAgentID,omitempty"`
 	// An artifact of the organization that the poster reads, which the message names as its card; any other is refused (BAD_USER_INPUT, message.artifact_invalid).
 	ArtifactID *string `json:"artifactID,omitempty"`
 	// The message of the thread it answers, a deleted one too; the thread's first when it is left out, and refused for one the thread doesn't have (BAD_USER_INPUT, message.not_found).
 	AnsweredMessageID *string `json:"answeredMessageID,omitempty"`
+	// The people and agents, at most 50, who alone read it besides its poster, whatever role anyone else holds; the readers of the message it answers when it is left out. Each is one of those (BAD_USER_INPUT, readers.wider), and reads what the chat belongs to (readers.not_reader), and an agent it asks is one of them (ask.not_reader). They stay as they are once it is posted. A review comment's thread and a private conversation's take none (readers.not_allowed).
+	ReaderIDs []string `json:"readerIDs,omitempty"`
 }
 
 // A page of a branch's chat.
@@ -742,7 +746,7 @@ type ChatThread struct {
 	ResolvedAt *time.Time `json:"resolvedAt,omitempty"`
 	// Who resolved it; null while it is open, and once they are gone.
 	ResolvedBy *PrincipalRef `json:"resolvedBy,omitempty"`
-	// Counts its changes and its messages' from 1: resolveChatThread names it as expectedVersion to refuse one made meanwhile.
+	// Counts its changes and those of the messages the viewer reads from 1: resolveChatThread names it as expectedVersion to refuse one made meanwhile.
 	Version int `json:"version"`
 	// Its messages in the order they were posted; null in an update.
 	Messages []*ChatMessage `json:"messages,omitempty"`
@@ -755,10 +759,12 @@ type ChatThreadInput struct {
 	Anchor *ChatAnchorInput `json:"anchor,omitempty"`
 	// Its first message's Markdown, at most 20,000 characters.
 	Body string `json:"body"`
-	// One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation. Left out, the message asks nobody, but in an agent's conversation, where it asks that agent.
+	// One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation, and to the readers of a message for some. Left out, the message asks nobody, but in an agent's conversation, where it asks that agent.
 	AskedAgentID *string `json:"askedAgentID,omitempty"`
 	// An artifact of the organization that the poster reads, which its first message names as its card; any other is refused (BAD_USER_INPUT, message.artifact_invalid).
 	ArtifactID *string `json:"artifactID,omitempty"`
+	// The people and agents, at most 50, who alone read the thread besides its poster, whatever role anyone else holds; everyone who reads what the chat belongs to when it is left out. Each reads what the chat belongs to (BAD_USER_INPUT, readers.not_reader), and an agent it asks is one of them (ask.not_reader). They stay as they are once it is posted. A thread on lines of a file and a private conversation's take none (readers.not_allowed).
+	ReaderIDs []string `json:"readerIDs,omitempty"`
 }
 
 // A change to a chat, with the thread and the message it changed as they are now: applying updates in order, replacing threads and messages by ID, holds the chat as it is.
@@ -4010,7 +4016,7 @@ type Task struct {
 	Agent  *PrincipalRef `json:"agent"`
 	// What it is for: assigned for a task a principal assigned, chat for one a message asked for in a branch's chat or a private conversation, issue_chat for one asked in an issue's, and job for a run of a job that names its agent.
 	Kind string `json:"kind"`
-	// Whether its assigner asked for it in their private conversation. To anyone else such a task shows only its number, agent, kind, state and times, which place it in its agent's queue: its title, instructions, reason and summary are empty and nothing says who assigned it or where it works.
+	// Whether its assigner asked for it in their private conversation, or in a message for some people alone. To anyone but them, or those people, such a task shows only its number, agent, kind, state and times, which place it in its agent's queue: its title, instructions, reason and summary are empty and nothing says who assigned it or where it works.
 	Private bool `json:"private"`
 	// Its assigner, whose permissions cap it; null once they are gone, when it may do nothing.
 	AssignedBy *PrincipalRef `json:"assignedBy,omitempty"`

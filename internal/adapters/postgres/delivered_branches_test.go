@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/postgres/postgrestest"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/webhooks"
 )
@@ -102,7 +103,7 @@ func TestDeliveryEventsNameMergedBranches(t *testing.T) {
 	f.deliverAgain(t, shaE, "deliver", false)
 	f.deliverAgain(t, shaE, "resync", false)
 
-	settleTransactions(t, f.gitFixture, store)
+	postgrestest.Settle(t, f.pool)
 	failed, dry, carried := "c failed: feature", "c succeeded dry: feature", "e succeeded: feature, topic"
 	for _, c := range []struct {
 		name, branch string

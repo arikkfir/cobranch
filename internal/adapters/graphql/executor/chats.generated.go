@@ -903,6 +903,38 @@ func (ec *executionContext) fieldContext_ChatMessage_answeredMessageID(_ context
 	return graphql.NewScalarFieldContext("ChatMessage", field, false, false, "ID")
 }
 
+func (ec *executionContext) _ChatMessage_readers(ctx context.Context, field graphql.CollectedField, obj *models.ChatMessage) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChatMessage_readers(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Readers, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*models.PrincipalRef) graphql.Marshaler {
+			return ec.marshalOPrincipalRef2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐPrincipalRefᚄ(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ChatMessage_readers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChatMessage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PrincipalRef(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ChatMessage_version(ctx context.Context, field graphql.CollectedField, obj *models.ChatMessage) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -2012,7 +2044,7 @@ func (ec *executionContext) unmarshalInputChatMessageInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"id", "body", "askedAgentID", "artifactID", "answeredMessageID"}
+	fieldsInOrder := [...]string{"id", "body", "askedAgentID", "artifactID", "answeredMessageID", "readerIDs"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -2054,6 +2086,13 @@ func (ec *executionContext) unmarshalInputChatMessageInput(ctx context.Context, 
 				return it, err
 			}
 			it.AnsweredMessageID = data
+		case "readerIDs":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("readerIDs"))
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ReaderIDs = data
 		}
 	}
 	return it, nil
@@ -2082,7 +2121,7 @@ func (ec *executionContext) unmarshalInputChatThreadInput(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"id", "anchor", "body", "askedAgentID", "artifactID"}
+	fieldsInOrder := [...]string{"id", "anchor", "body", "askedAgentID", "artifactID", "readerIDs"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -2124,6 +2163,13 @@ func (ec *executionContext) unmarshalInputChatThreadInput(ctx context.Context, o
 				return it, err
 			}
 			it.ArtifactID = data
+		case "readerIDs":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("readerIDs"))
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ReaderIDs = data
 		}
 	}
 	return it, nil
@@ -2338,6 +2384,11 @@ func (ec *executionContext) _ChatMessage(ctx context.Context, sel ast.SelectionS
 			}
 		case "answeredMessageID":
 			out.Values[i] = ec._ChatMessage_answeredMessageID(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "readers":
+			out.Values[i] = ec._ChatMessage_readers(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}

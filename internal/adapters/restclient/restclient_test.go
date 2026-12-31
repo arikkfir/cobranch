@@ -290,7 +290,8 @@ func (a *api) chat(w http.ResponseWriter, r *http.Request) {
 		at := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
 		answer(w, http.StatusOK, chatsclient.ChatThread{Id: threadID, CreatedAt: at, Messages: &[]chatsclient.ChatMessage{
 			{Id: uuid.New(), ThreadID: threadID, Body: "Please sweep.", Author: &commonapi.Principal{Id: assignerID, DisplayName: "Olivia"}, CreatedAt: at},
-			{Id: uuid.New(), ThreadID: threadID, Body: "On it.", Author: &commonapi.Principal{Id: agentID, DisplayName: "Scout"}, CreatedAt: at, TaskNumber: ptr(int64(7))},
+			{Id: uuid.New(), ThreadID: threadID, Body: "On it.", Author: &commonapi.Principal{Id: agentID, DisplayName: "Scout"}, CreatedAt: at, TaskNumber: ptr(int64(7)),
+				Readers: &[]commonapi.Principal{{Id: assignerID, DisplayName: "Olivia"}, {Id: agentID, DisplayName: "Scout"}}},
 			{Id: uuid.New(), ThreadID: threadID, CreatedAt: at, DeletedAt: &at}}})
 	case strings.HasSuffix(r.URL.Path, "/messages"):
 		answer(w, http.StatusCreated, chatsclient.ChatMessage{Id: uuid.New(), ThreadID: threadID})
@@ -307,6 +308,7 @@ func TestChats(t *testing.T) {
 	branch, issue := harness.Chat{Repo: "website", Branch: "fix/header"}, harness.Chat{IssueNumber: 12}
 	messages, err := c.Thread(ctx, "acme", branch, threadID)
 	if err != nil || len(messages) != 3 || messages[0].Author != "Olivia" || messages[0].Body != "Please sweep." || messages[0].Task != 0 ||
+		messages[0].ReaderIDs != nil || !slices.Equal(messages[1].ReaderIDs, []uuid.UUID{assignerID, agentID}) ||
 		messages[1].Task != 7 || !messages[2].Deleted || messages[2].Author != "" {
 		t.Errorf("Thread() = %+v, %v", messages, err)
 	}

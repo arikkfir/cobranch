@@ -86,6 +86,12 @@ func cancelArchivedTasks(ctx context.Context, q *queries.Queries, push queries.C
 	if err != nil {
 		return fmt.Errorf("cancelling the tasks on branch %s: %w", name, err)
 	}
+	return tasksCancelled(ctx, q, actor, rows)
+}
+
+// tasksCancelled records that actor cancelled the tasks of rows with their branch, and works out again the status of
+// the branches whose reviews they were.
+func tasksCancelled(ctx context.Context, q *queries.Queries, actor uuid.UUID, rows []queries.CancelArchivedTasksRow) error {
 	for _, t := range rows {
 		if err := orgEvent(ctx, q, &t.OrgID, actor, "task.cancelled", t.ID, map[string]any{"number": t.Number}); err != nil {
 			return err

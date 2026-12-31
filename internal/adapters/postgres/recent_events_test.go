@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/postgres/postgrestest"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/webhooks"
 )
@@ -45,28 +46,6 @@ func recentKinds(t *testing.T, store *WebhookStore, orgID uuid.UUID, q webhooks.
 	return kinds, last
 }
 
-// settleTransactions waits until every transaction that began before it has ended, so that a read takes every event
-// recorded so far: the transactions of the tests running beside this one hold the horizon back until they end.
-func settleTransactions(t *testing.T, f *gitFixture, store *WebhookStore) {
-	t.Helper()
-	ctx := context.Background()
-	var mark int64
-	if err := f.pool.QueryRow(ctx, "SELECT pg_current_xact_id()::text::bigint").Scan(&mark); err != nil {
-		t.Fatal(err)
-	}
-	for deadline := time.Now().Add(time.Minute); ; time.Sleep(20 * time.Millisecond) {
-		snapshot, err := store.TransactionSnapshot(ctx, f.acme.ID)
-		switch {
-		case err != nil:
-			t.Fatal(err)
-		case snapshot.OldestRunningID > mark:
-			return
-		case time.Now().After(deadline):
-			t.Fatalf("transaction %d still running a minute after %d began", snapshot.OldestRunningID, mark)
-		}
-	}
-}
-
 // TestRecentEvents records a repository's pushes, runs, branches, reviews and issues with no webhook to want them, and
 // reads them back in the order they were recorded: the organization's, a branch's, some kinds' and those since a time,
 // none of a transaction still running until it commits, and from a snapshot, only those of the transactions it found
@@ -88,7 +67,7 @@ func TestRecentEvents(t *testing.T) {
 	exec(ctx, t, f.pool, "INSERT INTO events (actor_id, kind, subject_id, details, org_id) VALUES ($1, 'review.submitted', $2, $3::jsonb, $4)",
 		f.max, uuid.New(), `{"repo": "`+f.website.ID.String()+`", "sha": "`+shaC+`", "state": "approved"}`, f.acme.ID)
 
-	settleTransactions(t, f.gitFixture, store)
+	postgrestest.Settle(t, f.pool)
 	all, last := recentKinds(t, store, f.acme.ID, webhooks.RecentQuery{})
 	want := []webhooks.Kind{webhooks.KindPush, webhooks.KindPush, webhooks.KindRunEnded, webhooks.KindPush, webhooks.KindBranchStatusChanged,
 		webhooks.KindReviewSubmitted}
@@ -143,7 +122,7 @@ func assertSnapshotSkipsSettled(t *testing.T, f *jobsFixture, store *WebhookStor
 	if err := running.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	settleTransactions(t, f.gitFixture, store)
+	postgrestest.Settle(t, f.pool)
 	got, _ := recentKinds(t, store, f.acme.ID, webhooks.RecentQuery{After: webhooks.Position{TransactionID: snapshot.OldestRunningID},
 		Unsettled: &webhooks.Unsettled{IDs: snapshot.RunningIDs, NextID: snapshot.NextID}})
 	if want := []webhooks.Kind{webhooks.KindIssueChanged, webhooks.KindBranchStatusChanged}; !slices.Equal(got, want) {
@@ -173,7 +152,7 @@ func assertRunningEventWaits(t *testing.T, f *jobsFixture, store *WebhookStore, 
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	settleTransactions(t, f.gitFixture, store)
+	postgrestest.Settle(t, f.pool)
 	want := []webhooks.Kind{webhooks.KindIssueChanged, webhooks.KindBranchStatusChanged}
 	if got, _ := recentKinds(t, store, f.acme.ID, webhooks.RecentQuery{After: last}); !slices.Equal(got, want) {
 		t.Errorf("events once it committed = %v, want %v", got, want)

@@ -35,31 +35,32 @@ type Agent struct {
 }
 
 type AgentTask struct {
-	ID           uuid.UUID
-	OrgID        uuid.UUID
-	Number       int64
-	AgentID      uuid.UUID
-	Kind         string
-	AssignedBy   *uuid.UUID
-	Title        string
-	Instructions string
-	RepoID       *uuid.UUID
-	BranchID     *uuid.UUID
-	ThreadID     *uuid.UUID
-	State        string
-	Reason       string
-	Summary      string
-	CancelledBy  *uuid.UUID
-	CreatedAt    time.Time
-	StartedAt    *time.Time
-	EndedAt      *time.Time
-	Version      int64
-	IssueID      *uuid.UUID
-	Sha          *string
-	Private      bool
-	CapReached   bool
-	RunID        *uuid.UUID
-	DriveID      *uuid.UUID
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	Number           int64
+	AgentID          uuid.UUID
+	Kind             string
+	AssignedBy       *uuid.UUID
+	Title            string
+	Instructions     string
+	RepoID           *uuid.UUID
+	BranchID         *uuid.UUID
+	ThreadID         *uuid.UUID
+	State            string
+	Reason           string
+	Summary          string
+	CancelledBy      *uuid.UUID
+	CreatedAt        time.Time
+	StartedAt        *time.Time
+	EndedAt          *time.Time
+	Version          int64
+	IssueID          *uuid.UUID
+	Sha              *string
+	Private          bool
+	CapReached       bool
+	RunID            *uuid.UUID
+	DriveID          *uuid.UUID
+	ReadersMessageID *uuid.UUID
 }
 
 type AgentTaskEntry struct {
@@ -117,26 +118,29 @@ type ChatMessage struct {
 	AskedTaskID       *uuid.UUID
 	ReviewID          *uuid.UUID
 	AnsweredMessageID *uuid.UUID
+	ReadersMessageID  *uuid.UUID
+	TransactionID     *int64
 }
 
 type ChatThread struct {
-	ID             uuid.UUID
-	OrgID          uuid.UUID
-	RepoID         *uuid.UUID
-	BranchID       *uuid.UUID
-	Sha            *string
-	Path           *string
-	StartLine      *int32
-	EndLine        *int32
-	CreatedBy      *uuid.UUID
-	CreatedAt      time.Time
-	ResolvedAt     *time.Time
-	ResolvedBy     *uuid.UUID
-	Version        int64
-	ReviewID       *uuid.UUID
-	IssueID        *uuid.UUID
-	ConversationID *uuid.UUID
-	DeliveryID     *uuid.UUID
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	RepoID           *uuid.UUID
+	BranchID         *uuid.UUID
+	Sha              *string
+	Path             *string
+	StartLine        *int32
+	EndLine          *int32
+	CreatedBy        *uuid.UUID
+	CreatedAt        time.Time
+	ResolvedAt       *time.Time
+	ResolvedBy       *uuid.UUID
+	Version          int64
+	ReviewID         *uuid.UUID
+	IssueID          *uuid.UUID
+	ConversationID   *uuid.UUID
+	DeliveryID       *uuid.UUID
+	ReadersMessageID *uuid.UUID
 }
 
 type Commit struct {

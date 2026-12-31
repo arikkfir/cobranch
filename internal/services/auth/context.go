@@ -108,3 +108,25 @@ func PrivateFor(ctx context.Context, principalID uuid.UUID) uuid.UUID {
 	}
 	return principalID
 }
+
+// ReaderIDs answers who will see what the request ctx belongs to reads, by principal: it finds a message that is for
+// some people alone only when they are all among its readers. They are whoever the request acts as; under a task's token,
+// all who see the task, since its transcript shows them what it read (TaskGrant.ReaderIDs); and none, which reads
+// messages for everyone alone, for a request of nobody's, one that previews as a visitor, and one of a run's or a
+// delivery's, whose logs every reader of the repository reads.
+func ReaderIDs(ctx context.Context) []uuid.UUID {
+	if _, previewing := PreviewOf(ctx); previewing {
+		return nil
+	}
+	a, ok := Viewer(ctx)
+	if !ok || a.User.ID == uuid.Nil || a.User.ID == AnonymousID {
+		return nil
+	}
+	switch a.Credential.Kind {
+	case CredentialRunToken, CredentialDeliveryToken:
+		return nil
+	case CredentialTaskToken:
+		return a.Credential.Task.ReaderIDs
+	}
+	return []uuid.UUID{a.User.ID}
+}

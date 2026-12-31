@@ -17,12 +17,13 @@ import (
 
 // askFixture is the conversations' fixture with the agents its chats ask: Builder, the agent of its conversations,
 // which is a member of acme and develops website, and Scout, a guest there; and website's feature branch at commit 2
-// and issue ACME-7, whose chats are shared.
+// and issue ACME-7, whose chats are shared. Oz owns acme.
 type askFixture struct {
 	*conversationFixture
 	tasks          *agentstest.Store
 	scout, reader  uuid.UUID
 	feature, issue chats.Subject
+	oz             chats.Viewer
 }
 
 func newAskFixture(t *testing.T) *askFixture {
@@ -31,6 +32,9 @@ func newAskFixture(t *testing.T) *askFixture {
 	f.tasks.AddAgent(agents.Agent{ID: f.agent, OrgID: f.org, Name: "Builder"})
 	f.scout = f.tasks.AddAgent(agents.Agent{OrgID: f.org, Name: "Scout"}).ID
 	f.reader = f.tasks.AddAgent(agents.Agent{OrgID: f.org, Name: "Reader"}).ID
+	f.oz = chats.Viewer{Principal: auth.Principal{ID: uuid.New(), Kind: auth.KindUser, DisplayName: "Oz"}}
+	f.store.Names[f.oz.ID] = "Oz"
+	f.o.Grant(f.oz.ID, auth.RoleOwner, auth.ScopeOrganization, f.org)
 	f.o.Grant(f.agent, auth.RoleMember, auth.ScopeOrganization, f.org)
 	f.o.Grant(f.agent, auth.RoleDeveloper, auth.ScopeRepository, f.repo)
 	f.o.Grant(f.scout, auth.RoleGuest, auth.ScopeOrganization, f.org)

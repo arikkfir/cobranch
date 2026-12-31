@@ -85,7 +85,6 @@ SELECT DISTINCT ON (th.id) th.id AS thread_id, c.id AS conversation_id, c.org_id
 FROM conversations c JOIN chat_threads th ON th.conversation_id = c.id JOIN chat_messages m ON m.thread_id = th.id
     JOIN agent_tasks t ON t.id = m.asked_task_id JOIN agents a ON a.principal_id = t.agent_id AND a.org_id = c.org_id
 WHERE c.agent_id IS NULL
-    AND NOT EXISTS (SELECT 1 FROM agent_tasks active WHERE active.thread_id = th.id AND active.state IN ('queued', 'running', 'waiting'))
 ORDER BY th.id, m.created_at, m.id
 `
 
@@ -99,8 +98,7 @@ type AskedThreadsRow struct {
 }
 
 // AskedThreads lists, in every organization, the threads of people's conversations about an organization or a repository
-// that asked an agent and whose tasks have all ended, each with its conversation and the agent asked first of those the
-// organization still has.
+// that asked an agent, each with its conversation and the agent asked first of those the organization still has.
 func (q *Queries) AskedThreads(ctx context.Context) ([]AskedThreadsRow, error) {
 	rows, err := q.db.Query(ctx, askedThreads)
 	if err != nil {
@@ -251,7 +249,7 @@ func (q *Queries) ChatEvents(ctx context.Context, subjectID *uuid.UUID, after in
 }
 
 const chatMessagesByID = `-- name: ChatMessagesByID :many
-SELECT m.id, m.thread_id, m.org_id, m.author_id, m.body, m.created_at, m.edited_at, m.deleted_at, m.deleted_by, m.version, m.task_id, m.artifact_id, m.asked_task_id, m.review_id, m.answered_message_id, a.display_name AS author_name, a.username AS author_username, d.display_name AS deleter_name,
+SELECT m.id, m.thread_id, m.org_id, m.author_id, m.body, m.created_at, m.edited_at, m.deleted_at, m.deleted_by, m.version, m.task_id, m.artifact_id, m.asked_task_id, m.review_id, m.answered_message_id, m.readers_message_id, m.transaction_id, a.display_name AS author_name, a.username AS author_username, d.display_name AS deleter_name,
     d.username AS deleter_username, ar.title AS artifact_title, ar.kind AS artifact_kind
 FROM chat_messages m LEFT JOIN principals a ON a.id = m.author_id LEFT JOIN principals d ON d.id = m.deleted_by
     LEFT JOIN artifacts ar ON ar.id = m.artifact_id
@@ -295,6 +293,8 @@ func (q *Queries) ChatMessagesByID(ctx context.Context, ids []uuid.UUID) ([]Chat
 			&i.ChatMessage.AskedTaskID,
 			&i.ChatMessage.ReviewID,
 			&i.ChatMessage.AnsweredMessageID,
+			&i.ChatMessage.ReadersMessageID,
+			&i.ChatMessage.TransactionID,
 			&i.AuthorName,
 			&i.AuthorUsername,
 			&i.DeleterName,
@@ -313,7 +313,7 @@ func (q *Queries) ChatMessagesByID(ctx context.Context, ids []uuid.UUID) ([]Chat
 }
 
 const chatMessagesOf = `-- name: ChatMessagesOf :many
-SELECT m.id, m.thread_id, m.org_id, m.author_id, m.body, m.created_at, m.edited_at, m.deleted_at, m.deleted_by, m.version, m.task_id, m.artifact_id, m.asked_task_id, m.review_id, m.answered_message_id, a.display_name AS author_name, a.username AS author_username, d.display_name AS deleter_name,
+SELECT m.id, m.thread_id, m.org_id, m.author_id, m.body, m.created_at, m.edited_at, m.deleted_at, m.deleted_by, m.version, m.task_id, m.artifact_id, m.asked_task_id, m.review_id, m.answered_message_id, m.readers_message_id, m.transaction_id, a.display_name AS author_name, a.username AS author_username, d.display_name AS deleter_name,
     d.username AS deleter_username, ar.title AS artifact_title, ar.kind AS artifact_kind
 FROM chat_messages m LEFT JOIN principals a ON a.id = m.author_id LEFT JOIN principals d ON d.id = m.deleted_by
     LEFT JOIN artifacts ar ON ar.id = m.artifact_id
@@ -359,6 +359,8 @@ func (q *Queries) ChatMessagesOf(ctx context.Context, threadIds []uuid.UUID) ([]
 			&i.ChatMessage.AskedTaskID,
 			&i.ChatMessage.ReviewID,
 			&i.ChatMessage.AnsweredMessageID,
+			&i.ChatMessage.ReadersMessageID,
+			&i.ChatMessage.TransactionID,
 			&i.AuthorName,
 			&i.AuthorUsername,
 			&i.DeleterName,
@@ -462,7 +464,7 @@ func (q *Queries) ChatTasks(ctx context.Context, ids []uuid.UUID) ([]ChatTasksRo
 }
 
 const chatThreads = `-- name: ChatThreads :many
-SELECT t.id, t.org_id, t.repo_id, t.branch_id, t.sha, t.path, t.start_line, t.end_line, t.created_by, t.created_at, t.resolved_at, t.resolved_by, t.version, t.review_id, t.issue_id, t.conversation_id, t.delivery_id, s.display_name AS starter_name, s.username AS starter_username, rb.display_name AS resolver_name,
+SELECT t.id, t.org_id, t.repo_id, t.branch_id, t.sha, t.path, t.start_line, t.end_line, t.created_by, t.created_at, t.resolved_at, t.resolved_by, t.version, t.review_id, t.issue_id, t.conversation_id, t.delivery_id, t.readers_message_id, thread_version(t.id, t.version) AS version, s.display_name AS starter_name, s.username AS starter_username, rb.display_name AS resolver_name,
     rb.username AS resolver_username, rv.sha AS reviewed_sha
 FROM chat_threads t LEFT JOIN principals s ON s.id = t.created_by LEFT JOIN principals rb ON rb.id = t.resolved_by
 LEFT JOIN reviews rv ON rv.id = t.review_id
@@ -480,6 +482,7 @@ type ChatThreadsParams struct {
 
 type ChatThreadsRow struct {
 	ChatThread       ChatThread
+	Version          int64
 	StarterName      *string
 	StarterUsername  *string
 	ResolverName     *string
@@ -489,7 +492,8 @@ type ChatThreadsRow struct {
 
 // ChatThreads lists at most lim of the chat threads of an organization's subject, a branch, an issue, a delivery or a
 // conversation, newest first, from the one before before names, or from the newest when it is null, with the display
-// names of their starters and resolvers, and the commit each one's review reviewed.
+// names of their starters and resolvers, the commit each one's review reviewed, and each one's version as its reader
+// sees it.
 func (q *Queries) ChatThreads(ctx context.Context, arg ChatThreadsParams) ([]ChatThreadsRow, error) {
 	rows, err := q.db.Query(ctx, chatThreads,
 		arg.OrgID,
@@ -522,6 +526,8 @@ func (q *Queries) ChatThreads(ctx context.Context, arg ChatThreadsParams) ([]Cha
 			&i.ChatThread.IssueID,
 			&i.ChatThread.ConversationID,
 			&i.ChatThread.DeliveryID,
+			&i.ChatThread.ReadersMessageID,
+			&i.Version,
 			&i.StarterName,
 			&i.StarterUsername,
 			&i.ResolverName,
@@ -539,7 +545,7 @@ func (q *Queries) ChatThreads(ctx context.Context, arg ChatThreadsParams) ([]Cha
 }
 
 const chatThreadsByID = `-- name: ChatThreadsByID :many
-SELECT t.id, t.org_id, t.repo_id, t.branch_id, t.sha, t.path, t.start_line, t.end_line, t.created_by, t.created_at, t.resolved_at, t.resolved_by, t.version, t.review_id, t.issue_id, t.conversation_id, t.delivery_id, s.display_name AS starter_name, s.username AS starter_username, rb.display_name AS resolver_name,
+SELECT t.id, t.org_id, t.repo_id, t.branch_id, t.sha, t.path, t.start_line, t.end_line, t.created_by, t.created_at, t.resolved_at, t.resolved_by, t.version, t.review_id, t.issue_id, t.conversation_id, t.delivery_id, t.readers_message_id, thread_version(t.id, t.version) AS version, s.display_name AS starter_name, s.username AS starter_username, rb.display_name AS resolver_name,
     rb.username AS resolver_username, rv.sha AS reviewed_sha
 FROM chat_threads t LEFT JOIN principals s ON s.id = t.created_by LEFT JOIN principals rb ON rb.id = t.resolved_by
 LEFT JOIN reviews rv ON rv.id = t.review_id
@@ -548,6 +554,7 @@ WHERE t.org_id = $1 AND (t.branch_id = $2::uuid OR t.issue_id = $2::uuid OR t.co
 
 type ChatThreadsByIDRow struct {
 	ChatThread       ChatThread
+	Version          int64
 	StarterName      *string
 	StarterUsername  *string
 	ResolverName     *string
@@ -584,6 +591,8 @@ func (q *Queries) ChatThreadsByID(ctx context.Context, orgID uuid.UUID, subjectI
 			&i.ChatThread.IssueID,
 			&i.ChatThread.ConversationID,
 			&i.ChatThread.DeliveryID,
+			&i.ChatThread.ReadersMessageID,
+			&i.Version,
 			&i.StarterName,
 			&i.StarterUsername,
 			&i.ResolverName,
@@ -603,7 +612,7 @@ func (q *Queries) ChatThreadsByID(ctx context.Context, orgID uuid.UUID, subjectI
 const deleteChatMessage = `-- name: DeleteChatMessage :one
 UPDATE chat_messages SET body = '', deleted_at = now(), deleted_by = $1
 WHERE id = $2 AND deleted_at IS NULL AND ($3::bigint < 0 OR version = $3::bigint)
-RETURNING id, thread_id, org_id, author_id, body, created_at, edited_at, deleted_at, deleted_by, version, task_id, artifact_id, asked_task_id, review_id, answered_message_id
+RETURNING id, thread_id, org_id, author_id, body, created_at, edited_at, deleted_at, deleted_by, version, task_id, artifact_id, asked_task_id, review_id, answered_message_id, readers_message_id, transaction_id
 `
 
 // DeleteChatMessage empties a live message and marks who deleted it, when it is at version, or at any version when
@@ -627,6 +636,8 @@ func (q *Queries) DeleteChatMessage(ctx context.Context, deletedBy *uuid.UUID, i
 		&i.AskedTaskID,
 		&i.ReviewID,
 		&i.AnsweredMessageID,
+		&i.ReadersMessageID,
+		&i.TransactionID,
 	)
 	return i, err
 }
@@ -672,7 +683,7 @@ func (q *Queries) DeliveryChatSubject(ctx context.Context, repoID uuid.UUID, num
 const editChatMessage = `-- name: EditChatMessage :one
 UPDATE chat_messages SET body = $1, edited_at = now()
 WHERE id = $2 AND deleted_at IS NULL AND ($3::bigint < 0 OR version = $3::bigint)
-RETURNING id, thread_id, org_id, author_id, body, created_at, edited_at, deleted_at, deleted_by, version, task_id, artifact_id, asked_task_id, review_id, answered_message_id
+RETURNING id, thread_id, org_id, author_id, body, created_at, edited_at, deleted_at, deleted_by, version, task_id, artifact_id, asked_task_id, review_id, answered_message_id, readers_message_id, transaction_id
 `
 
 // EditChatMessage changes a live message's body, when it is at version, or at any version when version is negative:
@@ -696,6 +707,8 @@ func (q *Queries) EditChatMessage(ctx context.Context, body string, iD uuid.UUID
 		&i.AskedTaskID,
 		&i.ReviewID,
 		&i.AnsweredMessageID,
+		&i.ReadersMessageID,
+		&i.TransactionID,
 	)
 	return i, err
 }
@@ -778,12 +791,12 @@ func (q *Queries) HoldIssue(ctx context.Context, id uuid.UUID) (uuid.UUID, error
 }
 
 const insertChatMessage = `-- name: InsertChatMessage :one
-INSERT INTO chat_messages (id, thread_id, org_id, author_id, body, task_id, asked_task_id, artifact_id, review_id, answered_message_id, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        coalesce($10::uuid, (SELECT f.id FROM chat_messages f WHERE f.thread_id = $2 ORDER BY f.created_at, f.id LIMIT 1)),
-        coalesce($11::timestamptz, now()))
+INSERT INTO chat_messages (id, thread_id, org_id, author_id, body, task_id, asked_task_id, artifact_id, review_id, readers_message_id, answered_message_id, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+        coalesce($11::uuid, (SELECT f.id FROM chat_messages f WHERE f.thread_id = $2 ORDER BY f.created_at, f.id LIMIT 1)),
+        coalesce($12::timestamptz, now()))
 ON CONFLICT (id) DO NOTHING
-RETURNING id, thread_id, org_id, author_id, body, created_at, edited_at, deleted_at, deleted_by, version, task_id, artifact_id, asked_task_id, review_id, answered_message_id
+RETURNING id, thread_id, org_id, author_id, body, created_at, edited_at, deleted_at, deleted_by, version, task_id, artifact_id, asked_task_id, review_id, answered_message_id, readers_message_id, transaction_id
 `
 
 type InsertChatMessageParams struct {
@@ -796,13 +809,15 @@ type InsertChatMessageParams struct {
 	AskedTaskID       *uuid.UUID
 	ArtifactID        *uuid.UUID
 	ReviewID          *uuid.UUID
+	ReadersMessageID  *uuid.UUID
 	AnsweredMessageID *uuid.UUID
 	CreatedAt         *time.Time
 }
 
 // InsertChatMessage posts a message, perhaps from an agent's task, perhaps asking an agent for a task, perhaps naming
-// an artifact, perhaps a reply a review sends, now or at created_at: none when one of its ID is there already. It
-// answers the message answered_message_id names, or its thread's first message, which itself answers none.
+// an artifact, perhaps a reply a review sends, for the readers of message readers_message_id when it is set, now or at
+// created_at: none when one of its ID is there already. It answers the message answered_message_id names, or its
+// thread's first message, which itself answers none.
 func (q *Queries) InsertChatMessage(ctx context.Context, arg InsertChatMessageParams) (ChatMessage, error) {
 	row := q.db.QueryRow(ctx, insertChatMessage,
 		arg.ID,
@@ -814,6 +829,7 @@ func (q *Queries) InsertChatMessage(ctx context.Context, arg InsertChatMessagePa
 		arg.AskedTaskID,
 		arg.ArtifactID,
 		arg.ReviewID,
+		arg.ReadersMessageID,
 		arg.AnsweredMessageID,
 		arg.CreatedAt,
 	)
@@ -834,37 +850,41 @@ func (q *Queries) InsertChatMessage(ctx context.Context, arg InsertChatMessagePa
 		&i.AskedTaskID,
 		&i.ReviewID,
 		&i.AnsweredMessageID,
+		&i.ReadersMessageID,
+		&i.TransactionID,
 	)
 	return i, err
 }
 
 const insertChatThread = `-- name: InsertChatThread :one
-INSERT INTO chat_threads (id, org_id, repo_id, branch_id, issue_id, conversation_id, delivery_id, sha, path, start_line, end_line, created_by, review_id, created_at)
+INSERT INTO chat_threads (id, org_id, repo_id, branch_id, issue_id, conversation_id, delivery_id, sha, path, start_line, end_line, created_by, review_id, readers_message_id, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        $10, $11, $12, $13, coalesce($14::timestamptz, now()))
+        $10, $11, $12, $13, $14, coalesce($15::timestamptz, now()))
 ON CONFLICT (id) DO NOTHING
-RETURNING id, org_id, repo_id, branch_id, sha, path, start_line, end_line, created_by, created_at, resolved_at, resolved_by, version, review_id, issue_id, conversation_id, delivery_id
+RETURNING id, org_id, repo_id, branch_id, sha, path, start_line, end_line, created_by, created_at, resolved_at, resolved_by, version, review_id, issue_id, conversation_id, delivery_id, readers_message_id
 `
 
 type InsertChatThreadParams struct {
-	ID             uuid.UUID
-	OrgID          uuid.UUID
-	RepoID         *uuid.UUID
-	BranchID       *uuid.UUID
-	IssueID        *uuid.UUID
-	ConversationID *uuid.UUID
-	DeliveryID     *uuid.UUID
-	Sha            *string
-	Path           *string
-	StartLine      *int32
-	EndLine        *int32
-	CreatedBy      *uuid.UUID
-	ReviewID       *uuid.UUID
-	CreatedAt      *time.Time
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	RepoID           *uuid.UUID
+	BranchID         *uuid.UUID
+	IssueID          *uuid.UUID
+	ConversationID   *uuid.UUID
+	DeliveryID       *uuid.UUID
+	Sha              *string
+	Path             *string
+	StartLine        *int32
+	EndLine          *int32
+	CreatedBy        *uuid.UUID
+	ReviewID         *uuid.UUID
+	ReadersMessageID *uuid.UUID
+	CreatedAt        *time.Time
 }
 
 // InsertChatThread starts a thread of a branch's chat or a delivery's, in its repository, of an issue's or of a
-// conversation, perhaps a comment of a review, now or at created_at: none when one of its ID is there already.
+// conversation, perhaps a comment of a review, for the readers of its first message when it names them, now or at
+// created_at: none when one of its ID is there already.
 func (q *Queries) InsertChatThread(ctx context.Context, arg InsertChatThreadParams) (ChatThread, error) {
 	row := q.db.QueryRow(ctx, insertChatThread,
 		arg.ID,
@@ -880,6 +900,7 @@ func (q *Queries) InsertChatThread(ctx context.Context, arg InsertChatThreadPara
 		arg.EndLine,
 		arg.CreatedBy,
 		arg.ReviewID,
+		arg.ReadersMessageID,
 		arg.CreatedAt,
 	)
 	var i ChatThread
@@ -901,8 +922,24 @@ func (q *Queries) InsertChatThread(ctx context.Context, arg InsertChatThreadPara
 		&i.IssueID,
 		&i.ConversationID,
 		&i.DeliveryID,
+		&i.ReadersMessageID,
 	)
 	return i, err
+}
+
+const insertMessageReaders = `-- name: InsertMessageReaders :execrows
+INSERT INTO chat_message_readers (message_id, reader_id, org_id)
+SELECT $1, p.id, $2 FROM principals p WHERE p.id = ANY ($3::uuid[])
+`
+
+// InsertMessageReaders names who alone reads a message about to be posted: none but those there are, and a unique
+// violation of chat_message_readers_fixed for a message that is there.
+func (q *Queries) InsertMessageReaders(ctx context.Context, messageID uuid.UUID, orgID uuid.UUID, readerIDs []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, insertMessageReaders, messageID, orgID, readerIDs)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const issueChatSubject = `-- name: IssueChatSubject :one
@@ -957,13 +994,75 @@ func (q *Queries) LockChat(ctx context.Context, subjectID string) error {
 	return err
 }
 
-const moveAskedThread = `-- name: MoveAskedThread :execrows
-UPDATE chat_threads th SET conversation_id = $1
-WHERE th.id = $2 AND th.conversation_id = $3
-    AND NOT EXISTS (SELECT 1 FROM agent_tasks active WHERE active.thread_id = th.id AND active.state IN ('queued', 'running', 'waiting'))
+const messageOfReaders = `-- name: MessageOfReaders :one
+SELECT m.id FROM chat_messages m JOIN chat_message_readers r ON r.message_id = m.id
+WHERE m.thread_id = $1
+GROUP BY m.id
+HAVING count(*) = cardinality($2::uuid[]) AND bool_and(r.reader_id = ANY ($2::uuid[]))
+ORDER BY m.id LIMIT 1
 `
 
-// MoveAskedThread moves a thread from one conversation to another, unless it left the first, or a task works in it.
+// MessageOfReaders finds the message of a thread that names reader_ids, and no one else, as who alone reads it: the
+// first of them.
+func (q *Queries) MessageOfReaders(ctx context.Context, threadID uuid.UUID, readerIDs []uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, messageOfReaders, threadID, readerIDs)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const messageReaders = `-- name: MessageReaders :many
+SELECT r.message_id, r.reader_id, p.display_name, p.username
+FROM chat_message_readers r JOIN principals p ON p.id = r.reader_id
+WHERE r.message_id = ANY ($1::uuid[])
+ORDER BY r.message_id, lower(p.display_name), p.id
+`
+
+type MessageReadersRow struct {
+	MessageID   uuid.UUID
+	ReaderID    uuid.UUID
+	DisplayName string
+	Username    *string
+}
+
+// MessageReaders lists who reads the messages that message_ids name, each the one that names its readers, with their
+// names, by name.
+func (q *Queries) MessageReaders(ctx context.Context, messageIds []uuid.UUID) ([]MessageReadersRow, error) {
+	rows, err := q.db.Query(ctx, messageReaders, messageIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MessageReadersRow
+	for rows.Next() {
+		var i MessageReadersRow
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.ReaderID,
+			&i.DisplayName,
+			&i.Username,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveAskedThread = `-- name: MoveAskedThread :execrows
+UPDATE chat_threads th SET conversation_id = $1
+WHERE th.id = $2 AND th.conversation_id = $3 AND NOT EXISTS (
+    SELECT 1 FROM agent_tasks t WHERE t.thread_id = th.id AND (t.state IN ('queued', 'running') OR t.state = 'waiting' AND NOT EXISTS (
+        SELECT 1 FROM agent_task_pods p WHERE p.task_id = t.id AND p.stopped_at <= now() - interval '10 minutes'
+            AND coalesce(p.lease_until, '-infinity') <= now())))
+`
+
+// MoveAskedThread moves a thread from one conversation to another, unless it left the first, or a task works in it. A pod
+// reads which conversation its thread is in once, as it starts, so a task that waits for an answer lets its thread go only
+// between two pods: ten minutes after the last one was stopped, by when it has ended, and while none is being started.
 func (q *Queries) MoveAskedThread(ctx context.Context, toConversationID *uuid.UUID, iD uuid.UUID, fromConversationID *uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, moveAskedThread, toConversationID, iD, fromConversationID)
 	if err != nil {
@@ -1044,8 +1143,8 @@ func (q *Queries) RepositoryConversationSubject(ctx context.Context, defaultBran
 
 const resolveChatThread = `-- name: ResolveChatThread :one
 UPDATE chat_threads SET resolved_at = CASE WHEN $1::uuid IS NULL THEN NULL ELSE now() END, resolved_by = $1::uuid
-WHERE id = $2 AND ($3::bigint < 0 OR version = $3::bigint)
-RETURNING id, org_id, repo_id, branch_id, sha, path, start_line, end_line, created_by, created_at, resolved_at, resolved_by, version, review_id, issue_id, conversation_id, delivery_id
+WHERE id = $2 AND ($3::bigint < 0 OR thread_version(id, version) = $3::bigint)
+RETURNING id, org_id, repo_id, branch_id, sha, path, start_line, end_line, created_by, created_at, resolved_at, resolved_by, version, review_id, issue_id, conversation_id, delivery_id, readers_message_id
 `
 
 // ResolveChatThread resolves a thread for by, or opens it again when by is null, when it is at version, or at any
@@ -1071,6 +1170,7 @@ func (q *Queries) ResolveChatThread(ctx context.Context, by *uuid.UUID, iD uuid.
 		&i.IssueID,
 		&i.ConversationID,
 		&i.DeliveryID,
+		&i.ReadersMessageID,
 	)
 	return i, err
 }
@@ -1090,11 +1190,13 @@ func (q *Queries) SetTaskThread(ctx context.Context, taskID uuid.UUID, threadID 
 }
 
 const touchChatThread = `-- name: TouchChatThread :exec
-UPDATE chat_threads SET version = version + 1 WHERE id = $1
+UPDATE chat_threads SET version = version + 1
+WHERE id = (SELECT m.thread_id FROM chat_messages m WHERE m.id = $1 AND m.transaction_id IS NULL)
 `
 
-// TouchChatThread bumps a thread's version, its ETag, for a change to its messages.
-func (q *Queries) TouchChatThread(ctx context.Context, id uuid.UUID) error {
-	_, err := q.db.Exec(ctx, touchChatThread, id)
+// TouchChatThread bumps a thread's version, its ETag, for a change to its messages. A message for fewer readers than
+// the thread's leaves it, since the others would see it move: thread_version counts it for them.
+func (q *Queries) TouchChatThread(ctx context.Context, messageID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, touchChatThread, messageID)
 	return err
 }

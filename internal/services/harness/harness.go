@@ -82,6 +82,8 @@ type ChatMessage struct {
 	At      time.Time
 	Body    string
 	Deleted bool
+	// ReaderIDs are who alone reads it, in one order for the same ones; empty for a message for everyone.
+	ReaderIDs []uuid.UUID
 }
 
 // UnfitError is a workspace that can't work any task, such as one whose image lacks a tool the harness needs: the task
