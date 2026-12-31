@@ -19,7 +19,7 @@ let menuCount = 0; // so that each menu names its choices apart
 const isMe = ({ id }) => id === me?.id;
 const faceOf = (reader, size) => (reader.kind === "agent" ? agentAvatar : personAvatar)(reader.name, { size });
 // othersOf are the readers of m but the viewer, or null for a message for everyone.
-export const othersOf = (m) => m?.readers?.map(readerOf).filter((reader) => !isMe(reader)) ?? null;
+export const othersOf = (m) => m?.readers?.map((p) => readerOf(p, agents.get(p.id))).filter((reader) => !isMe(reader)) ?? null;
 
 // readerChoice is the choice for a message about subject s, whose readers say who everyone is, of the organization org, by
 // its slug. answered is the message it answers, if any, and isForAll says that it is for everyone and stays so, as an answer
@@ -41,7 +41,7 @@ export function readerChoice(s, org, { answered = null, isForAll = false, text, 
   };
   // members are the people, once they are read, and the agents of the organization, and known those whom the menu offers: the
   // readers that a reply can only have fewer of, or members, of whom the API refuses one who doesn't read the subject.
-  const members = () => [...[...agents.values()].filter((a) => !a.retiredAt).map((a) => readerOf({ ...a, kind: "agent" })), ...(peopleOf(org).people ?? []).map(readerOf)].filter((reader) => !isMe(reader));
+  const members = () => [...[...agents.values()].filter((a) => !a.retiredAt).map((a) => readerOf({ ...a, kind: "agent" })), ...(peopleOf(org).people ?? []).map((p) => readerOf(p))].filter((reader) => !isMe(reader));
   const known = () => inherited ?? members();
   const warn = () => {
     const readers = others();

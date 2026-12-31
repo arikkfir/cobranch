@@ -427,6 +427,19 @@ test("a message for some says so, and its answers start with its readers, whom t
   assert.deepEqual([last.reads(), last.mark.tagName], ["Only Omer and you", "SPAN"], "two have nobody to leave out");
 });
 
+test("an agent among a message's readers keeps its whole name and its face", async () => {
+  setAgents({ id: "o1", slug: "acme", name: "Acme" }, [{ ...builder, name: "Release Builder" }], true);
+  const { el } = await opened([talk("t5", 5, said("m5", noa, { body: "All." }), said("m6", omer, { body: "Us.", readers: [noa, omer, { ...builder, displayName: "Release Builder" }] }))]);
+  assert.equal(wordsOf(el.querySelector(".message .composer-readers")), "Only Omer, Release Builder and you");
+  buttonNamed(el, "Reply to Omer Katz").click();
+  const c = writing(el, el.querySelector(".thread-reply .composer-card"));
+  assert.equal(c.reads(), "Only Omer, Release Builder and you");
+  c.pick(1);
+  await c.find("rel");
+  assert.equal(c.menu().querySelectorAll("[role=option] .avatar-agent").length, 1);
+  await clear(c);
+});
+
 test("who reads what wasn't sent stays with it as its page draws its activity anew", async () => {
   const first = writing((await opened([])).el);
   first.pick(1);

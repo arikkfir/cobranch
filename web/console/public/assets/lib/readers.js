@@ -8,9 +8,10 @@ import { shownPrincipal } from "./principaldata.js";
 // namedCount is how many readers a mark names before it counts the rest.
 const namedCount = 3;
 
-// readerOf is principal p, in whichever shape the API or a menu named it, as a reader: { id, name, username, kind }.
-export function readerOf(p) {
-  const { id, name, username, kind } = shownPrincipal(p);
+// readerOf is principal p, in whichever shape the API or a menu named it, as a reader: { id, name, username, kind }. agent is the
+// organization's own record of an agent, which a message's readers don't say they are.
+export function readerOf(p, agent = null) {
+  const { id, name, username, kind } = shownPrincipal(p, agent);
   return { id, name, username, kind };
 }
 
