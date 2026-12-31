@@ -43,9 +43,10 @@ const isMe = (person) => Boolean(me && person?.id === me.id);
 // activity's path in the API, eventLine(entry) the line of something that happened, and noteAction what stands beside its
 // note, for a viewer who may not post. It follows it until signal stops it. el is its column, ready settles once it was
 // read, or was refused, reveal shows the thread or the message that the address names, and answers whether it has it, and
-// redraw draws its lines anew, once what eventLine draws them from changed. onCount hears how many entries it holds.
-export function activity(s, signal, { onCount = () => {} } = {}) {
-  const a = { s, signal, onCount, filter: filterIn(location.search), entries: new Map(), order: [], waiting: new Map(), newIDs: new Set(), openKeys: new Set(), lines: new Map(), counts: null, chipWords: "", next: null, following: null, ...conversationNotices() };
+// redraw draws its lines anew, once what eventLine draws them from changed. filter is what it shows at first, the address's when
+// left out, and onCount hears how many entries it holds.
+export function activity(s, signal, { filter = filterIn(location.search), onCount = () => {} } = {}) {
+  const a = { s, signal, onCount, filter, entries: new Map(), order: [], waiting: new Map(), newIDs: new Set(), openKeys: new Set(), lines: new Map(), counts: null, chipWords: "", next: null, following: null, ...conversationNotices() };
   a.board = threadBoard(s, { nested: true, post: s.post, moderate: s.moderate, signal, fail: a.fail, drafts: draftsOf(s.key), attach: () => {}, isNew: (m) => a.newIDs.has(m.id), drawn: (v) => showWritten(a, v) });
   a.filterButton = filterButton();
   a.filterButton.setAttribute("aria-haspopup", "menu");

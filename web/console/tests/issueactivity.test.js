@@ -151,6 +151,15 @@ test("the filter is in the address, and asks the API for what it keeps", async (
   assert.deepEqual([location.search, asked.at(-1), chipsOf(el), countIn(el), entriesOf(el).length], ["?view=mine", "counts=true", [], "2", 2]);
 });
 
+test("the filter in the address of an epic's page is that of the issue in its side panel, while that shows one", async () => {
+  location.search = "?issue=ACME-5&types=message";
+  const { page, el } = await opened([talk("t1", 9, said("m1", noa)), did(5)]);
+  assert.deepEqual([asked, chipsOf(el)], [["counts=true"], []]);
+  const panel = issueActivity(page, [], "panelActivity");
+  await panel.ready;
+  assert.deepEqual([asked.at(-1), chipsOf(panel.el)], ["types=message&counts=true", ["Messages"]]);
+});
+
 test("the menu of the filter", async () => {
   const { el } = await opened([talk("t1", 9, said("m1", noa)), did(5)]);
   el.querySelector(".activity-heading > button").click();

@@ -41,6 +41,7 @@ function answerTo(url, method) {
   const { pathname, searchParams } = new URL(url, location.href);
   if (pathname.endsWith("/issue-views")) return { views: [view, { id: "v2", name: "Bugs", builtIn: false, shared: true }, { id: "v3", name: "Agent work", builtIn: false, shared: false, pinned: true }] };
   if (pathname.includes("/issue-views/")) return method === "GET" && !pathname.endsWith("/" + view.id) ? null : view;
+  if (/\/issues\/\d+$/.test(pathname)) return null; // no issue is read by its number here
   const list = met(searchParams), by = searchParams.get("groupBy")?.split(",").filter(Boolean) ?? [];
   return pathname.endsWith("/groups") ? { count: list.length, groups: grouped(list, by) ?? [] } : { issues: list.filter((i) => !searchParams.get("group") || searchParams.get("group").split(",")[0] === i.status) };
 }
@@ -402,5 +403,32 @@ test("a wide window's address names no quick choice, so that a phone shows what 
     await show({ address: "/acme/issues?choice=needs-you&q=2#top" });
     const params = new URL(location.href).searchParams;
     assert.deepEqual([conditionsShown(), JSON.parse(params.get("filter")).conditions, params.get("choice"), params.get("q"), location.hash], [["Agent is Needs you"], [needsYou], null, "2", "#top"]);
+  });
+});
+
+test("an epic's page keeps the filter of the activity in view in its address", async (t) => {
+  const { showIssueKey } = await import("../public/assets/lib/viewchange.js");
+  const cases = [
+    { name: "the epic's, as the page opens", address: "/acme/issues/ACME-7?types=message", options: onEpic(2), want: "?types=message" },
+    { name: "none of the panel's, once the issue it showed is gone", address: "/acme/issues/ACME-7?issue=ACME-1&types=change", options: onEpic(2), want: "" },
+    { name: "no filter of an activity over the organization's issues", address: "/acme/issues?types=message", want: "" },
+  ];
+  for (const { name, address, options, want } of cases) {
+    await t.test(name, async () => {
+      await show({ address, options });
+      assert.equal(location.search, want);
+    });
+  }
+  await t.test("the panel's while it shows an issue, then the epic's again", () => {
+    location.href = "https://console.test/acme/issues/ACME-7?types=message";
+    const definition = { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["status"] };
+    const v = { org, epic: { number: 7 }, saved: definition, shown: definition, q: "", choiceID: null, path: "/acme/issues/ACME-7", issueKey: null };
+    const addresses = ["ACME-1", "ACME-2", null].map((issueKey) => {
+      showIssueKey(v, issueKey);
+      const { search } = location;
+      if (issueKey === "ACME-2") history.replaceState(null, "", location.pathname + search + "&types=change");
+      return search;
+    });
+    assert.deepEqual(addresses, ["?issue=ACME-1", "?issue=ACME-2", "?types=message"]);
   });
 });

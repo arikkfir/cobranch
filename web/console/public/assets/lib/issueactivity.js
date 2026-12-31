@@ -2,6 +2,7 @@
 // draws an activity from, and how a page keeps one while it draws itself again.
 
 import { activity } from "./activity.js";
+import { pageFilterIn } from "./activityfilter.js";
 import { issueSubject, linkedMessage, linkedThread } from "./chat.js";
 import { hasActivity } from "./conversationhost.js";
 import { eventLine } from "./issueevents.js";
@@ -24,7 +25,7 @@ export function issueActivity({ org, issue, can, choices }, branches, place, { k
   }
   const subject = subjectOf({ org, issue, choices }, may, branches), stop = new AbortController();
   follows(stop, place);
-  const shown = { marks, subject, stop: () => stop.abort(), ...activity(subject, stop.signal, { onCount }) };
+  const shown = { marks, subject, stop: () => stop.abort(), ...activity(subject, stop.signal, { filter: place === "activity" ? pageFilterIn(location.search) : undefined, onCount }) };
   const open = () => { show(); return shown.reveal(); };
   hasActivity({ el: shown.el, open });
   if (linkedMessage() || linkedThread()) open();
