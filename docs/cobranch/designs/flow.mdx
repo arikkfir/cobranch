@@ -294,7 +294,9 @@ Held requests go to the REST API, so its address must be served over HTTP/2, and
 
 **The shell's are those that a page which follows nothing holds.** The job opens `/help` as each viewer first, and takes what it holds there out of what every other page holds. It counts there with the menus closed, then again with each menu of the island open, and with the palette open.
 
-The job fails when the shell holds more than two, whichever menu is open, a conversation more than two, or a page more than three, or than its number in the table below.
+**What is new in an activity counts as a conversation’s,** in whose place it stands: the request for the updates of its timeline.
+
+The job fails when the shell holds more than two, whichever menu is open, a conversation or an activity more than two, or a page more than three, or than its number in the table below.
 
 #### Pages over the budget
 
@@ -302,11 +304,11 @@ These pages hold more than three today, and bringing each one down is the work o
 
 | Page                                              | Address                                 | Holds | What it follows                                                                                                                   | Slice           |
 | ------------------------------------------------- | --------------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| The table, with an issue in the side panel        | `/<org>/issues?issue=<KEY>`             | 9     | The table's, then the issue, its activity, relations, branches and artifacts, and an epic's own issues with their count           | Issue panel     |
-| The board, with an issue in the side panel        | `/<org>/issues/views/board?issue=<KEY>` | 9     | The board's, then the issue as beside the table                                                                                   | Issue panel     |
+| The table, with an issue in the side panel        | `/<org>/issues?issue=<KEY>`             | 8     | The table's, then the issue, its relations, branches and artifacts, and an epic's own issues with their count                     | Issue panel     |
+| The board, with an issue in the side panel        | `/<org>/issues/views/board?issue=<KEY>` | 8     | The board's, then the issue as beside the table                                                                                   | Issue panel     |
 | A repository's Issues                             | `/<org>/<repo>/issues`                  | 4     | The mirrors, then the table's                                                                                                     | Repository home |
-| A repository's Issues, with one in the side panel | `/<org>/<repo>/issues?issue=<KEY>`      | 10    | The same, then the issue as beside the table                                                                                      | Issue panel     |
-| An issue, an epic                                 | `/<org>/issues/<KEY>`                   | 7     | The issue, its activity, relations, branches, artifacts and readers, and an epic's own issues or the icons of the issues it names | Issue, Epic     |
+| A repository's Issues, with one in the side panel | `/<org>/<repo>/issues?issue=<KEY>`      | 9     | The same, then the issue as beside the table                                                                                      | Issue panel     |
+| An issue, an epic                                 | `/<org>/issues/<KEY>`                   | 6     | The issue, its relations, branches, artifacts and readers, and an epic's own issues or the icons of the issues it names           | Issue, Epic     |
 
 - **A repository's Issues hold one more than the organization's,** for the mirrors that their heading counts. That request used to stop those of the table, so the page held fewer and showed no change as it happened. Its fix ([KFIRS-868](https://cobranch.app/kfirs/issues/KFIRS-868)) is the one that added a row and raised a number.
 - **A list of issues holds as many whatever it shows.** It asks about two pages of 50 issues at a time (`takingTurns` in `lib/listchange.js`). While others wait, each has two seconds, so with ten groups in sight a change of one issue shows within eight. A change that moves a group's count shows at once, since the counts are always asked about.
@@ -349,38 +351,37 @@ A message has one element with its ID, whichever page shows it. So one module (`
 ```mermaid
 flowchart LR
   Page["A page declares<br/>its subject and placement"] --> Host{"The conversation host"}
-  Page -->|"an issue, an epic"| Activity["Its activity, on the page"]
-  Host -->|"a branch"| Aside["Beside the page"]
+  Page -->|"an issue, an epic,<br/>a branch, an archived branch"| Activity["Its activity, on the page"]
   Host -->|"a repository, an agent,<br/>an organization, on its<br/>Conversation page"| Own["The page"]
-  Host -->|"a file, a run, an environment,<br/>an answer to the ask bar,<br/>and any other"| Over["Over the page"]
+  Host -->|"a branch's change, a file,<br/>a run, an environment,<br/>an answer to the ask bar,<br/>and any other"| Over["Over the page"]
 ```
 
 | Where           | What it is                                                                                                                                                    | Open                                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Beside the page | A card of 340 at the end of the page, 40 from it and level with the crumbs. It stays in the window as the page scrolls, as high as what it holds              | From the first, until the viewer tucks it away. This browser remembers that (`cobranch.conversation`)  |
-| Over the page   | The same card, floating at the window's edge, which also names what it is about                                                                               | Once the viewer opens it, or a link into it does. Any move closes it, and nothing remembers it         |
+| Over the page   | A card of 340, floating at the window's edge, which names what it is about                                                                                    | Once the viewer opens it, or a link into it does. Any move closes it, and nothing remembers it         |
 | The page itself | The threads as a list, the newest first, beside one of them, whole, under the heading that the page draws ([The Conversation pages](#the-conversation-pages)) | Always. Nothing closes it, so the island has no button for it there, and its keys lead to its composer |
 
-- **A window of 1100 or less has no room beside the page,** so what others have there lies over it, closed until it is opened. On a phone it covers the page. Figma draws neither a conversation over a page nor one between 390 and 1440: both follow what the pane did before.
+- **On a phone it covers the page.** Figma draws no conversation over a page: it follows what the pane did before.
+- **A page can still have one beside it** (`"beside"`), a card of 340 at its end, from 1101 wide. No page does: it goes with the pane, in [KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076).
 - **It comes with its page.** Its place and its room change as the next page takes the place of the last, never before, and a card shows once its messages are read, so nothing is drawn and then replaced.
 - **Pages call it** by `converse`, `converseOn`, `compose`, `openThread` and `openMessage`. A button fills in a message.
 - **An unsent draft survives a redraw,** because no redraw reaches the host: a page that draws itself again keeps the conversation it has while its subject is read anew. It survives the conversation's own going too: closed, or left for another page's, what the viewer wrote and whom it asks wait in the host until the Console loads again, a reply's as a new thread's. A message on its way waits there only if it isn't sent, and what a page starts for the viewer goes after their own words.
-- **An activity takes its place.** An issue's page has [its activity](#the-activity) and no conversation. A table or a board has the organization's or the repository's, which is away while the activity of the issue selected shows (`converseOn`). A page says that it has an activity by `hasActivity`, and a link to a message then opens there.
+- **An activity takes its place.** An issue's page and a branch's have [their activity](#the-activity) and no conversation, so no page has one beside it any more. The change of a branch takes the page's whole width, and has the conversation over it. A table or a board has the organization's or the repository's, which is away while the activity of the issue selected shows (`converseOn`). A page says that it has an activity by `hasActivity`, and a link to a message then opens there.
 - **Links keep landing.** `#thread-…` and `#message-…` open one element in each placement. The API's links to what was said in a conversation of the viewer's own name its subject alone, so `/<org>#message-…`, `/<org>/<repo>#message-…` and `/<org>/agents/<id>#message-…` lead to its Conversation page.
 - **What a conversation is doesn't change:** its subjects, who reads it, the mentions, the queue for an agent ([Conversations](./conversations.mdx)).
 
 ### The activity
 
-An issue's page shows what happened to the issue and what is said about it in one list, at its right: its activity ([KFIRS-1066](https://cobranch.app/kfirs/issues/KFIRS-1066), [KFIRS-1073](https://cobranch.app/kfirs/issues/KFIRS-1073)). The side panel of a table or a board shows the same beneath it. Branches and deliveries follow, on the same modules.
+The page of an issue or a branch shows what happened to it and what is said about it in one list, at its right: its activity ([KFIRS-1066](https://cobranch.app/kfirs/issues/KFIRS-1066), [KFIRS-1073](https://cobranch.app/kfirs/issues/KFIRS-1073), [KFIRS-1074](https://cobranch.app/kfirs/issues/KFIRS-1074)). `main` has one, and so has an archived branch. The side panel of a table or a board of issues shows the same beneath it. Deliveries follow, on the same modules.
 
 ```mermaid
 flowchart LR
   API["The timeline of the API<br/>entries, updates, counts"] --> List["lib/activity.js<br/>the list, its filter,<br/>what waits"]
   List --> Board["lib/chat.js threadBoard<br/>threads, nested<br/>(lib/replytree.js)"]
-  List --> Line["A subject's lines<br/>(lib/issueevents.js)"]
-  Subject["lib/issueactivity.js<br/>whose activity, and<br/>who may write there"] --> List
-  Subject --> Page["An issue's page"]
-  Subject --> Panel["Beneath the side panel"]
+  List --> Line["A subject's lines<br/>(lib/issueevents.js,<br/>lib/branchevents.js)"]
+  Subject["lib/issueactivity.js,<br/>lib/branchactivity.js<br/>whose activity, and<br/>who may write there"] --> List
+  Subject --> Page["An issue's page, a branch's"]
+  Subject --> Panel["Beneath an issue's side panel"]
 ```
 
 | Question                    | Answer                                                                                                                                                                                                                                            |
@@ -388,7 +389,7 @@ flowchart LR
 | In which order?             | The newest first, under the composer. A reply raises its whole thread. An action or a change stands at its time                                                                                                                                   |
 | What about a busy issue?    | More than three actions in a row fold into one line under the newest, which says how many they are and who did them                                                                                                                               |
 | What if something comes?    | At the top it shows at once. While its reader is further down, or writes there, it waits behind a pill, "2 new, from Noa and Builder", and nothing they read moves. A message that came so is marked New                                          |
-| How do I find something?    | The filter keeps types of entries and people. It is in the page's address (`types`, `authors`), so a link and a reload keep it. Actions and changes hide while it asks for a person, and its menu says so                                         |
+| How do I find something?    | The filter keeps types of entries and people. It is in the page's address (`types`, `authors`, `open`), so a link and a reload keep it. Actions and changes hide while it asks for a person, and its menu says so                                 |
 | Where do replies stand?     | Under the message they answer, four levels deep. A deeper one stays at the fourth and quotes what it answers. A thread of more than five replies shows the two that came last with what they answer, and the rest behind "Show 9 earlier replies" |
 | Who reads what I write?     | The composer says it: "KF-42 everyone who reads it", or "everyone, visitors too" for an issue of a public repository                                                                                                                              |
 | What if I may not write?    | A line in the composer's place says which permission it takes, or that members write there, with Sign in for a stranger                                                                                                                           |
@@ -397,8 +398,24 @@ flowchart LR
 - **It scrolls by itself** where it stands at the page's right, and with the page in a window up to 1199, where the page has two tabs, Details and Activity. Beneath a panel, the two scroll together.
 - **It is one read and one wait.** The first page of the timeline comes with its counts, and `/timeline/updates` holds one request for all that is written after it, in place of the issue's events and its comments, which the page followed apart.
 - **A subject brings its own words:** the path of its timeline, the line of each event, who may write and what a reader is told. The rest doesn't know what an issue is.
-- **Nothing said on an issue is resolved.** The API keeps that for its threads, and the activity shows no such button.
-- **Two things wait for a branch's activity** ([KFIRS-1074](https://cobranch.app/kfirs/issues/KFIRS-1074)): rows of reviews and their comments, and the filter's "Only open ones".
+- **A message isn't resolved,** on an issue or a branch. The API keeps that for its threads, and the activity shows the button on review comments alone.
+
+#### Reviews in a branch's activity
+
+```mermaid
+flowchart LR
+  Review["A review of a commit"] --> Result["Its result, a card:<br/>who, which commit,<br/>the verdict, the words"]
+  Review --> Comments["Its comments"]
+  Comments -->|"each one"| Row["A row of the result"]
+  Comments -->|"one that somebody answered,<br/>or whose row was pressed"| Card["A card of its own:<br/>the file, the lines,<br/>whether it is open"]
+```
+
+- **A comment is a row of its review's result,** with its place, whether it is open, and its first words. Once somebody answers it, it is a conversation, so it gets a card of its own too, which rises with each reply. A press on a row brings up its comment's card.
+- **A card shows the lines as the reviewer saw them,** with the one before them, at the commit that the review read: up to ten of them. Once the branch changed those lines, the card says so, and leads to them as they were. Every comment of a review is on lines, since the API takes no other.
+- **It is answered, resolved and reopened there,** by those whom [the chat](./agents.mdx#branch-chats) lets. A resolved one folds to a line, which says who resolved it.
+- **"Only open ones"** stands under Review comments in the filter, and leaves those that nobody resolved. The stop Review leads to them. Without the results, each comment has its card.
+- **An approval or a request for changes of an older head** says "No longer counts", and why.
+- **It goes on from stop to stop.** The stops of a branch are addresses of one page, so the next one takes over the activity with its scroll, its filter and what the viewer was writing, and reads nothing again.
 
 ### The Conversation pages
 
@@ -476,7 +493,7 @@ A page is as wide as the window, between paddings of 40, or 16 on a phone (the o
 
 Running text keeps to 760, so that its lines stay readable: a paragraph, an issue's text, a message, a list of a document. `console.css` says it once (`--text-width`); a paragraph takes it from the shell (`lib/shell.css`) unless its class says another width, as a Hero's does, and a document from its own rules (`ui/document.css`). What holds a table, code or a picture there is as wide as the document.
 
-A conversation beside the page is 340. An issue's activity takes about a third of the window, 440 at least and 720 at most (`--activity-width`), and the page ends 40 before it. In a window up to 1199 it has a tab of its own. The panel of the issue selected in the table or on the board is as wide, and the list ends 40 before it too. In a window of 1100 or less it lies over the page.
+The activity of an issue or a branch takes about a third of the window, 440 at least and 720 at most (`--activity-width`), and the page ends 40 before it. In a window up to 1199 it has a tab of its own. The panel of the issue selected in the table or on the board is as wide, and the list ends 40 before it too. In a window of 1100 or less it lies over the page.
 
 ## The slices
 
