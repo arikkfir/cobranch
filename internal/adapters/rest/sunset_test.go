@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contract "cobranch.dev/api"
+	"cobranch.dev/internal/services/auth"
 )
 
 // TestSunsets tests that the contract gives each deprecated operation the date that its answers' Sunset header says, as
@@ -82,6 +83,9 @@ func TestOldConversationsAnnounceTheirEnd(t *testing.T) {
 			body: `{"body":"Hi"}`, wantStatus: 201, wantHeader: announced},
 		{name: "a thread it doesn't have", before: (*orgFixture).addConversations, viewer: olivia, method: "GET",
 			path: fixed(orgPath + "/threads/" + flakyIssueID), wantStatus: 404, wantHeader: announced},
+		{name: "a page that can't be read", viewer: olivia, method: "GET", path: fixed(orgPath + "?limit=many"), wantStatus: 400, wantHeader: announced},
+		{name: "a message that can't be read", viewer: olivia, method: "POST", path: fixed(repoPath + "/threads"), body: `{`, wantStatus: 400, wantHeader: announced},
+		{name: "nobody signed in", viewer: func(*orgFixture) *auth.Authentication { return nil }, method: "GET", path: fixed(repoPath), wantStatus: 401, wantHeader: announced},
 		{name: "a repository's", before: (*orgFixture).addConversations, viewer: olivia, method: "GET", path: fixed(repoPath), wantStatus: 200, wantHeader: announced},
 		{name: "an agent's", before: (*orgFixture).addConversations, viewer: olivia, method: "GET",
 			path:       func(f *orgFixture) string { return "/v1/orgs/acme/agents/" + f.scout.ID.String() + "/conversation" },
