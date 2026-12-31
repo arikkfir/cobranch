@@ -8,7 +8,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -112,12 +111,9 @@ func TestMessagesForSomeLeaveNoTrace(t *testing.T) {
 			}
 		}
 	}
+	postgrestest.Settle(t, s.Pool)
 	for _, wait := range waits {
-		var got string
-		// An event is answered once every transaction older than its own has ended, those of other packages' tests too.
-		for deadline := time.Now().Add(30 * time.Second); strings.Count(got, posted) < 2 && time.Now().Before(deadline); {
-			got = answerOf(t, wait.session, wait.tool, with(wait.args, "cursor", wait.cursor, "waitSeconds", 5))
-		}
+		got := answerOf(t, wait.session, wait.tool, with(wait.args, "cursor", wait.cursor))
 		if count := strings.Count(got, posted); count != 2 {
 			t.Errorf("%s answers %d messages, want the 2 for everyone: %s", wait.tool, count, got)
 		}

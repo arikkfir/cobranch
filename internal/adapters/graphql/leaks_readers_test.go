@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"cobranch.dev/internal/adapters/postgres/postgrestest"
 	"cobranch.dev/internal/adapters/stacktest"
 )
 
@@ -154,6 +155,7 @@ func TestMessagesForSomeReachNoOtherFollower(t *testing.T) {
 		}
 		for subscription, selection := range subscriptions {
 			t.Run(name+" "+subscription, func(t *testing.T) {
+				postgrestest.Settle(t, s.Pool)
 				followers := map[string]*wsClient{}
 				for _, caller := range []string{"olivia", "nia", "gwen"} {
 					followers[caller] = s.follower(t, srv.URL, caller, `subscription { `+subscription+fmt.Sprintf(selection, s.cursor(t, caller, a, subscription))+` }`)
@@ -172,7 +174,7 @@ func TestMessagesForSomeReachNoOtherFollower(t *testing.T) {
 // follower is caller's connection to url, which subscribes with document.
 func (s *leakStack) follower(t *testing.T, url, caller, document string) *wsClient {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	t.Cleanup(cancel)
 	conn, err := dialWSWith(ctx, "ws"+strings.TrimPrefix(url, "http"), http.Header{"Authorization": {"Bearer " + s.tokens[caller]}})
 	if err != nil {
@@ -185,7 +187,7 @@ func (s *leakStack) follower(t *testing.T, url, caller, document string) *wsClie
 }
 
 // checkSent checks that sent, what caller is sent, holds the message for Gwen only when isReader, and nothing but updates of
-// thread otherwise. What changed just before the cursor may come again, so what comes is told by what it is about.
+// thread otherwise.
 func (c *wsClient) checkSent(caller string, sent []string, thread string, isReader bool) {
 	c.t.Helper()
 	if strings.Contains(strings.Join(sent, "\n"), whispered) != isReader {

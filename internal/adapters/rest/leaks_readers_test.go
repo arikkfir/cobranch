@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	contract "cobranch.dev/api"
+	"cobranch.dev/internal/adapters/postgres/postgrestest"
 	"cobranch.dev/internal/adapters/rest/chatsapi"
 	"cobranch.dev/internal/adapters/stacktest"
 	"cobranch.dev/internal/services/auth"
@@ -170,6 +171,20 @@ func (s *readersStack) inActivity(path string, cursors map[string]string) string
 	return path
 }
 
+// cursors are where the updates of each activity stand now for caller, by the activity's name, once what was changed
+// before is settled, so that none of it comes again.
+func (s *readersStack) cursors(t *testing.T, caller string) map[string]string {
+	t.Helper()
+	postgrestest.Settle(t, s.Pool)
+	cursors := map[string]string{}
+	for name, path := range s.activities {
+		var page struct{ UpdatesCursor string }
+		decodeInto(t, s.call(caller, http.MethodGet, path+"/timeline"), &page)
+		cursors[name] = page.UpdatesCursor
+	}
+	return cursors
+}
+
 // sighting is what a caller sees of a read: its status, its ETag, its link to the next page and its body, without the
 // cursor of an activity's updates, which counts every transaction of the installation.
 type sighting struct {
@@ -198,13 +213,7 @@ func (s *leakStack) read(caller, path string) sighting {
 func TestMessagesForSomeLeaveNoTrace(t *testing.T) {
 	t.Parallel()
 	s := newReadersStack(t)
-	cursors := map[string]string{}
-	for name, path := range s.activities {
-		var page struct{ UpdatesCursor string }
-		decodeInto(t, s.call("olivia", http.MethodGet, path+"/timeline"), &page)
-		cursors[name] = page.UpdatesCursor
-	}
-	paths := s.reads(t, cursors)
+	paths := s.reads(t, s.cursors(t, "olivia"))
 	before := map[string]sighting{}
 	for _, path := range paths {
 		for _, caller := range outsiders {
@@ -212,6 +221,7 @@ func TestMessagesForSomeLeaveNoTrace(t *testing.T) {
 		}
 	}
 	s.change(t)
+	postgrestest.Settle(t, s.Pool)
 	seen := 0
 	for _, path := range paths {
 		for _, caller := range outsiders {
@@ -259,19 +269,32 @@ func TestMessagesForSomeAreNotThere(t *testing.T) {
 func TestMessagesForSomeWakeNobodyElse(t *testing.T) {
 	t.Parallel()
 	s := newReadersStack(t)
-	path := s.activities["issue"]
+	postgrestest.Settle(t, s.Pool)
+	path, settled := s.activities["issue"], make(chan struct{})
 	type wait struct {
 		body string
 		took time.Duration
 	}
+	// follow waits for updates again and again, from where they stand now, until one ends or the message is settled.
 	follow := func(caller, updates string) <-chan wait {
 		var page struct{ UpdatesCursor string }
 		decodeInto(t, s.call(caller, http.MethodGet, path+updates[:strings.LastIndex(updates, "/")]), &page)
 		answer := make(chan wait, 1)
 		go func() {
-			start := time.Now()
-			rec := s.call(caller, http.MethodGet, path+updates+"?waitSeconds=3&updatesCursor="+page.UpdatesCursor)
-			answer <- wait{rec.Body.String(), time.Since(start)}
+			for {
+				start := time.Now()
+				rec := s.call(caller, http.MethodGet, path+updates+"?waitSeconds=3&updatesCursor="+page.UpdatesCursor)
+				last := wait{rec.Body.String(), time.Since(start)}
+				select {
+				case <-settled:
+				default:
+					if strings.Contains(last.body, `":[]`) && last.took >= 3*time.Second {
+						continue
+					}
+				}
+				answer <- last
+				return
+			}
 		}()
 		return answer
 	}
@@ -280,12 +303,14 @@ func TestMessagesForSomeWakeNobodyElse(t *testing.T) {
 		waits["olivia "+updates], waits["gwen "+updates] = follow("olivia", updates), follow("gwen", updates)
 	}
 	time.Sleep(200 * time.Millisecond)
-	posted := s.post(t, "max", "issue", s.forGwen)
+	s.post(t, "max", "issue", s.forGwen)
+	postgrestest.Settle(t, s.Pool)
+	time.Sleep(200 * time.Millisecond) // for a wait that ended just before to be followed by another
+	close(settled)
 	for name, answer := range waits {
 		got, isReader := <-answer, strings.HasPrefix(name, "gwen")
-		// What changed just before the cursor may come again, and ends the wait too.
-		isWokenForNothing := strings.Contains(got.body, `":[]`) && got.took < 3*time.Second
-		if strings.Contains(got.body, whispered) != isReader || !isReader && (isWokenForNothing || strings.Contains(got.body, posted.ThreadID.String())) {
+		isUndisturbed := strings.Contains(got.body, `":[]`) && got.took >= 3*time.Second
+		if strings.Contains(got.body, whispered) != isReader || isUndisturbed == isReader {
 			t.Errorf("%s answers %s after %s, want the message: %t", name, got.body, got.took, isReader)
 		}
 	}
@@ -296,20 +321,22 @@ func TestMessagesForSomeWakeNobodyElse(t *testing.T) {
 func TestEditsForSomeReachTheirReaders(t *testing.T) {
 	t.Parallel()
 	s := newReadersStack(t)
+	messages := map[string]string{}
 	for name, path := range s.activities {
 		posted := s.post(t, "max", name, s.forGwen)
-		var page struct{ UpdatesCursor string }
-		decodeInto(t, s.call("gwen", http.MethodGet, path+"/timeline"), &page)
-		const edited = "Between us: the merger closes on Monday"
-		s.do(t, "max", http.MethodPatch, path+"/chat/threads/"+posted.ThreadID.String()+"/messages/"+posted.Id.String(), fmt.Sprintf(`{"body": %q}`, edited), http.StatusOK)
-		// Gwen waits for the edit to come, and Olivia, who would wait in vain, asks after it did.
-		for _, tt := range []struct {
-			caller, waitSeconds string
-			isReader            bool
-		}{{"gwen", "10", true}, {"olivia", "0", false}} {
-			rec := s.call(tt.caller, http.MethodGet, path+"/timeline/updates?waitSeconds="+tt.waitSeconds+"&updatesCursor="+page.UpdatesCursor)
-			if strings.Contains(rec.Body.String(), edited) != tt.isReader {
-				t.Errorf("%s: %s is told %s, want the edit: %t", name, tt.caller, rec.Body, tt.isReader)
+		messages[name] = path + "/chat/threads/" + posted.ThreadID.String() + "/messages/" + posted.Id.String()
+	}
+	cursors := s.cursors(t, "gwen")
+	const edited = "Between us: the merger closes on Monday"
+	for _, message := range messages {
+		s.do(t, "max", http.MethodPatch, message, fmt.Sprintf(`{"body": %q}`, edited), http.StatusOK)
+	}
+	postgrestest.Settle(t, s.Pool)
+	for name, path := range s.activities {
+		for caller, isReader := range map[string]bool{"gwen": true, "olivia": false} {
+			rec := s.call(caller, http.MethodGet, path+"/timeline/updates?updatesCursor="+cursors[name])
+			if strings.Contains(rec.Body.String(), edited) != isReader {
+				t.Errorf("%s: %s is told %s, want the edit: %t", name, caller, rec.Body, isReader)
 			}
 		}
 	}

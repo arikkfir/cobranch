@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"cobranch.dev/db/migrations"
+	"cobranch.dev/internal/adapters/postgres/postgrestest"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/chats"
@@ -209,7 +210,7 @@ func TestWebhooksHearNoMessageForSome(t *testing.T) {
 		f.whisper(t, subj, uuid.Nil, nil, f.max, f.nia)
 		f.whisper(t, subj, f.everyones(t, subj), nil, f.max, f.nia)
 	}
-	settleTransactions(t, f.gitFixture, store)
+	postgrestest.Settle(t, f.pool)
 	posted := func(kinds []webhooks.Kind) int {
 		return len(slices.DeleteFunc(kinds, func(kind webhooks.Kind) bool { return kind != webhooks.KindMessagePosted }))
 	}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/postgres/postgrestest"
 	"cobranch.dev/internal/services/admin"
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/auth"
@@ -429,7 +430,7 @@ func (f *taskPodFixture) taskWaits(t *testing.T) []string {
 func (f *taskPodFixture) taskStalls(t *testing.T) []string {
 	t.Helper()
 	store, ctx := NewWebhookStore(f.pool), context.Background()
-	settleTransactions(t, f.gitFixture, store)
+	postgrestest.Settle(t, f.pool)
 	snapshot, err := store.TransactionSnapshot(ctx, f.acme.ID)
 	if err != nil {
 		t.Fatal(err)
