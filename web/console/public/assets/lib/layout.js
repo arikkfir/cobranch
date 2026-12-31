@@ -149,14 +149,14 @@ function takeFocus() {
   movedFrom = null;
 }
 
-// trailOf draws crumbs, each { label, href, code, beside }, the last with a copyButton when it has one (crumbTrail), and at
+// trailOf draws crumbs, the steps that crumbTrail takes, and at
 // the end of their line the last one's tools, where it has any: what changes which page of its kind shows, such as the
 // branch whose files do, or what is done with the page. A phone shows the tools alone, since its header has the way back, and
 // not even those of a page that has something of its own there (phone). A last crumb with isTitled is left out: the page's own
 // title names it.
 function trailOf(crumbs) {
-  const { copyButton, tools, phone, isTitled } = crumbs.at(-1) ?? {};
-  return [crumbTrail(isTitled ? crumbs.slice(0, -1) : crumbs, { copyButton, endsAtPage: !isTitled }), tools ? h("div", { class: "app-crumbs-tools" + (phone ? " app-crumbs-tools-wide" : "") }, tools) : null].filter(Boolean);
+  const { tools, phone, isTitled } = crumbs.at(-1) ?? {};
+  return [crumbTrail(isTitled ? crumbs.slice(0, -1) : crumbs, { endsAtPage: !isTitled }), tools ? h("div", { class: "app-crumbs-tools" + (phone ? " app-crumbs-tools-wide" : "") }, tools) : null].filter(Boolean);
 }
 
 // nameWindow names the browser's tab after the last of the latest page's crumbs.
@@ -165,9 +165,9 @@ function nameWindow() {
   document.title = (last ? (last.windowTitle || last.label) + " · " : "") + "Cobranch";
 }
 
-// recrumb draws the breadcrumbs of the page that draws into main again, each { label, href, code, beside }, the last the page
+// recrumb draws the breadcrumbs of the page that draws into main again, the steps that crumbTrail takes, the last the page
 // itself, and names the browser's tab after it, once the page has read what it shows. The crumb that has the focus keeps
-// it. The last may carry a copyButton, tools (trailOf), and a windowTitle that names the tab in its label's place, and phone,
+// it. The last may carry tools (trailOf), and a windowTitle that names the tab in its label's place, and phone,
 // { name, more, actions }, what a phone shows in the trail's stead until the viewer leaves the page: its name after its parent's
 // in the header, where nothing on the page says it, the rows of the header's More, and what stands in the place of the bar of
 // places, the Buttons of phoneActions (lib/ui/shell.js), each a second one beside that of tools. Nothing

@@ -290,7 +290,7 @@ function drawnShell() {
   const signedOut = { ...held, organization: { name: "Acme" }, viewer: { signInHref: "/sign-in" } };
   return [...[held, signedOut].flatMap((now) => [island(now).el, phoneHeader(now).el]), phoneHeader({ ...held, parent: { name: "Issues", href: "/issues" }, more: rows }).el, phoneBar(held).el, phoneActions().el, answered,
     islandMenu("Issues", [latestIssue("KF-1", "A title"), latestRepository("api", { visibility: ["globe", "Public"] }), latestAgent("Builder", { works: "fixing #1" }), latestAgent("Reviewer"), organizationChoice("Acme", { current: true }), menuSetting("Theme", ""), ["loading", "failed"].map((state) => latestRows("issues", [], { state }))]),
-    crumbTrail([{ label: "Acme", href: "/" }, { label: "KF-1", code: true }], { copyButton: "Copy" }),
+    crumbTrail([{ label: "Acme", href: "/" }, { label: "KF-1", code: true, copyButton: "Copy" }]),
     crumbTrail([{ label: "web", href: "/", beside: { name: "Repositories beside web", rows } }, { label: "a.go", beside: { name: "Files beside a.go", rows } }])];
 }
 function drawnPalette() {

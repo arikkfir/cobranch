@@ -6,6 +6,10 @@
 .change-issue { display: flex; align-items: center; gap: var(--space-6); min-width: 0; color: var(--color-fg-muted); font: var(--text-small-regular); }
 .change-issue-key { flex: none; font: var(--text-code-regular); }
 .change-issue-title { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The branch's name, before it in the line, comes first where there is no room for both. A phone has a line for each. */
+@media screen and (min-width: 768px) and (max-width: 1023px) {
+  .change-issue-title { display: none; }
+}
 
 .change { container-type: inline-size; }
 .change-columns { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-20); }

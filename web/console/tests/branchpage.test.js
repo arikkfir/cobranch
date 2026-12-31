@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { api, approvals, check, isDrawnAgain, reviewOf, reviewer, settled } from "./support/review.js";
-import { branchPageOf, commitOf, dana, environmentOf, head, mainOf, member, merge, noa, readyBranch, runOf, since, stoppedAt, visitor } from "./support/branch.js";
+import { archivedFrom, archivedPageOf, branchPageOf, commitOf, dana, environmentOf, head, mainOf, member, merge, noa, readyBranch, runOf, since, stoppedAt, visitor } from "./support/branch.js";
 
 const critic = { id: "a1", displayName: "Critic", username: "critic" };
 const submitted = (person, state, fields) => ({ ...reviewOf(person, state), sha: head, reviewerKind: "user", byPerson: true, submittedAt: since, html: "", ...fields });
@@ -78,6 +78,12 @@ test("the top says what the branch is for, who is behind it, and what it works o
   const issue = { identifier: "ACME-6", number: 6, title: "A box carries a note", verb: "fixes", status: { category: "in_progress" } }, part = { ...issue, identifier: "ACME-9", number: 9, verb: "part-of" };
   const two = { version: 3, description: "One.\n\nTwo.", descriptionHTML: "<p>One.</p><p>Two.</p>" };
   await t.test("its name, its number and its status", async () => assert.deepEqual((await branchPageOf(stoppedAt("review"))).texts("h1, .branch-number, .branch-status"), ["feature/x", "#7", "Blocked"]));
+  await t.test("what copies its name after the name, and its reference after the number", async () => {
+    const line = (b) => b.page.querySelector(".branch-top").querySelectorAll("h1, .branch-number, button").map((el) => el.getAttribute("aria-label") ?? el.textContent).filter((words) => /^(feature|main|#|Copy)/.test(words));
+    assert.deepEqual(line(await branchPageOf(stoppedAt("review"))), ["feature/x", "Copy branch name feature/x", "#7", "Copy branch reference acme/web#7"]);
+    assert.deepEqual(line(await archivedPageOf(archivedFrom(stoppedAt("review")))), ["feature/x", "Copy branch name feature/x", "#7", "Copy branch reference acme/web#7"]);
+    assert.deepEqual(line(await branchPageOf(mainOf())), ["main", "Copy branch name main"]);
+  });
   await t.test("the only issue with its title", async () => assert.deepEqual((await branchPageOf(stoppedAt("review", { issues: [issue] }))).texts(".branch-issue"), ["ACME-6A box carries a note"]));
   await t.test("two by their keys, the one it is part of last", async () => assert.deepEqual((await branchPageOf(stoppedAt("review", { issues: [part, issue] }))).texts(".branch-issue, .branch-part-of"), ["ACME-6", "Part of", "ACME-9"]));
   await t.test("none, for one who may link it", async () => assert.match((await branchPageOf(stoppedAt("review"))).texts(".branch-facts")[0], /^Omer Katz wants to merge 2 commits into main·Link it to an issue$/));
