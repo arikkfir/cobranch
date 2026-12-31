@@ -206,7 +206,7 @@ function drawnContainers() {
 }
 function drawnConversation() {
   const { answering, artifactCard, askedState, askMenu, askMenuNobody, askMenuNote, askMenuRow, asMention, cardComposer, composer, composerCardNote, composerNote, composerReaders, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading, conversationMessages,
-    conversationThreads, markLinked, message, messageAsked, messageAsks, messageBody, messageDeleted, messageForm, messageQuote, messageReply, openThread, openThreadFoot, openThreadHeader, showAsked, showOnPhone, statusReply, thread, threadAnchor, threadCount, threadEnd, threadFold,
+    conversationThreads, markLinked, message, messageAsked, messageAsks, messageBody, messageDeleted, messageForm, messageQuote, messageReaders, messageReply, openThread, openThreadFoot, openThreadHeader, readerMenu, readerName, showAsked, showOnPhone, showWarning, statusReply, thread, threadAnchor, threadCount, threadEnd, threadFold,
     threadFoot, threadItem, threadLines, threadList, threadMessages, threadPlace, threadPlaceGone, threadPlaceLines, threadReplies, threadReply, threadResolved, threadRow, threadRows } = conversation;
   const linked = message({ name: "Noa", agent: {}, actions: ["Copy"], onLine: true }, messageDeleted("Deleted."), messageForm("", [], () => {}), messageAsked("Builder", "#7", "Working"));
   markLinked(linked, true);
@@ -217,11 +217,13 @@ function drawnConversation() {
   const list = threadList(threadCount(), null, threadRows(), null, "A note."), row = threadRow({ title: "Two secrets", words: "They share a limit.", isResolved: true, people: "You and Builder" });
   const columns = conversationColumns([], list, openThread(openThreadHeader({ title: "Two secrets", people: "You and Builder", resolved: "Resolved" }), "", openThreadFoot()));
   showOnPhone(columns, true);
-  const nested = message({ name: "Noa", agent: {}, actions: [messageReply()], nested: true, isNew: true }, messageAsks(principal(null, "Builder"), askedState()));
-  const answers = cardComposer(composerText("Reply", "Reply"), { marks: [composerReaders("KF-42", "everyone who reads it", "everyone")], end: [key("⌘↵"), composerSend("Send")] });
+  const nested = message({ name: "Noa", agent: {}, actions: [messageReply()], nested: true, isNew: true, readers: messageReaders("Only Noa and you") }, messageAsks(principal(null, "Builder"), askedState()));
+  const answers = cardComposer(composerText("Reply", "Reply"), { marks: [composerReaders("KF-42", "everyone who reads it", "everyone", { isButton: true })], end: [key("⌘↵"), composerSend("Send")] });
   showAsked(answers, "Builder", () => {});
+  showWarning(answers, "Dan won't read this.", actions.secondaryButton("Let Dan read it", { size: "xs" }));
+  const readers = readerMenu("readers", { everyone: { words: "Everyone", note: "Now and later." }, isOnly: true, chips: h("div", {}, readerName("", "Noa", () => {})), field: "", list: h("div", { hidden: true }), pick() {} });
   const place = threadPlace({ name: "a.go", attrs: { href: "/a" }, note: ["Line 1, at ", h("code", {}, "9f3c2e1")], isOpen: true }, [threadPlaceLines(codeLines(["x"], null, { commented: [1, 1] }).el), threadPlaceGone(actions.link("See them", "/a"))]);
-  return [thread({ nested: true }, threadResolved({ by: principal(null, "Noa"), place: "a.go:1", when: h("time", {}, "now"), toggle() {} }), place), nested, messageQuote("Noa", "Ship it."), thread({ nested: true }, threadReplies(), threadReply()), answers, composerCardNote("Members write here."), composerCardNote("Members write here.", "Sign in"), ...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),
+  return [thread({ nested: true }, threadResolved({ by: principal(null, "Noa"), place: "a.go:1", when: h("time", {}, "now"), toggle() {} }), place), nested, messageQuote("Noa", "Ship it."), thread({ nested: true }, threadReplies(), threadReply()), answers, readers, composerCardNote("Members write here."), composerCardNote("Members write here.", "Sign in"), ...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),
     answering("", "Builder is answering you", { href: "/7" }), ...["unasked", "failed"].map((why) => statusReply(why, "Nobody will answer this.")),
     thread({ onLine: true }, threadMessages(), threadEnd(), threadFoot(), anchor), threadFold({ resolved: true, words: "Resolved" }),
     asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks),
@@ -298,7 +300,7 @@ function drawnPalette() {
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
 // names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css", "ui/status-and-people.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, ["ui/conversation.css"]],
-  ["ui/containers.css", drawnContainers, ["components.css", "ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/code.css", "ui/status-and-people.css"]], ["ui/activity.css", drawnActivity, ["components.css", "ui/actions.css", "ui/conversation.css", "ui/overlay.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css", "ui/forms.css", "ui/status-and-people.css"]],
+  ["ui/containers.css", drawnContainers, ["components.css", "ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["ui/forms.css", "components.css", "ui/actions.css", "ui/code.css", "ui/status-and-people.css"]], ["ui/activity.css", drawnActivity, ["components.css", "ui/actions.css", "ui/conversation.css", "ui/overlay.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css", "ui/forms.css", "ui/status-and-people.css"]],
   ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]],
   ["ui/askbar.css", drawnAskBar, ["ui/actions.css", "ui/containers.css", "ui/conversation.css", "ui/status-and-people.css"]], ["ui/palette.css", drawnPalette, ["ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {

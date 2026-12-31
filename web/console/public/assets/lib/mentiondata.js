@@ -12,6 +12,13 @@ export function mentionAt(value, caret) {
   return m ? { start: caret - m[1].length - 1, query: m[1].toLowerCase() } : null;
 }
 
+// usernamesIn are the usernames that value mentions, in lower case, each once, as mentionAt finds one.
+export function usernamesIn(value) {
+  const spans = codeSpans(value), found = value.matchAll(/(^|[^A-Za-z0-9_@./+=`-])@([A-Za-z0-9-]{1,39})(?![A-Za-z0-9-])/g);
+  const isCode = (at) => spans.some(([start, end]) => start <= at && at < end);
+  return [...new Set([...found].filter((m) => !isCode(m.index + m[1].length)).map((m) => m[2].toLowerCase()))];
+}
+
 // inCode says whether caret is in code: inside a span of inline or fenced code, or after a run of backticks that
 // nothing before it closes yet, as when the code is still being typed. Inline code ends with its paragraph, so an
 // unclosed run counts only in the caret's paragraph, but a fence's (three or more) in any.

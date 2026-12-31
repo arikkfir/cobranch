@@ -5,6 +5,7 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { aiButton, ghostButton, iconButton, secondaryButton } from "./actions.js";
+import { radio } from "./forms.js";
 import { pill, statusWord } from "./status.js";
 
 // asMention draws el, who a text names, as a Mention: an agent's name in violet, a person's in the text's own colour. el
@@ -27,11 +28,11 @@ export const agentMark = (attrs) => h(attrs.href ? "a" : "span", { class: "messa
 // it was edited since. agent marks an agent's (agentMark), with the attributes of its link, if any. content is its body
 // (messageBody, messageDeleted or messageForm) and what goes under it. actions, what the viewer may do with it, float
 // over its corner while they point at it or work in it. onLine is its size on a line of a change, and nested its look in an
-// activity, where actions stand after the time, and isNew says that it came while its reader read; markLinked marks the
-// message that the page's address names.
-export const message = ({ avatar, name, label, when, edited = null, agent = null, actions = [], onLine = false, nested = false, isNew = false, ...attrs }, ...content) =>
+// activity, where actions stand after the time, and isNew says that it came while its reader read; readers is the mark of one
+// for some alone (messageReaders). markLinked marks the message that the page's address names.
+export const message = ({ avatar, name, label, when, edited = null, agent = null, actions = [], onLine = false, nested = false, isNew = false, readers = null, ...attrs }, ...content) =>
   h("article", { class: "message" + (onLine ? " message-on-line" : nested ? " message-nested" : ""), "aria-label": label, ...attrs }, avatar, h("div", { class: "message-words" },
-    h("div", { class: "message-header" }, h("span", { class: "message-author" }, name), agent ? agentMark(agent) : null, when, edited ? h("span", { title: edited }, "edited") : null,
+    h("div", { class: "message-header" }, h("span", { class: "message-author" }, name), agent ? agentMark(agent) : null, when, edited ? h("span", { title: edited }, "edited") : null, readers,
       isNew ? h("span", { class: "message-new" }, "New") : null, actions.length ? h("span", { class: nested ? "message-tools" : "message-actions" }, actions) : null), content));
 export const markLinked = (el, linked) => el.classList.toggle("message-linked", linked);
 
@@ -170,9 +171,49 @@ export function cardComposer(text, { field = text, marks = [], end = [], cancel 
   return h("form", { class: "composer-card", ...attrs }, h("div", { class: "composer-field" }, field), h("div", { class: "composer-card-end" }, marks, h("span", { class: "composer-card-sends" }, end)));
 }
 
-// composerReaders says in a cardComposer who will read the message: name, the code of what it is about, and words, of which a
-// phone shows firstWords, those they start with.
-export const composerReaders = (name, words, firstWords = words) => h("span", { class: "composer-readers" }, icon("users"), name ? h("code", {}, name) : null, h("span", {}, firstWords, words === firstWords ? null : h("span", { class: "composer-readers-more" }, words.slice(firstWords.length))));
+// composerReaders is a Reader mark, which says in a cardComposer who will read the message: name, the code of what it is about,
+// and words, of which a phone shows firstWords, those they start with. With isButton it opens the choice (readerMenu).
+// showComposerReaders has it say so of others, and with isOnly that they alone read it. messageReaders is the mark of a message
+// for some alone.
+export function composerReaders(name, words, firstWords, { isButton = false } = {}) {
+  const el = isButton ? h("button", { type: "button", "aria-haspopup": "dialog", "aria-expanded": "false" }) : h("span", {});
+  showComposerReaders(el, name, words, firstWords);
+  return el;
+}
+export function showComposerReaders(el, name, words, firstWords = words, { isOnly = false, title = null } = {}) {
+  el.className = "composer-readers" + (isOnly ? " composer-readers-only" : "");
+  if (title) el.setAttribute("title", title);
+  else el.removeAttribute("title");
+  el.replaceChildren(...[icon(isOnly ? "lock" : "users"), name ? h("code", {}, name) : null, h("span", {}, firstWords, words === firstWords ? null : h("span", { class: "composer-readers-more" }, words.slice(firstWords.length))),
+    el.tagName === "BUTTON" ? icon("chevron-down") : null].filter(Boolean));
+}
+export function messageReaders(words, title) {
+  const el = h("span", {});
+  showComposerReaders(el, null, words, words, { isOnly: true, title });
+  return el;
+}
+
+// readerMenu is a Reader menu, of ID id: whether everyone reads the message, as the words and the note of everyone say, or, with
+// isOnly, those named alone, who are chips, a readerName each, over field, which finds more, and list, those it found. pick
+// hears which of the two is picked.
+export function readerMenu(id, { everyone, isOnly, chips, field, list, pick }) {
+  const names = h("div", { class: "reader-menu-names", hidden: !isOnly }, chips, field, list);
+  chips.className = "reader-menu-chosen";
+  const choice = (words, note, isChecked, value) => h("label", { class: "reader-menu-choice" }, radio({ name: id + "-reads", checked: isChecked, onchange: () => { names.hidden = !value; pick(value); } }), h("span", {}, h("strong", {}, words), h("span", {}, note)));
+  return h("div", { class: "reader-menu", role: "dialog", "aria-label": "Who reads this message", tabindex: "-1" }, h("p", { class: "reader-menu-heading" }, "Who reads this message"),
+    choice(everyone.words, everyone.note, !isOnly, false), choice("Only those I name", "Nobody else sees that it exists, owners included.", isOnly, true), names, h("p", { class: "reader-menu-note" }, "You can’t change this once it is posted."));
+}
+export const readerName = (face, name, remove) => h("span", { class: "reader-menu-name" }, face, h("span", {}, name), iconButton("x", "Remove " + name, { size: 24, onclick: remove }));
+
+// showWarning warns before the text of form, a cardComposer, in words, with action, the button that settles it, if any; without
+// words it warns of nothing.
+export function showWarning(form, words, action = null) {
+  const shown = form.querySelector(".composer-warning");
+  if (!words) return shown?.remove();
+  const el = h("div", { class: "composer-warning", role: "status" }, icon("circle-alert"), h("p", {}, words), action);
+  if (shown) shown.replaceWith(el);
+  else form.prepend(el);
+}
 
 // showAsked shows before form's text the agent that its message asks, by name, whose × calls clear; without a name, that
 // it asks nobody. In the Ask bar the name takes from the words' width, so they are fitted again. A cardComposer also says

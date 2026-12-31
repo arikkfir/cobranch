@@ -238,17 +238,47 @@ a.thread-place-name:hover { text-decoration: underline; }
 
 /* Composer of an activity: a card, whose words stand over who reads them and what sends them. */
 .composer-card { display: flex; flex-direction: column; gap: var(--space-10); box-sizing: border-box; min-width: 0; padding: var(--space-14) var(--space-8) var(--space-8) var(--space-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-3xl); background: var(--color-bg-surface); --fill-bg: initial; }
-.composer-card:has(.composer-text:focus) { border-color: var(--color-border-focus); box-shadow: 0 0 0 1px var(--color-border-focus); }
+.composer-card:has(:is(.composer-text:focus, .composer-readers[aria-expanded="true"])) { border-color: var(--color-border-focus); box-shadow: 0 0 0 1px var(--color-border-focus); }
 .composer-card > .composer-field { flex: none; padding-right: var(--space-8); }
 .composer-card .composer-text { padding: 0; }
 .composer-card-end { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6); min-height: var(--size-control-sm); }
 .composer-card-sends { display: inline-flex; align-items: center; gap: var(--space-8); margin-left: auto; }
 .composer-card .key { display: none; }
-.composer-card:has(.composer-text:focus) .key { display: inline-flex; }
+.composer-card:has(:is(.composer-text:focus, .composer-readers[aria-expanded="true"])) .key { display: inline-flex; }
 .composer-readers { display: inline-flex; align-items: center; gap: var(--space-6); min-width: 0; padding: var(--space-2) var(--space-8); border-radius: var(--radius-md); background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-caption-medium); }
 .composer-readers > .icon svg { width: var(--space-14); height: var(--space-14); }
 @media screen and (max-width: 767px) { .composer-readers-more { display: none; } }
 .composer-readers > code { color: var(--color-fg-default); font: var(--text-code-small-regular); }
+.composer-readers-only { background: var(--color-status-warning-bg); color: var(--color-status-warning-fg); }
+button.composer-readers { border: 0; cursor: pointer; }
+button.composer-readers > .icon:last-child svg { width: var(--space-12); height: var(--space-12); }
+button.composer-readers:not(.composer-readers-only):is(:hover, [aria-expanded="true"]) { color: var(--color-fg-default); }
+button.composer-readers:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+/* Whom the text names who won't read it, over the text. */
+.composer-warning { display: flex; align-items: center; gap: var(--space-8); padding: var(--space-6) var(--space-6) var(--space-6) var(--space-12); border-radius: var(--radius-xl); background: var(--color-status-warning-bg); --fill-bg: transparent; color: var(--color-status-warning-fg); font: var(--text-small-medium); }
+.composer-warning > p { flex: 1; min-width: 0; max-width: none; margin: 0; overflow-wrap: anywhere; }
+.composer-warning > .icon svg { width: var(--space-16); height: var(--space-16); }
+.composer-warning > button { flex: none; }
+
+/* Reader menu: who reads the message being written, everyone or those named, who are under the choice that names them. */
+.reader-menu {
+  display: flex; flex-direction: column; gap: var(--space-4); box-sizing: border-box; width: min(340px, 100vw - 2 * var(--space-8)); padding: var(--space-8); overflow-y: auto;
+  border: 1px solid var(--color-border-default); border-radius: var(--radius-2xl); background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
+}
+.reader-menu:focus { outline: none; }
+.reader-menu-heading { margin: 0; padding: var(--space-6) var(--space-12) var(--space-4); color: var(--color-fg-muted); font: var(--text-caption-semibold); }
+.reader-menu-choice { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8) var(--space-12); border-radius: var(--radius-lg); cursor: pointer; }
+.reader-menu-choice:has(> :checked) { background: var(--color-bg-sunken); }
+.reader-menu-choice > input { flex: none; }
+.reader-menu-choice > span { display: grid; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+.reader-menu-choice strong { font: var(--text-small-medium); }
+.reader-menu-choice > span > span { color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.reader-menu-names { display: grid; gap: var(--space-8); padding: var(--space-4) var(--space-12) var(--space-8) var(--space-40); }
+.reader-menu-chosen { display: flex; flex-wrap: wrap; gap: var(--space-6); min-width: 0; }
+.reader-menu-names[hidden], .reader-menu-chosen[hidden], .reader-menu-names > [hidden] { display: none; }
+.reader-menu-name { display: inline-flex; align-items: center; gap: var(--space-6); box-sizing: border-box; max-width: 100%; height: var(--space-24); padding-left: var(--space-4); border-radius: var(--radius-full); background: var(--color-bg-sunken); font: var(--text-caption-medium); }
+.reader-menu-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-menu-note { margin: var(--space-4) 0 0; padding: var(--space-12) var(--space-12) var(--space-8); border-top: 1px solid var(--color-border-default); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .composer-asked-card { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); padding-top: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
 .composer-asked-card > .composer-asked-agent { height: 22px; }
 .composer-card-note { display: flex; align-items: center; gap: var(--space-10); padding: var(--space-14) var(--space-16); border-radius: var(--radius-3xl); background: var(--color-bg-sunken); color: var(--color-fg-muted); font: var(--text-small-regular); }

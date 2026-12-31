@@ -5,7 +5,7 @@ import { pageFilterIn } from "./activityfilter.js";
 import { issueSubject } from "./chat.js";
 import { eventLine } from "./issueevents.js";
 import { visiting } from "./organization.js";
-import { drawnActivity, writersNote } from "./pageactivity.js";
+import { drawnActivity, sayReaders, writersNote } from "./pageactivity.js";
 
 // issueActivity is the activity of the issue of page, as issueContext gives it, in place, "activity" on its page or
 // "panelActivity" in the side panel: kept, the one drawn before, while it is of the same issue and its viewer may do the same
@@ -29,6 +29,6 @@ function subjectOf({ org, issue, choices }, may, branches) {
   const subject = issueSubject(org, issue.number, issue.identifier, may), isPublic = choices.repositories.find(({ id }) => id === issue.repository?.id)?.visibility === "public";
   Object.assign(subject, { branches, timeline: "/orgs/" + org.slug + "/issues/" + issue.number + "/timeline", ask: may("agents.assign"), directs: may("agents.assign") && may("issues.write"),
     ...writersNote(org, issue.repository?.slug), eventLine: (entry) => eventLine(org, entry, subject.branches) });
-  if (isPublic) Object.assign(subject.readers, { words: "everyone, visitors too", firstWords: undefined });
+  sayReaders(subject.readers, org, isPublic);
   return subject;
 }
