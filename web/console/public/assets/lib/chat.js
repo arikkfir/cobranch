@@ -117,12 +117,12 @@ const changeHint = "Ask about this change: why, what else it touches, what it ri
 // who wrote the branch's head, who resolves the review comments on it too: a page that read the branch passes it, and
 // the host learns it from the branch it asks for as it opens, with the number that its readers know the branch by.
 export function branchSubject(org, repo, path, at, name, can, headAuthorID) {
-  const chat = path + "/branches/" + encodeURIComponent(name) + "/chat", key = "branch:" + org.slug + "/" + repo.slug + "/" + name;
-  const s = { key, title: name, code: true, scope: "Everyone on the branch, agents included", chat, at,
+  const inAPI = path + "/branches/" + encodeURIComponent(name), chat = inAPI + "/chat", key = "branch:" + org.slug + "/" + repo.slug + "/" + name;
+  const s = { key, title: name, code: true, scope: "Everyone on the branch, agents included", chat, timeline: inAPI + "/timeline", at,
     post: can("messages.post"), moderate: can("messages.moderate"), headAuthorID, placeholder: "Message the branch",
     none: can("messages.post") ? "Start a thread here, or on lines of a file from its page on this branch." : readOnlyBranchChat,
     readers: everyoneWhoReads("this branch", branchNumbers.get(key) ?? name), hint: name === "main" ? "Ask about main, or give an agent work" : changeHint,
-    gone: () => api("GET", path + "/branches/" + encodeURIComponent(name)).then((b) => {
+    gone: () => api("GET", inAPI).then((b) => {
       s.headAuthorID = headAuthorOf(b);
       if (name !== "main" && b.number) branchNumbers.set(key, s.readers.name = "#" + b.number);
       return false;
@@ -162,7 +162,7 @@ export const headAuthorOf = (b) => b.commit?.author?.principal?.id;
 // reads the branch at the head it was archived at and pushes nothing.
 export const archivedSubject = (org, repo, path, at, b, can) => ({
   key: "archived:" + org.slug + "/" + repo.slug + "/" + b.id, title: b.name, code: true, scope: "Everyone on the branch, agents included",
-  chat: path + "/archived-branches/" + b.id + "/chat", at, post: can("messages.post"), moderate: can("messages.moderate"),
+  chat: path + "/archived-branches/" + b.id + "/chat", timeline: path + "/archived-branches/" + b.id + "/timeline", at, post: can("messages.post"), moderate: can("messages.moderate"),
   headAuthorID: headAuthorOf(b), placeholder: "Message the archived branch", readers: everyoneWhoReads("this branch", b.number ? "#" + b.number : b.name), hint: changeHint,
   none: can("messages.post") ? "Start a thread here: the branch is archived, and its conversation stays open." : readOnlyBranchChat,
 });

@@ -124,7 +124,9 @@ const movedTo = (path) => ({ outdated: true, position: { side: "head", sha: "h1"
 const resolved = { resolvedAt: "2026-12-18T10:00:00Z" };
 let threads = [];
 let shownFiles = files; // the files the diff answers
-let update = null; // answers the chat's updates the diff waits for
+// commentOf is thread t as the activity holds it: a review comment.
+const commentOf = (t) => ({ type: "review_comment", thread: t });
+let update = null; // answers the updates of the activity that the diff waits for
 const posted = [];
 const submitted = []; // the reviews submitted
 const answer = (body) => Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => body });
@@ -147,8 +149,8 @@ globalThis.fetch = (url, options = {}) => {
     return answer(message("new", JSON.parse(options.body).body));
   }
   if (path.includes("/chat/threads/")) return answer({ ...threads.find((t) => t.id === path.split("/").pop()), messages: undefined });
-  if (path.endsWith("/chat")) return answer({ threads, updatesCursor: "c1" });
-  if (path.endsWith("/chat/updates")) return new Promise((resolve) => { update = (u) => resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({ updates: [u], updatesCursor: "c2" }) }); });
+  if (path.endsWith("/timeline")) return answer({ entries: threads.map(commentOf), updatesCursor: "c1" });
+  if (path.endsWith("/timeline/updates")) return new Promise((resolve) => { update = (...entries) => resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({ entries, updatesCursor: "c2" }) }); });
   if (path.endsWith("/diff")) return answer({ base: "b0", head: "h1", additions: 3, deletions: 3, filesLeftOut: 0, files: shownFiles });
   return new Promise(() => {});
 };
@@ -161,7 +163,7 @@ new ScrolledPage();
 const branch = "/orgs/acme/repos/web/branches/x";
 const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
 // drawn is the cards of the branch's diff, with its threads.
-const drawn = async () => ({ cards: (await diffCards(branch + "/diff", at, { chat: { chat: branch + "/chat", post: true, moderate: true } })).cards.children });
+const drawn = async () => ({ cards: (await diffCards(branch + "/diff", at, { chat: { chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true } })).cards.children });
 // placed is where a card shows its threads: those at its top and those under its lines, each folded or open.
 const placed = (card) => {
   const state = (el) => el.getAttribute("data-thread") + (find(el, hasClass("thread-messages")).hidden ? " folded" : " open");
@@ -266,22 +268,22 @@ test("a folded thread says how it starts, and opens", async () => {
   assert.equal(all(cards[0], hasClass("message")).length, 2);
 });
 
-test("following the chat's updates", async (t) => {
+test("following the activity's updates", async (t) => {
   const t1 = thread("t1", "h1", "a.go");
   const cases = [
-    { name: "a reply shows under its thread", update: { kind: "message.posted", thread: { ...t1, messages: undefined, version: 2 }, message: message("m2", "Because.") },
+    { name: "a reply shows under its thread", update: { ...t1, messages: [...t1.messages, message("m2", "Because.")], version: 2 },
       want: { top: [], lines: ["t1 open"] }, messages: ["Why t1?", "Because."], tally: { open: 1, resolved: 0 } },
-    { name: "an edited message shows as it is now", update: { kind: "message.edited", thread: { ...t1, messages: undefined, version: 2 }, message: message("t1m1", "Is t1 right?", { version: 2 }) },
+    { name: "an edited message shows as it is now", update: { ...t1, messages: [message("t1m1", "Is t1 right?", { version: 2 })], version: 2 },
       want: { top: [], lines: ["t1 open"] }, messages: ["Is t1 right?"], tally: { open: 1, resolved: 0 } },
-    { name: "a deleted message says so", update: { kind: "message.deleted", thread: { ...t1, messages: undefined, version: 2 }, message: message("t1m1", "", { version: 2, deletedAt: "2026-12-18T11:00:00Z" }) },
+    { name: "a deleted message says so", update: { ...t1, messages: [message("t1m1", "", { version: 2, deletedAt: "2026-12-18T11:00:00Z" })], version: 2 },
       want: { top: [], lines: ["t1 open"] }, messages: ["Deleted, "], tally: { open: 1, resolved: 0 } },
-    { name: "a thread resolved elsewhere folds", update: { kind: "thread.resolved", thread: { ...t1, messages: undefined, ...resolved, version: 2 } },
+    { name: "a thread resolved elsewhere folds", update: { ...t1, ...resolved, version: 2 },
       want: { top: [], lines: ["t1 folded"] }, messages: ["Why t1?"], tally: { open: 0, resolved: 1 } },
     { name: "a thread started on a line shows under it, after those there",
-      update: { kind: "thread.started", thread: { ...thread("t2", "h1", "a.go"), messages: undefined }, message: message("t2m1", "And this?") },
+      update: thread("t2", "h1", "a.go", { messages: [message("t2m1", "And this?")] }),
       want: { top: [], lines: ["t1 open", "t2 open"] }, messages: ["Why t1?", "And this?"], tally: { open: 2, resolved: 0 } },
     { name: "a thread started on a line the diff doesn't show joins the top of its file",
-      update: { kind: "thread.started", thread: { ...thread("t2", "old", "a.go"), messages: undefined, outdated: true }, message: message("t2m1", "Earlier.") },
+      update: thread("t2", "old", "a.go", { messages: [message("t2m1", "Earlier.")], outdated: true }),
       want: { top: ["t2 folded"], lines: ["t1 open"] }, messages: ["Earlier.", "Why t1?"], tally: { open: 2, resolved: 0 } },
   ];
   for (const c of cases) {
@@ -289,7 +291,8 @@ test("following the chat's updates", async (t) => {
       threads = [t1];
       const { cards } = await drawn();
       await tick();
-      update(c.update);
+      // What else happened to the branch comes in the same answer.
+      update({ type: "action", event: { kind: "branch.pushed" } }, { type: "message", thread: { id: "m1", version: 1, messages: [] } }, commentOf(c.update));
       await tick();
       assert.deepEqual(placed(cards[0]), c.want);
       assert.deepEqual(all(cards[0], hasClass("message")).map((m) => textOf(find(m, (el) => el.tagName === "p")).replace(/^Deleted, .*/, "Deleted, ")), c.messages);
@@ -302,14 +305,14 @@ test("a reopened thread opens again", async () => {
   threads = [thread("t1", "h1", "a.go", resolved)];
   const { cards } = await drawn();
   await tick();
-  update({ kind: "thread.reopened", thread: { ...threads[0], messages: undefined, resolvedAt: null, version: 2 } });
+  update(commentOf({ ...threads[0], resolvedAt: null, version: 2 }));
   await tick();
   assert.deepEqual(placed(cards[0]), { top: [], lines: ["t1 open"] });
 });
 
 test("replying and resolving under the line", async () => {
   threads = [thread("t1", "h1", "a.go")];
-  const tallied = await lineThreads({ chat: branch + "/chat", post: true, moderate: true });
+  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true });
   let calls = 0;
   // A part drawn again replaces its listener: the first one here is never called.
   tallied.listen("files\na.go", () => { throw new Error("a replaced listener ran"); });
@@ -342,7 +345,7 @@ test("drafting a reply to a thread, for the review", async () => {
   threads = [thread("t1", "h1", "a.go")];
   posted.length = 0;
   const d = drafting();
-  const tallied = await lineThreads({ chat: branch + "/chat", post: true, moderate: true }, d);
+  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true }, d);
   const [view] = tallied.under(threads[0].position, new Element("div"));
   button(view, "Reply").dispatch("click");
   find(view, (el) => el.tagName === "form").querySelector("textarea").value = "Fixed in h1.";
@@ -366,7 +369,7 @@ test("editing and removing a drafted reply", async () => {
   threads = [thread("t1", "h1", "a.go")];
   const d = drafting();
   d.replies.push({ threadID: "t1", body: "First." }, { threadID: "t9", body: "Another thread's." });
-  const tallied = await lineThreads({ chat: branch + "/chat", post: true, moderate: true }, d);
+  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true }, d);
   const [view] = tallied.under(threads[0].position, new Element("div"));
   assert.deepEqual(drafts(view), ["First."], "the drafts the tab kept show under their threads");
   button(view, "Edit").dispatch("click");
@@ -385,7 +388,7 @@ test("editing and removing a drafted reply", async () => {
 
 test("a reply box offers Add to review only while drafting a review", async () => {
   threads = [thread("t1", "h1", "a.go")];
-  const tallied = await lineThreads({ chat: branch + "/chat", post: true, moderate: true });
+  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true });
   const [view] = tallied.under(threads[0].position, new Element("div"));
   button(view, "Reply").dispatch("click");
   assert.equal(button(view, "Add to review"), null);

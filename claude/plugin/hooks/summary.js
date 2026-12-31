@@ -169,22 +169,13 @@ export function deliveryUnderWay(delivery) {
   return ['waiting', 'queued', 'rendering', 'applying', 'deleting'].includes(delivery.state)
 }
 
-// openThreads applies a page of a branch's threads, or updates to them in order, to threads: each thread's ID to
-// whether it is open, what its first message says, who started it and that message's ID. An update brings the
-// message it changed, the first one's edit or deletion too; a page brings each thread's messages.
-export function openThreads(threads, changed) {
+// openThreads applies entries of a branch's activity, a page's or its updates', to threads: each thread's ID to whether
+// it is open, what its first message says and who started it. What happened to the branch and its reviews hold none.
+export function openThreads(threads, entries) {
   const next = new Map(threads)
-  for (const { thread, message } of changed) {
+  for (const { thread } of entries) {
     if (!thread?.id) continue
-    const known = next.get(thread.id)
-    const listed = thread.messages?.[0]
-    const first = listed || (message && (!known?.first || message.id === known.first) ? message : null)
-    next.set(thread.id, {
-      open: !thread.resolvedAt,
-      text: first ? firstLine(first.body) : known?.text || '',
-      by: thread.startedBy?.displayName || known?.by || '',
-      first: first ? first.id || '' : known?.first || '',
-    })
+    next.set(thread.id, { open: !thread.resolvedAt, text: firstLine(thread.messages?.[0]?.body), by: thread.startedBy?.displayName || '' })
   }
   return next
 }

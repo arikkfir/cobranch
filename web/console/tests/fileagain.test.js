@@ -33,7 +33,7 @@ globalThis.fetch = async (url) => {
   const name = searchParams.get("path");
   const body = pathname.endsWith("/branches") ? { branches: [{ name: "main", head: "c1" }] } : pathname.endsWith("/tags") ? { tags: [] }
     : pathname.endsWith("/blob") ? { kind: "blob", name, path: name, size: 4, mode: "100644", commitSHA: "c1", ...files[name] }
-      : pathname.endsWith("/commits") ? { commits: [] } : { threads: [] };
+      : pathname.endsWith("/commits") ? { commits: [] } : { entries: [] };
   return { status: 200, ok: true, headers: { get: () => '"e1"' }, json: async () => body };
 };
 const { repositoryFiles } = await import("../public/assets/lib/code.js");

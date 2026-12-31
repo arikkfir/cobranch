@@ -54,7 +54,7 @@ type API interface {
 	Reviews(ctx context.Context, org, repo, sha string) ([]code.Review, error)
 	// SubmitReview submits the token's review of the commit.
 	SubmitReview(ctx context.Context, org, repo, sha string, in code.ReviewInput) (code.Review, error)
-	// BranchThreads answers every thread of the branch's chat, newest first, with its messages.
+	// BranchThreads answers every thread of the branch's activity, the one started last first, with its messages.
 	BranchThreads(ctx context.Context, org, repo, branch string) ([]chats.Thread, error)
 	// Reply posts message id to one of the branch's threads as the token; posting it again changes nothing.
 	Reply(ctx context.Context, org, repo, branch string, thread, id uuid.UUID, body string) error

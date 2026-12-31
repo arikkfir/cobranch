@@ -27,7 +27,8 @@ func TestConversations(t *testing.T) {
 		followed string
 	}{
 		{name: "archived branch", chat: harness.Chat{Repo: "website", Branch: "sso-retries", ArchivedBranchID: archived},
-			path: "/v1/orgs/acme/repos/website/archived-branches/" + archived.String() + "/chat"},
+			path:     "/v1/orgs/acme/repos/website/archived-branches/" + archived.String() + "/chat",
+			followed: "/v1/orgs/acme/repos/website/archived-branches/" + archived.String() + "/timeline"},
 		{name: "delivery", chat: harness.Chat{Repo: "website", DeliveryNumber: 214}, path: "/v1/orgs/acme/repos/website/deliveries/214/chat",
 			followed: "/v1/orgs/acme/repos/website/deliveries/214/timeline"},
 		{name: "organization", chat: harness.Chat{InConversation: true}, path: "/v1/orgs/acme/conversation"},

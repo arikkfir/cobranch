@@ -146,13 +146,25 @@ The table says what is on a timeline and in which order. The chats', the issues'
 - **The follow knows no filter.** An update carries all that the filters go by, so a client that filters leaves out what it doesn't show.
 - **A deleted message** is a change of its thread, which is sent with the message in its place, without its text. An entry that is gone sends nothing.
 
+### Who reads it
+
+One way to read what happened means one place to say who sees what. So every client reads the activity, not a list of its own:
+
+| Client                                                        | What it reads                                                                                                                                                              |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Console                                                   | The activity on each page. A diff and a file's page read its review comments (`types=review_comment`), and an issue's page its changes, which say when it took each status |
+| [An agent's harness](./agents.mdx)                            | The updates of the issue, the branch or the delivery that its task was asked on, where it waits for an answer                                                              |
+| [A review](./reviews.mdx)                                     | The threads that its agent opened on the branch before, to settle them                                                                                                     |
+| An agent, through [the MCP server's tools](./agent-tools.mdx) | What it needs. Its prompt says that one read answers what the branch's reviewers still ask for: `types` `["review_comment"]` with `open` true                              |
+| [The Claude Code plugin](./claude-code.mdx)                   | Its skills name the same read, and its mod counts a branch's open threads from it                                                                                          |
+
 ## Messages
 
 A timeline's messages are its subject's chat: a [branch's](./agents.mdx), an [issue's](./issues.mdx#comments), and a delivery's, which works as they do.
 
 - **A reply names the message it answers,** any message of its thread, at any depth: `answeredMessageID` on `ChatMessage`, and on what posts one. Left out, it answers the thread's first message, as every reply did before. A deleted message keeps its place, so its answers do too. The thread stays one flat list, which the Console [indents](./flow.mdx#the-activity).
 - **A delivery has a chat.** Its threads point at no file, are read by whoever reads the repository, and are never resolved through the API. `chat_threads` gains `delivery_id` as a fourth subject beside a branch, an issue and a private conversation. A message there is a `message.posted` event of webhooks, which carries the delivery.
-- **An agent asked on a delivery** gets a task in the delivery's repository, on a branch of the task's own, as in a repository's conversation. It talks in the message's thread, and its prompt names the delivery and the tools that read it. A delivery's chat lists no threads, so the task waits for an answer on the delivery's timeline.
+- **An agent asked on a delivery** gets a task in the delivery's repository, on a branch of the task's own, as in a repository's conversation. It talks in the message's thread, and its prompt names the delivery and the tools that read it. The task waits for an answer on the delivery's timeline, as on a branch's or an issue's.
 
 | REST, under `/v1/orgs/{org}/repos/{repo}/deliveries/{number}` | GraphQL                                                | MCP                                                | Takes                                                                 |
 | ------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------- | --------------------------------------------------------------------- |

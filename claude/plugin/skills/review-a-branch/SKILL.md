@@ -9,21 +9,21 @@ A branch in Cobranch is its own request to merge into `main`, and a review is of
 
 ## Before you start
 
-This skill is written for Cobranch built from a `main` that has commit 08534ac; release v0.0.1 is older. Call `get_version` first. If the installation runs an older release, or a tool named here is missing from your tools, tell the person which version it runs and which step needs a newer one, and do what the tools you have allow.
+This skill is written for Cobranch built from a `main` that has commit 22f1b38; release v0.0.1 is older. Call `get_version` first. If the installation runs an older release, or a tool named here is missing from your tools, tell the person which version it runs and which step needs a newer one, and do what the tools you have allow.
 
 ## 1. Read before you judge
 
 1. `get_branch`: its head, status, checks, description and issues. The head's full commit name is what you review.
 2. `get_issue`, for each issue it fixes or is part of: what the change is for.
 3. `count_branch_changes` sizes the change; `get_branch_diff` reads it, all of it or the paths you name. `get_markdown_diff` shows a Markdown file's change rendered. `read_file` at the head reads a file whole, for context the diff leaves out.
-4. `list_branch_threads`: what was said already, and which threads are still open. Don't repeat a point someone made.
+4. `list_branch_timeline` with `types` `["review_comment"]` and `open` true: every review comment still open, with its replies. Without `open` it has the resolved ones too, and with `types` `["message"]` the rest of what people said. Don't repeat a point someone made.
 5. `list_reviews` with the head: the verdicts already given, each reviewer's latest counting.
 
 Check the change against the repository's own rules, its `CLAUDE.md` and `/cobranch.yaml`, as well as for bugs.
 
 ## 2. Comment where the problem is
 
-Put each finding on the lines it is about: a comment in the review's `comments`, each with an anchor of the head's commit, the file's path and its first and last line, and the branch's name as the review's `branch`. Every comment opens a thread in the branch's chat. One point per comment, with what to change and why.
+Put each finding on the lines it is about: a comment in the review's `comments`, each with an anchor of the head's commit, the file's path and its first and last line, and the branch's name as the review's `branch`. Every comment opens a thread in the branch's activity. One point per comment, with what to change and why.
 
 To answer a thread that is already open, put the answer in the review's `replies`, each the thread's ID and a body: the review posts them to their threads with its verdict, in one go, so the thread's people read both together. `post_branch_message` answers a thread at once, outside a review. An installation whose `submit_review` takes no `replies` gets the answers through `post_branch_message`.
 

@@ -11,14 +11,14 @@ compatibility:
 output-options:
   # Every package's: a document passes over the calls that others hold.
   include-operation-ids: [getMyTask, listTranscript, appendTranscript, getChatThread, startChatThread, updateChatThread, postChatMessage,
-    getIssueChatThread, startIssueChatThread, postIssueChatMessage, listChatThreads, listChatUpdates, listIssueChatThreads,
-    listIssueChatUpdates, getOrganizationConversationThread, startOrganizationConversationThread,
+    getIssueChatThread, startIssueChatThread, postIssueChatMessage, listBranchTimeline, listBranchTimelineUpdates, listIssueTimeline,
+    listIssueTimelineUpdates, getOrganizationConversationThread, startOrganizationConversationThread,
     postOrganizationConversationMessage, listOrganizationConversationThreads, listOrganizationConversationUpdates,
     getRepositoryConversationThread, startRepositoryConversationThread, postRepositoryConversationMessage,
     listRepositoryConversationThreads, listRepositoryConversationUpdates, getAgentConversationThread,
     startAgentConversationThread, postAgentConversationMessage, listAgentConversationThreads,
     listAgentConversationUpdates, getArchivedChatThread, startArchivedChatThread, postArchivedChatMessage,
-    listArchivedChatThreads, listArchivedChatUpdates, getDeliveryChatThread, startDeliveryChatThread, postDeliveryChatMessage,
+    listArchivedBranchTimeline, listArchivedBranchTimelineUpdates, getDeliveryChatThread, startDeliveryChatThread, postDeliveryChatMessage,
     listDeliveryTimeline, listDeliveryTimelineUpdates, listTasks, getBranchDiff, getBlob, getTree, listReviews, submitReview, recordMyTaskSpend, createArtifact,
     createOrganizationArtifact, getArtifact, getArtifactVersion, getArtifactVersionRaw, addArtifactVersion, addIssueFile, listBranches, getBranch,
     getNumberedBranch, listArchivedBranches, getArchivedBranch, describeBranch, getCommit, listIssueBranches, getIssueDrive, listMembers, listRepositoryReviewers, getRepository]

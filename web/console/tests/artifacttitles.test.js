@@ -11,7 +11,7 @@ const titles = {};
 globalThis.fetch = async (url) => {
   const path = new URL(url, "https://cobranch.test").pathname.replace(/^\/v1/, ""), id = path.split("/artifacts/")[1];
   const artifacts = Object.entries(titles).map(([id, title]) => ({ id, title, kind: "document", permissions: ["artifacts.read"], audience: "private", updatedAt: "2026-12-18T09:00:00Z" }));
-  const body = id ? artifacts.find((a) => a.id === id) : { number: 2, identifier: "ACME-2", artifacts, repositories: [], events: [], relations: [], branches: [] };
+  const body = id ? artifacts.find((a) => a.id === id) : { number: 2, identifier: "ACME-2", artifacts, repositories: [], entries: [], relations: [], branches: [] };
   return { status: body ? 200 : 404, ok: !!body, statusText: "", headers: { get: () => '"1"' }, json: async () => body || { title: "Not found" } };
 };
 const { readIssue } = await import("../public/assets/lib/issue.js");

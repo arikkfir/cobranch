@@ -20,7 +20,7 @@ const onDay = (at, now) => (new Date(at).toDateString() === now.toDateString() ?
 // statusHistory is each status that issue took, oldest first, from its events: when it took it (at), what it had before (from)
 // and the event that moved it (move), but for the one it was opened with.
 export function statusHistory(issue, events) {
-  const moves = events.flatMap((move) => move.changes.filter((c) => c.field === "status").map(({ from, to }) => ({ status: to, from, at: move.at, move })));
+  const moves = events.flatMap((move) => (move.changes ?? []).filter((c) => c.field === "status").map(({ from, to }) => ({ status: to, from, at: move.at, move })));
   return [{ status: moves[0]?.from ?? issue.status, at: issue.createdAt }, ...moves];
 }
 

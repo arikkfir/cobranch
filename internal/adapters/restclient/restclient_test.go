@@ -258,8 +258,10 @@ func TestRetries(t *testing.T) {
 	}
 }
 
-// threadID is the one thread the chats hold; forbiddenID one whose posts the API refuses.
-var threadID, forbiddenID = uuid.MustParse("0190f1b2-0000-7000-8000-000000000071"), uuid.MustParse("0190f1b2-0000-7000-8000-000000000072")
+// threadID is the one thread the chats hold; forbiddenID one whose posts the API refuses, and otherID one that only
+// updates name.
+var threadID, forbiddenID, otherID = uuid.MustParse("0190f1b2-0000-7000-8000-000000000071"), uuid.MustParse("0190f1b2-0000-7000-8000-000000000072"),
+	uuid.MustParse("0190f1b2-0000-7000-8000-000000000074")
 
 // chat answers a chat call, recording it: thread threadID holds a person's message and one of task 7's.
 func (a *api) chat(w http.ResponseWriter, r *http.Request) {
@@ -268,22 +270,21 @@ func (a *api) chat(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.Contains(r.URL.Path, forbiddenID.String()):
 		problem(w, http.StatusForbidden, "auth.forbidden", "You may not post here.")
-	case strings.HasSuffix(r.URL.Path, "/chat") || strings.HasSuffix(r.URL.Path, "/conversation"):
+	case strings.HasSuffix(r.URL.Path, "/conversation"):
 		answer(w, http.StatusOK, map[string]any{"updatesCursor": "c1", "threads": []any{}})
 	case strings.HasSuffix(r.URL.Path, "/timeline"):
 		answer(w, http.StatusOK, map[string]any{"updatesCursor": "c1", "entries": []any{}})
+	case strings.HasSuffix(r.URL.Path, "/updates") && r.URL.Query().Get("updatesCursor") == "gone":
+		problem(w, http.StatusBadRequest, "chat.cursor_invalid", "That cursor isn't one.")
 	case strings.HasSuffix(r.URL.Path, "/timeline/updates"):
 		answer(w, http.StatusOK, map[string]any{"updatesCursor": "c2", "entries": []map[string]any{
 			{"type": "message", "thread": map[string]any{"id": threadID}},
 			{"type": "action", "event": map[string]any{"kind": "delivery.started"}},
-			{"type": "message", "thread": map[string]any{"id": forbiddenID}}}})
-	case strings.HasSuffix(r.URL.Path, "/updates") && r.URL.Query().Get("updatesCursor") == "gone":
-		problem(w, http.StatusBadRequest, "chat.cursor_invalid", "That cursor isn't one.")
+			{"type": "message", "thread": map[string]any{"id": otherID}}}})
 	case strings.HasSuffix(r.URL.Path, "/updates"):
-		other := uuid.MustParse("0190f1b2-0000-7000-8000-000000000074")
 		answer(w, http.StatusOK, map[string]any{"updatesCursor": "c2", "updates": []map[string]any{
 			{"cursor": "u1", "kind": "message.posted", "thread": map[string]any{"id": threadID}},
-			{"cursor": "u2", "kind": "message.posted", "thread": map[string]any{"id": other}},
+			{"cursor": "u2", "kind": "message.posted", "thread": map[string]any{"id": otherID}},
 			{"cursor": "u3", "kind": "message.edited", "thread": map[string]any{"id": threadID}}}})
 	case r.Method == http.MethodGet:
 		at := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
@@ -329,10 +330,10 @@ func TestChats(t *testing.T) {
 		"POST /v1/orgs/acme/issues/12/chat/threads/" + threadID.String() + `/messages {"artifactID":"` + planID.String() + `","body":"Swept.","id":"` + message.String() + `"}`,
 		"GET /v1/orgs/acme/issues/12/chat/threads/" + threadID.String() + " ",
 		"POST /v1/orgs/acme/repos/website/branches/fix%2Fheader/chat/threads/" + forbiddenID.String() + `/messages {"body":"Hi.","id":"` + message.String() + `"}`,
-		"GET /v1/orgs/acme/repos/website/branches/fix%2Fheader/chat ",
-		"GET /v1/orgs/acme/issues/12/chat ",
-		"GET /v1/orgs/acme/repos/website/branches/fix%2Fheader/chat/updates ",
-		"GET /v1/orgs/acme/issues/12/chat/updates ",
+		"GET /v1/orgs/acme/repos/website/branches/fix%2Fheader/timeline ",
+		"GET /v1/orgs/acme/issues/12/timeline ",
+		"GET /v1/orgs/acme/repos/website/branches/fix%2Fheader/timeline/updates ",
+		"GET /v1/orgs/acme/issues/12/timeline/updates ",
 	}
 	if len(a.chats) < len(want) {
 		t.Fatalf("the API took %q", a.chats)
@@ -354,10 +355,9 @@ func checkUpdates(t *testing.T, c *API, branch, issue harness.Chat) {
 			t.Errorf("ChatCursor(%+v) = %q, %v; want c1", chat, after, err)
 		}
 	}
-	other := uuid.MustParse("0190f1b2-0000-7000-8000-000000000074")
 	for _, chat := range []harness.Chat{branch, issue} {
 		changed, next, err := c.ChatUpdates(ctx, "acme", chat, "c1")
-		if err != nil || next != "c2" || !slices.Equal(changed, []uuid.UUID{threadID, other}) {
+		if err != nil || next != "c2" || !slices.Equal(changed, []uuid.UUID{threadID, otherID}) {
 			t.Errorf("ChatUpdates(%+v) = %v, %q, %v; want both threads once, then c2", chat, changed, next, err)
 		}
 	}

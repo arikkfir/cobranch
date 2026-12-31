@@ -101,7 +101,7 @@ Object.defineProperty(globalThis, "navigator", { configurable: true, value: { cl
 const branch = "/orgs/acme/repos/web/branches/x";
 const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
 // subject is the branch's conversation, as the host shows it.
-const subject = { key: "branch:acme/web/x", placement: "beside", chat: branch + "/chat", post: true, moderate: true, at };
+const subject = { key: "branch:acme/web/x", placement: "beside", chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true, at };
 const ada = { id: "p1", displayName: "Ada", username: "ada" };
 const message = (id, extra = {}) => ({ id, version: 1, body: "About " + id + ".", author: ada, createdAt: "2026-12-18T09:00:00Z", ...extra });
 const resolved = { resolvedAt: "2026-12-18T10:00:00Z" };
@@ -117,14 +117,14 @@ const codeFiles = [{ path: "a.go", status: "modified", additions: 1, deletions: 
   { path: "b.go", status: "modified", additions: 1, deletions: 1, object: "b1", hunks: [hunk] }];
 
 let files = codeFiles; // the diff's files
-let pages = []; // the chat's pages of threads, newest first, as the API answers them
+let pages = []; // the pages of the chat's threads, and of the activity's review comments, newest first, as the API answers them
 let archivedBranches = []; // the repository's archived branches
 const answer = (body, link) => Promise.resolve({ status: 200, ok: true, headers: { get: (k) => k === "Link" ? link : null }, json: async () => body });
 globalThis.fetch = (url) => {
   const u = new URL(url, "http://console.test");
-  if (u.pathname.endsWith("/chat")) {
-    const n = Number(u.searchParams.get("page") || 1);
-    return answer({ threads: pages[n - 1], updatesCursor: "c1" }, n < pages.length ? `<${branch}/chat?page=${n + 1}>; rel="next"` : null);
+  if (u.pathname.endsWith("/chat") || u.pathname.endsWith("/timeline")) {
+    const n = Number(u.searchParams.get("page") || 1), threads = pages[n - 1];
+    return answer({ threads, entries: threads.map((thread) => ({ type: "review_comment", thread })), updatesCursor: "c1" }, n < pages.length ? `<${u.pathname}?page=${n + 1}>; rel="next"` : null);
   }
   if (u.pathname.endsWith("/diff")) return answer({ base: "b0", head: "h1", additions: 2, deletions: 2, filesLeftOut: 0, files });
   if (u.pathname.endsWith("/archived-branches")) return answer({ branches: archivedBranches });

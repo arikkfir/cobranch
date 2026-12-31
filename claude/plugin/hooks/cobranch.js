@@ -605,22 +605,22 @@ async function readRuns($, where, b) {
   if (answer) b.runs = { sha: head, etag: answer.etag, list: latestRuns(answer.items) }
 }
 
-// readThreads reads the branch's threads once, then follows them by their updates from its cursor; a cursor the server
-// no longer takes reads them again.
+// readThreads reads the threads of the branch's activity once, then follows them by the activity's updates from its
+// cursor; a cursor the server no longer takes reads them again.
 async function readThreads($, where, b) {
   if (b.updatesCursor) {
-    const answer = answerOf(await counted($, await $.mcp.call(state.server, 'list_branch_chat_updates', { ...where, branch: b.branch, updatesCursor: b.updatesCursor })))
+    const answer = answerOf(await counted($, await $.mcp.call(state.server, 'list_branch_timeline_updates', { ...where, branch: b.branch, updatesCursor: b.updatesCursor })))
     if (answer.value) {
-      b.threads = openThreads(b.threads, answer.value.updates || [])
+      b.threads = openThreads(b.threads, answer.value.entries || [])
       b.updatesCursor = answer.value.updatesCursor || b.updatesCursor
       return
     }
     b.updatesCursor = ''
   }
-  const listThreads = async (args) => $.mcp.call(state.server, 'list_branch_threads', args)
-  const answer = await readPages($, listThreads, { ...where, branch: b.branch, limit: 100 }, '', 'threads')
+  const listEntries = async (args) => $.mcp.call(state.server, 'list_branch_timeline', args)
+  const answer = await readPages($, listEntries, { ...where, branch: b.branch, types: ['message', 'review_comment'], limit: 100 }, '', 'entries')
   if (answer) {
-    b.threads = openThreads(new Map(), answer.items.map((thread) => ({ thread })))
+    b.threads = openThreads(new Map(), answer.items)
     // The first page's cursor is the earliest: its updates hold whatever changed while the later pages were read.
     b.updatesCursor = answer.first.updatesCursor || ''
   }

@@ -6,7 +6,7 @@ import { api, fileOf, settled, threadOn } from "./support/review.js";
 import { archivedFrom, archivedPageOf, commitOf, dana, environmentOf, head, mainOf, member, runOf, since, stoppedAt, visitor } from "./support/branch.js";
 
 const { view } = await import("../public/assets/pages/repo/archived.js");
-const lost = archivedFrom(stoppedAt("review", { stops: { preview: { tornDown: true } } })), chat = "/archived-branches/b7/chat";
+const lost = archivedFrom(stoppedAt("review", { stops: { preview: { tornDown: true } } })), timeline = "/archived-branches/b7/timeline";
 const merged = archivedFrom(stoppedAt("live"), { merged: true, aheadCount: 0, merge: { by: dana, at: since }, stops: { queue: { state: "done", mergedBy: dana }, live: { state: "done", environments: [{ name: "production" }], since } } });
 // hidden is what the API tells a visitor of a branch whose code no live one reaches.
 const { commit, stops, ...hidden } = lost;
@@ -70,7 +70,7 @@ test("what each viewer may do with it", async (t) => {
 });
 
 test("its change, read on a page of its own", async (t) => {
-  const answers = { "/diff": { base: "b", head, additions: 1, deletions: 0, filesLeftOut: 0, files: [fileOf("a.go")] }, [chat]: { threads: [threadOn("t1", "a.go")], updatesCursor: "c" } };
+  const answers = { "/diff": { base: "b", head, additions: 1, deletions: 0, filesLeftOut: 0, files: [fileOf("a.go")] }, [timeline]: { entries: [{ type: "review_comment", thread: threadOn("t1", "a.go") }], updatesCursor: "c" } };
   for (const [name, b, says] of [["it never merged", lost, "Two commits change 1 file. It was archived without merging."], ["it merged", merged, "It changed 1 file. It’s merged."]]) await t.test(name, async () => {
     const page = await archivedPageOf(b, { search: "?tab=changes", answers });
     assert.equal(page.texts("h1")[0], says);

@@ -5,25 +5,32 @@
 import { api } from "./api.js";
 import { readArtifacts } from "./artifacts.js";
 import { h } from "./dom.js";
-import { readTagged } from "./live.js";
+import { readPages, readTagged } from "./live.js";
 import { renderedFrame, writtenFrame } from "./markdown.js";
 import { renderDescription, sentence } from "./mdx.js";
 import { designStyle } from "./mdxpage.js";
 import { notice } from "./ui/containers.js";
 
-// readIssue reads an issue of org in full, by its number: the issue, its activity's events, its relations, its branches
+// readIssue reads an issue of org in full, by its number: the issue, its changes (events), its relations, its branches
 // and its files, for withGrants whom it is shared with (grants), and its agent's work on it (drive), null when no agent
 // works on it, with its path in the API and the lists to follow it by, each a path and the ETag of what was read. The
 // issue changes with its agent's work, so its list follows both, and an epic, which no branch fixes, follows no branches.
-// Its events aren't followed: they say when its status changed, which changes the issue too.
+// Its changes aren't followed: they say when its status changed, which changes the issue too.
 export async function readIssue(org, number, withGrants = false) {
   const path = "/orgs/" + org.slug + "/issues/" + number;
-  const paths = ["", "/activity", "/relations", "/branches", "/artifacts", ...(withGrants ? ["/access"] : [])].map((part) => path + part);
-  const answers = await Promise.all(paths.map((p) => (p === path + "/artifacts" ? readArtifacts(p) : readTagged(p))));
-  const [issue, { events }, { relations }, { branches }, { artifacts: files }, { grants } = { grants: [] }] = answers.map((a) => a.data);
+  const paths = ["", "/relations", "/branches", "/artifacts", ...(withGrants ? ["/access"] : [])].map((part) => path + part);
+  const [events, ...answers] = await Promise.all([readChanges(path), ...paths.map((p) => (p === path + "/artifacts" ? readArtifacts(p) : readTagged(p)))]);
+  const [issue, { relations }, { branches }, { artifacts: files }, { grants } = { grants: [] }] = answers.map((a) => a.data);
   const drive = issue.drive ? await liveDrive(path) : null;
-  const unfollowedPaths = [path + "/activity", ...(issue.kind === "epic" ? [path + "/branches"] : [])];
+  const unfollowedPaths = issue.kind === "epic" ? [path + "/branches"] : [];
   return { issue, events, relations, branches, files, grants, drive, path, lists: paths.map((p, n) => [p, answers[n].tag]).filter(([p]) => !unfollowedPaths.includes(p)) };
+}
+
+// readChanges reads what changed on the issue at path in the API, oldest first: the changes of its activity, each with who
+// made it and when.
+async function readChanges(path) {
+  const { pages } = await readPages(path + "/timeline?types=change&limit=100", Infinity);
+  return pages.flatMap((page) => page.entries).map(({ event, actor, app, at }) => ({ ...event, actor, app, at })).reverse();
 }
 
 // liveDrive is the work of the agent on the issue at path in the API; null once it ended, as it may have since the issue

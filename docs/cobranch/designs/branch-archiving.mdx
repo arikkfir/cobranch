@@ -389,7 +389,7 @@ The branch a commit was pushed to first needn't be the one that merged it: work 
       { from: 'a', to: 'a', text: '`git blame`, `git log` in its checkout of `main`: commit `4be19c2`', wrap: 190 },
       { from: 'a', to: 'r', text: '`get_commit`: which branch brought `4be19c2`?', wrap: 200 },
       { from: 'r', to: 'a', text: '`sso-retries`, archived, merged for ACME-42', reply: true },
-      { from: 'a', to: 'r', text: '`get_archived_branch`, `list_archived_branch_threads`: its record and conversation', wrap: 200 },
+      { from: 'a', to: 'r', text: '`get_archived_branch`, `list_archived_branch_timeline`: its record and activity', wrap: 200 },
       { from: 'a', to: 'g', text: '`git fetch origin <head>`, for commits `main` never got', wrap: 220 },
       { from: 'a', to: 'p', text: 'answers, linking the archived branch and its threads', reply: true, wrap: 200 },
       { note: 'Every call carries the task token: the agent reads what the person who asked may read, and no more.', over: ['a', 'g'], tone: 'accent' },
@@ -398,7 +398,7 @@ The branch a commit was pushed to first needn't be the one that merged it: work 
   Nothing here is made for agents: Git, and the tools the MCP server gives everyone.
 </Sequence>
 
-- **With [the MCP server's tools](./agent-tools.mdx).** `get_commit` names the branch that brought a commit, the merge that brought it into `main` and the issues behind both, `find_branch_by_number` the one of a [number](./branch-numbers.mdx), and `list_archived_branches` finds archived ones by name, issue or person. `get_branch` and `get_archived_branch` read a branch's record: its status, merge, issues and the people behind them. `list_branch_threads` and `list_archived_branch_threads` read its conversation.
+- **With [the MCP server's tools](./agent-tools.mdx).** `get_commit` names the branch that brought a commit, the merge that brought it into `main` and the issues behind both, `find_branch_by_number` the one of a [number](./branch-numbers.mdx), and `list_archived_branches` finds archived ones by name, issue or person. `get_branch` and `get_archived_branch` read a branch's record: its status, merge, issues and the people behind them. `list_branch_timeline` and `list_archived_branch_timeline` read its [activity](./activity.mdx): what happened to it, its messages, its review comments and its reviews.
 - **With the task's token,** so an agent sees the branches its assigner may read, capped as ever ([agents](./agents.mdx)), and an issue's branches only with `issues.read`.
 - **Git covers the code.** Merged work is in `main`'s history in the agent's checkout; an archived branch that never merged is fetched by its head's SHA.
 - **The prompt says when:** before answering why something is as it is, or how a feature evolved, trace the lines to their branches and read their conversations; cite the branches read.

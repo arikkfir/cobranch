@@ -49,7 +49,7 @@ const newest = { sha: "c1c1c1c1c1", message: "fix(web): say why\n\nBody", branch
 const middle = { sha: "c2c2c2c2c2", message: "Say it twice", branch: { id: "b2", name: "twice", archived: true }, author: { ...noa, at: hoursAgo(4) } };
 const oldest = { sha: "c3c3c3c3c3", message: "Start", author: { ...noa, at: hoursAgo(5) } };
 const goFile = { kind: "blob", name: "a.go", path: "a.go", commitSHA: "c0", text: "a\nb\nc\nd\ne\n", size: 10, mode: "100644" };
-const repository = { "/branches": { branches: [{ name: "main", head: "c0c0c0c0c0" }] }, "/tags": { tags: [] }, "/commits": { commits: [newest, middle, oldest] }, "/chat": { threads: [] },
+const repository = { "/branches": { branches: [{ name: "main", head: "c0c0c0c0c0" }] }, "/tags": { tags: [] }, "/commits": { commits: [newest, middle, oldest] }, "/timeline": { entries: [] },
   "/blame": { commits: [newest, oldest], ranges: [{ sha: newest.sha, start: 1, lines: 3 }, { sha: oldest.sha, start: 4, lines: 1 }, { sha: "c4f00d5c4f00d5", start: 5, lines: 1 }] } };
 
 // filePage is the page of the file at path of ref, which the API answers as f, with others beside it: its page and the
@@ -251,12 +251,13 @@ test("the commits that changed a file", async (t) => {
 });
 
 test("the threads on a file", async (t) => {
+  const commentsOf = (...threads) => ({ entries: threads.map((thread) => ({ type: "review_comment", thread })) });
   const thread = { id: "t1", createdAt: hoursAgo(1), messages: [{ body: "Why?\nReally" }], anchor: { path: "a.go", sha: "c0", startLine: 2, endLine: 4 } };
   const elsewhere = { ...thread, id: "t2", anchor: { ...thread.anchor, path: "b.go" } }, older = { ...thread, id: "t3", resolvedAt: hoursAgo(1), anchor: { path: "a.go", sha: "c9c9c9c9c9", startLine: 5, endLine: 5 } };
   const threadsIn = (page) => page.querySelector(".file-column > .card");
 
   await t.test("each by its lines, with the commit of another", async () => {
-    const { page } = await filePage(goFile, { others: { "/chat": { threads: [thread, elsewhere, older] } } });
+    const { page } = await filePage(goFile, { others: { "/timeline": commentsOf(thread, elsewhere, older) } });
     assert.deepEqual(threadsIn(page).querySelectorAll(".list-row").map((row) => row.querySelector("a").getAttribute("href")), ["/acme/web/branches/main#thread-t1", "/acme/web/branches/main#thread-t3"]);
     assert.deepEqual(threadsIn(page).querySelectorAll(".list-row").map((row) => row.textContent), ["L2-L4Why?1 hour ago", "L5Why?at c9c9c9cResolved1 hour ago"]);
     assert.equal(threadsIn(page).querySelector(".card-meta").textContent, "2");
@@ -268,7 +269,7 @@ test("the threads on a file", async (t) => {
   });
   await t.test("those on a file that has no lines any more, which starts none", async () => {
     const emptied = { ...goFile, text: "", size: 0 };
-    const { page } = await filePage(emptied, { mayPost: true, others: { "/chat": { threads: [older] } } });
+    const { page } = await filePage(emptied, { mayPost: true, others: { "/timeline": commentsOf(older) } });
     assert.deepEqual([threadsIn(page).querySelectorAll(".list-row").length, page.querySelector(".file-thread")], [1, null]);
     assert.equal(threadsIn((await filePage(emptied, { mayPost: true })).page), null);
   });

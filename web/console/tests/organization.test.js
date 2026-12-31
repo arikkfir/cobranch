@@ -81,7 +81,7 @@ test("this browser remembers what a page showed", async (t) => {
       const org = organization();
       if (visiting) org.viewerPermissions = [];
       const parts = { ["/agents/" + agentID]: agent, "/tasks": { tasks: [] }, "/model-providers": { modelProviders: [] }, "/spend": { agents: [] }, "/artifacts/f1": artifact, "/artifacts/f1/versions/0": version, "/artifacts/f1/versions": { versions: [version] }, "/artifacts/f1/access": { grants: [] }, "/repos": { repositories: [] }, "/members": { members: [] },
-        "/labels": { labels: [] }, "/issues": { issues: [] }, "/issues/2": issue, "/issues/2/activity": { events: [] }, "/issues/2/relations": { relations: [] }, "/issues/2/branches": { branches: [] }, "/issues/2/artifacts": { artifacts: [] },
+        "/labels": { labels: [] }, "/issues": { issues: [] }, "/issues/2": issue, "/issues/2/timeline": { entries: [], updatesCursor: "1", counts: { types: [], authors: [], keptCount: 0 } }, "/issues/2/relations": { relations: [] }, "/issues/2/branches": { branches: [] }, "/issues/2/artifacts": { artifacts: [] },
         "/issues/2/access": { grants: [] }, ...changes };
       for (const [path, body] of Object.entries(parts)) answers["/orgs/" + org.slug + path] = body;
       await move(org, page, sub);

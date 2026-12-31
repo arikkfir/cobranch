@@ -27,15 +27,15 @@ function answers() {
         { number: 1, attempt: 1, state: "succeeded", sha: "abc", definition: { name: "build" } },
       ],
     },
-    list_branch_threads: {
+    list_branch_timeline: {
       updatesCursor: "c1",
-      threads: [
-        { id: "t1", startedBy: { displayName: "Ada" }, messages: [{ body: "Keep the footer?" }] },
-        { id: "t2", startedBy: { displayName: "Bob" }, messages: [{ body: "Why blue?" }] },
-        { id: "t3", resolvedAt: "2026-12-16T10:00:00Z", messages: [{ body: "Done." }] },
+      entries: [
+        { type: "review_comment", thread: { id: "t1", startedBy: { displayName: "Ada" }, messages: [{ body: "Keep the footer?" }] } },
+        { type: "message", thread: { id: "t2", startedBy: { displayName: "Bob" }, messages: [{ body: "Why blue?" }] } },
+        { type: "review_comment", thread: { id: "t3", resolvedAt: "2026-12-16T10:00:00Z", messages: [{ body: "Done." }] } },
       ],
     },
-    list_branch_chat_updates: { updatesCursor: "c1", updates: [] },
+    list_branch_timeline_updates: { updatesCursor: "c1", entries: [] },
     list_environments: { etag: '"e1"', environments: [{ id: "env-1", target: { displayName: "preview" }, latestDelivery: { number: 3, state: "succeeded", sha: "old" } }] },
     whoami: { id: "u-1", username: "alice", etag: '"m1"' },
     list_organizations: { organizations: [{ slug: "acme" }], etag: '"o1"' },
@@ -349,7 +349,7 @@ test("the clock reads nothing until 5 minutes pass, then the session's branches 
   assert.equal(s.calls.length, first, "nothing reads on the clock before 5 minutes are up: events say what changed");
   await s.tick();
   const again = s.calls.slice(first);
-  assert.deepEqual(again.map((c) => c.tool), ["get_branch", "list_runs", "list_branch_chat_updates", "list_environments"]);
+  assert.deepEqual(again.map((c) => c.tool), ["get_branch", "list_runs", "list_branch_timeline_updates", "list_environments"]);
   assert.equal(again[0].args.ifNoneMatch, '"b1"');
   assert.equal(again[1].args.ifNoneMatch, '"r1"');
   assert.equal(again[2].args.updatesCursor, "c1");
@@ -412,7 +412,7 @@ test("a host that never answers which panes are shown doesn't stop the clock's r
   for (let i = 0; i < 18; i++) await s.tick();
   before = s.calls.length;
   await s.tick();
-  assert.deepEqual(s.calls.slice(before).map((c) => c.tool), ["get_branch", "list_runs", "list_branch_chat_updates", "list_environments"], "the full read runs when it is due");
+  assert.deepEqual(s.calls.slice(before).map((c) => c.tool), ["get_branch", "list_runs", "list_branch_timeline_updates", "list_environments"], "the full read runs when it is due");
 });
 
 test("/cobranch opens the pane, which lists the branch, what waits for you and your issues", async () => {
@@ -504,12 +504,13 @@ test("the mod reads every page of the head's runs, the branch's threads and your
   const replies = answers();
   const first = answers();
   replies.list_runs = (args) => (args.cursor === "runs-2" ? { runs: [{ number: 3, attempt: 1, state: "failed", sha: "abc", definition: { name: "test" } }] } : { ...first.list_runs, nextCursor: "runs-2" });
-  replies.list_branch_threads = (args) => (args.cursor === "threads-2" ? { updatesCursor: "c2", threads: [{ id: "t4", startedBy: { displayName: "Cy" }, messages: [{ body: "And the header?" }] }] } : { ...first.list_branch_threads, nextCursor: "threads-2" });
+  replies.list_branch_timeline = (args) => (args.cursor === "threads-2" ? { updatesCursor: "c2", entries: [{ type: "message", thread: { id: "t4", startedBy: { displayName: "Cy" }, messages: [{ body: "And the header?" }] } }] } : { ...first.list_branch_timeline, nextCursor: "threads-2" });
   replies.list_issues = (args) => (args.cursor === "issues-2" ? { issues: [{ identifier: "ACME-8", title: "Fix the header", status: "todo" }] } : { ...first.list_issues, nextCursor: "issues-2" });
   const s = await session({ replies, panes: [{ id: "cobranch", isShown: true }] });
   await s.start();
   await s.command();
   assert.deepEqual(s.calls.find((c) => c.args.cursor === "runs-2").args, { org: "acme", repo: "website", branch: "fix-footer", sha: "abc", limit: 100, cursor: "runs-2" });
+  assert.deepEqual(s.calls.find((c) => c.args.cursor === "threads-2").args, { org: "acme", repo: "website", branch: "fix-footer", types: ["message", "review_comment"], limit: 100, cursor: "threads-2" });
   assert.equal(textOf(await s.band()), " website · fix-footer · runs 1/3 ✗ lint, test · changes requested · 3 threads · not delivered");
   const pane = await s.pane();
   find(pane, (n) => n.props?.key === "tab-issues").props.onPress();
@@ -519,7 +520,7 @@ test("the mod reads every page of the head's runs, the branch's threads and your
   const before = s.calls.length;
   await s.tick();
   const again = s.calls.slice(before);
-  assert.equal(again.find((c) => c.tool === "list_branch_chat_updates").args.updatesCursor, "c1", "it follows the threads from the first page's cursor");
+  assert.equal(again.find((c) => c.tool === "list_branch_timeline_updates").args.updatesCursor, "c1", "it follows the threads from the first page's cursor");
   for (const tool of ["list_runs", "list_issues"]) {
     assert.deepEqual(again.filter((c) => c.tool === tool).map((c) => [c.args.cursor, c.args.ifNoneMatch]), [[undefined, undefined], [tool.replace("list_", "") + "-2", undefined]], tool + " is read in full again: its etag covers its first page alone");
   }
@@ -565,7 +566,7 @@ test("an event on the session's branch reads that branch again and shows it as t
   const before = s.calls.length;
   events.queue.push(event("branch.status_changed", { at: "2026-12-18T19:59:48Z", branch: { name: "fix-footer", status: "ready" } }));
   await s.advance(1);
-  assert.deepEqual(s.calls.slice(before + 1).map((c) => c.tool), ["get_branch", "list_runs", "list_branch_chat_updates", "list_environments"]);
+  assert.deepEqual(s.calls.slice(before + 1).map((c) => c.tool), ["get_branch", "list_runs", "list_branch_timeline_updates", "list_environments"]);
   assert.match(textOf(await s.pane()), /Last event: status ready, 12s ago/);
   events.queue.push(event("run.ended", { run: { number: 7, state: "failed", sha: SHA_THEIRS, ref: "refs/heads/fix-footer", job: { name: "lint" } } }),
     event("review.submitted", { review: { id: "r1", sha: SHA_THEIRS, state: "approved", branches: [{ name: "fix-footer" }] } }));
@@ -668,7 +669,7 @@ test("a failed read is tried again after 1, 2, 4 seconds, and the one that succe
   const before = s.calls.length;
   await s.advance(4000);
   assert.equal(events.reads.at(-1).cursor, "cur-1", "it goes on from its cursor");
-  assert.deepEqual(s.calls.slice(before + 1, before + 5).map((c) => c.tool), ["get_branch", "list_runs", "list_branch_chat_updates", "list_environments"]);
+  assert.deepEqual(s.calls.slice(before + 1, before + 5).map((c) => c.tool), ["get_branch", "list_runs", "list_branch_timeline_updates", "list_environments"]);
 });
 
 test("a read that fails halfway through a page reads the page again, and its cursor moves only then", async () => {
@@ -769,7 +770,7 @@ test("a cursor older than a day reads the branches in full", async () => {
   const before = s.calls.length;
   await s.advance(1);
   await s.advance(1);
-  assert.deepEqual(s.calls.slice(before + 1, before + 5).map((c) => c.tool), ["get_branch", "list_runs", "list_branch_chat_updates", "list_environments"]);
+  assert.deepEqual(s.calls.slice(before + 1, before + 5).map((c) => c.tool), ["get_branch", "list_runs", "list_branch_timeline_updates", "list_environments"]);
   assert.deepEqual(s.prompts, []);
 });
 

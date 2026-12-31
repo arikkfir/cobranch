@@ -136,7 +136,8 @@ func TestToolServerTools(t *testing.T) {
 // TestPromptNamesTools checks what each task's system prompt says of the server's tools, and that every tool it names
 // is one the task is offered or one of PromptedTools.
 func TestPromptNamesTools(t *testing.T) {
-	const describes, history, artifact, delivery = "set_branch_description", "get_archived_branch", "create_repository_artifact", "get_delivery"
+	const describes, history, artifact, delivery = "set_branch_description", "list_archived_branch_timeline", "create_repository_artifact", "get_delivery"
+	const comments = `list_branch_timeline, with types ["review_comment"] and open true`
 	branch := agents.Task{RepoSlug: "website", Branch: "tidy"}
 	tests := []struct {
 		name   string
@@ -146,8 +147,8 @@ func TestPromptNamesTools(t *testing.T) {
 		want   []string
 		not    []string
 	}{
-		{name: "a branch's task", work: agents.Work{Task: branch}, want: []string{describes, history, artifact, "after get_artifact, whose etag it takes", "Give its ID to post_message"}, not: []string{"list_tasks", delivery}},
-		{name: "an archived branch's task", work: agents.Work{Task: branch, BranchArchived: true}, want: []string{history, artifact}, not: []string{describes}},
+		{name: "a branch's task", work: agents.Work{Task: branch}, want: []string{describes, comments, history, artifact, "after get_artifact, whose etag it takes", "Give its ID to post_message"}, not: []string{"list_tasks", delivery}},
+		{name: "an archived branch's task", work: agents.Work{Task: branch, BranchArchived: true}, want: []string{history, artifact}, not: []string{describes, comments}},
 		{name: "a task asked on a delivery", work: agents.Work{DeliveryNumber: 214, Task: agents.Task{RepoSlug: "website"}},
 			want: []string{delivery, "read_delivery_logs", history, artifact}, not: []string{describes}},
 		{name: "a task in a conversation with its agent", work: agents.Work{Conversation: &agents.Conversation{AgentID: scout}},
@@ -157,7 +158,7 @@ func TestPromptNamesTools(t *testing.T) {
 		{name: "an issue's task, whose artifacts are the organization's", work: agents.Work{IssueNumber: 42, Task: agents.Task{RepoSlug: "website"}},
 			want: []string{"create_organization_artifact", history, "Give its ID to post_message"}, not: []string{artifact, describes}},
 		{name: "a task without a chat", want: []string{"create_organization_artifact"}, not: []string{"post_message"}},
-		{name: "a review", work: agents.Work{Task: branch}, quiet: true, want: []string{history}, not: []string{describes, artifact, "post_message"}},
+		{name: "a review", work: agents.Work{Task: branch}, quiet: true, want: []string{comments, history}, not: []string{describes, artifact, "post_message"}},
 		{name: "a task that got no tools of the server", work: agents.Work{Task: branch}, absent: true, not: []string{"cobranch_tools", describes, history, artifact}},
 	}
 	for _, tt := range tests {
@@ -174,7 +175,8 @@ func TestPromptNamesTools(t *testing.T) {
 			prompts(t, p, tt.want, tt.not)
 			offered := toolNames(p.session)
 			for _, name := range regexp.MustCompile(`[a-z]+(_[a-z]+)+`).FindAllString(p.session.Prompt, -1) {
-				if !slices.Contains(harness.PromptedTools, name) && !slices.Contains(offered, strings.TrimPrefix(name, harness.ToolPrefix)) {
+				// An argument the prompt gives is no tool.
+				if name != "review_comment" && !slices.Contains(harness.PromptedTools, name) && !slices.Contains(offered, strings.TrimPrefix(name, harness.ToolPrefix)) {
 					t.Errorf("the system prompt names %s, which is neither offered nor one of PromptedTools", name)
 				}
 			}
