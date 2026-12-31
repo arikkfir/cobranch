@@ -36,7 +36,8 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 // that shows only some of a list follows it with ctx.follow(path, tag, same), and is drawn again only once same(data)
 // answers false for the list as it is then. again says that the page is drawn again, in place of itself as it shows.
 // A page that follows two queries of one list names a key for one of them,
-// ctx.follow(path, tag, same, key), so that the other doesn't take its place. Any
+// ctx.follow(path, tag, same, key), so that the other doesn't take its place. main is where its sections show, for one with an
+// activity beside it (lib/pageactivity.js). Any
 // other route opens the repository's home, but a number alone opens the page of the branch that has it.
 export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, sub, rest) {
   let repo;
@@ -114,7 +115,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     // A repository's first page keeps its heading hidden until all it says was read, so it draws once, with it.
     if (!again && heading) busyUntil(head, heading.settled && heading.mirrors.settled, [...heading.reads, mirrorsRead].filter(Boolean));
     if (again) standing.forget();
-    const sections = await pageModule.default({ ...ctx, fail, follow, again, nameCrumb: (crumb) => nameCrumb(main, crumb), recrumb: (crumbs) => recrumb(main, [orgCrumb, ...crumbs]) });
+    const sections = await pageModule.default({ ...ctx, main, fail, follow, again, nameCrumb: (crumb) => nameCrumb(main, crumb), recrumb: (crumbs) => recrumb(main, [orgCrumb, ...crumbs]) });
     if (!still() || generation !== drawing) return;
     main.replaceChildren(error, ...sections.filter(Boolean));
     if (again) heading?.readAgain();

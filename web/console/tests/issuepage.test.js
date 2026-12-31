@@ -139,13 +139,13 @@ test("a narrow window has the page's details and its activity in two tabs, which
   let main = await show();
   await settled();
   const tabs = () => main.querySelector(".activity-tabs").querySelectorAll("button");
-  assert.deepEqual([main.querySelector(".activity-tabs").dataset.part, tabs().map(wordsOf)], ["details", ["Details", "Activity1"]]);
+  assert.deepEqual([main.dataset.part, tabs().map(wordsOf)], ["details", ["Details", "Activity1"]]);
   tabs()[1].click();
-  assert.equal(main.querySelector(".activity-tabs").dataset.part, "activity");
+  assert.equal(main.dataset.part, "activity");
   location.hash = "#message-m1";
   main = await show();
   await settled();
-  assert.equal(main.querySelector(".activity-tabs").dataset.part, "activity");
+  assert.equal(main.dataset.part, "activity");
 });
 
 test("a change saves from the version the page shows, and the page draws itself again", async () => {

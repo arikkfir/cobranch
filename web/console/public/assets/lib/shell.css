@@ -141,8 +141,8 @@ code.app-conversation-subject { font: var(--text-code-small-regular); color: var
 @media screen and (max-width: 1199px) {
   .activity-tabs { display: block; }
   .page-activity { --activity-top: var(--inset-top); }
-  .page:has(.activity-tabs[data-part="activity"]) { gap: var(--space-16); }
-  .page:has(.activity-tabs[data-part="activity"]) > :not(:has(.activity-tabs), .page-activity, [role="status"], [role="alert"]), .activity-tabs[data-part="activity"] ~ *, .page:has(.activity-tabs[data-part="details"]) .page-activity { display: none; }
+  main.page[data-part="activity"] { gap: var(--space-16); }
+  .page[data-part="activity"] > :not(:has(.activity-tabs), .page-activity, [role="status"], [role="alert"]), .page[data-part="activity"] .activity-tabs ~ *, .page[data-part="details"] > .page-activity { display: none; }
 }
 @media screen and (max-width: 767px) {
   .activity-tabs > * { width: auto; }
