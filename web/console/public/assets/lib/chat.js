@@ -13,6 +13,7 @@ import { stateOf } from "./keepstate.js";
 import { renderedFrame } from "./markdown.js";
 import { opens } from "./menu.js";
 import { mentionMenu } from "./mentionmenu.js";
+import { openMention } from "./openedmentions.js";
 import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { shownPrincipal } from "./principaldata.js";
@@ -536,6 +537,7 @@ export function threadBoard(s, o) {
     !m.askedTaskNumber || o.chat || (o.nested && m.deletedAt) ? null : o.nested ? messageAsks(askedAgent, askedState) : messageAsked(askedAgent, link("#" + m.askedTaskNumber, taskHref, { "data-nav": "" }), askedState));
     // The message a link names is marked, wherever it shows.
     markLinked(el, m.id === linkedMessage());
+    if (!o.chat) openMention(org, m, el, m.id === linkedMessage());
     return { el, editButton, deleteButton, replyButton, moreButton: messageMoreButton };
   };
   // anchorOf goes over the messages of thread t, nested, when it is on lines: which they are, and whether the branch no longer

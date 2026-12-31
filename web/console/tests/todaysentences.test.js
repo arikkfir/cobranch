@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/shell.js";
 import { setMe } from "../public/assets/lib/state.js";
-import { answeredToday, besidesWords, branchNeed, broughtWords, chipWords, greeting, issueNeed, landedWords, mainStanding, moreAgents, movingWords, spentWords, todayNow, welcome } from "../public/assets/lib/sentences/today.js";
+import { answeredToday, besidesWords, branchNeed, broughtWords, chipWords, greeting, issueNeed, landedWords, mainStanding, mentionWords, moreAgents, movingWords, spentWords, todayNow, welcome } from "../public/assets/lib/sentences/today.js";
 
 setMe({ id: "noa" });
 
@@ -133,6 +133,12 @@ each("chipWords", [
 ], ({ standing, reviews }) => chipWords(standing, reviews));
 
 each("spentWords", [{ name: "with a cap", spentUSD: "6.9", cap: "50", want: "$6.90 of the $50.00 it may spend" }, { name: "without one", spentUSD: "0", want: "$0.00 spent, with no cap" }], spentWords);
+
+each("mentionWords", [
+  { name: "on an issue", mention: { issue: { identifier: "KF-57", title: "Move the `export`" }, text: "@Noa can **this** wait?" }, want: { on: "KF-57", about: "Move the export", isCode: true, says: "@Noa can this wait?" } },
+  { name: "on a branch", mention: { branch: { repository: "web", number: 412, name: "feature/search" }, text: "Look" }, want: { on: "#412", about: "feature/search", isCode: true, says: "Look" } },
+  { name: "on a delivery", mention: { delivery: { repository: "web", number: 214, target: "production" }, text: "Look" }, want: { on: "delivery 214", about: "to production", isCode: false, says: "Look" } },
+], ({ mention }) => mentionWords(mention));
 
 const plan = { identifier: "KF-61", drive: { needs: "approval" } };
 each("besidesWords", [

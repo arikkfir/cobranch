@@ -3,20 +3,21 @@ import { heldIssues, recentTasks } from "../../lib/agentfeed.js";
 import { readAgents } from "../../lib/agents.js";
 import { directing, standingOf, startOfDay } from "../../lib/agentstanding.js";
 import { h } from "../../lib/dom.js";
-import { ago, capitalized } from "../../lib/format.js";
+import { ago, capitalized, whenExactly } from "../../lib/format.js";
 import { branchHref } from "../../lib/issues.js";
 import { replaceKeeping } from "../../lib/keepstate.js";
 import { drawAgain, followLists, readPages, readTagged } from "../../lib/live.js";
-import { authorFace, principalFace } from "../../lib/principal.js";
+import { authorFace, principalFace, principalParts } from "../../lib/principal.js";
 import { reviewsWhat } from "../../lib/reviewerdata.js";
 import { redirect } from "../../lib/router.js";
-import { answeredToday, firstStops, greeting, landedWords, mainStanding, movingWords, todayNow, welcome } from "../../lib/sentences/today.js";
+import { answeredToday, firstStops, greeting, landedWords, mainStanding, mentionWords, movingWords, todayNow, welcome } from "../../lib/sentences/today.js";
 import { showMoreButton } from "../../lib/showmore.js";
 import { base, me } from "../../lib/state.js";
 import { branchStops } from "../../lib/stops.js";
 import { link, primaryButton, secondaryButton } from "../../lib/ui/actions.js";
-import { card, cardBody, emptyState, failure, hero, hint, listOf, listRow, listTitle, rowAside, rowStanding, waitingCards, waysForward } from "../../lib/ui/containers.js";
+import { card, cardBody, emptyState, eventRow, eventsOf, eventSubject, failure, hero, hint, listOf, listRow, listTitle, rowAside, rowStanding, waitingCards, waysForward } from "../../lib/ui/containers.js";
 import { lineOfStops } from "../../lib/ui/data.js";
+import { unclaimedAvatar } from "../../lib/ui/people.js";
 import { statusDisc, statusWord } from "../../lib/ui/status.js";
 import { cardsOf, waitingBranch, waitingIssue, waitingRow } from "../../lib/waitingcards.js";
 
@@ -31,7 +32,7 @@ export const view = "organization";
 const cardCount = 5, heldCount = 3;
 
 // Today, an organization's home: a sentence that says what needs the viewer and what goes on without them, how its agents
-// stand, then what waits for the viewer, each with what settles it, the branches that move and those that landed since the
+// stand, then what waits for the viewer, each with what settles it, the messages that mention them until they open each, the branches that move and those that landed since the
 // day began. It follows them all while it shows. An organization without a repository shows what to bring instead. shown is
 // what every draw of the page shares: pageCount, how many pages of the branches the viewer asked for. The month's figures
 // were here once, and an address that names a period of theirs leads to them.
@@ -39,7 +40,7 @@ export default async function show({ org, main, can }, shown = { pageCount: 1 })
   if (new URLSearchParams(location.search).has("period")) return redirect("/" + org.slug + "/activity/month");
   const { today, follow, standings, readsPushes } = await readToday(org, can, shown);
   const again = () => show({ org, main, can }, shown);
-  const isFirstDay = !today.mains.length && !today.branches.length && !today.landed.count && !today.waiting.length;
+  const isFirstDay = !today.mains.length && !today.branches.length && !today.landed.count && !today.waiting.length && !today.mentions?.count;
   const drawn = h("div", { class: "today" }, isFirstDay ? firstDay(org, can) : partsOf(org, today, { standings, readsPushes, shown, again }));
   replaceKeeping(main, [drawn]);
   const still = () => drawn.isConnected;
@@ -70,6 +71,7 @@ function partsOf(org, today, { standings, readsPushes, shown, again }) {
   const [now, rest] = todayNow({ needCount, workingCount: standings.filter(({ state }) => state === "working").length, movingCount }, standing && mainWords(org, standing));
   return [h("div", { class: "today-top" }, hero(now, rest, { greeting: greeting(me.displayName), waits: needCount > 0 }), h("div", { class: "today-agents" }, chipsOf(org, standings, readsPushes))), failed,
     things.length ? h("section", { class: "today-part today-needs" }, listTitle("Needs you", needCount), waitingCards("What needs you", cardsOf(things.slice(0, cardCount), again, fail)), rowsOf(things.slice(cardCount).map(waitingRow))) : null,
+    today.mentions?.count ? h("section", { class: "today-part" }, listTitle("Mentioned you", today.mentions.count), eventsOf(today.mentions.mentions.map(mentionRow), { onPage: true })) : null,
     moving.length ? h("section", { class: "today-part" }, listTitle("In flight", movingCount), rowsOf(moving.map((moved) => movingRow(org, moved)))) : null,
     today.hasMore ? h("div", {}, showMoreButton(shown, again, fail)) : null,
     today.landed.count ? h("section", { class: "today-part" }, listTitle("Landed today", today.landed.count), rowsOf(today.landed.branches.map((landed) => landedRow(org, landed)))) : null,
@@ -78,6 +80,13 @@ function partsOf(org, today, { standings, readsPushes, shown, again }) {
 
 // rowsOf is a list of what moves, each a row, whose words line up with the title over them.
 const rowsOf = (rows) => (rows.length ? h("div", { class: "today-rows" }, listOf(rows, { onPage: true, moving: true })) : null);
+
+// mentionRow is a message that mentions the viewer: who wrote it, on what, which leads to the message, their words, and when.
+function mentionRow(mention) {
+  const { on, about, isCode, says } = mentionWords(mention), { author, mentionedAt: at } = mention, { pathname, search, hash } = new URL(mention.url, location.href);
+  return eventRow({ face: author ? principalFace(author, { size: 32 }) : unclaimedAvatar("", { size: 32 }), name: author ? principalParts(author).name : "Someone since gone", more: says, when: { at, words: ago(at), exactly: whenExactly(at) }, "data-key": mention.messageID },
+    " mentioned you on ", eventSubject(on, { code: isCode, href: pathname + search + hash, "data-nav": "" }), " ", about);
+}
 
 // mainLooks are the tone and the icon of how main stands, and unwell the states of one that somebody should look at.
 const mainLooks = { failed: ["danger", "circle-x"], unhealthy: ["danger", "triangle-alert"], delivering: ["info", "loader-circle"], live: ["success", "circle-check"] };

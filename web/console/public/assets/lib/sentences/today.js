@@ -109,6 +109,13 @@ export function issueNeed({ issue, question }) {
   return { needs: name + " stopped before the work was done.", tone: "warning", more: "It goes on once you say so.", act: "See why" };
 }
 
+// mentionWords say where a mention of the viewer is: on, what its message is on, whether that is in code type (isCode), such as
+// an issue's key, and about, a few more words on which one it is; and says, the message's line that mentions them.
+export function mentionWords({ issue, branch, delivery, text }) {
+  const [on, about, isCode] = issue ? [issue.identifier, plainSubject(issue.title), true] : delivery ? ["delivery " + delivery.number, "to " + delivery.target, false] : ["#" + branch.number, branch.name, true];
+  return { on, about, isCode, says: plainSubject(text) };
+}
+
 // movingWords say how a branch that moves stands: its status as the design system draws it (lib/branchdata.js), and what it
 // waits for.
 export function movingWords(b) {

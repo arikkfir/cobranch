@@ -18,7 +18,7 @@ new ScrolledPage();
 document.createTextNode = (text) => text;
 Object.getPrototypeOf(document.body).scrollIntoView = () => {};
 Object.assign(globalThis, { window: globalThis, localStorage: new Storage(), sessionStorage: new Storage(), matchMedia: () => ({ matches: false, addEventListener() {} }), getComputedStyle: () => ({ getPropertyValue: () => "", colorScheme: "light", display: "block" }),
-  ResizeObserver: class { observe() {} disconnect() {} }, addEventListener() {}, removeEventListener() {}, requestAnimationFrame: () => 0, getSelection: () => null,
+  IntersectionObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} disconnect() {} }, addEventListener() {}, removeEventListener() {}, requestAnimationFrame: () => 0, getSelection: () => null,
   setInterval: () => 0, // lib/router.js reports page views every 30 seconds, and the timer would keep the tests running
   HTMLTextAreaElement: class { get value() { return this.typed ?? this.defaultValue; } set value(text) { this.typed = text; } setRangeText() {} } });
 globalThis.location = { href: "https://console.test/acme/web/branches/x?tab=changes", pathname: "/acme/web/branches/x", origin: "https://console.test", search: "?tab=changes", hash: "" };

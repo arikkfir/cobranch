@@ -84,10 +84,11 @@ export const authorParts = (person, opts = {}, nameClass = "") => isClaimed(pers
 export const authorFace = (person, opts = {}) => isClaimed(person) ? principalFace(person.principal, opts) : ui.unclaimedAvatar(person.name, { size: opts.size, alone: true });
 
 // mention is a mention in a message's rendered HTML (lib/chat.js messageNodes) as the page names a principal: the link
-// the API wrote for it (a, of class mention) as principal draws who it names.
+// the API wrote for it (a, of class mention) as principal draws who it names, which its data-id says.
 export function mention(a) {
-  const p = mentioned(a.dataset, a.textContent);
-  return asMention(principal(p), shownOf(p).shown.kind === "agent");
+  const p = mentioned(a.dataset, a.textContent), el = asMention(principal(p), shownOf(p).shown.kind === "agent");
+  el.setAttribute("data-id", a.dataset.id);
+  return el;
 }
 
 // mentionsIn draws the mentions in a rendered document's frame (lib/markdown.js) as principal draws one: each link the

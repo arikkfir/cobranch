@@ -333,11 +333,12 @@ export const standing = (glyph, title, note, { tone, noteTone, href, class: layo
   href ? icon("chevron-right") : null));
 
 // eventsOf is what happened to something, or around it, each an Event (eventRow), in the order given. onLine sets them on a
-// line that runs from face to face, for a day of what somebody did, with more room for each.
-export const eventsOf = (rows, { onLine = false } = {}) => h("ol", { class: "events" + (onLine ? " events-on-line" : "") }, rows);
+// line that runs from face to face, for a day of what somebody did, with more room for each. onPage sets them on the page's own
+// ground, for what others said to the viewer.
+export const eventsOf = (rows, { onLine = false, onPage = false } = {}) => h("ol", { class: "events" + (onLine ? " events-on-line" : "") + (onPage ? " events-on-page" : "") }, rows);
 
 // eventRow is an Event: the face and the name of whoever did it, where one is known, what they did, and when, { at, words,
-// exactly }, where that is known. On a line it may say more under that, and hold at its end aside, such as a Pill that says
+// exactly }, where that is known. On a line or a page it may say more under that, and on a line hold at its end aside, such as a Pill that says
 // what it needs, and amount, what it cost.
 export const eventRow = ({ face, name, when, more = null, aside = null, amount = null, ...attrs }, ...did) => h("li", { class: "event", ...attrs }, face,
   h("span", { class: "event-words" }, name ? h("span", { class: "event-name" }, name) : null, did, more ? h("span", { class: "event-more" }, more) : null), aside ? h("span", { class: "event-aside" }, aside) : null,
