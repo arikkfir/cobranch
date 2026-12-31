@@ -456,7 +456,7 @@ type Issue {
   "Whom it is shared with: the roles principals hold on the issue itself, by name. Whoever reads its repository's issues reads it too, and isn't listed. Null for a viewer without org.read."
   access: [IssueGrant!]
   "What happened to it, oldest first; takes issues.read. A move between repositories names only those the viewer reads, as a link names only their branches."
-  activity: [IssueEvent!]! @visitor
+  activity: [IssueEvent!]! @visitor @deprecated(reason: "timeline reads its whole activity: what happened to it, beside its messages. Removed after 2027-01-31.")
   "The branches linked to it, those that fix it and those that are part of it, each with its verb: the live ones first, by repository and name. Takes issues.read, and lists only the branches of repositories the viewer reads."
   branches: [IssueBranch!]! @visitor
   "Its relations to the organization's other issues, by kind (BLOCKED_BY, BLOCKS, DUPLICATES, DUPLICATED_BY, RELATED) and then by the other issue's number; takes issues.read, and lists only the relations to issues the viewer reads."
