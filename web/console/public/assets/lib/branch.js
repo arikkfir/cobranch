@@ -1,7 +1,7 @@
 // A live branch's page, as the Branch screens draw it: its name and what it is for, how it stands on its way to live, in a
 // sentence over its stops, and the part of the stop that shows: Push, its commits and its files; Checks
 // (branchchecks.js); Preview, its environments; Review (branchreviews.js); Queue (branchqueue.js); and Live, main's
-// environments. Its change is reviewed on a page of its own (change.js), and its conversation stands beside. The default
+// environments. Its change is reviewed on a page of its own (change.js), and its activity stands beside. The default
 // branch, which merges into nothing, has its checks, what runs it, what it asks of a merge and its latest commits instead.
 
 import { api, apiPage } from "./api.js";
@@ -10,6 +10,7 @@ import { branchPath, historyOf } from "./branchdata.js";
 import { archiveDialog, branchPill, editDescription, mayArchive } from "./branches.js";
 import { checksPart } from "./branchchecks.js";
 import { linkDialog } from "./branchissues.js";
+import { branchActivity } from "./branchactivity.js";
 import { addToQueue, mergeCard, mergeDialog, removeFromQueue } from "./branchmerge.js";
 import { branchPart, branchReads, foldedText, partNote, said, sentenceAction } from "./branchparts.js";
 import { queuePart } from "./branchqueue.js";
@@ -85,16 +86,18 @@ export const partsOfStops = { push: pushPart, checks: checksPart, preview: previ
 export async function branchPage(ctx, b) {
   const reads = branchReads(ctx, b);
   if (!b.base) return mainPage(ctx, b, reads);
-  const stop = stopOf(b), [way, part] = await Promise.all([wayCard(ctx, b, stop, reads), partsOfStops[stop](ctx, b, reads)]);
-  return [h("div", { class: "branch-page" }, branchTop(ctx, b, branchPill(shownStatus(b)), branchTools(ctx, b)), settingsError(ctx.at, b), way, part)];
+  // What a part shows of the activity it shows once pressed, when the activity is there.
+  const own = { ...ctx, activity: { show: (filter) => activity.show(filter) } };
+  const stop = stopOf(b), [way, part] = await Promise.all([wayCard(ctx, b, stop, reads), partsOfStops[stop](own, b, reads)]), activity = branchActivity(ctx, b);
+  return [h("div", { class: "branch-page" }, branchTop(ctx, b, branchPill(shownStatus(b)), branchTools(ctx, b), activity.tabs), settingsError(ctx.at, b), way, part), activity.box];
 }
 
 // branchTop is the top of b's page: its name, its number and status, the pill of how it stands, what it says of itself, and who
-// wants what of it, with tools, what can be done with it.
-export function branchTop(ctx, b, status, tools) {
+// wants what of it, with tools, what can be done with it, and tabs, those of its activity (lib/pageactivity.js).
+export function branchTop(ctx, b, status, tools, tabs) {
   return h("div", { class: "branch-top" },
     pageHeader({ large: true, marksOver: true, title: b.name, mark: [b.base ? h("span", { class: "branch-number" }, "#" + b.number) : null, h("span", { class: "branch-copy" }, copyBranchName(b.name)), h("span", { class: "branch-status" }, status)] }),
-    h("div", { class: "branch-tools" }, tools), b.base ? descriptionOf(ctx, b) : null, h("p", { class: "branch-facts" }, b.base ? branchFacts(ctx, b) : mainFacts(ctx, b)));
+    tabs, h("div", { class: "branch-tools" }, tools), b.base ? descriptionOf(ctx, b) : null, h("p", { class: "branch-facts" }, b.base ? branchFacts(ctx, b) : mainFacts(ctx, b)));
 }
 
 // branchTools are Preview, which opens the address of b's one environment that has one, what moves b on for a viewer who may,
@@ -244,10 +247,11 @@ async function mainPage(ctx, b, reads) {
   const lives = await reads.lives();
   const [checks, page] = await Promise.all([checksPart(ctx, b, { environments: lives.environments }), apiPage(path + "/commits?" + new URLSearchParams({ branch: b.name, limit: commitCount }))]);
   ctx.follow(lives.path, lives.tag);
-  return [h("div", { class: "branch-page" }, branchTop(ctx, b, pill("Default branch"), branchTools(ctx, b)), settingsError(at, b), checks,
+  const activity = branchActivity(ctx, b);
+  return [h("div", { class: "branch-page" }, branchTop(ctx, b, pill("Default branch"), branchTools(ctx, b), activity.tabs), settingsError(at, b), checks,
     lives.environments.length ? branchPart("Live", { note: said(ctx, b, previewNote(lives.environments, b.head)) }, environmentsCard(ctx, b, lives.environments, { isLive: true })) : null,
     b.requirements ? branchPart("What it asks of a merge", {}, mergeCard(ctx, b, null)) : null,
-    branchPart("Latest commits", {}, commitsCard(at, page.data.commits, b), moreCommits("All its commits", at.history(b.name))))];
+    branchPart("Latest commits", {}, commitsCard(at, page.data.commits, b), moreCommits("All its commits", at.history(b.name)))), activity.box];
 }
 
 // mainFacts say who wrote the default branch b's head, by a merge or a push, and when it moved there.

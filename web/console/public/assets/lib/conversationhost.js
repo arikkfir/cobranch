@@ -51,7 +51,7 @@ const placementNow = () => ownSubject?.placement === "beside" && narrowQuery.mat
 let given = null; // { subject } that a page gave and the host doesn't show yet: its subject is undefined until it is known
 let isKnown = true; // whether ownSubject is that of the page on screen, rather than of the one before while its own is still worked out
 let pageSubject = null; // what converse was last given, which converseOn returns to
-let activities = []; // the activities that the page shows, { el, open }, the one shown last at the end (hasActivity)
+let activities = []; // the activities that the page shows, { el, open, stop }, the one shown last at the end (hasActivity)
 let drawn = null; // { key, placement, stop, el } of the conversation drawn, while it is open: placement is where its header was drawn for, and el is it, once it is read
 let entering = null; // where the focus goes in the conversation once it is read: "thread", the one the ask bar started (enterThread), or "composer", for whoever wrote in the bar as it went
 let composed = null; // { key, text, pick }: the text compose leaves for the composer of the page's conversation, of key, until it is drawn
@@ -116,6 +116,7 @@ const stop = () => {
 // leave stops following the conversation shown, as a card that replaces the shell does (showOutside): a page in the shell
 // draws its own again.
 export function leave() {
+  stopGoneActivities();
   ownSubject = given = null;
   isKnown = true;
   show();
@@ -137,9 +138,17 @@ export function converseOn(isOn) {
 }
 
 // hasActivity says that the page shows an activity, whose element is el: a link on the page to a message or a thread then leads
-// there, and open shows it as the address names it.
+// there, and open shows it as the address names it. One that goes on from a page to the next, as a branch's does between its
+// stops, gives stop, which ends it once it was on a page and the page that shows has it no more.
 export function hasActivity(activity) {
-  activities = [...activities.filter(({ el }) => el.isConnected), activity];
+  activities = [...activities.filter(({ el, stop }) => el !== activity.el && (el.isConnected || stop)), activity];
+}
+// keepActivity says that the page being left shows the activity of el, which the next one may take.
+export const keepActivity = (el) => activities.filter((activity) => activity.el === el).forEach((activity) => { activity.wasShown = true; });
+function stopGoneActivities() {
+  const isGone = ({ el, stop, wasShown }) => Boolean(stop && wasShown && !el.isConnected);
+  activities.filter(isGone).forEach(({ stop }) => stop());
+  activities = activities.filter((activity) => !isGone(activity));
 }
 const shownActivity = () => activities.findLast(({ el }) => el.isConnected && !el.closest("[hidden]"));
 
@@ -161,6 +170,7 @@ function give(subject, ask) {
 // one before (lib/swap.js), so that the page and the room beside it change at once. Until its subject is known, nothing
 // stands beside it or over it, but for a page that draws itself again, which keeps its own.
 export function showGiven() {
+  stopGoneActivities();
   if (!given) return;
   isKnown = given.subject !== undefined;
   if (!isKnown) {

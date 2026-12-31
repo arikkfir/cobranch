@@ -1,14 +1,15 @@
-// The activity of an issue, and later of a branch and of a delivery: what happened to it and what was said about it, in one
+// The activity of an issue or a branch, and later of a delivery: what happened to it and what was said about it, in one
 // list, newest first, under the composer that writes there (docs/cobranch/designs/flow.mdx, "The activity"). It draws its
-// threads with the board that draws every conversation (lib/chat.js threadBoard), nested, and what happened as lines.
+// threads with the board that draws every conversation (lib/chat.js threadBoard), nested, and what happened as lines. A review
+// holds the comments that it left, a row each, and one that somebody answered has a card of its own too.
 //
 // It follows its subject live. What others do shows at once while its reader is at its top. While they read further down, or
 // write there, it waits behind a pill that says how much came and from whom, and nothing they read moves. A filter by type
 // and by author narrows it, which the page's address holds.
 
-import { filterIn, showInAddress, typeWords } from "./activityfilter.js";
+import { filterIn, noFilter, showInAddress, typeWords } from "./activityfilter.js";
 import { api, apiPage } from "./api.js";
-import { conversationNotices, followUpdates, linkedMessage, linkedThread, threadBoard } from "./chat.js";
+import { conversationNotices, followUpdates, lineLabel, linkedMessage, linkedThread, messageNodes, threadBoard } from "./chat.js";
 import { h, putChildren } from "./dom.js";
 import { andList, plural } from "./format.js";
 import { pause } from "./listchange.js";
@@ -23,7 +24,9 @@ import { composerCardNote } from "./ui/conversation.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // writtenTypes are the types of entries that somebody writes, which a filter by author keeps.
-const writtenTypes = ["message"];
+const writtenTypes = ["message", "review_comment", "review"];
+// issueTypes are those that an activity offers in its filter, unless its subject says others.
+const issueTypes = ["message", "action", "change"];
 // foldedCount is how many actions in a row show whole: more fold into one line under the newest.
 const foldedCount = 3;
 
@@ -38,16 +41,21 @@ const draftsOf = (key) => {
 // that the activity's updates bring too, or its own.
 const keyOf = (entry) => entry.thread?.id ?? entry.id;
 const isMe = (person) => Boolean(me && person?.id === me.id);
+// writerOf is who wrote a review, or who did what happened.
+const writerOf = ({ actor, review }) => review?.reviewer ?? actor;
 
 // activity is the activity of s, a subject as the conversation host takes it (lib/conversationhost.js), whose timeline is its
-// activity's path in the API, eventLine(entry) the line of something that happened, and noteAction what stands beside its
-// note, for a viewer who may not post. It follows it until signal stops it. el is its column, ready settles once it was
+// activity's path in the API, types the types of entries it has (issueTypes), eventLine(entry) the line of something that
+// happened, reviewCard(review, comments, isOpenOnly) the card of a review with the rows of its comments, all or the open ones alone, and noteAction what stands beside
+// its note, for a viewer who may not post. It follows it until signal stops it. el is its column, ready settles once it was
 // read, or was refused, reveal shows the thread or the message that the address names, and answers whether it has it, and
-// redraw draws its lines anew, once what eventLine draws them from changed. filter is what it shows at first, the address's when
-// left out, and onCount hears how many entries it holds.
+// redraw draws its lines anew, once what eventLine draws them from changed. show has it show what a filter keeps, and shownFilter
+// is the filter it has. filter is what it shows at first, the address's when left out, and onCount hears how many entries it
+// holds.
 export function activity(s, signal, { filter = filterIn(location.search), onCount = () => {} } = {}) {
-  const a = { s, signal, onCount, filter, entries: new Map(), order: [], waiting: new Map(), newIDs: new Set(), openKeys: new Set(), lines: new Map(), counts: null, chipWords: "", next: null, following: null, ...conversationNotices() };
-  a.board = threadBoard(s, { nested: true, post: s.post, moderate: s.moderate, signal, fail: a.fail, drafts: draftsOf(s.key), attach: () => {}, isNew: (m) => a.newIDs.has(m.id), drawn: (v) => showWritten(a, v) });
+  const a = { s, signal, onCount, types: s.types ?? issueTypes, filter: null, entries: new Map(), order: [], waiting: new Map(), newIDs: new Set(), openKeys: new Set(), lines: new Map(), counts: null, chipWords: "", next: null, following: null, ...conversationNotices() };
+  a.filter = offeredIn(a, filter);
+  a.board = threadBoard(s, { nested: true, post: s.post, moderate: s.moderate, signal, fail: a.fail, drafts: draftsOf(s.key), attach: () => {}, isNew: (m) => a.newIDs.has(m.id), drawn: (v) => { showWritten(a, v); showInReview(a, v.t); } });
   a.filterButton = filterButton();
   a.filterButton.setAttribute("aria-haspopup", "menu");
   opens(a.filterButton, (redraw) => { a.redrawMenu = redraw; return menuOf(a); }, { align: "end" });
@@ -70,14 +78,21 @@ export function activity(s, signal, { filter = filterIn(location.search), onCoun
     for (const key of a.lines.keys()) if (!a.entries.get(key)?.thread) a.lines.delete(key);
     draw(a);
   };
-  return { el: a.el, ready: a.loaded, redraw, reveal: () => reveal(a) };
+  return { el: a.el, ready: a.loaded, redraw, reveal: () => reveal(a), show: (filter) => setFilter(a, { ...noFilter, ...offeredIn(a, filter) }), shownFilter: () => a.filter };
+}
+
+// offeredIn is filter without the types that a doesn't have.
+function offeredIn({ types: offered }, { types, authors = [], open }) {
+  const kept = types?.filter((type) => offered.includes(type));
+  return { types: kept?.length ? kept : null, authors, open: Boolean(open) && offered.includes("review_comment") };
 }
 
 // queryOf is the query of what a's filter keeps, with the rest of what a read asks.
-const queryOf = ({ filter }, rest) => new URLSearchParams([...(filter.types ?? []).map((type) => ["types", type]), ...filter.authors.map((id) => ["authors", id]), ...Object.entries(rest)]);
+const queryOf = ({ filter }, rest) => new URLSearchParams([...(filter.types ?? []).map((type) => ["types", type]), ...filter.authors.map((id) => ["authors", id]), ...(filter.open ? [["open", "true"]] : []), ...Object.entries(rest)]);
 // isFiltered is whether a's filter leaves anything out, and passes whether it keeps entry.
-const isFiltered = ({ filter }) => Boolean(filter.types || filter.authors.length);
-const passes = ({ filter: { types, authors } }, { type, thread }) => (!types || types.includes(type)) && (!authors.length || Boolean(thread?.messages.some((m) => authors.includes(m.author?.id))));
+const isFiltered = ({ filter }) => Boolean(filter.types || filter.authors.length || filter.open);
+const passes = ({ filter: { types, authors, open } }, { type, thread, review }) => (!types || types.includes(type)) && !(open && type === "review_comment" && thread.resolvedAt)
+  && (!authors.length || [review?.reviewer, ...(thread?.messages ?? []).map((m) => m.author)].some((person) => authors.includes(person?.id)));
 
 // load reads the first page of a, by its filter, in place of what shows, and follows a from there. A read that fails is
 // tried again, longer and longer after, unless the API refused it. It settles once a was read or was refused, or another
@@ -103,7 +118,7 @@ async function load(a) {
       if (signal.aborted) return;
       const isRefused = err.status >= 400 && err.status < 500 && err.status !== 429;
       showUnread(a, isRefused ? "The activity can\u2019t be read: " + err.message : "The activity can\u2019t be read right now. Trying again.");
-      if (isRefused) return;
+      if (isRefused) return void a.list.removeAttribute("aria-busy");
       delay = await pause(delay, signal);
     }
   }
@@ -131,13 +146,17 @@ async function readMore(a) {
   }
 }
 
-// put keeps entry where its time has it in a, and draws its thread as it is now.
+// put keeps entry where its time has it in a, as the API orders those of one time, a review and its comments, and draws its
+// thread as it is now.
 function put(a, entry) {
   const key = keyOf(entry);
   if (entry.thread) a.board.place(entry.thread);
   a.entries.set(key, entry);
   a.order = a.order.filter((other) => other !== key);
-  const at = Date.parse(entry.at), before = a.order.findIndex((other) => Date.parse(a.entries.get(other).at) <= at);
+  const at = Date.parse(entry.at), before = a.order.findIndex((otherKey) => {
+    const other = a.entries.get(otherKey), otherAt = Date.parse(other.at);
+    return otherAt < at || (otherAt === at && !(other.id > entry.id));
+  });
   a.order.splice(before < 0 ? a.order.length : before, 0, key);
 }
 
@@ -164,7 +183,7 @@ const isBelow = (a, entry) => Boolean(a.next && a.order.length && Date.parse(ent
 // addedBy are what others added with entry since a last showed it, each with its author: a thread's messages, or only the
 // newest of one that a hadn't read, or what happened.
 function addedBy(a, entry) {
-  if (!entry.thread) return a.entries.has(entry.id) || isMe(entry.actor) ? [] : [{ author: entry.actor }];
+  if (!entry.thread) return a.entries.has(entry.id) || isMe(writerOf(entry)) ? [] : [{ author: writerOf(entry) }];
   const shown = a.entries.has(entry.thread.id) ? a.board.views.get(entry.thread.id).messages : null;
   const unseen = entry.thread.messages.filter((m) => !shown?.has(m.id) && !m.deletedAt);
   return (shown ? unseen : unseen.slice(-1)).filter((m) => !isMe(m.author));
@@ -195,7 +214,7 @@ async function count(a) {
 // goes.
 async function showPosted(a, t) {
   const entry = { type: "message", at: t.messages[0].createdAt, thread: t };
-  if (!passes(a, entry)) await setFilter(a, { types: null, authors: [] });
+  if (!passes(a, entry)) await setFilter(a, noFilter);
   if (!a.entries.has(t.id)) put(a, entry);
   showWaiting(a);
   count(a);
@@ -221,9 +240,11 @@ function showWaiting(a) {
   revealOnPage(a.heading, "start");
 }
 
-// showNews draws the pill of what waits: how much came and from whom, a person by their first name.
+// showNews draws the pill of what waits: how much came and from whom, a person by their first name. A review that waits counts
+// for the comments that came with it.
 function showNews(a) {
-  const added = [...a.waiting.values()].flatMap((entry) => addedBy(a, entry));
+  const waiting = [...a.waiting.values()], reviewIDs = new Set(waiting.map(({ review }) => review?.id));
+  const added = waiting.filter(({ thread }) => !thread?.reviewID || a.entries.has(thread.id) || !reviewIDs.has(thread.reviewID)).flatMap((entry) => addedBy(a, entry));
   if (!added.length) return a.news.replaceChildren();
   const names = [...new Set(added.filter(({ author }) => author).map(({ author }) => (agents.has(author.id) ? shownPrincipal(author).name : shownPrincipal(author).name.split(" ")[0])))];
   const from = names.length > 3 ? [...names.slice(0, 2), names.length - 2 + " others"] : names;
@@ -233,13 +254,16 @@ function showNews(a) {
   }));
 }
 
-// draw puts a's entries in its list, each in the element it had.
+// draw puts a's entries in its list, each in the element it had, but the review comments that show in their review's result
+// alone.
 function draw(a) {
-  const nodes = [];
-  for (let n = 0; n < a.order.length;) {
+  a.comments = Map.groupBy([...a.entries.values()].filter(({ thread }) => thread?.reviewID).sort((one, other) => (one.thread.id < other.thread.id ? -1 : 1)), ({ thread }) => thread.reviewID);
+  const reviewIDs = new Set([...a.entries.values()].map(({ review }) => review?.id)), nodes = [];
+  const order = a.order.filter((key) => !isRowAlone(a, key, reviewIDs));
+  for (let n = 0; n < order.length;) {
     let end = n;
-    while (a.entries.get(a.order[end])?.type === "action") end++;
-    const run = a.order.slice(n, Math.max(end, n + 1));
+    while (a.entries.get(order[end])?.type === "action") end++;
+    const run = order.slice(n, Math.max(end, n + 1));
     if (run.length <= foldedCount) nodes.push(...run.map((key) => entryOf(a, key)));
     else nodes.push(entryOf(a, run[0]), ...foldOf(a, run.slice(1)));
     n += run.length;
@@ -251,13 +275,52 @@ function draw(a) {
   showCounts(a);
 }
 
-// entryOf is the element of the entry of key in a, which draws what happened again only once it changed.
+// isRowAlone is whether the entry of key in a is a review's comment that nobody answered, whose review, one of reviewIDs, is in
+// a too: it shows as a row there, until its reader opens it.
+function isRowAlone(a, key, reviewIDs) {
+  const { thread } = a.entries.get(key), v = thread && a.board.views.get(key);
+  return Boolean(thread?.reviewID && reviewIDs.has(thread.reviewID) && v.messages.size < 2 && !v.reply && !a.openKeys.has(key));
+}
+
+// entryOf is the element of the entry of key in a, which draws what happened, and a review with its comments, again only once it
+// changed.
 function entryOf(a, key) {
-  const entry = a.entries.get(key), source = entry.thread ? key : JSON.stringify(entry), line = a.lines.get(key);
+  const entry = a.entries.get(key), comments = entry.review ? commentsOf(a, entry.review.id) : [], line = a.lines.get(key);
+  if (entry.thread) a.board.showLines(key);
+  const source = entry.thread ? key : JSON.stringify([entry, comments, a.filter.open]);
   if (line?.source === source) return line.el;
-  const el = activityEntry(entry.thread ? a.board.views.get(key).el : a.s.eventLine(entry));
+  const el = activityEntry(entry.thread ? a.board.views.get(key).el : !entry.review ? a.s.eventLine(entry)
+    : a.s.reviewCard(entry.review, comments.map((comment) => ({ ...comment, onclick: () => showComment(a, comment.id) })), a.filter.open));
   a.lines.set(key, { source, el });
   return el;
+}
+
+// commentsOf are the comments of the review of reviewID in a, as they are now, in the order they were written: each { id, place,
+// isResolved, replyCount, words }, the lines it is on, by their file's name, and the first line of what it says.
+const commentsOf = (a, reviewID) => (a.comments.get(reviewID) ?? []).map(({ thread }) => {
+  const wordsOf = (html) => messageNodes(html).map((node) => node.textContent.trim()).find(Boolean)?.replace(/\s+/g, " ") ?? "";
+  const { t, messages } = a.board.views.get(thread.id), [first, ...replies] = [...messages.values()].map(({ m }) => m);
+  return { id: t.id, place: t.anchor ? lineLabel({ ...t.anchor, path: t.anchor.path.split("/").at(-1), endLine: t.anchor.startLine }) : "", isResolved: Boolean(t.resolvedAt),
+    replyCount: replies.filter((m) => !m.deletedAt).length, words: first.deletedAt ? "Deleted" : wordsOf(first.html) };
+});
+
+// showInReview has the result of the review that thread t belongs to, if any, say how t stands now, once what drew t is done.
+function showInReview(a, t) {
+  if (!t.reviewID || !a.comments?.has(t.reviewID) || a.isStale) return;
+  a.isStale = true;
+  queueMicrotask(() => { a.isStale = false; hold(a, () => draw(a)); });
+}
+
+// showComment shows the comment of key, a thread of a, whole, and gives it the focus.
+function showComment(a, key) {
+  a.openKeys.add(key);
+  draw(a);
+  const v = a.board.views.get(key), { el } = v;
+  v.open = true;
+  a.board.fold(v);
+  el.tabIndex = -1;
+  el.focus({ preventScroll: true });
+  revealOnPage(el, el.offsetHeight > window.innerHeight / 2 ? "start" : "center");
 }
 
 // foldOf are the elements of the actions of keys, a run: one line, which says how many they are and who did them, and those
@@ -277,10 +340,14 @@ function foldOf(a, keys) {
 }
 
 // emptyWords say what a's filter found none of.
-function emptyWords({ s, filter: { types, authors }, counts }) {
-  if (authors.length) return andList(authors.map((id) => nameIn(counts, id, "Someone")), " or ") + " wrote no message on " + s.title + ".";
-  return s.title + " has no " + andList(types.map((type) => typeWords[type].toLowerCase()), " and no ") + ".";
+function emptyWords({ s, filter: { types, authors, open }, counts, types: offered }) {
+  const name = s.readers.name, named = (kinds) => andList(kinds.map((type) => wordsFor(type, open).toLowerCase()), " and no ");
+  if (!authors.length) return name + " has no " + named(types ?? offered) + ".";
+  const written = offered.filter((type) => writtenTypes.includes(type)), kept = written.filter((type) => !types || types.includes(type));
+  return andList(authors.map((id) => nameIn(counts, id, "Someone")), " or ") + " wrote " + (written.length === 1 ? "no message" : kept.length === written.length && !open ? "nothing" : "no " + named(kept)) + " on " + name + ".";
 }
+// wordsFor name the entries of type, of which open keeps the open review comments alone.
+const wordsFor = (type, open) => (open && type === "review_comment" ? "Open review comments" : typeWords[type]);
 const authorIn = (counts, id) => counts?.authors.find(({ author }) => author.id === id)?.author ?? agents.get(id) ?? (isMe({ id }) ? me : null);
 const nameIn = (counts, id, unknown = "someone") => { const author = authorIn(counts, id); return author ? shownPrincipal(author).name : unknown; };
 
@@ -296,14 +363,14 @@ function showCounts(a) {
 
 // showFilter shows a's filter: a chip for what it asks for, each of which goes by itself.
 function showFilter(a) {
-  const { types, authors } = a.filter;
-  const chips = [...authors.map((id) => ({ words: "Written by " + nameIn(a.counts, id), remove: () => setFilter(a, { types, authors: authors.filter((other) => other !== id) }) })),
-    ...(types ?? []).map((type) => ({ words: typeWords[type], remove: () => setFilter(a, { types: types.length > 1 ? types.filter((other) => other !== type) : null, authors }) }))];
+  const { types, authors, open } = a.filter;
+  const chips = [...authors.map((id) => ({ words: "Written by " + nameIn(a.counts, id), remove: () => change(a, { authors: authors.filter((other) => other !== id) }) })),
+    ...(types ?? (open ? ["review_comment"] : [])).map((type) => ({ words: wordsFor(type, open), remove: () => change(a, { types: types?.length > 1 ? types.filter((other) => other !== type) : null, open: open && type !== "review_comment" }) }))];
   const words = chips.map((chip) => chip.words).join();
   if (words === a.chipWords) return;
   a.chipWords = words;
   const hadFocus = a.chips.contains(document.activeElement);
-  showChips(a.chips, chips, () => setFilter(a, { types: null, authors: [] }));
+  showChips(a.chips, chips, () => setFilter(a, noFilter));
   if (hadFocus) a.filterButton.focus({ preventScroll: true });
   showFiltered(a.filterButton, chips.length);
 }
@@ -316,24 +383,31 @@ function setFilter(a, filter) {
   a.redrawMenu?.();
   return (a.loaded = load(a));
 }
+// change sets what fields says of a's filter, and leaves the rest of it.
+const change = (a, fields) => setFilter(a, { ...a.filter, ...fields });
 
-// menuOf is the menu of a's filter. Asking for somebody's threads leaves out what nobody writes, which the menu then says.
+// menuOf is the menu of a's filter. Asking for somebody's threads leaves out what nobody writes, which the menu then says. The
+// row under the review comments leaves the open ones of them alone.
 function menuOf(a) {
-  const { filter, counts } = a, { authors } = filter, offered = Object.keys(typeWords), shown = filter.types ?? offered;
-  const set = (types, by) => setFilter(a, { types: types.length === offered.length ? null : types, authors: by });
-  const typeRows = offered.map((type) => {
+  const { filter, counts, types: offered } = a, { authors, open } = filter, shown = filter.types ?? offered;
+  const onlyOpenRow = () => filterRow("Only open ones", { count: counts?.openCommentCount ?? 0, isChecked: open, isUnder: true, onclick: () => change(a, open ? { open: false } : { types: ["review_comment"], open: true }) });
+  const typeRows = offered.flatMap((type) => {
     const isLeftOut = authors.length > 0 && !writtenTypes.includes(type), isChecked = shown.includes(type) && !isLeftOut;
-    return filterRow(typeWords[type], { count: counts?.types.find((c) => c.type === type)?.entryCount ?? 0, isChecked, isLocked: isLeftOut || (isChecked && (shown.length === 1 || authors.length > 0)),
-      onclick: () => set(offered.filter((other) => (other === type ? !isChecked : shown.includes(other))), authors) });
+    const row = filterRow(typeWords[type], { count: counts?.types.find((c) => c.type === type)?.entryCount ?? 0, isChecked, isLocked: isLeftOut || (isChecked && (shown.length === 1 || authors.length > 0)),
+      onclick: () => {
+        const types = offered.filter((other) => (other === type ? !isChecked : shown.includes(other)));
+        change(a, { types: types.length === offered.length ? null : types, open: open && types.includes("review_comment") });
+      } });
+    return type === "review_comment" ? [row, onlyOpenRow()] : [row];
   });
   const people = [...counts?.authors ?? []], known = new Set(people.map(({ author }) => author.id));
   authors.filter((id) => !known.has(id) && authorIn(counts, id)).forEach((id) => people.push({ author: authorIn(counts, id), entryCount: 0 }));
-  const authorRows = [filterRow("Anyone", { isChecked: !authors.length, isLocked: !authors.length, onclick: () => setFilter(a, { types: filter.types, authors: [] }) }), ...people.map(({ author, entryCount }) => {
+  const authorRows = [filterRow("Anyone", { isChecked: !authors.length, isLocked: !authors.length, onclick: () => change(a, { authors: [] }) }), ...people.map(({ author, entryCount }) => {
     const { name } = shownPrincipal(author), isChecked = authors.includes(author.id);
     return filterRow(name, { face: (agents.has(author.id) ? agentAvatar : personAvatar)(name, { size: 20 }), count: entryCount, isChecked,
-      onclick: () => setFilter(a, { types: shown.some((type) => writtenTypes.includes(type)) ? filter.types : null, authors: isChecked ? authors.filter((id) => id !== author.id) : [...authors, author.id] }) });
+      onclick: () => change(a, { types: shown.some((type) => writtenTypes.includes(type)) ? filter.types : null, authors: isChecked ? authors.filter((id) => id !== author.id) : [...authors, author.id] }) });
   })];
-  return filterMenu(typeRows, authorRows, { clear: isFiltered(a) ? () => setFilter(a, { types: null, authors: [] }) : null, note: authors.length ? "Actions and changes hide, because nobody writes them." : null });
+  return filterMenu(typeRows, authorRows, { clear: isFiltered(a) ? () => setFilter(a, noFilter) : null, note: authors.length ? "Actions and changes hide, because nobody writes them." : null });
 }
 
 // reveal shows the thread or the message that the address names, wherever a has it: among what waits, on a page that it hasn't
@@ -349,13 +423,17 @@ async function reveal(a) {
     for (let isWhole = false; isNamed && !v && !isWhole;) {
       while (!v && a.next) { await readMore(a); v = find(); }
       isWhole = v || !isFiltered(a);
-      if (!isWhole) { await setFilter(a, { types: null, authors: [] }); v = find(); }
+      if (!isWhole) { await setFilter(a, noFilter); v = find(); }
     }
   } catch (err) {
     a.fail(err);
     return false;
   }
   a.missing.hidden = Boolean(v) || !linkedMessage();
+  if (v && !v.el.isConnected) {
+    a.openKeys.add(v.t.id);
+    draw(a);
+  }
   const named = v?.messages.get(linkedMessage())?.el ?? v?.el;
   if (named) revealOnPage(named, named.offsetHeight > window.innerHeight / 2 ? "start" : "center");
   return Boolean(v);

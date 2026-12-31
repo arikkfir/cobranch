@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/dom.js";
-import { checksIn, environmentRow, holdingReview, linesSaid, liveNote, passedOf, reviewersIn } from "../public/assets/lib/sentences/branchrows.js";
+import { checksIn, environmentRow, holdingReview, liveNote, openCommentsSaid, passedOf, reviewersIn } from "../public/assets/lib/sentences/branchrows.js";
 
 const head = "9f3c2e1".padEnd(40, "0"), merge = "050b646".padEnd(40, "0"), older = "e41b6a2".padEnd(40, "0");
 const ago = (minutes, seconds = 0) => new Date(Date.now() - (minutes * 60 + seconds) * 1000).toISOString();
@@ -87,7 +87,7 @@ test("how each reviewer stands", async (t) => {
     { name: "reading, though it reviewed the head before", b: branch({ reviews: [review("r1", reviewer, "approved")], reviewTasks: [task("running")], checks: [check(reviewer, "running")] }), want: [["Reviewer", true, "It reads `9f3c2e1`, in [task #88](task 88)", "Reading", null]] },
     { name: "failed", b: branch({ reviewTasks: [task("failed", { reason: "the model answered nothing" })] }), want: [["Reviewer", false, "Failed: the model answered nothing, in [task #88](task 88)", "Failed", "Review again"]] },
     { name: "cancelled", b: branch({ reviewTasks: [task("cancelled")] }), want: [["Reviewer", false, "Cancelled, in [task #88](task 88)", "Cancelled", "Review again"]] },
-    { name: "with a review", b: branch({ reviews: [review("r1", reviewer, "neutral")], reviewTasks: [task("succeeded")] }), want: [["Reviewer", false, null, "Neutral", "Review again"]] },
+    { name: "with a review", b: branch({ reviews: [review("r1", reviewer, "neutral")], reviewTasks: [task("succeeded")] }), want: [["Reviewer", false, null, "Commented", "Review again"]] },
     { name: "a person's comment, and their approval before it", b: branch({ reviews: [review("r1", noa, "approved"), review("r2", noa, "neutral")] }), want: [["Noa Levi", false, null, "Commented", null]] },
     { name: "a required person and agent who gave none", b: branch({ checks: [check(noa, "unreviewed"), check(reviewer, "unreviewed")] }), want: [["noa", true, "Hasn’t reviewed `9f3c2e1`", "Not yet", null], ["reviewer", true, "It hasn’t read `9f3c2e1`", "Not yet", "Start review"]] },
     { name: "those who can't approve it", b: branch({ checks: [check(noa, "cannot_approve", { reason: "wrote or pushed this head" }), check(reviewer, "not_reviewing"), { kind: "reviewer", name: "ghost", reviewerState: "missing", met: false }] }),
@@ -98,9 +98,9 @@ test("how each reviewer stands", async (t) => {
   for (const { name, b, want } of cases) await t.test(name, () => assert.deepEqual(standing(b), want));
 });
 
-test("a reviewer's earlier reviews, the newest first", () => {
+test("a reviewer's last review is the one that counts", () => {
   const [only] = reviewersIn(branch({ reviews: [review("r1", noa, "approved"), review("r2", reviewer, "approved"), review("r3", noa, "neutral"), review("r4", noa, "approved")] }));
-  assert.deepEqual([only.review.id, only.earlier.map((r) => r.id)], ["r4", ["r3", "r1"]]);
+  assert.equal(only.review.id, "r4");
 });
 
 test("a username nobody has takes no review of someone since gone", () => {
@@ -116,6 +116,7 @@ test("the review that holds a merge", () => {
   assert.equal(held(branch({ reviews: [asks], state: "failed", by: reviewer, reviewTasks: [task("running")] })), null, "of an agent that reads it again");
 });
 
-test("the lines that a comment is on", () => {
-  assert.deepEqual([{ startLine: 12, endLine: 12 }, { startLine: 141, endLine: 143 }].map(linesSaid), ["line 12", "lines 141 to 143"]);
+test("the comments left open, which hold the merge where the base asks for them to be resolved", () => {
+  const left = (openThreadCount, kinds) => openCommentsSaid({ checks: kinds.map((kind) => ({ kind })), stops: { review: { openThreadCount } } });
+  assert.deepEqual([left(2, ["approvals", "threads"]), left(1, ["threads"]), left(2, ["approvals"])], ["2 open comments hold the merge", "1 open comment holds the merge", "2 open comments"]);
 });

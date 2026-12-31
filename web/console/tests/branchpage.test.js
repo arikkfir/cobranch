@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { api, approvals, check, isDrawnAgain, reviewOf, reviewer, settled } from "./support/review.js";
-import { branchPageOf, commitOf, dana, environmentOf, head, mainOf, member, merge, noa, omer, readyBranch, runOf, since, stoppedAt, visitor } from "./support/branch.js";
+import { branchPageOf, commitOf, dana, environmentOf, head, mainOf, member, merge, noa, readyBranch, runOf, since, stoppedAt, visitor } from "./support/branch.js";
 
 const critic = { id: "a1", displayName: "Critic", username: "critic" };
 const submitted = (person, state, fields) => ({ ...reviewOf(person, state), sha: head, reviewerKind: "user", byPerson: true, submittedAt: since, html: "", ...fields });
@@ -181,27 +181,25 @@ test("the parts Preview and Live", async (t) => {
 
 test("the part Review", async (t) => {
   const asked = submitted(critic, "changes_requested", { reviewerKind: "agent", byPerson: false, html: "<p>An empty note prints a card.</p>" });
-  const held = stoppedAt("review", { checks: [reviewer(critic, "changes_requested")], stops: { review: { state: "failed", by: critic, openThreadCount: 1 } }, reviews: [asked, submitted(dana, "approved")] });
-  const thread = { id: "t1", reviewID: asked.id, anchor: { sha: head, path: "src/note.js", startLine: 2, endLine: 2 }, messages: [{ id: "m1", html: "<p>Filter the words.</p>", author: critic, createdAt: since }, { id: "m2", html: "<p>Right.</p>", author: omer, createdAt: since }] };
-  const answers = { "/chat": { threads: [thread, { ...thread, id: "t2", resolvedAt: since }] }, "/blob": { path: "src/note.js", text: "one\ntwo\nthree\nfour\n" } };
-  await t.test("the review that holds it, whole, with the comment it left open", async () => {
-    const page = await branchPageOf(held, { answers }), card = page.page.querySelector(".branch-holding");
-    assert.match(card.textContent, /Critic.*An empty note prints a card\..*Changes requested.*Filter the words\..*src\/note\.js.*line 2.*Right\./);
-    assert.deepEqual([card.querySelectorAll(".branch-comment").length, page.texts(".branch-reviewers .branch-reviewer-name").map((words) => words.startsWith("Dana Paz"))], [1, [true]]);
-    assert.doesNotMatch(card.textContent, /four/);
+  const held = stoppedAt("review", { checks: [{ ...reviewer(critic, "changes_requested"), reviewerKind: "agent" }], stops: { review: { state: "failed", by: critic, openThreadCount: 1 } }, reviews: [asked, submitted(dana, "approved")] });
+  await t.test("the reviewer whose request holds it first, whose comments left open show in the branch's activity", async () => {
+    const page = await branchPageOf(held);
+    assert.deepEqual(page.texts(".branch-reviewer-words"), ["CriticRequiredChanges requestedon 9f3c2e1 · 1 open comment", "Dana PazApprovedon 9f3c2e1"]);
+    page.page.querySelectorAll(".branch-reviewer a").find((el) => el.textContent === "Show it").click();
+    await settled();
+    assert.equal(api.reads.at(-2), "/v1/orgs/acme/repos/web/branches/feature%2Fx/timeline?types=review_comment&open=true&counts=true");
   });
-  await t.test("what can't be read of its comments leaves it to its words", async () => assert.match((await branchPageOf(held, { answers: { "/chat": new Error("Gone") } })).page.querySelector(".branch-holding").textContent, /An empty note prints a card\./));
+  await t.test("comments left open where no request for changes holds it", async () => {
+    const page = await branchPageOf(stoppedAt("review", { stops: { review: { openThreadCount: 2 } }, reviews: [submitted(dana, "approved")] }));
+    await page.press("Show the 2 open comments");
+    assert.match(api.address, /types=review_comment&open=true/);
+  });
   for (const [name, status, reads] of [["leads to the change of one that merged", "merged", true], ["and to none of one with nothing to merge", "empty", false]]) await t.test(name, async () =>
     assert.equal((await branchPageOf(stoppedAt("live", { status, ahead: 0 }), { search: "?tab=review" })).texts(".branch-part a").includes("Read the change"), reads));
   await t.test("the viewer's own review, on the page itself", async () => {
-    const page = await branchPageOf(held, { answers });
+    const page = await branchPageOf(held);
     assert.match(page.review().textContent, /Your review/);
-    assert.equal((await branchPageOf(held, { answers, viewer: visitor })).review(), null);
-  });
-  await t.test("reviews before each one's last are folded", async () => {
-    const page = await branchPageOf(stoppedAt("review", { reviews: [submitted(dana, "changes_requested", { id: "r0" }), submitted(dana, "approved")] }));
-    await page.press("1 earlier review");
-    assert.match(page.texts(".branch-fold-held")[0], /Dana Paz.*Changes requested/);
+    assert.equal((await branchPageOf(held, { viewer: visitor })).review(), null);
   });
   await t.test("a member asks an agent for its review", async () => {
     const page = await branchPageOf(stoppedAt("review", { checks: [{ ...reviewer(critic), reviewerKind: "agent" }] }));

@@ -2,7 +2,7 @@
 // Save keeps it in the view, Save as new view keeps it as a new one, or Reset drops it. The view's head (lib/viewhead.js)
 // and its bar both change it, here, on the view that they share, v (issuesView).
 
-import { filterIn, filterParams, showInAddress } from "./activityfilter.js";
+import { filterIn, filterParams, noFilter, showInAddress } from "./activityfilter.js";
 import { holdsIssues, issuePath } from "./issues.js";
 import { chosenFilter, offeredChoices, quickChoices } from "./sentences/issues.js";
 import { alikeProperties, changesOf, viewAddress } from "./issueviews.js";
@@ -60,7 +60,7 @@ export function showIssueKey(v, issueKey) {
   if (v.epic && Boolean(v.issueKey) !== Boolean(issueKey)) {
     const epicActivityFilter = v.epicActivityFilter;
     v.epicActivityFilter = filterIn(location.search);
-    showInAddress(issueKey ? { types: null, authors: [] } : epicActivityFilter);
+    showInAddress(issueKey ? noFilter : epicActivityFilter);
   }
   v.issueKey = issueKey;
   keepAddress(v, location.hash);

@@ -18,7 +18,7 @@ export const nav = { label: "Branches", order: 5 };
 export const view = (rest) => !rest.length ? "repository.branches" : reviews() ? "repository.changes" : { checks: "repository.runs", preview: "repository.environments", live: "repository.environments" }[stopInAddress()] ?? "repository.branch";
 // told is what the tab says of the branches besides main, each a request to merge into it.
 export const told = (standing) => ({ note: branchesCaption(standing), count: standing.branches.movingCount || null });
-// A branch's page has a heading of its own, and its conversation beside it.
+// A branch's page has a heading of its own, and its activity beside it (lib/branchactivity.js).
 export const heading = (rest) => !rest.length;
 // A branch's page is titled with the branch's name, so its breadcrumbs end at the repository, and the page that reviews its
 // change, which is one of its own, names itself after the branch (lib/change.js).
@@ -26,10 +26,11 @@ export const crumbs = ({ at, rest }) => !rest.length ? [{ label: "Branches" }] :
   : [{ label: rest.join("/"), code: true, isTitled: true }];
 // list is the branches, for a branch's page, and the branch, for the page that reviews its change.
 export const list = ({ root, at, rest }) => !rest.length ? null : reviews() ? at.branchPage(rest.join("/")) : root + "/branches";
-// visitorsSeeSubject says that a visitor reads a branch's chat on its page, as anyone who reads the repository does.
+export const hasActivity = ({ rest }) => rest.length > 0 && !reviews();
+// The change under review takes the page's whole width, so the branch's conversation shows over it, which a visitor reads too, as
+// anyone who reads the repository does.
 export const visitorsSeeSubject = true;
-// The change under review takes the page's whole width, so the conversation shows over it.
-export const placement = () => reviews() ? "over" : "beside";
+export const placement = "over";
 export const subject = ({ org, repo, path, at, rest, can }) => rest.length ? branchSubject(org, repo, path, at, rest.join("/"), can) : null;
 // A name no live branch has opens the page of the branch archived last under it, or says there is none; a branch with no
 // base, the default one, has no changes to open: its page shows instead.

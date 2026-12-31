@@ -6,11 +6,12 @@ import { h } from "./dom.js";
 import { principal } from "./principal.js";
 import { sendKeyGlyphs } from "./shortcuts.js";
 import { section, states } from "./specimens.js";
-import { ghostButton, iconButton, secondaryButton } from "./ui/actions.js";
-import { activityChips, activityColumn, activityEmpty, activityEntries, activityEntry, activityFold, activityHeading, activityLine, activityList, activityNews, activityPill, filterButton, filterMenu, filterRow, showChips, showCount,
-  showFiltered } from "./ui/activity.js";
+import { ghostButton, iconButton, link, secondaryButton } from "./ui/actions.js";
+import { activityChips, activityColumn, activityComment, activityEmpty, activityEntries, activityEntry, activityFold, activityHeading, activityLine, activityList, activityNews, activityPill, activityReview, filterButton, filterMenu, filterRow,
+  showChips, showCount, showFiltered } from "./ui/activity.js";
+import { codeLines } from "./ui/code.js";
 import { askedState, asMention, cardComposer, composerCardNote, composerReaders, composerSend, composerText, message, messageAsks, messageBody, messageDeleted, messageQuote, messageReply, showAsked, showAskedState, thread, threadEnd,
-  threadFoot, threadMessages, threadReplies, threadReply } from "./ui/conversation.js";
+  threadFoot, threadMessages, threadPlace, threadPlaceGone, threadPlaceLines, threadReplies, threadReply, threadResolved } from "./ui/conversation.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 import { key } from "./ui/status.js";
 
@@ -29,12 +30,12 @@ function answered(said, { quote = null, replies = [], reply = null } = {}) {
   el.append(...[quote, said, replies.length ? under : null, reply].filter(Boolean));
   return el;
 }
-// talk is an Activity thread: its first message, what leaves out the earlier replies, if any, and those that show.
-function talk(first, { earlier = null, replies = [], reply = null, foot = ghostButton("Reply", { size: "xs" }) } = {}) {
+// talk is an Activity thread: place, over a review comment, the lines it is on, its first message, what leaves out the earlier replies, if any, and those that show.
+function talk(first, { place = null, earlier = null, replies = [], reply = null, foot = ghostButton("Reply", { size: "xs" }) } = {}) {
   const list = threadMessages(), under = threadReplies();
   under.append(...replies);
   list.append(...[first, earlier, replies.length ? under : null].filter(Boolean));
-  return thread({ label: "Thread", nested: true }, list, threadEnd(), reply, foot ? threadFoot(foot) : null);
+  return thread({ label: "Thread", nested: true }, place, list, threadEnd(), reply, foot ? threadFoot(foot) : null);
 }
 const needs = () => said(noa, "4 hours ago", "The worker needs the annotation API to recompute the status.");
 const waits = (more) => answered(said(dan, "3 hours ago", "Then we wait for it. Nothing else holds this.", { size: 24, ...more }));
@@ -67,9 +68,19 @@ const lines = () => [activityLine({ glyph: "git-commit-horizontal", words: [prin
   activityLine({ glyph: "bot", tone: "ai", words: [principal(builder), " started on it, asked by ", principal(dan)], when: when("20 minutes ago") }),
   activityLine({ glyph: "pencil", words: [principal(dan), " set the priority to ", h("b", {}, "Urgent"), " and the size to ", h("b", {}, "L")], when: when("2 Nov") })];
 
-// menuOf is the menu of a filter that shows types, all but those locked, and what authors wrote.
+const commit = (sha) => h("code", {}, link(sha, "#"));
+// remark is a comment that Reviewer left on three lines of a file, over beneath, and settled what Builder answered.
+const remark = (beneath, settled) => talk(said(reviewer, "12 minutes ago", "A crash between acknowledging and writing the graph loses the push. Write the graph first."), { replies: [answered(said(builder, "2 minutes ago", settled, { size: 24 }))],
+  place: threadPlace({ name: "internal/pushworker/worker.go", attrs: { href: "#" }, note: ["Lines 141 to 143, reviewed at ", commit("9f3c2e1")], isOpen: true }, beneath), foot: [ghostButton("Reply", { size: "xs" }), ghostButton("Resolve", { size: "xs" })] });
+const remarkLines = () => threadPlaceLines(codeLines(["func (w *Worker) Finalize(ctx context.Context, p Push) error {", "\tif err := w.ack(ctx, p); err != nil {", '\t\treturn fmt.Errorf("acknowledge push: %w", err)', "\t}"], null, { firstNumber: 140, commented: [141, 143] }).el);
+const resolvedRemark = () => threadResolved({ by: principal(reviewer), place: "queue.go:12", when: h("time", {}, "1 minute ago"), toggle() {} });
+// result is how p's review of a commit, on, ended, as verdict says, over content.
+const result = (p, when, on, [tone, glyph, word], content = {}) => activityReview({ avatar: faceOf(p, 28), name: p.displayName, label: p.displayName, agent: p.kind === "agent", when: h("time", {}, when), on: commit(on), verdict: { tone, glyph, word } }, content);
+
+// menuOf is the menu of a filter that shows types, all but those locked, of the review comments the open ones alone if isOpenOnly,
+// and what authors wrote.
 const typeCounts = { Messages: 4, "Review comments": 3, "Review results": 2, Actions: 5, Changes: 4 };
-const menuOf = (types, authors, { locked = [], note = null, held = null } = {}) => filterMenu(Object.entries(typeCounts).map(([words, count]) => filterRow(words, { count, isChecked: types.includes(words), isLocked: locked.includes(words) })),
+const menuOf = (types, authors, { locked = [], isOpenOnly = false, note = null, held = null } = {}) => filterMenu(Object.entries(typeCounts).map(([words, count]) => filterRow(words, { count, isChecked: types.includes(words), isLocked: locked.includes(words) })).toSpliced(2, 0, filterRow("Only open ones", { count: 2, isChecked: isOpenOnly, isUnder: true })),
   [filterRow("Anyone", { isChecked: !authors.length, isLocked: !authors.length }), ...[[noa, 3], [dan, 2], [reviewer, 3], [builder, 1]].map(([p, count]) => filterRow(p.displayName, { face: faceOf(p, 20), count, isChecked: authors.includes(p) }))]
     .map((row, i) => { if (held && i === 1) row.setAttribute("data-held", held); return row; }), { clear: authors.length || types.length < 5 ? () => {} : null, note });
 
@@ -90,10 +101,19 @@ export const activitySpecimens = () => [
     [["Activity line", "activityLine() activityFold()"], ["Activity filter", "filterButton() filterMenu() filterRow() activityChips() showChips() showFiltered()"], ["New activity", "activityNews() activityPill()"],
       ["Activity column", "activityColumn() activityHeading() showCount() activityList() activityEntries() activityEntry() activityEmpty()"]],
     () => [states(["Activity line", column(lines())], ["Folded", column(activityFold("5 more actions by Builder and 3 others", false, () => {}))], ["Opened", column(activityFold("5 more actions by Builder and 3 others", true, () => {}))]),
-    states(["Everything", menuOf(Object.keys(typeCounts), [])], ["One type", menuOf(["Review comments"], [], { held: "hover" })],
+    states(["Everything", menuOf(Object.keys(typeCounts), [])], ["One type", menuOf(["Review comments"], [], { held: "hover" })], ["Only open ones", menuOf(["Review comments"], [], { isOpenOnly: true })],
       ["One author", menuOf(["Messages", "Review comments", "Review results"], [reviewer], { locked: ["Actions", "Changes"], note: "Actions and changes hide, because nobody writes them." })]),
     states(["Activity", activityOf([lines()[2], talk(needs(), { replies: [done()] }), lines()[4]], "18")], ["New activity", activityOf([talk(needs())], "18", { news: activityPill("2 new, from Noa and Builder", () => {}) })],
       ["Filtered", activityOf([talk(needs())], "3 of 18", { asks: ["Written by Noa Levi", "Messages"] })], ["Nothing passes", activityOf([], "0 of 18", { asks: ["Changes"] })])]),
+  section("Reviews in an activity", "What a review brings to its branch's activity. Its result holds a row for each comment it left. One that somebody answered has a card of its own too, over the lines it is on, as they were at the commit it was written at.",
+    [["Activity review result", "activityReview() activityComment()"], ["Activity review comment", "threadPlace() threadPlaceLines() threadPlaceGone() threadResolved()"]],
+    () => [states(["Changes requested", column(result(reviewer, "12 minutes ago", "9f3c2e1", ["warning", "circle-alert", "Changes requested"], { content: ["The worker acknowledges the push before it writes the commit graph."], commentsNote: "3 comments, 2 open",
+      comments: [activityComment({ place: "worker.go:141", note: "1 reply", words: "A crash between acknowledging and writing the graph loses the push.", isResolved: false }), activityComment({ place: "worker_test.go:88", note: "No reply yet", words: "No test covers a worker that dies here.", isResolved: false }),
+        activityComment({ place: "queue.go:12", note: "Resolved", words: "This name says how it is used, not what it holds.", isResolved: true })] }))],
+    ["Approved", column(result(noa, "8 minutes ago", "9f3c2e1", ["success", "circle-check", "Approved"], { content: ["Reads well, and the tests cover a slow worker."] }))],
+    ["Commented", column(result(dan, "1 hour ago", "9f3c2e1", ["neutral", "message-square", "Commented"], { commentsNote: "1 comment, 1 open", comments: [activityComment({ place: "worker.go:150", note: "No reply yet", words: "Is the retry count a limit or a delay?", isResolved: false })] }))],
+    ["No longer counts", column(result(noa, "yesterday", "41d0b6e", ["neutral", "history", "No longer counts"], { note: ["Approved, before ", commit("9f3c2e1"), " was pushed."] }))]),
+    states(["Open", column(remark(remarkLines(), "Agreed. Moving the acknowledgement after the graph write."))], ["Outdated", column(remark(threadPlaceGone(link("See them as they were", "#")), "Fixed in a41c0de."))], ["Resolved", column(thread({ label: "Thread", nested: true }, resolvedRemark(), Object.assign(threadMessages(), { hidden: true })))])]),
   section("Activity threads", "A message and its replies, each under what it answers. After four levels a reply moves in no more, and quotes what it answers. Reply shows while the pointer or the focus is on a message, and always on a phone.",
     [["Activity message", "message() messageReply() messageAsks() askedState() showAskedState() messageQuote()"], ["Activity thread", "thread() threadReplies() threadReply()"],
       ["Activity composer", "cardComposer() composerReaders() showAsked() composerCardNote()"]],

@@ -4,7 +4,7 @@
 import { plainText } from "../ansi.js";
 import { deliveryLeft } from "../deliveries.js";
 import { waitReason } from "../deliverywaits.js";
-import { capitalized, doing, fromNow } from "../format.js";
+import { capitalized, doing, fromNow, plural } from "../format.js";
 import { newestRuns } from "../mergequeue.js";
 import { latestReviews, reviewersOf } from "../reviewerdata.js";
 import { commit, isDelivery, triesAgain } from "./branch.js";
@@ -81,12 +81,15 @@ export function passedOf(checks) {
   return { count: own.length, passedCount: passed.length, requiredCount: 0, requiredPassedCount: 0 };
 }
 
+// countsNoMore is how an approval or a request for changes of an older head does, with what it did; null for one that never counted.
+export const countsNoMore = ({ state }) => (state === "neutral" ? null : { tone: "neutral", glyph: "history", word: "No longer counts", did: state === "approved" ? "Approved" : "Asked for changes" });
+
 // taskIn names the review task of an agent, which the page links.
 const taskIn = (t) => ({ words: "task #" + t.taskNumber, opens: "task", number: t.taskNumber });
 
-// verdicts are the pills of each verdict: a person who gave none commented, where a machine's says that it is neutral.
-const verdicts = { approved: { tone: "success", glyph: "badge-check", word: "Approved" }, changes_requested: { tone: "warning", glyph: "circle-alert", word: "Changes requested" }, neutral: { tone: "neutral", glyph: "minus", word: "Neutral" } };
-export const verdictOf = (review) => (review.state === "neutral" && review.byPerson ? { tone: "neutral", glyph: "message-square", word: "Commented" } : verdicts[review.state]);
+// verdicts are the pills of each verdict: a review without one commented.
+const verdicts = { approved: { tone: "success", glyph: "circle-check", word: "Approved" }, changes_requested: { tone: "warning", glyph: "circle-alert", word: "Changes requested" }, neutral: { tone: "neutral", glyph: "message-square", word: "Commented" } };
+export const verdictOf = ({ state }) => verdicts[state];
 
 // unable are how those stand who can't approve a head at all, by their check's reviewerState.
 const unable = {
@@ -112,8 +115,7 @@ function standsOf({ agent, task, check }, review, head) {
 }
 
 // reviewersIn are those who review b's head, or whose review b's base asks for, by name, each { reviewer, username, agent,
-// isRequired, review, earlier } with how they stand (standsOf): review is their latest of the head, and earlier those before it, the
-// newest first. A review whose author is gone has no reviewer.
+// isRequired, review } with how they stand (standsOf): review is their latest of the head. A review whose author is gone has no reviewer.
 export function reviewersIn(b) {
   const reviews = b.commit?.reviews ?? [], checks = (b.checks ?? []).filter((c) => c.kind === "reviewer"), items = reviewersOf(b);
   const isListed = (id, name) => items.some((item) => (id ? item.reviewer?.id === id : item.username === name));
@@ -123,17 +125,20 @@ export function reviewersIn(b) {
     // Neither someone since gone nor a username nobody has says an ID: the first has the review that listed them, the other none.
     const own = item.reviewer?.id ? reviews.filter((r) => r.reviewer?.id === item.reviewer.id) : item.review ? [item.review] : [], review = own.at(-1) ?? null;
     // A check names whom it asks for by their username alone, and their review knows their name.
-    return { ...item, reviewer: review?.reviewer ?? item.reviewer, isRequired: !!item.check, review, earlier: own.slice(0, -1).reverse(), ...standsOf(item, review, b.head) };
+    return { ...item, reviewer: review?.reviewer ?? item.reviewer, isRequired: !!item.check, review, ...standsOf(item, review, b.head) };
   }).sort((x, y) => (x.reviewer?.displayName ?? "").localeCompare(y.reviewer?.displayName ?? ""));
 }
 
 // holdingReview is the one of reviewers, those of reviewersIn, whose request for changes holds b's merge, or null: the stop
-// Review shows it first, and whole.
+// Review shows it first.
 export const holdingReview = (b, reviewers) => (b.stops.review.state !== "failed" || b.status === "merged" ? null
   : reviewers.find((r) => r.review?.state === "changes_requested" && r.reviewer?.id === b.stops.review.by?.id && !["queued", "running", "waiting"].includes(r.task?.state)) ?? null);
 
-// linesSaid are the lines of a file that a comment is on: "line 12", "lines 141 to 143".
-export const linesSaid = ({ startLine, endLine }) => (endLine > startLine ? "lines " + startLine + " to " + endLine : "line " + startLine);
+// openCommentsSaid are the comments left open on b, which hold its merge where its base asks for them to be resolved.
+export function openCommentsSaid(b) {
+  const { openThreadCount: count } = b.stops.review, holds = (b.checks ?? []).some(({ kind }) => kind === "threads");
+  return plural(count, "open comment") + (holds ? (count === 1 ? " holds" : " hold") + " the merge" : "");
+}
 
 // allCommits is what leads to every commit of a branch, count of them, from the few that the part Push lists.
 export const allCommits = (count) => "All " + inFigures(count, "commit");

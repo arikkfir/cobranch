@@ -189,11 +189,12 @@ test("a filter that keeps nothing says of what there is none", async (t) => {
 
 test("the filter that an address holds", () => {
   const one = "01a2c93a-9070-751c-ba8a-57e0f11c8238", other = "01a2c93a-9b33-7efd-b206-bffc289da36a";
-  for (const [search, filter] of [["", { types: null, authors: [] }], ["?types=action,change", { types: ["action", "change"], authors: [] }], [`?authors=${one},${other}`, { types: null, authors: [one, other] }]]) {
+  for (const [search, filter] of [["", { types: null, authors: [], open: false }], ["?types=action,change", { types: ["action", "change"], authors: [], open: false }], [`?authors=${one},${other}`, { types: null, authors: [one, other], open: false }],
+    ["?types=review_comment&open=true", { types: ["review_comment"], authors: [], open: true }]]) {
     assert.deepEqual(filterIn(search), filter);
     assert.deepEqual(filterIn("?" + new URLSearchParams(filterParams(filter))), filter);
   }
-  for (const [search, filter] of [["?types=constructor,__proto__", { types: null, authors: [] }], [`?authors=nope,${one},${one}`, { types: null, authors: [one] }]]) assert.deepEqual(filterIn(search), filter, "what the API would refuse goes");
+  for (const [search, filter] of [["?types=constructor,__proto__", { types: null, authors: [], open: false }], [`?authors=nope,${one},${one}`, { types: null, authors: [one], open: false }], ["?open=1", { types: null, authors: [], open: false }]]) assert.deepEqual(filterIn(search), filter, "what the API would refuse goes");
 });
 
 test("a message posted shows at the top at once, with what waited", async () => {

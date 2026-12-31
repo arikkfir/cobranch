@@ -7,7 +7,7 @@ import { join } from "node:path";
 // shellLimit is that of the shell: the viewer's organizations, and one list of the menu that is open.
 export const shellLimit = 2;
 // pageBudget is that of every page that the table doesn't name, and conversationBudget that of the conversation beside a
-// page or over it: what is new in it, and on an issue its agent's plan.
+// page or over it, or of the activity in its place: what is new in it, and on an issue its agent's plan.
 const pageBudget = { limit: 3 };
 export const conversationBudget = { limit: 2 };
 
@@ -40,6 +40,13 @@ export const exceptions = readTable("Pages over the budget").flatMap((row) =>
 
 // budgetOf is the budget of the page at path, whose limit is how many requests the page may hold besides its conversation's.
 export const budgetOf = (path) => exceptions.find((budget) => budget.pattern.test(path)) ?? pageBudget;
+
+// splitActivity are paths, those of the requests that a page holds, apart: activityPaths, what is new in its activity, and
+// pagePaths, the others.
+export function splitActivity(paths) {
+  const { true: activityPaths = [], false: pagePaths = [] } = Object.groupBy(paths, (path) => /\/timeline\/updates(\?|$)/.test(path));
+  return { activityPaths, pagePaths };
+}
 
 // pathsBesides are paths, those of the requests held open, without otherPaths: each of these once, since a page may
 // follow a list that its shell or its conversation follows too. One of otherPaths that isn't held takes out one that

@@ -29,6 +29,7 @@ class El {
     if (shown) setScrollTop(0);
   }
   append(...nodes) { for (const n of nodes) { n.detach(); n.parentNode = this; this.childNodes.push(n); } }
+  insertBefore(node, next) { node.detach(); node.parentNode = this; this.childNodes.splice(next ? this.childNodes.indexOf(next) : this.childNodes.length, 0, node); }
   replaceChildren(...nodes) { [...this.childNodes].filter((n) => !nodes.includes(n)).forEach((n) => n.remove()); this.append(...nodes); }
   focus() { page.activeElement = this; }
 }
