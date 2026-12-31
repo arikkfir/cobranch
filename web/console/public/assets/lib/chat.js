@@ -733,6 +733,7 @@ export function threadBoard(s, o) {
       requestAnimationFrame(() => fitText(text));
       if (draft.agent) picker?.pick(draft.agent);
       if (draft.readers) choice?.take(draft.readers);
+      else choice?.warn();
     }
     if (!signal.aborted) writers.set(drafts, (writers.get(drafts) ?? new Map()).set(threadID, writer));
     signal.addEventListener("abort", () => {

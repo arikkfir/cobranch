@@ -93,7 +93,7 @@ export function readerChoice(s, org, { answered = null, isForAll = false, text, 
     const chips = h("div", {}), list = h("div", { id, role: "listbox", "aria-label": "Readers", hidden: true });
     // add names c too, or takes the last named away, without one.
     const add = (c) => {
-      take(c ? [...named, readerOf(c)] : named.slice(0, -1));
+      take(c ? [...named, ...known().filter(({ id }) => id === c.id)] : named.slice(0, -1));
       field.value = "";
       draw();
       drawChips();

@@ -451,3 +451,14 @@ test("who reads what wasn't sent stays with it as its page draws its activity an
   assert.deepEqual([again.text.value, again.reads()], ["Half a thought", "Only Omer and you"]);
   await clear(again);
 });
+
+test("a reply that wasn't sent still warns once its page draws its activity anew", async () => {
+  const entries = [talk("t6", 5, said("m7", noa, { body: "All." }), said("m8", omer, { body: "Us.", readers: [noa, omer] }))];
+  const { el } = await opened(entries);
+  buttonNamed(el, "Reply to Omer Katz").click();
+  await writing(el, el.querySelector(".thread-reply .composer-card")).write("@dan look");
+  unfollow();
+  const again = await opened(entries), c = writing(again.el, again.el.querySelector(".thread-reply .composer-card"));
+  assert.deepEqual([c.text.value, c.warns()], ["@dan look", "Dan Cohen won’t read this."]);
+  await c.write("");
+});
