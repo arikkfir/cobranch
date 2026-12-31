@@ -2,12 +2,27 @@ package rest
 
 import (
 	"context"
+	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/adapters/rest/chatsapi"
 	"cobranch.dev/internal/services/chats"
 )
+
+// announceEnd is the middleware that has every answer about the viewer's conversation about an organization or a
+// repository say when its route goes (RFC 9745 and RFC 8594): only the conversations with agents stay.
+func announceEnd(next chatsapi.StrictHandlerFunc, operationID string) chatsapi.StrictHandlerFunc {
+	if !strings.Contains(operationID, "OrganizationConversation") && !strings.Contains(operationID, "RepositoryConversation") {
+		return next
+	}
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		w.Header().Set("Deprecation", chatListsDeprecation)
+		w.Header().Set("Sunset", chatListsSunset)
+		return next(ctx, w, r, request)
+	}
+}
 
 // organizationConversation finds the viewer's own conversation about the organization the path names, for a viewer
 // with org.read there.

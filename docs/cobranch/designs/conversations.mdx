@@ -53,7 +53,7 @@ Branches have had a chat since [ENG-215](https://linear.app/arikkfir/issue/ENG-2
 - **It knows nothing of the page.** The agent isn't told where its viewer is, so whoever asks names what they mean, as `KF-42` or `#412`, and what is said about a page's subject stays where everyone who reads that finds it.
 - **The same chat underneath.** A conversation is threads of Markdown messages, edited, deleted and followed live exactly as a branch's chat is; only who reaches it differs. Its threads point at no file: a question about lines belongs in their branch's chat.
 - **It isn't resolved.** The API keeps that for every thread, and the Console offers it for review comments alone.
-- **About an organization or a repository there is none any more.** Each person had a conversation about each as well, until [KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076). Their threads that asked an agent [moved](#rollout) to the chat with that agent. The rest have no page: the API, GraphQL and the MCP server still answer them, for their owner to read and copy, until they are deleted.
+- **About an organization or a repository there is none any more.** Each person had a conversation about each as well, until [KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076). Their threads that asked an agent [moved](#rollout) to the chat with that agent. The rest have no page: the API, GraphQL and the MCP server still answer them, for their owner to read and copy, until [31 January 2027](#rollout).
 
 ## The data model
 
@@ -339,6 +339,7 @@ sequenceDiagram
   - **When its task ends.** A task answers in the conversation that it was asked in, so a thread stays there while one works, and moves within the hour after. One started later, through the API, moves the same way.
   - **While its owner reads both.** A conversation with an agent takes `org.read`, where a repository's takes `repo.read`. So a thread moves only while its owner reads the repository, and stays, unread, if they don't. Once moved, it is theirs as everything they said to the agent is, even if they lose the repository later: it holds only what they wrote and what they were already shown.
   - **What stays.** A thread that asked nobody, or whose agents were all deleted, has no chat to go to. Moving deletes nothing.
+- **Conversations about an organization or a repository go after 31 January 2027.** `/v1` removes nothing without notice, so their owners have a month to read and copy what they want to keep. Until then every answer about one carries `Deprecation` (RFC 9745) and `Sunset` (RFC 8594), a refusal too, their GraphQL fields are `@deprecated`, and the descriptions of their MCP tools say it. [KFIRS-1085](https://cobranch.app/kfirs/issues/KFIRS-1085) then removes the routes and deletes the threads left, which can't be undone, so it first asks the installation's owner, with a count.
 
 ## Open questions
 

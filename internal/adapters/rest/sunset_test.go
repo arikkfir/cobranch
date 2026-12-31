@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
@@ -16,6 +17,12 @@ func TestSunsets(t *testing.T) {
 		"listChatThreads": chatListsSunset, "listChatUpdates": chatListsSunset, "listArchivedChatThreads": chatListsSunset,
 		"listArchivedChatUpdates": chatListsSunset, "listIssueChatThreads": chatListsSunset, "listIssueChatUpdates": chatListsSunset,
 		"listIssueActivity": chatListsSunset}
+	for _, conversation := range []string{"OrganizationConversation", "RepositoryConversation"} {
+		for _, operation := range []string{"list%sThreads", "start%sThread", "get%sThread", "update%sThread", "post%sMessage", "get%sMessage",
+			"edit%sMessage", "delete%sMessage", "list%sUpdates"} {
+			headers[fmt.Sprintf(operation, conversation)] = chatListsSunset
+		}
+	}
 	spec, err := contract.REST()
 	if err != nil {
 		t.Fatal(err)
@@ -60,5 +67,24 @@ func TestOldListsAnnounceTheirEnd(t *testing.T) {
 		{name: "an issue's events", viewer: withIssues(maxim), method: "GET", path: fixed(eventsPath), wantStatus: 200, wantHeader: announced},
 		{name: "an issue's events, still those the caller holds", viewer: withIssues(olivia), method: "GET", path: fixed(eventsPath), wantStatus: 304,
 			headerFor: held(olivia, fixed(eventsPath)), wantHeader: announced},
+	})
+}
+
+// TestOldConversationsAnnounceTheirEnd tests that the viewer's conversations about an organization and about a repository
+// still answer, with the date they go, and that their conversation with an agent, which stays, names none.
+func TestOldConversationsAnnounceTheirEnd(t *testing.T) {
+	t.Parallel()
+	const orgPath, repoPath = "/v1/orgs/acme/conversation", "/v1/orgs/acme/repos/website/conversation"
+	announced := http.Header{"Deprecation": {chatListsDeprecation}, "Sunset": {chatListsSunset}}
+	runOrgCases(t, []orgCase{
+		{name: "an organization's", before: (*orgFixture).addConversations, viewer: olivia, method: "GET", path: fixed(orgPath), wantStatus: 200, wantHeader: announced},
+		{name: "a thread started in it", before: (*orgFixture).addConversations, viewer: olivia, method: "POST", path: fixed(orgPath + "/threads"),
+			body: `{"body":"Hi"}`, wantStatus: 201, wantHeader: announced},
+		{name: "a thread it doesn't have", before: (*orgFixture).addConversations, viewer: olivia, method: "GET",
+			path: fixed(orgPath + "/threads/" + flakyIssueID), wantStatus: 404, wantHeader: announced},
+		{name: "a repository's", before: (*orgFixture).addConversations, viewer: olivia, method: "GET", path: fixed(repoPath), wantStatus: 200, wantHeader: announced},
+		{name: "an agent's", before: (*orgFixture).addConversations, viewer: olivia, method: "GET",
+			path:       func(f *orgFixture) string { return "/v1/orgs/acme/agents/" + f.scout.ID.String() + "/conversation" },
+			wantStatus: 200, wantHeader: http.Header{"Deprecation": nil, "Sunset": nil}},
 	})
 }

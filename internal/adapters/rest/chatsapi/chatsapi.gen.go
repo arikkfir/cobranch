@@ -984,15 +984,23 @@ type PostAgentConversationMessageJSONRequestBody = ChatMessageInput
 type EditAgentConversationMessageApplicationMergePatchPlusJSONRequestBody = ChatMessagePatch
 
 // StartOrganizationConversationThreadJSONRequestBody defines body for StartOrganizationConversationThread for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type StartOrganizationConversationThreadJSONRequestBody = ChatThreadInput
 
 // UpdateOrganizationConversationThreadApplicationMergePatchPlusJSONRequestBody defines body for UpdateOrganizationConversationThread for application/merge-patch+json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type UpdateOrganizationConversationThreadApplicationMergePatchPlusJSONRequestBody = ChatThreadPatch
 
 // PostOrganizationConversationMessageJSONRequestBody defines body for PostOrganizationConversationMessage for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type PostOrganizationConversationMessageJSONRequestBody = ChatMessageInput
 
 // EditOrganizationConversationMessageApplicationMergePatchPlusJSONRequestBody defines body for EditOrganizationConversationMessage for application/merge-patch+json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type EditOrganizationConversationMessageApplicationMergePatchPlusJSONRequestBody = ChatMessagePatch
 
 // StartIssueChatThreadJSONRequestBody defines body for StartIssueChatThread for application/json ContentType.
@@ -1032,15 +1040,23 @@ type PostChatMessageJSONRequestBody = ChatMessageInput
 type EditChatMessageApplicationMergePatchPlusJSONRequestBody = ChatMessagePatch
 
 // StartRepositoryConversationThreadJSONRequestBody defines body for StartRepositoryConversationThread for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type StartRepositoryConversationThreadJSONRequestBody = ChatThreadInput
 
 // UpdateRepositoryConversationThreadApplicationMergePatchPlusJSONRequestBody defines body for UpdateRepositoryConversationThread for application/merge-patch+json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type UpdateRepositoryConversationThreadApplicationMergePatchPlusJSONRequestBody = ChatThreadPatch
 
 // PostRepositoryConversationMessageJSONRequestBody defines body for PostRepositoryConversationMessage for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type PostRepositoryConversationMessageJSONRequestBody = ChatMessageInput
 
 // EditRepositoryConversationMessageApplicationMergePatchPlusJSONRequestBody defines body for EditRepositoryConversationMessage for application/merge-patch+json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type EditRepositoryConversationMessageApplicationMergePatchPlusJSONRequestBody = ChatMessagePatch
 
 // StartDeliveryChatThreadJSONRequestBody defines body for StartDeliveryChatThread for application/json ContentType.
@@ -1081,32 +1097,50 @@ type ServerInterface interface {
 	// ListAgentConversationUpdates The changes to the viewer's conversation with the agent after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
 	// (GET /orgs/{org}/agents/{agent}/conversation/updates)
 	ListAgentConversationUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, agentID externalRef0.AgentID, params ListAgentConversationUpdatesParams)
-	// ListOrganizationConversationThreads A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack.
+	// ListOrganizationConversationThreads A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 	// (GET /orgs/{org}/conversation)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListOrganizationConversationThreads(w http.ResponseWriter, r *http.Request, org externalRef0.Org, params ListOrganizationConversationThreadsParams)
-	// StartOrganizationConversationThread Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartOrganizationConversationThread Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	// (POST /orgs/{org}/conversation/threads)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartOrganizationConversationThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org)
-	// GetOrganizationConversationThread One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read.
+	// GetOrganizationConversationThread One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 	// (GET /orgs/{org}/conversation/threads/{thread})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetOrganizationConversationThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, threadID ThreadID, params GetOrganizationConversationThreadParams)
-	// UpdateOrganizationConversationThread Resolves one of the threads of the viewer's conversation about the organization, or opens it again; takes org.read. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is.
+	// UpdateOrganizationConversationThread Resolves one of the threads of the viewer's conversation about the organization, or opens it again; takes org.read. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: updateAgentConversationThread.
 	// (PATCH /orgs/{org}/conversation/threads/{thread})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	UpdateOrganizationConversationThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, threadID ThreadID, params UpdateOrganizationConversationThreadParams)
-	// PostOrganizationConversationMessage Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostOrganizationConversationMessage Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	// (POST /orgs/{org}/conversation/threads/{thread}/messages)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostOrganizationConversationMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, threadID ThreadID)
-	// DeleteOrganizationConversationMessage Deletes a message of the viewer's conversation about the organization, which empties it and keeps its place in its thread, marked with who deleted it; takes org.read. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+	// DeleteOrganizationConversationMessage Deletes a message of the viewer's conversation about the organization, which empties it and keeps its place in its thread, marked with who deleted it; takes org.read. The deletion names the message's ETag in If-Match; without it, the answer is 428. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: deleteAgentConversationMessage.
 	// (DELETE /orgs/{org}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DeleteOrganizationConversationMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, threadID ThreadID, messageID MessageID, params DeleteOrganizationConversationMessageParams)
-	// GetOrganizationConversationMessage One of the messages of one of the threads of the viewer's conversation about the organization; takes org.read.
+	// GetOrganizationConversationMessage One of the messages of one of the threads of the viewer's conversation about the organization; takes org.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationMessage.
 	// (GET /orgs/{org}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetOrganizationConversationMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, threadID ThreadID, messageID MessageID, params GetOrganizationConversationMessageParams)
-	// EditOrganizationConversationMessage Changes the body of one of the viewer's messages in their conversation about the organization; takes org.read, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
+	// EditOrganizationConversationMessage Changes the body of one of the viewer's messages in their conversation about the organization; takes org.read, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: editAgentConversationMessage.
 	// (PATCH /orgs/{org}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	EditOrganizationConversationMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, threadID ThreadID, messageID MessageID, params EditOrganizationConversationMessageParams)
-	// ListOrganizationConversationUpdates The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+	// ListOrganizationConversationUpdates The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 	// (GET /orgs/{org}/conversation/updates)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListOrganizationConversationUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, params ListOrganizationConversationUpdatesParams)
 	// ListIssueChatThreads A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack. Deprecated, since the issue's activity holds its messages: listIssueTimeline.
 	// (GET /orgs/{org}/issues/{number}/chat)
@@ -1219,32 +1253,50 @@ type ServerInterface interface {
 	// ListBranchTimelineUpdates The entries of the branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 	// (GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline/updates)
 	ListBranchTimelineUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params ListBranchTimelineUpdatesParams)
-	// ListRepositoryConversationThreads A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack.
+	// ListRepositoryConversationThreads A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 	// (GET /orgs/{org}/repos/{repo}/conversation)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListRepositoryConversationThreads(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, params ListRepositoryConversationThreadsParams)
-	// StartRepositoryConversationThread Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartRepositoryConversationThread Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	// (POST /orgs/{org}/repos/{repo}/conversation/threads)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartRepositoryConversationThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo)
-	// GetRepositoryConversationThread One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read.
+	// GetRepositoryConversationThread One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 	// (GET /orgs/{org}/repos/{repo}/conversation/threads/{thread})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetRepositoryConversationThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, params GetRepositoryConversationThreadParams)
-	// UpdateRepositoryConversationThread Resolves one of the threads of the viewer's conversation about the repository, or opens it again; takes repo.read. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is.
+	// UpdateRepositoryConversationThread Resolves one of the threads of the viewer's conversation about the repository, or opens it again; takes repo.read. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: updateAgentConversationThread.
 	// (PATCH /orgs/{org}/repos/{repo}/conversation/threads/{thread})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	UpdateRepositoryConversationThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, params UpdateRepositoryConversationThreadParams)
-	// PostRepositoryConversationMessage Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostRepositoryConversationMessage Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	// (POST /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostRepositoryConversationMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID)
-	// DeleteRepositoryConversationMessage Deletes a message of the viewer's conversation about the repository, which empties it and keeps its place in its thread, marked with who deleted it; takes repo.read. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+	// DeleteRepositoryConversationMessage Deletes a message of the viewer's conversation about the repository, which empties it and keeps its place in its thread, marked with who deleted it; takes repo.read. The deletion names the message's ETag in If-Match; without it, the answer is 428. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: deleteAgentConversationMessage.
 	// (DELETE /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DeleteRepositoryConversationMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, messageID MessageID, params DeleteRepositoryConversationMessageParams)
-	// GetRepositoryConversationMessage One of the messages of one of the threads of the viewer's conversation about the repository; takes repo.read.
+	// GetRepositoryConversationMessage One of the messages of one of the threads of the viewer's conversation about the repository; takes repo.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationMessage.
 	// (GET /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetRepositoryConversationMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, messageID MessageID, params GetRepositoryConversationMessageParams)
-	// EditRepositoryConversationMessage Changes the body of one of the viewer's messages in their conversation about the repository; takes repo.read, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
+	// EditRepositoryConversationMessage Changes the body of one of the viewer's messages in their conversation about the repository; takes repo.read, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: editAgentConversationMessage.
 	// (PATCH /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	EditRepositoryConversationMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, messageID MessageID, params EditRepositoryConversationMessageParams)
-	// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+	// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 	// (GET /orgs/{org}/repos/{repo}/conversation/updates)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListRepositoryConversationUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, params ListRepositoryConversationUpdatesParams)
 	// StartDeliveryChatThread Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads)
@@ -14223,32 +14275,50 @@ type StrictServerInterface interface {
 	// ListAgentConversationUpdates The changes to the viewer's conversation with the agent after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
 	// (GET /orgs/{org}/agents/{agent}/conversation/updates)
 	ListAgentConversationUpdates(ctx context.Context, request ListAgentConversationUpdatesRequestObject) (ListAgentConversationUpdatesResponseObject, error)
-	// ListOrganizationConversationThreads A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack.
+	// ListOrganizationConversationThreads A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 	// (GET /orgs/{org}/conversation)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListOrganizationConversationThreads(ctx context.Context, request ListOrganizationConversationThreadsRequestObject) (ListOrganizationConversationThreadsResponseObject, error)
-	// StartOrganizationConversationThread Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartOrganizationConversationThread Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	// (POST /orgs/{org}/conversation/threads)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartOrganizationConversationThread(ctx context.Context, request StartOrganizationConversationThreadRequestObject) (StartOrganizationConversationThreadResponseObject, error)
-	// GetOrganizationConversationThread One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read.
+	// GetOrganizationConversationThread One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 	// (GET /orgs/{org}/conversation/threads/{thread})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetOrganizationConversationThread(ctx context.Context, request GetOrganizationConversationThreadRequestObject) (GetOrganizationConversationThreadResponseObject, error)
-	// UpdateOrganizationConversationThread Resolves one of the threads of the viewer's conversation about the organization, or opens it again; takes org.read. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is.
+	// UpdateOrganizationConversationThread Resolves one of the threads of the viewer's conversation about the organization, or opens it again; takes org.read. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: updateAgentConversationThread.
 	// (PATCH /orgs/{org}/conversation/threads/{thread})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	UpdateOrganizationConversationThread(ctx context.Context, request UpdateOrganizationConversationThreadRequestObject) (UpdateOrganizationConversationThreadResponseObject, error)
-	// PostOrganizationConversationMessage Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostOrganizationConversationMessage Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	// (POST /orgs/{org}/conversation/threads/{thread}/messages)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostOrganizationConversationMessage(ctx context.Context, request PostOrganizationConversationMessageRequestObject) (PostOrganizationConversationMessageResponseObject, error)
-	// DeleteOrganizationConversationMessage Deletes a message of the viewer's conversation about the organization, which empties it and keeps its place in its thread, marked with who deleted it; takes org.read. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+	// DeleteOrganizationConversationMessage Deletes a message of the viewer's conversation about the organization, which empties it and keeps its place in its thread, marked with who deleted it; takes org.read. The deletion names the message's ETag in If-Match; without it, the answer is 428. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: deleteAgentConversationMessage.
 	// (DELETE /orgs/{org}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DeleteOrganizationConversationMessage(ctx context.Context, request DeleteOrganizationConversationMessageRequestObject) (DeleteOrganizationConversationMessageResponseObject, error)
-	// GetOrganizationConversationMessage One of the messages of one of the threads of the viewer's conversation about the organization; takes org.read.
+	// GetOrganizationConversationMessage One of the messages of one of the threads of the viewer's conversation about the organization; takes org.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationMessage.
 	// (GET /orgs/{org}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetOrganizationConversationMessage(ctx context.Context, request GetOrganizationConversationMessageRequestObject) (GetOrganizationConversationMessageResponseObject, error)
-	// EditOrganizationConversationMessage Changes the body of one of the viewer's messages in their conversation about the organization; takes org.read, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
+	// EditOrganizationConversationMessage Changes the body of one of the viewer's messages in their conversation about the organization; takes org.read, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: editAgentConversationMessage.
 	// (PATCH /orgs/{org}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	EditOrganizationConversationMessage(ctx context.Context, request EditOrganizationConversationMessageRequestObject) (EditOrganizationConversationMessageResponseObject, error)
-	// ListOrganizationConversationUpdates The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+	// ListOrganizationConversationUpdates The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 	// (GET /orgs/{org}/conversation/updates)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListOrganizationConversationUpdates(ctx context.Context, request ListOrganizationConversationUpdatesRequestObject) (ListOrganizationConversationUpdatesResponseObject, error)
 	// ListIssueChatThreads A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack. Deprecated, since the issue's activity holds its messages: listIssueTimeline.
 	// (GET /orgs/{org}/issues/{number}/chat)
@@ -14361,32 +14431,50 @@ type StrictServerInterface interface {
 	// ListBranchTimelineUpdates The entries of the branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 	// (GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline/updates)
 	ListBranchTimelineUpdates(ctx context.Context, request ListBranchTimelineUpdatesRequestObject) (ListBranchTimelineUpdatesResponseObject, error)
-	// ListRepositoryConversationThreads A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack.
+	// ListRepositoryConversationThreads A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 	// (GET /orgs/{org}/repos/{repo}/conversation)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListRepositoryConversationThreads(ctx context.Context, request ListRepositoryConversationThreadsRequestObject) (ListRepositoryConversationThreadsResponseObject, error)
-	// StartRepositoryConversationThread Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartRepositoryConversationThread Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	// (POST /orgs/{org}/repos/{repo}/conversation/threads)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartRepositoryConversationThread(ctx context.Context, request StartRepositoryConversationThreadRequestObject) (StartRepositoryConversationThreadResponseObject, error)
-	// GetRepositoryConversationThread One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read.
+	// GetRepositoryConversationThread One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 	// (GET /orgs/{org}/repos/{repo}/conversation/threads/{thread})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetRepositoryConversationThread(ctx context.Context, request GetRepositoryConversationThreadRequestObject) (GetRepositoryConversationThreadResponseObject, error)
-	// UpdateRepositoryConversationThread Resolves one of the threads of the viewer's conversation about the repository, or opens it again; takes repo.read. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is.
+	// UpdateRepositoryConversationThread Resolves one of the threads of the viewer's conversation about the repository, or opens it again; takes repo.read. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is answered as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: updateAgentConversationThread.
 	// (PATCH /orgs/{org}/repos/{repo}/conversation/threads/{thread})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	UpdateRepositoryConversationThread(ctx context.Context, request UpdateRepositoryConversationThreadRequestObject) (UpdateRepositoryConversationThreadResponseObject, error)
-	// PostRepositoryConversationMessage Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostRepositoryConversationMessage Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	// (POST /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostRepositoryConversationMessage(ctx context.Context, request PostRepositoryConversationMessageRequestObject) (PostRepositoryConversationMessageResponseObject, error)
-	// DeleteRepositoryConversationMessage Deletes a message of the viewer's conversation about the repository, which empties it and keeps its place in its thread, marked with who deleted it; takes repo.read. The deletion names the message's ETag in If-Match; without it, the answer is 428.
+	// DeleteRepositoryConversationMessage Deletes a message of the viewer's conversation about the repository, which empties it and keeps its place in its thread, marked with who deleted it; takes repo.read. The deletion names the message's ETag in If-Match; without it, the answer is 428. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: deleteAgentConversationMessage.
 	// (DELETE /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DeleteRepositoryConversationMessage(ctx context.Context, request DeleteRepositoryConversationMessageRequestObject) (DeleteRepositoryConversationMessageResponseObject, error)
-	// GetRepositoryConversationMessage One of the messages of one of the threads of the viewer's conversation about the repository; takes repo.read.
+	// GetRepositoryConversationMessage One of the messages of one of the threads of the viewer's conversation about the repository; takes repo.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationMessage.
 	// (GET /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetRepositoryConversationMessage(ctx context.Context, request GetRepositoryConversationMessageRequestObject) (GetRepositoryConversationMessageResponseObject, error)
-	// EditRepositoryConversationMessage Changes the body of one of the viewer's messages in their conversation about the repository; takes repo.read, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
+	// EditRepositoryConversationMessage Changes the body of one of the viewer's messages in their conversation about the repository; takes repo.read, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: editAgentConversationMessage.
 	// (PATCH /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages/{message})
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	EditRepositoryConversationMessage(ctx context.Context, request EditRepositoryConversationMessageRequestObject) (EditRepositoryConversationMessageResponseObject, error)
-	// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+	// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 	// (GET /orgs/{org}/repos/{repo}/conversation/updates)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListRepositoryConversationUpdates(ctx context.Context, request ListRepositoryConversationUpdatesRequestObject) (ListRepositoryConversationUpdatesResponseObject, error)
 	// StartDeliveryChatThread Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads)

@@ -890,7 +890,7 @@ type ConversationScope struct {
 	OrganizationID string `json:"organizationID"`
 	// The repository it is about; null for the organization's or an agent's.
 	RepositoryID *string `json:"repositoryID,omitempty"`
-	// The agent it is with, by its principal ID; null for the organization's or a repository's.
+	// The agent it is with, by its principal ID; null for the organization's or a repository's, which go after 2027-01-31.
 	AgentID *string `json:"agentID,omitempty"`
 }
 

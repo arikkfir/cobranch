@@ -7,11 +7,14 @@ paths:
   /orgs/{org}/conversation:
     get:
       operationId: listOrganizationConversationThreads
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         A page of the viewer's own conversation about the organization, which only they read: its threads newest first,
         each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's
         updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page
         may lack.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - name: cursor
@@ -61,11 +64,14 @@ paths:
   /orgs/{org}/conversation/threads:
     post:
       operationId: startOrganizationConversationThread
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         Starts a thread on the viewer's conversation about the organization, with its first message, and the
         conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor
         answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's
         thread answers 409.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
       requestBody:
@@ -101,9 +107,12 @@ paths:
   /orgs/{org}/conversation/threads/{thread}:
     get:
       operationId: getOrganizationConversationThread
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         One of the threads of the viewer's conversation about the organization, with its messages in the order they were
         posted; takes org.read.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "#/components/parameters/thread"
@@ -133,10 +142,13 @@ paths:
           $ref: "common.yaml#/components/responses/Problem"
     patch:
       operationId: updateOrganizationConversationThread
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         Resolves one of the threads of the viewer's conversation about the organization, or opens it again; takes
         org.read. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is
         answered as it is.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: updateAgentConversationThread.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "#/components/parameters/thread"
@@ -174,10 +186,13 @@ paths:
   /orgs/{org}/conversation/threads/{thread}/messages:
     post:
       operationId: postOrganizationConversationMessage
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read.
         Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another
         message answers 409.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "#/components/parameters/thread"
@@ -214,8 +229,11 @@ paths:
   /orgs/{org}/conversation/threads/{thread}/messages/{message}:
     get:
       operationId: getOrganizationConversationMessage
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         One of the messages of one of the threads of the viewer's conversation about the organization; takes org.read.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationMessage.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "#/components/parameters/thread"
@@ -246,10 +264,13 @@ paths:
           $ref: "common.yaml#/components/responses/Problem"
     patch:
       operationId: editOrganizationConversationMessage
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         Changes the body of one of the viewer's messages in their conversation about the organization; takes org.read,
         and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is
         428. A deleted message answers 409.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: editAgentConversationMessage.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "#/components/parameters/thread"
@@ -289,10 +310,13 @@ paths:
           $ref: "common.yaml#/components/responses/Problem"
     delete:
       operationId: deleteOrganizationConversationMessage
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         Deletes a message of the viewer's conversation about the organization, which empties it and keeps its place in
         its thread, marked with who deleted it; takes org.read. The deletion names the message's ETag in If-Match;
         without it, the answer is 428.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: deleteAgentConversationMessage.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "#/components/parameters/thread"
@@ -316,11 +340,14 @@ paths:
   /orgs/{org}/conversation/updates:
     get:
       operationId: listOrganizationConversationUpdates
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread
         and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds
         for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order,
         replacing threads and messages by ID, holds the conversation as it is.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - name: updatesCursor
@@ -2242,11 +2269,14 @@ paths:
   /orgs/{org}/repos/{repo}/conversation:
     get:
       operationId: listRepositoryConversationThreads
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         A page of the viewer's own conversation about the repository, which only they read: its threads newest first,
         each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's
         updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page
         may lack.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -2297,11 +2327,14 @@ paths:
   /orgs/{org}/repos/{repo}/conversation/threads:
     post:
       operationId: startRepositoryConversationThread
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation
         with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400.
         Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread
         answers 409.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -2338,9 +2371,12 @@ paths:
   /orgs/{org}/repos/{repo}/conversation/threads/{thread}:
     get:
       operationId: getRepositoryConversationThread
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         One of the threads of the viewer's conversation about the repository, with its messages in the order they were
         posted; takes repo.read.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -2371,10 +2407,13 @@ paths:
           $ref: "common.yaml#/components/responses/Problem"
     patch:
       operationId: updateRepositoryConversationThread
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         Resolves one of the threads of the viewer's conversation about the repository, or opens it again; takes
         repo.read. The change names the thread's ETag in If-Match; without it, the answer is 428. A thread already so is
         answered as it is.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: updateAgentConversationThread.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -2413,10 +2452,13 @@ paths:
   /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages:
     post:
       operationId: postRepositoryConversationMessage
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read.
         Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another
         message answers 409.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -2454,8 +2496,11 @@ paths:
   /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages/{message}:
     get:
       operationId: getRepositoryConversationMessage
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         One of the messages of one of the threads of the viewer's conversation about the repository; takes repo.read.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationMessage.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -2487,10 +2532,13 @@ paths:
           $ref: "common.yaml#/components/responses/Problem"
     patch:
       operationId: editRepositoryConversationMessage
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         Changes the body of one of the viewer's messages in their conversation about the repository; takes repo.read,
         and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is
         428. A deleted message answers 409.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: editAgentConversationMessage.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -2531,10 +2579,13 @@ paths:
           $ref: "common.yaml#/components/responses/Problem"
     delete:
       operationId: deleteRepositoryConversationMessage
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         Deletes a message of the viewer's conversation about the repository, which empties it and keeps its place in its
         thread, marked with who deleted it; takes repo.read. The deletion names the message's ETag in If-Match; without
         it, the answer is 428.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: deleteAgentConversationMessage.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
@@ -2559,11 +2610,14 @@ paths:
   /orgs/{org}/repos/{repo}/conversation/updates:
     get:
       operationId: listRepositoryConversationUpdates
+      deprecated: true
+      x-sunset: "2027-01-31"
       summary: >-
         The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and
         message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for
         one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order,
         replacing threads and messages by ID, holds the conversation as it is.
+        Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"
