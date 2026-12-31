@@ -131,10 +131,10 @@ test("figures of repositories that the viewer doesn't read went nowhere they can
 });
 
 test("Activity's address holds it, under a name of its own", () => {
-  const at = (sub) => ({ crumbs: activity.crumbs({ sub }), view: activity.view([sub]), hint: activity.hint({ sub }) });
+  const at = (sub) => ({ crumbs: activity.crumbs({ sub }), view: activity.view([sub]) });
   tabPages.set("org/activity", new Map([["month", month]]));
-  assert.deepEqual(at("month"), { crumbs: [{ label: "The month" }], view: "organization.month", hint: "Ask about the month: “which task cost the most?”" });
-  for (const sub of [undefined, "", "week"]) assert.deepEqual(at(sub), { crumbs: [{ label: "Activity" }], view: "organization.activity", hint: "Ask what happened: “who merged the login page?”" });
+  assert.deepEqual(at("month"), { crumbs: [{ label: "The month" }], view: "organization.month" });
+  for (const sub of [undefined, "", "week"]) assert.deepEqual(at(sub), { crumbs: [{ label: "Activity" }], view: "organization.activity" });
 });
 
 test("what the agents spent this month: each agent and each model, the dearest first", async () => {

@@ -13,7 +13,7 @@ const layerIndex = Object.fromEntries(ladder.map(([name, index]) => [`var(${name
 const layered = sheets.flatMap((path) => rulesOf(sourceOf(path)).filter(({ declarations }) => declarations["z-index"]).map(({ selectorText, declarations }) => ({ path, selectorText, layer: declarations["z-index"] })));
 
 test("the ladder of layers rises one step at a time, and each step holds something", () => {
-  assert.deepEqual(ladder, ["part", "part-header", "panel", "ask-bar", "conversation", "island", "popover", "progress"].map((name, i) => ["--layer-" + name, String(i + 1)]));
+  assert.deepEqual(ladder, ["part", "part-header", "panel", "conversation", "island", "popover", "progress"].map((name, i) => ["--layer-" + name, String(i + 1)]));
   assert.deepEqual(Object.keys(layerIndex).filter((layer) => !layered.some((rule) => rule.layer === layer)), []);
 });
 
@@ -23,9 +23,9 @@ test("every z-index is a step of the ladder", () => {
   assert.deepEqual(others, ["ui/document.css: -1"]);
 });
 
-test("the palette stands in the ask bar's place, which it hides, on a phone too", () => {
+test("on a phone the palette stands in the place of the bar, which it hides", () => {
   const hidden = rulesOf(sourceOf("lib/shell.css")).filter(({ declarations }) => declarations.visibility === "hidden").map(({ selectorText }) => selectorText);
-  for (const selector of [".app-body:has(> .app-palette:not([hidden])) > .app-ask-bar", ".app:has(.app-palette:not([hidden])) .app-phone-foot"]) assert.ok(hidden.some((one) => one.includes(selector)), selector);
+  assert.ok(hidden.includes(".app:has(.app-palette:not([hidden])) .app-phone-foot"));
 });
 
 test("what lies over what", async (t) => {
@@ -34,8 +34,7 @@ test("what lies over what", async (t) => {
   const cases = [
     { name: "a menu over the conversation, over the content", over: ".app-popover", under: ".app-conversation" },
     { name: "the way past the island over it", over: ".app-skip", under: ".island, .phone-header" },
-    { name: "the ask bar over what a page opens over itself", over: ".app-ask-bar", under: ".issue-side" },
-    { name: "the conversation over the ask bar", over: ".app-conversation", under: ".app-ask-bar" },
+    { name: "the conversation over what a page opens over itself", over: ".app-conversation", under: ".issue-side" },
     { name: "the palette over the conversation", over: ".app-palette", under: ".app-conversation" },
     ...[".island, .phone-header", ".app-phone-foot"].flatMap((bars) => [
       { name: bars + " over the header that a file's change pins under them", over: bars, under: ".diff-card-header" },

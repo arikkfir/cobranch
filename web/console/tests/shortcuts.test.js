@@ -80,7 +80,7 @@ test("toggleConversation", () => {
     { name: "opens a closed conversation", isHostHidden: true, wantOpen: true },
     { name: "closes an open one", isHostHidden: false, wantOpen: false },
     { name: "closing from inside it focuses the toggle", isHostHidden: false, within: true, wantOpen: false, wantFocus: true },
-    { name: "unless closing it gave the focus to something else, such as the ask bar", isHostHidden: false, within: true, given: {}, wantOpen: false },
+    { name: "unless closing it gave the focus to something else", isHostHidden: false, within: true, given: {}, wantOpen: false },
     { name: "opening never moves the focus", isHostHidden: true, within: true, wantOpen: true },
     { name: "a held key toggles once", e: { repeat: true }, isHostHidden: true },
     { name: "another key", e: { key: "k" }, isHostHidden: true },

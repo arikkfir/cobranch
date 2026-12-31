@@ -13,7 +13,7 @@ import { fieldRow, formField, groupField, ledField, showError, showHelp, textFie
 import { changeVisibility, makeRepositoryPublic } from "../../lib/visibility.js";
 import { showRepositories } from "./repos.js";
 
-export { crumbs, hint } from "./repos.js";
+export { crumbs } from "./repos.js";
 export const allowed = (can) => can("repos.create");
 export const view = "organization.new-repository";
 

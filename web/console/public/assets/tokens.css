@@ -78,9 +78,9 @@
   --color-bg-canvas: var(--gray-25); /* The page, behind everything. */
   --color-bg-surface: var(--gray-0); /* Cards, menus, dialogs, the hovered row. */
   --color-bg-sunken: var(--gray-100); /* Wells, neutral pills, hover, code chips. */
-  --color-bg-glass: var(--gray-alpha-white-82); /* The island and the ask bar, over an 18 px blur. */
+  --color-bg-glass: var(--gray-alpha-white-82); /* The island, over an 18 px blur. */
   --color-bg-inverse: var(--gray-900); /* The chosen facet, a finished stop, the send button. */
-  --color-bg-overlay: var(--gray-alpha-scrim-34); /* Behind a dialog or the open ask bar. */
+  --color-bg-overlay: var(--gray-alpha-scrim-34); /* Behind a dialog. */
   --color-fg-default: var(--gray-900); /* Text and icons. */
   --color-fg-muted: var(--gray-700); /* Second-level text. */
   --color-fg-subtle: var(--gray-600); /* Captions, times, icons at rest. */

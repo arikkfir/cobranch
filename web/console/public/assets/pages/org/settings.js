@@ -13,7 +13,6 @@ import { tabsOf } from "../../lib/tabs.js";
 // /<organization>/settings too, where a phone, which shows either the parts or one of them, shows the parts (lib/settings.css).
 // The menu of the organization's name leads there.
 export const nav = { label: "Settings", order: 90, icon: "settings", inMenu: "always" };
-export const hint = "Say what you want to change: “let Noa manage secrets”";
 // allowed keeps Settings to members: no Settings page is ever a visitor's.
 export const allowed = (can) => can("org.read");
 

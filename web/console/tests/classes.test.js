@@ -13,7 +13,6 @@ import { activityChips, activityColumn, activityComment, activityEmpty, activity
 import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardPart, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, eventSubject, fact, factsAcross, factsHeader, factsOf, failure, figuresOf, hero, hint, inkTile,
   invitation, invitations, leadSentence, listOf, listRow, listTitle, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, reportCard, rowAside, rowStanding,
   sectionHeader, settingsCard, sideAside, sideCard, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, waitingCard, waitingCards, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
-import { askBar, askBarNotice, askBarSearch, askButton } from "../public/assets/lib/ui/askbar.js";
 import { codeLines } from "../public/assets/lib/ui/code.js";
 import * as conversation from "../public/assets/lib/ui/conversation.js";
 import * as data from "../public/assets/lib/ui/data.js";
@@ -150,7 +149,7 @@ test("only what is an agent's, or an agent does, is violet", () => {
 const classesOf = (el) => [...el.outerHTML.matchAll(/ class="([^"]*)"/g)].flatMap(([, classes]) => classes.split(" "));
 
 // drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnActivity, drawnData, drawnOverlays,
-// drawnShell, drawnAskBar and drawnPalette are what the builders of a family draw, in every type, size, tone and state that
+// drawnShell and drawnPalette are what the builders of a family draw, in every type, size, tone and state that
 // changes a class.
 function drawnActions() {
   const { iconButton, link, segmentedControl, segmentedLinks, facet, facets, tile, tiles, settingsTiles, filterChip, changeNote, linkCards, showBusy, titleMenu } = actions;
@@ -205,7 +204,7 @@ function drawnContainers() {
     factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), sideFacts(fact("Status", statusIcon("info", "eye")), fact("Size", noValue("No size"), { muted: true })), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), eventsOf([eventRow({ name: "Builder", more: "It says more.", amount: "$1", aside: pill("waits for you") }, eventSubject([h("code", {}, "KF-1"), " A title"], { href: "/i" })), eventRow({ aside: rowAside("web", { code: true }) }, eventSubject("main", { code: true }))], { onLine: true }), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.", null, { centred: true })), emptyState("user", "Nobody", "It is free.", null, { large: true }), inkTile({ name: "Acme", small: true }), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
 }
 function drawnConversation() {
-  const { answering, artifactCard, askedState, askMenu, askMenuNobody, askMenuNote, askMenuRow, asMention, cardComposer, composer, composerCardNote, composerNote, composerReaders, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading, conversationMessages,
+  const { answering, artifactCard, askedState, askMenu, askMenuNote, askMenuRow, asMention, cardComposer, composer, composerCardNote, composerNote, composerReaders, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading, conversationMessages,
     conversationThreads, markLinked, message, messageAsked, messageAsks, messageBody, messageDeleted, messageForm, messageQuote, messageReply, openThread, openThreadFoot, openThreadHeader, showAsked, showOnPhone, statusReply, thread, threadAnchor, threadCount, threadEnd, threadFold,
     threadFoot, threadItem, threadLines, threadList, threadMessages, threadPlace, threadPlaceGone, threadPlaceLines, threadReplies, threadReply, threadResolved, threadRow, threadRows } = conversation;
   const linked = message({ name: "Noa", agent: {}, actions: ["Copy"], onLine: true }, messageDeleted("Deleted."), messageForm("", [], () => {}), messageAsked("Builder", "#7", "Working"));
@@ -213,7 +212,7 @@ function drawnConversation() {
   const anchor = threadAnchor({ lines: threadLines("a.go:1", { href: "/a" }), note: "It changed." });
   const asks = composer(composerText("Message", "Message"), { end: [composerSend("Send")] });
   showAsked(asks, "Builder", () => {});
-  const menu = askMenu("Ask an agent", [askMenuRow("", "Builder", "Writes changes"), askMenuNote("None."), askMenuNobody("No agent", "Only you read it")], { isWide: true });
+  const menu = askMenu("Ask an agent", [askMenuRow("", "Builder", "Writes changes"), askMenuNote("None.")]);
   const list = threadList(threadCount(), null, threadRows(), null, "A note."), row = threadRow({ title: "Two secrets", words: "They share a limit.", isResolved: true, people: "You and Builder" });
   const columns = conversationColumns([], list, openThread(openThreadHeader({ title: "Two secrets", people: "You and Builder", resolved: "Resolved" }), "", openThreadFoot()));
   showOnPhone(columns, true);
@@ -282,12 +281,6 @@ function drawnShell() {
     crumbTrail([{ label: "Acme", href: "/" }, { label: "KF-1", code: true }], { copyButton: "Copy" }),
     crumbTrail([{ label: "web", href: "/", beside: { name: "Repositories beside web", rows } }, { label: "a.go", beside: { name: "Files beside a.go", rows } }])];
 }
-function drawnAskBar() {
-  const { composer, composerSend, composerText, showAsked } = conversation;
-  const asks = composer(composerText("Ask", "Ask"), { end: [composerSend("Ask", 40)] });
-  showAsked(asks, "Builder", () => {});
-  return [askBar(asks, { readers: { thing: "this branch", name: "#419", words: "everyone who reads it" }, isAsking: true, close() {}, search: askBarSearch("⌘K") }), askBarNotice("It didn’t send.", () => {}), askButton()];
-}
 function drawnPalette() {
   const { el, show } = palette({ placeholder: "Jump to", close() {} });
   show([{ heading: "Jump to", rows: [paletteRow("api", { stands: "Repository" }), paletteBranchRow("a", 1, { stands: "Blocked", isBlocked: true })], notes: ["Reading…"] }, { heading: "Give work", rows: [paletteWorkRow("Builder", "", { isBusy: false })] }]);
@@ -300,7 +293,7 @@ function drawnPalette() {
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css", "ui/status-and-people.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, ["ui/conversation.css"]],
   ["ui/containers.css", drawnContainers, ["components.css", "ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/code.css", "ui/status-and-people.css"]], ["ui/activity.css", drawnActivity, ["components.css", "ui/actions.css", "ui/conversation.css", "ui/overlay.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css", "ui/forms.css", "ui/status-and-people.css"]],
   ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]],
-  ["ui/askbar.css", drawnAskBar, ["ui/actions.css", "ui/containers.css", "ui/conversation.css", "ui/status-and-people.css"]], ["ui/palette.css", drawnPalette, ["ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
+  ["ui/palette.css", drawnPalette, ["ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {
     const css = readFileSync(new URL("public/assets/" + path, root), "utf8");
     const own = [css.replace(/:not\([^()]*\)/g, ""), withoutStates(css)].map((rules) => [...ruledIn(rules)].filter((name) => name !== "icon").sort());
