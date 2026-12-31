@@ -38,7 +38,7 @@ func (a api) routes(mux *http.ServeMux, inner, outer middleware) {
 		artifactsapi.StdHTTPServerOptions{BaseURL: BaseURL, BaseRouter: mux, ErrorHandlerFunc: badRequest, Middlewares: []artifactsapi.MiddlewareFunc{inner, outer}})
 	chatsapi.HandlerWithOptions(
 		chatsapi.NewStrictHandlerWithOptions(a, nil, chatsapi.StrictHTTPServerOptions{RequestErrorHandlerFunc: badRequest, ResponseErrorHandlerFunc: internalError}),
-		chatsapi.StdHTTPServerOptions{BaseURL: BaseURL, BaseRouter: mux, ErrorHandlerFunc: badRequest, Middlewares: []chatsapi.MiddlewareFunc{inner, outer}})
+		chatsapi.StdHTTPServerOptions{BaseURL: BaseURL, BaseRouter: endingRouter{mux}, ErrorHandlerFunc: badRequest, Middlewares: []chatsapi.MiddlewareFunc{inner, outer}})
 	codeapi.HandlerWithOptions(
 		codeapi.NewStrictHandlerWithOptions(a, nil, codeapi.StrictHTTPServerOptions{RequestErrorHandlerFunc: badRequest, ResponseErrorHandlerFunc: internalError}),
 		codeapi.StdHTTPServerOptions{BaseURL: BaseURL, BaseRouter: mux, ErrorHandlerFunc: badRequest, Middlewares: []codeapi.MiddlewareFunc{inner, outer}})

@@ -114,7 +114,9 @@ async function open({ agentID = null, words = "" } = {}) {
     const agents = await agentsToAsk(org, can);
     if (n !== openingCount) return;
     opened.agents = agents;
-    const find = (id) => agents.find((a) => a.id === id), agent = agentID ? find(agentID) : find(answeredID) ?? find(lastAgent(org)) ?? agents[0];
+    const find = (id) => agents.find((a) => a.id === id);
+    if (answeredID && !find(answeredID)) showAnswer(null); // it was retired since
+    const agent = agentID ? find(agentID) : find(answeredID) ?? find(lastAgent(org)) ?? agents[0];
     if (agent) await showTalk(agent, words);
     else draw(agentChatIntro(agentAvatar("", { size: 40, state: "free" }), "No agent to ask", agentID ? "This agent is retired, or you may not ask it." : org.name + " has no agent yet, or none that you may ask. Whoever manages agents can add one."));
   } catch (err) {

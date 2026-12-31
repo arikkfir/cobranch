@@ -47,13 +47,13 @@ func (c *API) thread(ctx context.Context, org string, chat harness.Chat, id uuid
 		}
 		return reply[chatsclient.ChatThread]{r.JSON200, r.StatusCode(), r.Body}, nil
 	case chat.InConversation && chat.Repo != "":
-		r, err := c.api.chats.GetRepositoryConversationThreadWithResponse(ctx, org, chat.Repo, id, nil)
+		r, err := c.api.chats.GetRepositoryConversationThreadWithResponse(ctx, org, chat.Repo, id, nil) //nolint:staticcheck // a task asked there answers there until KFIRS-1085
 		if err != nil {
 			return reply[chatsclient.ChatThread]{}, err //nolint:wrapcheck // Thread wraps it
 		}
 		return reply[chatsclient.ChatThread]{r.JSON200, r.StatusCode(), r.Body}, nil
 	case chat.InConversation:
-		r, err := c.api.chats.GetOrganizationConversationThreadWithResponse(ctx, org, id, nil)
+		r, err := c.api.chats.GetOrganizationConversationThreadWithResponse(ctx, org, id, nil) //nolint:staticcheck // a task asked there answers there until KFIRS-1085
 		if err != nil {
 			return reply[chatsclient.ChatThread]{}, err //nolint:wrapcheck // Thread wraps it
 		}
@@ -286,13 +286,13 @@ func (c *API) threads(ctx context.Context, org string, chat harness.Chat, p chat
 		return reply[threadsJSON]{r.JSON200, r.StatusCode(), r.Body}, nil
 	case chat.Repo != "":
 		params := chatsclient.ListRepositoryConversationThreadsParams(p)
-		r, err := c.api.chats.ListRepositoryConversationThreadsWithResponse(ctx, org, chat.Repo, &params)
+		r, err := c.api.chats.ListRepositoryConversationThreadsWithResponse(ctx, org, chat.Repo, &params) //nolint:staticcheck // a task asked there answers there until KFIRS-1085
 		if err != nil {
 			return reply[threadsJSON]{}, err //nolint:wrapcheck // ChatCursor wraps it
 		}
 		return reply[threadsJSON]{r.JSON200, r.StatusCode(), r.Body}, nil
 	}
-	r, err := c.api.chats.ListOrganizationConversationThreadsWithResponse(ctx, org, &p)
+	r, err := c.api.chats.ListOrganizationConversationThreadsWithResponse(ctx, org, &p) //nolint:staticcheck // a task asked there answers there until KFIRS-1085
 	if err != nil {
 		return reply[threadsJSON]{}, err //nolint:wrapcheck // ChatCursor wraps it
 	}
@@ -365,13 +365,13 @@ func (c *API) updates(ctx context.Context, org string, chat harness.Chat, p chat
 		return reply[updatesJSON]{r.JSON200, r.StatusCode(), r.Body}, nil
 	case chat.Repo != "":
 		params := chatsclient.ListRepositoryConversationUpdatesParams(p)
-		r, err := c.api.chats.ListRepositoryConversationUpdatesWithResponse(ctx, org, chat.Repo, &params)
+		r, err := c.api.chats.ListRepositoryConversationUpdatesWithResponse(ctx, org, chat.Repo, &params) //nolint:staticcheck // a task asked there answers there until KFIRS-1085
 		if err != nil {
 			return reply[updatesJSON]{}, err //nolint:wrapcheck // ChatUpdates wraps it
 		}
 		return reply[updatesJSON]{r.JSON200, r.StatusCode(), r.Body}, nil
 	}
-	r, err := c.api.chats.ListOrganizationConversationUpdatesWithResponse(ctx, org, &p)
+	r, err := c.api.chats.ListOrganizationConversationUpdatesWithResponse(ctx, org, &p) //nolint:staticcheck // a task asked there answers there until KFIRS-1085
 	if err != nil {
 		return reply[updatesJSON]{}, err //nolint:wrapcheck // ChatUpdates wraps it
 	}

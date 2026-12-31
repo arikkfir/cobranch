@@ -2627,12 +2627,12 @@ type ActivityDelivery {
 
 extend type Organization {
   "A page of the viewer's own conversation about the organization, which only they read: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes org.read. first is 1 to 100."
-  conversation(first: Int! = 30, after: String): ChatPage!
+  conversation(first: Int! = 30, after: String): ChatPage! @deprecated(reason: "What is asked of an agent is asked in the viewer's conversation with it: Agent.conversation reads it. Removed after 2027-01-31.")
 }
 
 extend type Repository {
   "A page of the viewer's own conversation about the repository, which only they read: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes repo.read. first is 1 to 100."
-  conversation(first: Int! = 30, after: String): ChatPage!
+  conversation(first: Int! = 30, after: String): ChatPage! @deprecated(reason: "What is asked of an agent is asked in the viewer's conversation with it: Agent.conversation reads it. Removed after 2027-01-31.")
 }
 
 extend type Agent {
@@ -2644,8 +2644,8 @@ extend type Agent {
 input ConversationScope {
   organizationID: ID!
   "The repository it is about; null for the organization's or an agent's."
-  repositoryID: ID
-  "The agent it is with, by its principal ID; null for the organization's or a repository's."
+  repositoryID: ID @deprecated(reason: "Only the conversations with agents stay: agentID names one, and a scope takes one after 2027-01-31.")
+  "The agent it is with, by its principal ID; null for the organization's or a repository's, which go after 2027-01-31."
   agentID: ID
 }
 

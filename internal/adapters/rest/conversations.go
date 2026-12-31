@@ -2,12 +2,32 @@ package rest
 
 import (
 	"context"
+	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/adapters/rest/chatsapi"
 	"cobranch.dev/internal/services/chats"
 )
+
+// endingRouter is the mux of the chats' operations, which has every answer about the viewer's conversation about an
+// organization or a repository say when its route goes (RFC 9745 and RFC 8594): only the conversations with agents stay.
+// It wraps the whole route, since a middleware of the operations misses the requests refused before they are read.
+type endingRouter struct{ *http.ServeMux }
+
+// HandleFunc adds a route (chatsapi.ServeMux).
+func (m endingRouter) HandleFunc(pattern string, handle func(http.ResponseWriter, *http.Request)) {
+	if !strings.Contains(pattern, "/orgs/{org}/conversation") && !strings.Contains(pattern, "/repos/{repo}/conversation") {
+		m.ServeMux.HandleFunc(pattern, handle)
+		return
+	}
+	m.ServeMux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Deprecation", chatListsDeprecation)
+		w.Header().Set("Sunset", chatListsSunset)
+		handle(w, r)
+	})
+}
 
 // organizationConversation finds the viewer's own conversation about the organization the path names, for a viewer
 // with org.read there.

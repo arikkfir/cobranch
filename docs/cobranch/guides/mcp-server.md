@@ -147,7 +147,7 @@ A log tool answers a log's last 200 lines as `text`, or 200 from line `fromLine`
 
 ### Conversation and reviews
 
-A branch, an issue and a delivery each have an activity: what happened to them, their messages, which are threads of Markdown, and a branch's review comments, which are threads on lines of a file, and reviews. Each person also has conversations of their own, about an organization, a repository or with an agent, which only they read. Each holder has its own tools, by the same names.
+A branch, an issue and a delivery each have an activity: what happened to them, their messages, which are threads of Markdown, and a branch's review comments, which are threads on lines of a file, and reviews. Each person also has a conversation of their own with each agent, which only they read. Those about an organization or a repository, from before, still answer until 31 January 2027, so that you can copy what you want to keep: `list_organization_conversation_threads` and `list_repository_conversation_threads` read them. Each holder has its own tools, by the same names.
 
 | Tool | What it does |
 | --- | --- |
