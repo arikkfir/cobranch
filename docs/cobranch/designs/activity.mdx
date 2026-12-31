@@ -12,7 +12,7 @@ Everything that happens to an issue, a branch or a delivery leaves an entry in i
 
 ## Scope
 
-What happened to a branch is spread over some ten tables: its pushes are events, its chat is threads and messages, its reviews, runs and deliveries have tables of their own, and its merge is a column. A timeline that merges them for each page would read all of them, sort them, and page through them with a cursor into each. This design gives the timelines one table, `timeline_entries`. It covers the table, what writes it, and the entries of what happened before it. It also covers what the messages of a timeline need: replies that name what they answer, and messages on a delivery. And it covers how the API reads, filters and follows a timeline. The Console's timelines come next.
+What happened to a branch is spread over some ten tables: its pushes are events, its chat is threads and messages, its reviews, runs and deliveries have tables of their own, and its merge is a column. A timeline that merges them for each page would read all of them, sort them, and page through them with a cursor into each. This design gives the timelines one table, `timeline_entries`. It covers the table, what writes it, and the entries of what happened before it. It also covers what the messages of a timeline need: replies that name what they answer, and messages on a delivery. And it covers how the API reads, filters and follows a timeline. The Console shows an issue's as [its activity](./flow.mdx#the-activity); a branch's and a delivery's come next.
 
 <Flow
   id="fig-writers"
@@ -149,7 +149,7 @@ The table says what is on a timeline and in which order. The chats', the issues'
 
 A timeline's messages are its subject's chat: a [branch's](./agents.mdx), an [issue's](./issues.mdx#comments), and a delivery's, which works as they do.
 
-- **A reply names the message it answers,** any message of its thread, at any depth: `answeredMessageID` on `ChatMessage`, and on what posts one. Left out, it answers the thread's first message, as every reply did before. A deleted message keeps its place, so its answers do too. The thread stays one flat list: the Console may indent it.
+- **A reply names the message it answers,** any message of its thread, at any depth: `answeredMessageID` on `ChatMessage`, and on what posts one. Left out, it answers the thread's first message, as every reply did before. A deleted message keeps its place, so its answers do too. The thread stays one flat list, which the Console [indents](./flow.mdx#the-activity).
 - **A delivery has a chat.** Its threads point at no file, are read by whoever reads the repository, and are never resolved through the API. `chat_threads` gains `delivery_id` as a fourth subject beside a branch, an issue and a private conversation. A message there is a `message.posted` event of webhooks, which carries the delivery.
 - **No agent is asked on a delivery yet,** by a person or by another agent: an agent's task talks in the chat of a branch, an issue or a private conversation, and has no delivery to read. An agent posts there like anyone else.
 

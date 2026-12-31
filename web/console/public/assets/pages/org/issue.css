@@ -1,9 +1,28 @@
-/* An issue's page: its head, the card that says where it is, its text, and under them its relations, its files and what
-   happened to it, one under another. The components draw everything else. */
+/* An issue's page: its head, the card that says where it is, its text, and under them its relations and its files, one under
+   another, with its activity at their right. The components draw everything else. */
 .page:has(> .issue-head) { gap: var(--space-32); }
 .issue-head { display: flex; flex-direction: column; gap: var(--space-16); }
 @media screen and (min-width: 768px) { .issue-head { padding-top: var(--space-10); } }
 .issue-text { max-width: var(--text-width); }
+
+/* Its activity stands at the page's end, level with the breadcrumbs, and its list scrolls by itself. An epic's gives its place to
+   the side panel of the issues selected. In a window with no room for the two beside each other, tabs under the title show one of
+   them, and the page scrolls either. */
+.issue-tabs { display: none; }
+@media screen and (min-width: 1200px) {
+  .app-content:has(> main > .issue-activity) { padding-right: calc(var(--app-content-padding) + var(--activity-width) + var(--space-40)); }
+  .issue-activity { position: fixed; z-index: var(--layer-panel); top: calc(var(--inset-top) + var(--space-32) + var(--space-4)); right: var(--app-content-padding); bottom: var(--inset-bottom); width: var(--activity-width); }
+  .issue-activity > * { height: 100%; }
+  /* Its last part is its list. The room at the list's sides is for the shadows of its cards. */
+  .issue-activity > * > :last-child { flex: 1; min-height: 0; margin-inline: calc(-1 * var(--space-20)); padding: 0 var(--space-20) var(--space-40); overflow-y: auto; overscroll-behavior: contain; }
+  .page:has(.issue-side:not([hidden])) > .issue-activity { display: none; }
+}
+@media screen and (max-width: 1199px) {
+  .issue-tabs { display: block; }
+  .issue-activity { --activity-top: var(--inset-top); }
+  .page[data-part="activity"] > .issue-activity { margin-top: calc(-1 * var(--space-16)); }
+  .page[data-part="activity"] > :not(.issue-head, .issue-activity, [role="status"], [role="alert"]), .page[data-part="activity"] > .issue-head > .issue-facts, .page[data-part="details"] > .issue-activity { display: none; }
+}
 
 /* Its properties side by side, each a Value button, whose room its hover takes stands out of the page's column, or the same
    without a menu. */
@@ -11,7 +30,7 @@
 .issue-fact { display: inline-flex; align-items: center; gap: var(--space-6); max-width: 100%; box-sizing: border-box; min-height: var(--size-control-sm); padding: 0 var(--space-12); color: var(--color-fg-default); font: var(--text-small-medium); }
 .issue-fact > .icon { width: var(--space-14); height: var(--space-14); }
 .issue-fact-opened { display: block; padding-block: var(--space-6); color: var(--color-fg-subtle); font: var(--text-small-regular); }
-.issue-facts code, .issue-fact-opened > *, .issue-event-words > * { color: inherit; font: inherit; }
+.issue-facts code, .issue-fact-opened > * { color: inherit; font: inherit; }
 .issue-size-name { color: var(--color-fg-subtle); font: var(--text-small-regular); }
 
 /* Where it is: the sentence, the stops, whose discs stand under the sentence's first letter, and the branches. */
@@ -97,17 +116,10 @@
 .issue-file > .issue-row-action, .issue-file:not(:has(> .issue-row-action))::after { content: ""; flex: none; width: 36px; }
 .issue-file > .issue-row-action { display: flex; justify-content: flex-end; margin-left: calc(-1 * var(--space-12)); }
 
-/* What happened to it: a dot for each event, on a line from the newest to the first. */
-.issue-events { display: flex; flex-direction: column; gap: var(--space-14); margin: 0; padding: var(--space-4) 0 0; list-style: none; }
-.issue-event { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-16); padding-left: 36px; }
-.issue-event::before { content: ""; position: absolute; top: var(--space-6); left: var(--space-6); width: var(--space-10); height: var(--space-10); border-radius: var(--radius-full); background: var(--tone-solid, var(--color-border-strong)); }
-.issue-event:not(:last-child)::after { content: ""; position: absolute; top: 22px; bottom: calc(-1 * var(--space-14)); left: var(--space-10); width: 2px; border-radius: var(--radius-full); background: var(--color-border-strong); }
-.issue-event-words { min-width: 0; margin: 0; color: var(--color-fg-default); font: var(--text-body-regular); overflow-wrap: anywhere; }
-.issue-event-code { font: var(--text-code-bold); }
-.issue-event-time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-
 /* A phone has a card's room at its edges alone, and under a row's name what a wide window has beside it. */
 @media screen and (max-width: 767px) {
+  .issue-tabs > * { width: auto; }
+  .issue-tabs > * > * { flex-basis: 0; }
   .issue-standing { gap: var(--space-16); padding: var(--space-16); }
   .issue-stops { margin-left: 0; }
   .issue-standing:has(> .epic-bar) { padding: var(--space-20); }

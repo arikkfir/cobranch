@@ -79,7 +79,7 @@ test("the notice says where the agent stands, and what leads there", async (t) =
     { name: "its plan waits, for a viewer who may not answer", drive: needs("approval", { plans: [waiting] }), permissions: ["issues.write"], title: "Builder waits for a person", says: "Nothing starts", tone: "warning", actions: ["Read the plan"] },
     { name: "its question waits, for a viewer who posts on the issue and doesn't write on it", drive: needs("answer"), permissions: ["messages.post", "agents.assign"], title: "Builder needs you", says: "It asked a question", tone: "warning", actions: ["Read the question"] },
     { name: "its question waits, for a viewer who writes on the issue and doesn't post on it", drive: needs("answer"), permissions: ["issues.write", "agents.assign"], title: "Builder waits for a person", says: "It asked a question", tone: "warning", actions: ["Read the question", "Pause"] },
-    { name: "it is asleep", drive: driveOf({ state: "asleep" }), title: "Builder is asleep", says: "Nothing wakes it by itself. To have it do more, ask it in the comments.", tone: "neutral", actions: ["Pause"] },
+    { name: "it is asleep", drive: driveOf({ state: "asleep" }), title: "Builder is asleep", says: "Nothing wakes it by itself. To have it do more, ask it in the activity.", tone: "neutral", actions: ["Pause"] },
     { name: "it is paused", drive: driveOf({ state: "working", pausedAt: at, pausedBy: dana }), title: "Builder is paused", says: "Dana paused it ", tone: "neutral", actions: ["Resume"] },
     { name: "someone since gone paused it", drive: driveOf({ pausedAt: at }), permissions: [], title: "Builder is paused", says: "Someone since gone paused it ", tone: "neutral", actions: [] },
   ];

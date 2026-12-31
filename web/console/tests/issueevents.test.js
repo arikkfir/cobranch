@@ -1,21 +1,19 @@
-// Tests of what happened to an issue (lib/issueevents.js): each event in a sentence (lib/sentences/issueevents.js), and the
-// events on the issue's page and in the side panel, newest first. Run with `node --test web/console/tests/`.
+// Tests of what happened to an issue, as a line of its activity (lib/issueevents.js) and in the words of
+// lib/sentences/issueevents.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import "./support/shell.js";
 
-globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
-const { happenedInPanel, happenedOnPage } = await import("../public/assets/lib/issueevents.js");
-const { eventParts, eventTone, whoDid } = await import("../public/assets/lib/sentences/issueevents.js");
+const { eventLine } = await import("../public/assets/lib/issueevents.js");
+const { eventMark, eventParts, whoDid } = await import("../public/assets/lib/sentences/issueevents.js");
 const { setMe } = await import("../public/assets/lib/state.js");
 setMe({ id: "u9" });
 
-const issue = { id: "i2", identifier: "ACME-2", number: 2, kind: "issue", title: "Fix the footer" };
 const dana = { id: "u1", displayName: "Dana" }, builder = { id: "a1", displayName: "Builder" };
 const year = new Date().getFullYear() - 1; // whose dates say their year
 const at = (day) => new Date(year, 11, day, 12).toISOString();
-// said is what e says after who did it: `code` between backticks, and a subject line between asterisks.
-const said = (e, about = issue) => eventParts(about, e).map((part) => (part.code ? "`" + part.code + "`" : part.subject ? "*" + part.subject + "*" : part)).join("");
+// said is what e says after who did it: a branch, or the code of one, between backticks, and a subject line between asterisks.
+const said = (e) => eventParts(e).map((part) => (part.code ? "`" + part.code + "`" : part.branch ? "`" + part.branch.repository + "/" + part.branch.name + "`" : part.subject ? "*" + part.subject + "*" : part.strong ?? part.issue ?? part)).join("");
 const changed = (...changes) => ({ kind: "issue.changed", actor: dana, changes: changes.map(([field, from, to]) => ({ field, from, to })) });
 const branch = (fields) => ({ repository: "website", name: "feature", ...fields }), linked = (fields) => ({ kind: "issue.branch_linked", branch: branch(fields) });
 const drive = (kind, more = {}, actor = dana) => ({ kind: "issue.drive_" + kind, actor, drive: { agentName: "Builder", ...more } });
@@ -24,9 +22,8 @@ const movedBy = (cause, from = "in_progress", to = "in_review") => ({ kind: "iss
 test("each event says what was done, in a sentence", async (t) => {
   const artifact = { id: "a1", title: "crash.log" };
   const cases = [
-    { name: "opened", e: { kind: "issue.created" }, want: "opened the issue" },
-    { name: "an epic opened", e: { kind: "issue.created" }, about: { ...issue, kind: "epic" }, want: "opened the epic" },
-    { name: "imported", e: { kind: "issue.imported" }, want: "imported the issue" },
+    { name: "opened", e: { kind: "issue.created" }, want: "opened it" },
+    { name: "imported", e: { kind: "issue.imported" }, want: "imported it" },
     { name: "a kind this Console doesn't know", e: { kind: "issue.sang" }, want: "issue.sang" },
     { name: "a status by hand", e: changed(["status", "todo", "in_review"]), want: "moved it to In review" },
     { name: "a status by hand, back", e: changed(["status", "in_review", "todo"]), want: "moved it back to Todo" },
@@ -71,39 +68,45 @@ test("each event says what was done, in a sentence", async (t) => {
     { name: "a pause", e: drive("paused"), want: "paused Builder" },
     { name: "going on", e: drive("resumed"), want: "resumed Builder" },
   ];
-  for (const { name, e, about, want } of cases) await t.test(name, () => assert.equal(said(e, about), want));
+  for (const { name, e, want } of cases) await t.test(name, () => assert.equal(said(e), want));
 });
 
 test("a move that a branch made, or an epic's issue, leads with what made it", async (t) => {
-  const epic = { ...issue, kind: "epic" };
   const cases = [
-    { name: "a review", e: movedBy({ event: "reviewed" }), want: "`website/feature` got a review, so the issue moved to In review" },
-    { name: "a push after its merge", e: movedBy({ event: "pushed" }, "merged", "in_progress"), want: "`website/feature` got new commits after its merge, so the issue moved back to In progress" },
-    { name: "a first push", e: movedBy({ event: "pushed" }, "todo", "in_progress"), want: "`website/feature` was pushed, so the issue moved to In progress" },
-    { name: "a merge", e: movedBy({ event: "merged" }, "in_review", "merged"), want: "`website/feature` merged, so the issue moved to Merged" },
-    { name: "a change of the verb", e: movedBy({ event: "verb_changed" }, "merged", "in_progress"), want: "`website/feature` changed what it does for it, so the issue moved back to In progress" },
-    { name: "a branch they can't read", e: movedBy({ event: "archived", branch: undefined }, "in_review", "canceled"), want: "A branch of a repository you don’t read was archived, so the issue moved to Canceled" },
-    { name: "an issue that joined an epic", e: movedBy({ event: "joined", issue: "ACME-5" }, "delivered", "in_progress"), about: epic, want: "ACME-5 joined, so the epic moved back to In progress" },
-    { name: "an epic's issue they can't read", e: movedBy({ event: "deleted" }, "in_progress", "delivered"), about: epic, want: "An issue you don’t read was deleted, so the epic moved to Delivered" },
+    { name: "a review", e: movedBy({ event: "reviewed" }), want: "`website/feature` got a review, so it moved to In review" },
+    { name: "a push after its merge", e: movedBy({ event: "pushed" }, "merged", "in_progress"), want: "`website/feature` got new commits after its merge, so it moved back to In progress" },
+    { name: "a first push", e: movedBy({ event: "pushed" }, "todo", "in_progress"), want: "`website/feature` was pushed, so it moved to In progress" },
+    { name: "a merge", e: movedBy({ event: "merged" }, "in_review", "merged"), want: "`website/feature` merged, so it moved to Merged" },
+    { name: "a change of the verb", e: movedBy({ event: "verb_changed" }, "merged", "in_progress"), want: "`website/feature` changed what it does for it, so it moved back to In progress" },
+    { name: "a branch they can't read", e: movedBy({ event: "archived", branch: undefined }, "in_review", "canceled"), want: "A branch of a repository you don’t read was archived, so it moved to Canceled" },
+    { name: "an issue that joined an epic", e: movedBy({ event: "joined", issue: "ACME-5" }, "delivered", "in_progress"), want: "ACME-5 joined, so it moved back to In progress" },
+    { name: "an epic's issue they can't read", e: movedBy({ event: "deleted" }, "in_progress", "delivered"), want: "An issue you don’t read was deleted, so it moved to Delivered" },
   ];
-  for (const { name, e, about, want } of cases) await t.test(name, () => assert.deepEqual([said(e, about), whoDid(e)], [want, null]));
+  for (const { name, e, want } of cases) await t.test(name, () => assert.deepEqual([said(e), whoDid(e)], [want, null]));
 });
 
-test("an event names who did it, and stands in the tone of where it took the issue", () => {
+test("an event names who did it, and its mark says what it did, or where it took the issue", () => {
   assert.deepEqual([changed(["status", "todo", "merged"]), drive("needs_you", { needs: "resume" }, null), { kind: "issue.created" }].map(whoDid), [{ principal: dana }, { name: "Builder" }, { name: "Someone since gone" }]);
   const cases = [
-    [changed(["status", "todo", "merged"]), "success"], [changed(["priority", "none", "high"]), null], [{ kind: "issue.relation_added", relation: { kind: "blocked_by" } }, "danger"],
-    [{ kind: "issue.relation_added", relation: { kind: "blocks" } }, null], [{ kind: "issue.relation_removed", relation: { kind: "blocked_by" } }, null],
+    [changed(["status", "todo", "merged"]), "pencil", "success"], [changed(["priority", "none", "high"]), "pencil", null], [movedBy({ event: "reviewed" }), "eye", null], [movedBy({ event: "pushed" }, "todo", "in_progress"), "git-branch", null],
+    [{ kind: "issue.relation_added", relation: { kind: "blocked_by" } }, "link", null], [drive("needs_you", { needs: "resume" }), "circle-pause", "danger"], [drive("needs_you", { needs: "approval" }), "hand", null], [drive("approved"), "check", "success"],
+    [{ kind: "issue.task_started" }, "sparkles", "ai"], [{ kind: "issue.sang" }, "pencil", null],
   ];
-  for (const [e, want] of cases) assert.equal(eventTone(e), want, e.kind);
+  for (const [e, glyph, tone] of cases) assert.deepEqual(eventMark(e), { glyph, tone }, e.kind);
 });
 
-test("the page and the panel show the events newest first, with who did each and when", () => {
-  const events = [{ kind: "issue.created", actor: dana, at: at(1) }, { ...changed(["title", "", "Fix `footer`"]), app: { name: "Linear" }, at: at(2) }, { ...movedBy({ event: "reviewed" }), at: at(3) }];
-  const onPage = happenedOnPage(issue, events), rows = onPage.querySelectorAll(".issue-event");
-  assert.equal(onPage.querySelector("h2").textContent, "What happened");
-  assert.deepEqual(rows.map((row) => [row.querySelector(".issue-event-words").textContent, row.querySelector("time").textContent]), [
-    ["website/feature got a review, so the issue moved to In review", "Dec 3, " + year], ["Dana via Linear renamed it to “Fix footer”", "Dec 2, " + year], ["Dana opened the issue", "Dec 1, " + year]]);
-  assert.deepEqual(rows.map((row) => row.className), ["issue-event tone-warning", "issue-event", "issue-event"]);
-  assert.deepEqual(happenedInPanel(issue, events).querySelectorAll(".event-words").map((el) => el.textContent), rows.map((row) => row.querySelector(".issue-event-words").textContent));
+test("a line says who did it, through which app and when, and leads to what it names", async (t) => {
+  const feature = { number: 12, name: "feature", repository: { slug: "website" } }, linksOf = (el) => el.querySelectorAll("a").map((a) => [a.textContent, a.getAttribute("href")]);
+  const cases = [
+    { name: "a person, through an app", e: { ...changed(["title", "", "Fix `footer`"]), app: { name: "Linear" } }, want: "Dana via Linear renamed it to “Fix footer”", links: [] },
+    { name: "a branch of the issue", e: movedBy({ event: "reviewed" }), want: "#12 got a review, so it moved to In review", links: [["#12", "/acme/website/branches/feature"]] },
+    { name: "a branch that it no longer has", e: movedBy({ event: "reviewed", branch: "other" }), want: "website/other got a review, so it moved to In review", links: [] },
+    { name: "another issue", e: { kind: "issue.relation_added", actor: dana, relation: { kind: "duplicated_by", identifier: "ACME-5" } }, want: "Dana marked ACME-5 a duplicate of it", links: [["ACME-5", "/acme/issues/ACME-5"]] },
+  ];
+  for (const { name, e: { actor, app, ...event }, want, links } of cases) {
+    await t.test(name, () => {
+      const line = eventLine({ slug: "acme" }, { event, actor, app, at: at(3) }, [feature]);
+      assert.deepEqual([line.querySelector(".activity-line-words").textContent, line.querySelector("time").textContent, linksOf(line)], [want, "Dec 3, " + year, links]);
+    });
+  }
 });

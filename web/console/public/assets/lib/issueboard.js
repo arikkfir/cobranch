@@ -116,7 +116,7 @@ export function cardOf(t, i, saving = false) {
     subject: subjectLine(i.title),
     epic: shows("epic") && i.epic ? cardFact(propertyIcon("epic"), subjectLine(i.epic.title)) : null,
     progress: shows("progress") && i.progress ? progressMeter(i.progress) : null,
-    marks: [shows("blocked_by") ? blockedByMark(i) : null, agentMark(i, directsAgents((p) => t.can(p, i)))].filter(Boolean),
+    marks: [shows("blocked_by") ? blockedByMark(i) : null, agentMark(i, directsAgents((p) => t.can(p, i), i.drive))].filter(Boolean),
     labels: shows("labels") ? i.labels.map(labelPill) : [],
     facts: t.shown.properties.filter(shows).map((p) => factOf(t, i, p)).filter(Boolean),
     branches: [...branches.slice(0, shownBranchCount).map((b) => cardBranch(issueBranchIcon(b), issueBranchLink(t.org, i, b))), moreCount > 0 ? cardMore("+" + moreCount + " more branch" + (moreCount === 1 ? "" : "es")) : null].filter(Boolean),

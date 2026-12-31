@@ -1,29 +1,31 @@
-// What happened to an issue, newest first, in the words of lib/sentences/issueevents.js: on its page one row for each event, on
-// a line of dots in the tones of the statuses it went through (Figma "What moved it"), and in the side panel an Event each.
+// What happened to an issue as its activity shows it (lib/activity.js): each event a line, in the words of
+// lib/sentences/issueevents.js.
 
 import { h } from "./dom.js";
-import { ago, capitalized, monthDay, whenExactly } from "./format.js";
-import { issueSection } from "./issuesections.js";
+import { ago, monthDay, whenExactly } from "./format.js";
+import { issueBranchHref } from "./issues.js";
 import { principalParts } from "./principal.js";
-import { eventParts, eventTone, whoDid } from "./sentences/issueevents.js";
+import { eventMark, eventParts, whoDid } from "./sentences/issueevents.js";
+import { base } from "./state.js";
 import { subjectLine } from "./subjectline.js";
-import { eventRow, eventsOf, sideSection } from "./ui/containers.js";
-import { unclaimedAvatar } from "./ui/people.js";
+import { link } from "./ui/actions.js";
+import { activityLine } from "./ui/activity.js";
 
-// drawn is a sentence's part as it shows, a subject line at size.
-const drawn = (size) => (part) => (part.code ? h("code", { class: "issue-event-code" }, part.code) : part.subject ? subjectLine(part.subject, size) : part);
-
-// nameOf is whom e names first, null where the event says itself what moved the issue; appWords say through which app they did it.
-function nameOf(e) {
-  const who = whoDid(e);
-  return who && (who.principal ? principalParts(who.principal).name : who.name);
+// drawnBranch is a branch that an event names, by its number, a link to its page, where branches holds it, and else by its
+// name.
+function drawnBranch(org, { repository, name }, branches) {
+  const b = branches.find((known) => known.name === name && known.repository.slug === repository);
+  return b ? link("#" + b.number, issueBranchHref(org, b), { "data-nav": "", title: repository + "/" + name }) : h("code", {}, repository + "/" + name);
 }
-const appWords = (e) => (e.cause ? null : (e.app ? " via " + e.app.name : "") + " ");
+// drawn is a sentence's part as it shows, another issue's key a link to its page.
+const drawn = (org, branches) => (part) => (part.strong ? h("b", {}, part.strong) : part.branch ? drawnBranch(org, part.branch, branches) : part.code ? h("code", {}, part.code) : part.subject ? subjectLine(part.subject, "small")
+  : part.issue ? link(part.issue, base + org.slug + "/issues/" + part.issue, { "data-nav": "" }) : part);
 
-// happenedOnPage is What happened on issue's page.
-export const happenedOnPage = (issue, events) => issueSection({ title: "What happened" }, h("ol", { class: "issue-events" }, events.toReversed().map((e) => h("li", { class: "issue-event" + (eventTone(e) ? " tone-" + eventTone(e) : "") },
-    h("p", { class: "issue-event-words" }, nameOf(e), appWords(e), eventParts(issue, e).map(drawn())), h("time", { class: "issue-event-time", datetime: e.at, title: whenExactly(e.at) }, ago(e.at, monthDay))))));
-
-// happenedInPanel is the same in the side panel, whose events have the face of who did them, or who moved the issue's branch.
-export const happenedInPanel = (issue, events) => sideSection({ title: "What happened" }, eventsOf(events.toReversed().map((e) => eventRow({ face: e.actor ? principalParts(e.actor).avatar : unclaimedAvatar(),
-  name: nameOf(e), when: { at: e.at, words: capitalized(ago(e.at, monthDay)), exactly: whenExactly(e.at) } }, appWords(e), eventParts(issue, e).map(drawn("small"))))));
+// eventLine is the line of e, an entry of the activity of one of org's issues: who did it first, unless the event says
+// itself what moved the issue, and through which app. branches are those of the issue.
+export function eventLine(org, { event, actor, app, at }, branches = []) {
+  const e = { ...event, actor, app, at }, who = whoDid(e);
+  const name = who && (who.principal ? principalParts(who.principal).name : h("b", {}, who.name));
+  return activityLine({ ...eventMark(e), words: [name, who ? (app ? " via " + app.name : "") + " " : null, eventParts(e).map(drawn(org, branches))],
+    when: h("time", { datetime: at, title: whenExactly(at) }, ago(at, monthDay)) });
+}

@@ -74,7 +74,7 @@ function doingOf(org, drive, state) {
   switch (state) {
     case "planning": return plan?.state === "changes_asked" ? ["It writes another plan, with the changes asked for to ", planLink, "."] : "Nothing starts until its plan gets a yes.";
     case "working": return [task || "It", planLink ? [" does what ", planLink, " says."] : " works on the issue."];
-    case "asleep": return "Nothing wakes it by itself. To have it do more, ask it in the comments.";
+    case "asleep": return "Nothing wakes it by itself. To have it do more, ask it in the activity.";
   }
   return [drive.pausedBy ? drive.pausedBy.displayName : "Someone since gone", " paused it ", h("span", { title: whenExactly(drive.pausedAt) }, since(drive.pausedAt)), "."];
 }

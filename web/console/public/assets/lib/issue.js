@@ -15,13 +15,15 @@ import { notice } from "./ui/containers.js";
 // and its files, for withGrants whom it is shared with (grants), and its agent's work on it (drive), null when no agent
 // works on it, with its path in the API and the lists to follow it by, each a path and the ETag of what was read. The
 // issue changes with its agent's work, so its list follows both, and an epic, which no branch fixes, follows no branches.
+// Its events aren't followed: they say when its status changed, which changes the issue too.
 export async function readIssue(org, number, withGrants = false) {
   const path = "/orgs/" + org.slug + "/issues/" + number;
   const paths = ["", "/activity", "/relations", "/branches", "/artifacts", ...(withGrants ? ["/access"] : [])].map((part) => path + part);
   const answers = await Promise.all(paths.map((p) => (p === path + "/artifacts" ? readArtifacts(p) : readTagged(p))));
   const [issue, { events }, { relations }, { branches }, { artifacts: files }, { grants } = { grants: [] }] = answers.map((a) => a.data);
   const drive = issue.drive ? await liveDrive(path) : null;
-  return { issue, events, relations, branches, files, grants, drive, path, lists: paths.map((p, n) => [p, answers[n].tag]).filter(([p]) => issue.kind !== "epic" || p !== path + "/branches") };
+  const unfollowedPaths = [path + "/activity", ...(issue.kind === "epic" ? [path + "/branches"] : [])];
+  return { issue, events, relations, branches, files, grants, drive, path, lists: paths.map((p, n) => [p, answers[n].tag]).filter(([p]) => !unfollowedPaths.includes(p)) };
 }
 
 // liveDrive is the work of the agent on the issue at path in the API; null once it ended, as it may have since the issue

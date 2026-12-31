@@ -6,10 +6,10 @@
 // keeps following it, live, while the viewer moves between pages of the same subject.
 //
 // It shows a conversation in one of three places, its subject's placement, which the module names beside it: "beside"
-// the page, as a branch's or an issue's; as the "page" itself, under the heading that a Conversation page draws, where it
+// the page, as a branch's; as the "page" itself, under the heading that a Conversation page draws, where it
 // is always open (lib/conversationpage.js); and "over" the page, as a branch's on its files and runs, and as one that names
-// none. A window too narrow for two has over the page what others have beside it, and so has a page whose side panel
-// stands there.
+// none. A window too narrow for two has over the page what others have beside it. An issue has its activity on its page instead
+// (lib/issueactivity.js), and no conversation here.
 //
 // A subject is { key, title, code, scope, placement, chat, pageHref, post, moderate, ask, asks, placeholder, gone, at,
 // note, readers, hint }: two pages whose subjects have the same key share the conversation the host shows; title names
@@ -47,11 +47,11 @@ narrowQuery.addEventListener("change", () => { if (!matchMedia("print").matches)
 let ownSubject = null; // the subject of the page on screen, null while it has none
 let ownPath = null; // the path of the page that gave it
 // placementNow is where the page has its conversation now.
-const placementNow = () => ownSubject?.placement === "beside" && (narrowQuery.matches || isPanelShown) ? "over" : ownSubject?.placement ?? "over";
-let isPanelShown = false; // whether the page on screen has a side panel where its conversation would be beside it
-let given = null; // { subject, isPanelShown } that a page gave and the host doesn't show yet: its subject is undefined until it is known
+const placementNow = () => ownSubject?.placement === "beside" && narrowQuery.matches ? "over" : ownSubject?.placement ?? "over";
+let given = null; // { subject } that a page gave and the host doesn't show yet: its subject is undefined until it is known
 let isKnown = true; // whether ownSubject is that of the page on screen, rather than of the one before while its own is still worked out
 let pageSubject = null; // what converse was last given, which converseOn returns to
+let activities = []; // the activities that the page shows, { el, open }, the one shown last at the end (hasActivity)
 let drawn = null; // { key, placement, stop, el } of the conversation drawn, while it is open: placement is where its header was drawn for, and el is it, once it is read
 let entering = null; // where the focus goes in the conversation once it is read: "thread", the one the ask bar started (enterThread), or "composer", for whoever wrote in the bar as it went
 let composed = null; // { key, text, pick }: the text compose leaves for the composer of the page's conversation, of key, until it is drawn
@@ -129,16 +129,23 @@ export function converse(subject, ask) {
   give(subject, ask);
 }
 
-// converseOn gives subject in place of the page's, as converse does, while the page shows one thing beside its own, such
-// as the issue in a view's side panel; null gives the page's again. isPanelShown says whether that panel stays.
-export function converseOn(subject, ask, isPanelShown) {
-  if (subject) give(subject, ask, isPanelShown);
-  else if (pageSubject) give(...pageSubject, isPanelShown);
+// converseOn has the page show its conversation, or none, isOn false, while an activity stands on it, as that of the issue in a
+// view's side panel does.
+export function converseOn(isOn) {
+  if (!isOn) give(null, false);
+  else if (pageSubject) give(...pageSubject);
 }
 
+// hasActivity says that the page shows an activity, whose element is el: a link on the page to a message or a thread then leads
+// there, and open shows it as the address names it.
+export function hasActivity(activity) {
+  activities = [...activities.filter(({ el }) => el.isConnected), activity];
+}
+const shownActivity = () => activities.findLast(({ el }) => el.isConnected && !el.closest("[hidden]"));
+
 // give has subject's conversation show, as converse says, once the page that gives it does.
-function give(subject, ask, isPanelShown = false) {
-  const own = given = { isPanelShown };
+function give(subject, ask) {
+  const own = given = {};
   const know = (s) => {
     // On the subject itself, never a copy: a branch's learns who wrote its head as it is read (lib/chat.js branchSubject).
     if (s) s.ask ??= !!ask;
@@ -155,7 +162,6 @@ function give(subject, ask, isPanelShown = false) {
 // stands beside it or over it, but for a page that draws itself again, which keeps its own.
 export function showGiven() {
   if (!given) return;
-  isPanelShown = given.isPanelShown;
   isKnown = given.subject !== undefined;
   if (!isKnown) {
     if (ownPath !== location.pathname) ownSubject = null;
@@ -300,9 +306,11 @@ function openAt(hash) {
   openLinked();
 }
 
-// openLinked opens the page's conversation at the thread or the message the address names, which reads older pages until
-// it shows it. One still being read, or drawn anew, opens it itself.
+// openLinked opens the page's activity, or else its conversation, at the thread or the message the address names, which reads
+// older pages until it shows it. One still being read, or drawn anew, opens it itself.
 function openLinked() {
+  const activity = shownActivity();
+  if (activity) return void activity.open();
   openPage();
   drawn?.el?.reveal();
 }

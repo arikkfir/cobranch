@@ -14,6 +14,7 @@ Object.assign(document, { getElementById: (id) => elementsByID.get(id) || elemen
 globalThis.window = globalThis;
 globalThis.innerHeight = 900;
 globalThis.location = new URL("http://console.test/acme/issues");
+globalThis.history = { state: null, replaceState(state, title, address) { location.href = new URL(address, location.href).href; } };
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 // The issues of an epic load whether or not they are in sight, so nothing here is.
 globalThis.IntersectionObserver = class { observe() {} unobserve() {} };
@@ -42,7 +43,8 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: sent } = {}
     return refusals[number] || found(issues.find((i) => i.number === Number(number)));
   }
   if (number === undefined && pathname.endsWith("/groups")) return found({ count: epicIssues.length, groups: [] });
-  if (part) return found({ events: [], relations: [], branches: [], artifacts: [] });
+  if (part === "/timeline") return found({ entries: [], counts: { types: [], authors: [], keptCount: 0 }, updatesCursor: "1" });
+  if (part) return found({ relations: [], branches: [], artifacts: [] });
   if (number) {
     readCount++;
     if (readRefusals[number]) return readRefusals[number];
@@ -54,7 +56,7 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: sent } = {}
   return found({ issues: issues.filter((i) => filter.conditions?.[0].values.includes(String(i.number))) });
 };
 const { changeIssues, issuePanel, labelsPatch } = await import("../public/assets/lib/issuepanel.js");
-const { closeOverPage, converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
+const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { closeSidePanel } = await import("../public/assets/lib/layout.js");
 const { setMe, unfollow } = await import("../public/assets/lib/state.js");
 setMe({ id: "u1" });
@@ -109,7 +111,7 @@ test("the panel with one issue shows it in full", async () => {
   const { Status, Priority, Size, Assignee, Labels, Repository } = factsOf(el);
   assert.deepEqual({ Status, Priority, Size, Assignee, Labels, Repository },
     { Status: "Todo", Priority: "High", Size: "M", Assignee: "Alice", Labels: "Bug", Repository: "One you can’t read" });
-  for (const word of ["ACME-2", "Issue 2", "No branch yet. Push one whose name holds acme-2.", "Relations", "Files", "What happened"]) assert.ok(el.textContent.includes(word), word);
+  for (const word of ["ACME-2", "Issue 2", "No branch yet. Push one whose name holds acme-2.", "No branch, no relation and no file yet", "Relations", "Files", "Activity"]) assert.ok(el.textContent.includes(word), word);
 });
 
 test("the panel with an epic shows its issues, and nothing of branches", async (t) => {
@@ -161,28 +163,30 @@ test("the panel follows the selection", async (t) => {
   }
 });
 
-// conversationTitle is what the conversation is about, in the header of one over its page.
-const conversationTitle = () => all(conversationElement()).find((x) => x.className === "app-conversation-subject")?.textContent;
+// activityIn is the activity beneath the panel, and shownInstead whether the page's own conversation shows, which gives it its
+// place.
+const activityIn = (el) => el.querySelector(".activity-column");
+const shownInstead = () => !conversationElement().hidden;
 
-test("a read of an issue that fails says why, and leaves another issue's comments", async (t) => {
+test("a read of an issue that fails says why, and leaves no other issue's activity", async (t) => {
   const cases = [
-    { name: "a failure is tried again", refusal: problem(500, "Broken"), from: 2, title: "Page", triedAgain: true },
-    { name: "a refusal for good isn't", refusal: problem(403, "Not yours"), from: 2, title: "Page", triedAgain: false },
-    { name: "the same issue's comments stay", refusal: problem(500, "Broken"), from: 3, title: "ACME-3", triedAgain: true },
+    { name: "a failure is tried again", refusal: problem(500, "Broken"), from: 2, keeps: false, triedAgain: true },
+    { name: "a refusal for good isn't", refusal: problem(403, "Not yours"), from: 2, keeps: false, triedAgain: false },
+    { name: "the same issue's activity stays", refusal: problem(500, "Broken"), from: 3, keeps: true, triedAgain: true },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
       issues = [issueOf(2), issueOf(3)];
       converse({ key: "page", title: "Page" });
       const { panel, selection, names, el } = await shown([c.from]);
-      await wait();
-      assert.equal(conversationTitle(), "ACME-" + c.from);
+      const activity = activityIn(el);
+      assert.deepEqual([Boolean(activity), shownInstead()], [true, false]);
       readRefusals = { 3: c.refusal };
       selection.numbers = new Set(["3"]);
       await panel.show();
       await wait();
       assert.ok(el.textContent.includes((await c.refusal.json()).detail), el.textContent);
-      assert.equal(conversationTitle(), c.title);
+      assert.deepEqual([activityIn(el), shownInstead()], c.keeps ? [activity, false] : [null, true]);
       assert.equal(names.at(-1), "3");
       const count = readCount;
       await new Promise((resolve) => setTimeout(resolve, 1700));
@@ -191,31 +195,45 @@ test("a read of an issue that fails says why, and leaves another issue's comment
   }
 });
 
-test("Comments opens the conversation on the issue the panel shows", async (t) => {
-  t.after(() => setOpen(true));
-  setOpen(false);
-  issues = [issueOf(2)];
-  const { el } = await shown([2]);
-  assert.equal(conversationElement().hidden, true);
-  el.querySelector('[aria-label="Comments"]').click();
-  assert.equal(conversationElement().hidden, false);
-  assert.equal(conversationTitle(), "ACME-2");
+test("an issue's activity shows beneath its panel, and with several selected there is only the panel", async () => {
+  issues = [issueOf(2), issueOf(3)];
+  converse({ key: "page", title: "Page" });
+  const { panel, selection, el } = await shown([2]);
+  const activity = activityIn(el);
+  assert.deepEqual(el.children.map((part) => part.className), ["issue-panel", "activity-column"]);
+  await panel.show();
+  assert.equal(activityIn(el), activity, "the panel shown again keeps it, with what its viewer writes there");
+  const select = async (...numbers) => { selection.numbers = new Set(numbers.map(String)); await panel.show(); };
+  await select(3);
+  assert.notEqual(activityIn(el), activity);
+  assert.deepEqual([el.children.length, shownInstead()], [2, false]);
+  await select(2, 3);
+  assert.deepEqual([activityIn(el), shownInstead()], [null, true]);
+  await select();
+  assert.deepEqual([el.hidden, shownInstead()], [true, true]);
 });
 
-test("the page's conversation, beside it, gives its place to the panel, over which it opens", async () => {
+test("another issue's activity shows without the filter of the one before", async () => {
+  history.replaceState(null, "", "/acme/issues?types=action&view=mine");
   issues = [issueOf(2), issueOf(3)];
-  closeOverPage();
-  converse({ key: "page", title: "Page", placement: "beside" });
-  const isShown = () => [conversationElement().hidden, conversationElement().className.split("-").at(-1)];
-  assert.deepEqual(isShown(), [false, "beside"]);
-  const { panel, selection } = await shown([2, 3]);
-  assert.equal(conversationElement().hidden, true);
-  setOpen(true);
-  assert.deepEqual([...isShown(), conversationTitle()], [false, "over", "Page"]);
-  setOpen(false);
-  selection.numbers = new Set();
+  const { panel, selection } = await shown([2]);
+  assert.equal(location.search, "?types=action&view=mine");
+  selection.numbers = new Set(["3"]);
   await panel.show();
-  assert.deepEqual(isShown(), [false, "beside"]);
+  assert.equal(location.search, "?view=mine");
+});
+
+test("what is linked to the issue unfolds, and stays unfolded for the next one", async () => {
+  issues = [issueOf(2), issueOf(3)];
+  const { panel, selection, el } = await shown([2]);
+  const relations = () => el.querySelector(".issue-panel").children.find((x) => x.textContent.startsWith("Relations"));
+  const toggle = () => all(el.querySelector(".issue-panel-linked")).find((x) => x.tagName === "BUTTON");
+  assert.deepEqual([relations().hidden, toggle().textContent, toggle().getAttribute("aria-expanded")], [true, "Show", "false"]);
+  toggle().click();
+  assert.deepEqual([relations().hidden, toggle().textContent, toggle().getAttribute("aria-expanded")], [false, "Hide", "true"]);
+  selection.numbers = new Set(["3"]);
+  await panel.show();
+  assert.deepEqual([relations().hidden, toggle().textContent], [false, "Hide"]);
 });
 
 test("a part of the panel whose issue changed elsewhere stays in place", async () => {
@@ -225,7 +243,7 @@ test("a part of the panel whose issue changed elsewhere stays in place", async (
   issues = [issueOf(2, { status: "in_progress", version: 3 })];
   await panel.show();
   assert.equal(factsOf(el).Status, "In progress");
-  assert.ok(el.children.includes(description));
+  assert.ok(all(el).includes(description));
 });
 
 test("several issues show what they share", async (t) => {

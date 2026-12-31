@@ -1,3 +1,4 @@
+import { activitySpecimens } from "../lib/activityspecimens.js";
 import { askBarSpecimens } from "../lib/askbarspecimens.js";
 import { logo, mark, markSmall } from "../lib/brand.js";
 import { containerSpecimens } from "../lib/containerspecimens.js";
@@ -54,6 +55,7 @@ const families = () => [
   { name: "Data", sections: dataSpecimens() },
   { name: "Code", sections: codeSpecimens() },
   { name: "Conversation", sections: conversationSpecimens() },
+  { name: "Activity", sections: activitySpecimens() },
   { name: "Patterns", sections: [patterns()] },
 ];
 

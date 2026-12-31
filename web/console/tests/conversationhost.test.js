@@ -8,7 +8,7 @@ import { app, answers, asked, hold, resizeWindow, settled, statuses, tellWindow 
 const { branchSubject } = await import("../public/assets/lib/chat.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { frame, showMove } = await import("../public/assets/lib/layout.js");
-const { closeConversationOver, closeOverPage, compose, converse, conversationElement, goToThread, openMessage, openThread, setOpen } = await import("../public/assets/lib/conversationhost.js");
+const { closeConversationOver, closeOverPage, compose, converse, conversationElement, converseOn, goToThread, hasActivity, openMessage, openThread, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { showShellPage, subjectOf: subjectOfPage } = await import("../public/assets/lib/organization.js");
 const { showHome } = await import("../public/assets/pages/home.js");
 const state = await import("../public/assets/lib/state.js");
@@ -151,7 +151,7 @@ test("whoever wrote the branch's head resolves a review's thread there, which ho
 });
 
 test("where each page has its conversation, which every other has over it", async () => {
-  const pages = { "org/issues": "beside", "repo/blob": "over", "repo/tree": "over", "repo/commits": "over", "repo/runs": "over", "repo/environments": "over",
+  const pages = { "org/issues": undefined, "repo/blob": "over", "repo/tree": "over", "repo/commits": "over", "repo/runs": "over", "repo/environments": "over",
     "org/conversation": "page", "repo/conversation": "page", "org/artifacts": undefined };
   for (const [path, want] of Object.entries(pages)) assert.equal((await import("../public/assets/pages/" + path + ".js")).placement, want, path);
   const { placement: placementOfBranches } = await import("../public/assets/pages/repo/branches.js");
@@ -321,6 +321,23 @@ test("a link to a message opens its conversation, in each place, and one element
       assert.deepEqual([placeNow(), app.querySelectorAll("#message-m1").length, app.querySelectorAll("#thread-t1").length], [want, 1, 1]);
     });
   }
+});
+
+test("a page's conversation gives its place to an activity, where a link to a message then leads", async () => {
+  await show(subjectOf("org:acme"));
+  setOpen(true);
+  const activity = h("section");
+  let openCount = 0;
+  app.append(activity);
+  converseOn(false);
+  hasActivity({ el: activity, open: () => { openCount++; } });
+  assert.deepEqual([isOpen(), isHidden().every(Boolean)], [false, true]);
+  openMessage("m1");
+  assert.deepEqual([openCount, isOpen()], [1, false]);
+  activity.remove();
+  converseOn(true);
+  await settled();
+  assert.deepEqual([isOpen(), title(), openCount], [true, "org:acme", 1]);
 });
 
 test("this browser remembers whether a conversation beside its page is tucked away", async () => {

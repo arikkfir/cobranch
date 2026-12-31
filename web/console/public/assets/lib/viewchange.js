@@ -2,6 +2,7 @@
 // Save keeps it in the view, Save as new view keeps it as a new one, or Reset drops it. The view's head (lib/viewhead.js)
 // and its bar both change it, here, on the view that they share, v (issuesView).
 
+import { filterIn, filterParams } from "./activityfilter.js";
 import { holdsIssues, issuePath } from "./issues.js";
 import { chosenFilter, offeredChoices, quickChoices } from "./sentences/issues.js";
 import { alikeProperties, changesOf, viewAddress } from "./issueviews.js";
@@ -43,10 +44,12 @@ export function widen(v) {
 }
 
 // addressOf is the address of v with the definition shown and the quick choice of choiceID, as what the viewer changed of
-// saved, and keepAddress writes v to the address. It holds the issue that v's side panel shows too.
+// saved, and keepAddress writes v to the address. It holds the issue that v's side panel shows too, and the filter of its
+// activity.
 export function addressOf(v, shown, choiceID = v.choiceID, saved = v.saved) {
   const params = changesOf(saved, shown, v.q);
   if (pickedChoice(v, shown, choiceID, saved)) params.set("choice", choiceID);
+  if (v.issueKey) filterParams(filterIn(location.search)).forEach(([name, value]) => params.set(name, value));
   return viewAddress(v.path, v.issueKey, params);
 }
 export const keepAddress = (v, hash = "") => history.replaceState(history.state, "", base + addressOf(v, v.shown).slice(1) + hash);

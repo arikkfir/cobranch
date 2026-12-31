@@ -57,7 +57,7 @@ export function agentRow(page, { drive, task }) {
     actions.length ? h("div", { class: "issue-agent-actions" }, actions) : null);
 }
 
-// planLink names plan, and opens its message in the comments.
+// planLink names plan, and opens its message in the activity.
 const planLink = (plan) => link("Plan " + plan.number, "#message-" + plan.messageID, { onclick: (e) => { e.preventDefault(); openMessage(plan.messageID); } });
 
 // journeyParts are what stands under where page's issue is, given journey (readJourney), null where no agent has it, the issue's
@@ -79,17 +79,17 @@ function partsOf(page, journey, { branches, deliveredAt }, kept) {
   if (waitingPlan(drive)) return planCard(page, drive, message, kept);
   if (state === "needs_you") return { els: [drive.needs === "answer" ? questionCard(page, drive, message) : stoppedCard(page, drive, task)] };
   const asked = plan?.state === "changes_asked" ? requestNotice(plan) : null;
-  if (state === "asleep") return { els: [notes ? notesCard(page, journey) : null, aside("Nothing wakes it by itself. To have it do more, ask it in the comments" + andOnBranch(issue, agentBranches(branches, drive)) + ".")] };
+  if (state === "asleep") return { els: [notes ? notesCard(page, journey) : null, aside("Nothing wakes it by itself. To have it do more, ask it in the activity" + andOnBranch(issue, agentBranches(branches, drive)) + ".")] };
   if (!task || isQueued(drive)) return { els: [asked] };
   const isPaused = state === "paused", mark = task.number + state;
   if (kept.deeds?.mark !== mark) kept.deeds = { mark, ...deedsOfTask(page.org, task, { stepCount: 3, isTimed: true, all: "Watch every step",
     ...(isPaused ? { title: "What " + name + " did", note: "It stopped " + atWhen(drive.pausedAt) + "." } : { title: "What " + name + " is doing", note: "Nothing needs you." }) }) };
   else kept.deeds.redraw(task);
-  return { els: [asked, kept.deeds.el, isPaused ? null : aside("Ask it something in the comments. It answers there, and goes on here.")], isFollowing: true };
+  return { els: [asked, kept.deeds.el, isPaused ? null : aside("Ask it something in the activity. It answers there, and goes on here.")], isFollowing: true };
 }
 
 // andOnBranch names the last of the branches that an agent pushed, where it answers too.
-const andOnBranch = (issue, pushed) => (pushed.length ? ", or in those of " + numberOf(issue, pushed.at(-1)).words : "");
+const andOnBranch = (issue, pushed) => (pushed.length ? ", or in the comments of " + numberOf(issue, pushed.at(-1)).words : "");
 
 // aside says where to write to an agent, under what it does.
 const aside = (words) => noticeWith({ tone: "neutral", lead: icon("message-square"), text: words });
@@ -103,9 +103,9 @@ function notesCard({ org }, { drive, notes }) {
 
 // questionCard is the question of drive's agent, the words of message, with an answer to write where the viewer may.
 function questionCard(page, drive, message) {
-  const name = drive.agent.displayName, lead = agentAvatar(name, { size: 24 }), opens = ghostButton("Open it in the comments", { size: "m", onclick: () => openThread(drive.threadID) });
+  const name = drive.agent.displayName, lead = agentAvatar(name, { size: 24 }), opens = ghostButton("Open it in the activity", { size: "m", onclick: () => openThread(drive.threadID) });
   const head = { large: true, lead, title: name + " asks", meta: message ? capitalized(atWhen(message.createdAt)) : null };
-  const says = message ? messageBody(messageNodes(message.html), { class: "issue-journey-reading" }) : h("p", { class: "issue-journey-foot" }, "Its question is in the comments.");
+  const says = message ? messageBody(messageNodes(message.html), { class: "issue-journey-reading" }) : h("p", { class: "issue-journey-foot" }, "Its question is in the activity.");
   if (!directsAgents(page.can, drive)) return card(head, cardBody([says, h("div", { class: "issue-journey-actions" }, opens)], { class: "issue-journey" }));
   const text = mentionMenu(textArea({ required: true, maxlength: 20000, rows: 3, placeholder: "Your answer", "aria-label": "Your answer" })), refused = failure(), answer = primaryButton("Answer", { size: "m", type: "submit" });
   return card({ ...head, onsubmit: (e) => {

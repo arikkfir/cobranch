@@ -9,6 +9,7 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import * as actions from "../public/assets/lib/ui/actions.js";
+import { activityChips, activityColumn, activityEmpty, activityEntries, activityEntry, activityFold, activityHeading, activityLine, activityList, activityNews, activityPill, filterButton, filterMenu, filterRow, showChips } from "../public/assets/lib/ui/activity.js";
 import { appAndPerson, arrival, card, cardBody, cardFootnote, cardNote, cardPart, cardSection, coverCard, coverCards, emptyState, eventRow, eventsOf, eventSubject, fact, factsAcross, factsHeader, factsOf, failure, figuresOf, hero, hint, inkTile,
   invitation, invitations, leadSentence, listOf, listRow, listTitle, mixedValue, notice, noticeWith, noValue, pageHeader, pageHero, panel, panelButtons, panelForm, panelNote, panelOr, panelSection, panelViewer, reportCard, rowAside, rowStanding,
   sectionHeader, settingsCard, sideAside, sideCard, sideFacts, sideLine, sideLines, sideNote, sideSection, standing, standings, statusSentence, waitingCard, waitingCards, wayIn, waysForward, waysIn, well } from "../public/assets/lib/ui/containers.js";
@@ -138,7 +139,7 @@ test("no module's or page's stylesheet names a component's class", () => {
 test("only what is an agent's, or an agent does, is violet", () => {
   // Agents' own: the tone and the parts named after them, what they do in a terminal, the ways to ask one, and one that
   // answers.
-  const isAgents = (selector) => /\.(terminal|answering|ask-button|[\w-]+-(ai|agent|ask))(?![a-z])/.test(selector);
+  const isAgents = (selector) => /\.(terminal|answering|ask-button|[\w-]+-(ai|agent|asks?))(?![a-z])/.test(selector);
   const violet = [...texts("public/assets/", ".css")].flatMap(([path, css]) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^{}]*var\(--color-(?:status-ai|avatar-agent)-[^{}]*\}/g)]
     .flatMap(([, selectors]) => selectors.trim().split(/,\s*/)).filter((selector) => /\./.test(selector) && !isAgents(selector)).map((selector) => path + ": " + selector));
   assert.deepEqual(violet, []);
@@ -147,8 +148,9 @@ test("only what is an agent's, or an agent does, is violet", () => {
 // classesOf are the classes of el and of all it holds, a drawing's markup included.
 const classesOf = (el) => [...el.outerHTML.matchAll(/ class="([^"]*)"/g)].flatMap(([, classes]) => classes.split(" "));
 
-// drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnData, drawnOverlays, drawnShell, drawnAskBar and drawnPalette are what the builders
-// of a family draw, in every type, size, tone and state that changes a class.
+// drawnActions, drawnForms, drawnStatusAndPeople, drawnContainers, drawnConversation, drawnActivity, drawnData, drawnOverlays,
+// drawnShell, drawnAskBar and drawnPalette are what the builders of a family draw, in every type, size, tone and state that
+// changes a class.
 function drawnActions() {
   const { iconButton, link, segmentedControl, segmentedLinks, facet, facets, tile, tiles, settingsTiles, filterChip, changeNote, linkCards, showBusy, titleMenu } = actions;
   const buttons = Object.entries(actions).filter(([name]) => name.endsWith("Button") && name !== "iconButton").map(([, build]) => build);
@@ -202,9 +204,9 @@ function drawnContainers() {
     factsOf(fact("Namespace", "main", { code: true }), fact("Status", mixedValue())), sideFacts(fact("Status", statusIcon("info", "eye")), fact("Size", noValue("No size"), { muted: true })), eventsOf([eventRow({ name: "Noa Levi", when: { words: "now" } }, " started it")]), eventsOf([eventRow({ name: "Builder", more: "It says more.", amount: "$1", aside: pill("waits for you") }, eventSubject([h("code", {}, "KF-1"), " A title"], { href: "/i" })), eventRow({ aside: rowAside("web", { code: true }) }, eventSubject("main", { code: true }))], { onLine: true }), card({ title: "Queue" }, emptyState("clock", "No tasks", "They wait here.", null, { centred: true })), emptyState("user", "Nobody", "It is free.", null, { large: true }), inkTile({ name: "Acme", small: true }), waysForward(emptyState("plus", "Create one", "Start empty.", "New"))];
 }
 function drawnConversation() {
-  const { answering, artifactCard, askMenu, askMenuNobody, askMenuNote, askMenuRow, asMention, composer, composerNote, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading, conversationMessages,
-    conversationThreads, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, openThread, openThreadFoot, openThreadHeader, showAsked, showOnPhone, statusReply, thread, threadAnchor, threadCount, threadEnd, threadFold,
-    threadFoot, threadItem, threadLines, threadList, threadMessages, threadRow, threadRows } = conversation;
+  const { answering, artifactCard, askedState, askMenu, askMenuNobody, askMenuNote, askMenuRow, asMention, cardComposer, composer, composerCardNote, composerNote, composerReaders, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading, conversationMessages,
+    conversationThreads, markLinked, message, messageAsked, messageAsks, messageBody, messageDeleted, messageForm, messageQuote, messageReply, openThread, openThreadFoot, openThreadHeader, showAsked, showOnPhone, statusReply, thread, threadAnchor, threadCount, threadEnd, threadFold,
+    threadFoot, threadItem, threadLines, threadList, threadMessages, threadReplies, threadReply, threadRow, threadRows } = conversation;
   const linked = message({ name: "Noa", agent: {}, actions: ["Copy"], onLine: true }, messageDeleted("Deleted."), messageForm("", [], () => {}), messageAsked("Builder", "#7", "Working"));
   markLinked(linked, true);
   const anchor = threadAnchor({ lines: threadLines("a.go:1", { href: "/a" }), note: "It changed." });
@@ -214,11 +216,21 @@ function drawnConversation() {
   const list = threadList(threadCount(), null, threadRows(), null, "A note."), row = threadRow({ title: "Two secrets", words: "They share a limit.", isResolved: true, people: "You and Builder" });
   const columns = conversationColumns([], list, openThread(openThreadHeader({ title: "Two secrets", people: "You and Builder", resolved: "Resolved" }), "", openThreadFoot()));
   showOnPhone(columns, true);
-  return [...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),
+  const nested = message({ name: "Noa", agent: {}, actions: [messageReply()], nested: true, isNew: true }, messageAsks(principal(null, "Builder"), askedState()));
+  const answers = cardComposer(composerText("Reply", "Reply"), { marks: [composerReaders("KF-42", "everyone who reads it", "everyone")], end: [key("⌘↵"), composerSend("Send")] });
+  showAsked(answers, "Builder", () => {});
+  return [nested, messageQuote("Noa", "Ship it."), thread({ nested: true }, threadReplies(), threadReply()), answers, composerCardNote("Members write here."), composerCardNote("Members write here.", "Sign in"), ...[false, true].map((agent) => asMention(document.createElement("a"), agent)), messageBody("Words", { plain: true, small: true }), linked, artifactCard("Notes", "Document"),
     answering("", "Builder is answering you", { href: "/7" }), ...["unasked", "failed"].map((why) => statusReply(why, "Nobody will answer this.")),
     thread({ onLine: true }, threadMessages(), threadEnd(), threadFoot(), anchor), threadFold({ resolved: true, words: "Resolved" }),
     asks, composerNote("Members write here."), menu, conversationFrame([], conversationMessages(conversationEmpty(), conversationThreads()), asks),
     conversationHeading("", ""), row, threadItem(), columns];
+}
+function drawnActivity() {
+  const chips = activityChips(), lines = [null, "success", "danger", "ai"].map((tone) => activityLine({ glyph: "pencil", tone, words: [principal(null, "Noa"), actions.link("KF-1", "/")], when: "now" }));
+  showChips(chips, [{ words: "Messages" }], () => {});
+  const rows = [true, false].map((isChecked) => filterRow("Messages", { count: 1, isChecked }));
+  return [activityColumn(activityHeading(filterButton()), chips, activityList(activityNews(), activityEntries())), activityPill("2 new", () => {}), ...lines.map((line) => activityEntry(line)), activityFold("5 more actions", false, () => {}),
+    activityEmpty("Nothing here", "No changes."), filterMenu(rows, rows, { clear() {}, note: "Actions hide." })];
 }
 function drawnData() {
   const { actionsCell, amountCell, amountMeter, bars, boardCell, boardColumn, boardLane, boardNote, cardBranch, cardFact, cardMore, cell, columnsOfStops, cellBranch, cellIssue, cellLed, cellLines, cellNothing,
@@ -282,7 +294,7 @@ function drawnPalette() {
 // is drawn here. A component may hold one of another family, such as a Search field's Icon button, whose sheet others
 // names, and a rule may leave one out, by :not(), as a table's cells do the Links and the Buttons in them.
 for (const [path, drawn, others] of [["ui/actions.css", drawnActions, []], ["ui/forms.css", drawnForms, ["ui/actions.css", "ui/status-and-people.css"]], ["ui/status-and-people.css", drawnStatusAndPeople, ["ui/conversation.css"]],
-  ["ui/containers.css", drawnContainers, ["components.css", "ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css", "ui/forms.css", "ui/status-and-people.css"]],
+  ["ui/containers.css", drawnContainers, ["components.css", "ui/actions.css", "ui/data.css", "ui/status-and-people.css"]], ["ui/conversation.css", drawnConversation, ["components.css", "ui/actions.css", "ui/status-and-people.css"]], ["ui/activity.css", drawnActivity, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]], ["ui/data.css", drawnData, ["components.css", "ui/actions.css", "ui/forms.css", "ui/status-and-people.css"]],
   ["ui/overlay.css", drawnOverlays, ["ui/actions.css", "ui/containers.css", "ui/status-and-people.css"]], ["ui/shell.css", drawnShell, ["components.css", "ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]],
   ["ui/askbar.css", drawnAskBar, ["ui/actions.css", "ui/containers.css", "ui/conversation.css", "ui/status-and-people.css"]], ["ui/palette.css", drawnPalette, ["ui/actions.css", "ui/overlay.css", "ui/status-and-people.css"]]]) {
   test(path + " rules each class its builders write, at rest too, and no other", () => {

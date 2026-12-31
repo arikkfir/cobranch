@@ -35,8 +35,9 @@ test("every page is as wide as the window, and its running text has one width", 
 test("what stays in the window as the page scrolls goes by what the shell covers", () => {
   const staying = rules.filter(({ declarations }) => declarations.position === "sticky" && "top" in declarations);
   assert.ok(staying.length > 0);
-  // At 0 is what sticks in a part that scrolls by itself.
-  assert.deepEqual(staying.filter(({ declarations: { top } }) => top !== "0" && !/^(calc\()?var\(--inset-top\)/.test(top)).map(({ selectorText }) => selectorText), []);
+  // At 0 is what sticks in a part that scrolls by itself, as the activity does but where the page scrolls it.
+  assert.deepEqual(rules.filter(({ declarations }) => "--activity-top" in declarations).map(({ declarations }) => declarations["--activity-top"]), ["var(--inset-top)"]);
+  assert.deepEqual(staying.filter(({ declarations: { top } }) => top !== "0" && top !== "var(--activity-top, 0px)" && !/^(calc\()?var\(--inset-top\)/.test(top)).map(({ selectorText }) => selectorText), []);
 });
 
 // A sticky part moves with the page as far as a browser that brings its focused control into view can tell.
@@ -50,9 +51,9 @@ test("the focus moving into the shell leaves the page where it is", async (t) =>
 });
 
 test("an issue's side panel stands clear of what the shell covers, above and below", () => {
-  const [panel, onPhone] = rules.filter(({ path, selectorText }) => path === "pages/org/issues.css" && selectorText === ".issue-panel").map(({ declarations }) => declarations);
-  assert.equal(panel.top, "calc(var(--inset-top) + var(--space-20) + var(--space-2))");
-  assert.equal(panel.bottom, "calc(var(--inset-bottom) + var(--space-10))");
+  const [side, overPage, onPhone] = rules.filter(({ path, selectorText }) => path === "pages/org/issues.css" && selectorText === ".issue-side").map(({ declarations }) => declarations);
+  assert.deepEqual([side.top, side.bottom], ["var(--inset-top)", "var(--inset-bottom)"]);
+  assert.deepEqual([overPage.top, overPage.bottom], ["calc(var(--inset-top) + var(--space-8))", "calc(var(--inset-bottom) + var(--space-10))"]);
   assert.equal(onPhone.inset, "var(--inset-top) 0 var(--inset-bottom)");
 });
 
@@ -79,7 +80,7 @@ test("paper keeps no room for the shell", () => {
 
 test("what scrolls on a screen is whole on paper", () => {
   const whole = printed.filter(({ declarations }) => declarations.overflow === "visible").flatMap(({ selectorText }) => selectorText.split(", "));
-  assert.deepEqual(whole.sort(), [".code-lines", ".columns-of-stops", ".diff-lines", ".document-table", ".issues-board", ".issues-board-canvas", ".line-of-stops-medium > ol", ".message-body pre", ".message-body table", ".table", ".terminal-answer", ":where(.document) pre"]);
+  assert.deepEqual(whole.sort(), [".code-lines", ".columns-of-stops", ".diff-lines", ".document-table", ".issue-side", ".issues-board", ".issues-board-canvas", ".line-of-stops-medium > ol", ".message-body pre", ".message-body table", ".table", ".terminal-answer", ":where(.document) pre"]);
 });
 
 test("a board is as high on paper as its cards, wherever a screen gives it a height", () => {
@@ -90,7 +91,7 @@ test("a board is as high on paper as its cards, wherever a screen gives it a hei
 });
 
 test("an issue's side panel, which floats over the ground, lies over nothing on paper", () => {
-  assert.equal(printed.find(({ selectorText }) => selectorText === ".issue-panel").declarations.position, "static");
+  assert.equal(printed.find(({ selectorText }) => selectorText === ".issue-side").declarations.position, "static");
 });
 
 // A sheet of A4 is 718px wide between its margins: a phone's width, but no phone.

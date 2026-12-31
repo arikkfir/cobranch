@@ -305,7 +305,7 @@ export function issueCell(t, i) {
   const shown = t.shown.properties, columns = shownColumns(t);
   return cell(cellIssue([columns.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i)], shown.includes("identifier") ? issueKeyLink(t.org, i) : null,
     subjectLine(i.title), [columns.includes("epic") || t.epic ? null : epicLink(t.org, i), shown.includes("blocked_by") ? blockedByMark(i, { brief: true }) : null,
-      columns.includes("agent") ? null : agentMark(i, directsAgents((p) => t.can(p, i)))]), { wide: true });
+      columns.includes("agent") ? null : agentMark(i, directsAgents((p) => t.can(p, i), i.drive))]), { wide: true });
 }
 
 // linesCell is an issue on a phone: its status, its subject line over its identifier and how it stands (issueStanding),

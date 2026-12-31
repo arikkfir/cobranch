@@ -179,7 +179,7 @@ sequenceDiagram
 
 **An issue in review: the Console beside the Figma screen, light and dark**
 
-[![An issue's page: its subject line over its properties, the card that says where it is with its stops and its branches, its description, its relations, its files and what happened to it, beside its comments: the Console beside the Figma screen, light and dark](./issue-management/issue-page.webp)](./issue-management/issue-page.webp)
+[![An issue's page: its subject line over its properties, the card that says where it is with its stops and its branches, its description, its relations and its files, beside its activity, with replies four levels deep: the Console beside the Figma screen, light and dark](./issue-management/issue-page.webp)](./issue-management/issue-page.webp)
 
 - **It says where the issue is before anything else** ([KFIRS-936](https://cobranch.app/kfirs/issues/KFIRS-936)). Under the subject line and the properties, a card says how the issue stands and why, in a sentence: "In review. The review of its one branch asks for changes." The sentence names what holds the issue back, such as the issue that blocks it or the branch that is behind the others, and leads there.
 - **Six stops run from Backlog to Delivered.** A stop that the issue passed says when it was there. The one it stands at says since when, and each one ahead what takes it there. Blocked stands where In progress does. A canceled issue and a duplicate keep the stops they reached, and never reach the rest.
@@ -189,8 +189,9 @@ sequenceDiagram
 - **Whoever holds `issues.write` links a branch there,** by its name or its number, in any repository they read, and takes one off.
 - **The properties stand in a row under the subject line,** and each opens its menu. The epic's menu also opens the epic. A reader sees those that are set, and the epic is a link to it. The row ends with whom the issue is shared with, and when and by whom it was opened.
 - **What is done with the issue as a whole is at the end of the breadcrumbs:** a name for its branch to copy, Edit, More and Give it to an agent. More copies the key, the branch's name and the link, and deletes the issue for `issues.manage`.
-- **The rest follows down the page:** the description, the relations, the files, and what happened, newest first. A relation, a file and a branch each show what takes them off once they are pointed at, or always to a finger. A reader sees no section that has nothing in it.
-- **What happened is told in sentences,** and starts with what moved the issue: "website/orch-4-status merged, so the issue moved to Merged." A dot for each has the colour of the status it led to.
+- **The rest follows down the page:** the description, the relations and the files. A relation, a file and a branch each show what takes them off once they are pointed at, or always to a finger. A reader sees no section that has nothing in it.
+- **Its activity is at their right** ([KFIRS-1073](https://cobranch.app/kfirs/issues/KFIRS-1073)): what happened and what is said, in one list with its composer, always in sight in a window from 1200 wide. A narrower one has Details and Activity in two tabs ([the activity](./flow.mdx#the-activity)).
+- **What happened is told in sentences,** and starts with what moved the issue: "#412 merged, so the issue moved to Merged." An icon says what kind of thing it was, green once the issue is merged or delivered, violet for what an agent does.
 - **On a phone** the header has More, and Give it to an agent and Edit stand at the foot, in the place of the bar of places, or Approve and Answer or change while [an agent's plan](./issues.mdx#an-agents-work-on-an-issues-page) waits.
 - **A visitor finds the issue under its repository,** without anything to change.
 - **An issue that isn't there says so,** and that it may be one the viewer can't see.
@@ -207,7 +208,7 @@ sequenceDiagram
 
 **On a phone**
 
-[![An issue's page on a phone, with Give it to an agent and Edit at its foot: the Console beside the Figma screen, light and dark](./issue-management/issue-phone.webp)](./issue-management/issue-phone.webp)
+[![An issue's page on a phone, with Give it to an agent and Edit at its foot: its details, its activity and the activity's filter, light and dark](./issue-management/issue-phone.webp)](./issue-management/issue-phone.webp)
 
 ## A new issue
 
@@ -500,7 +501,7 @@ flowchart LR
       grid["The table or the board.<br/>Rows and cards can be selected"] ~~~ side["Side panel:<br/>one issue in full,<br/>or the fields several share"]
     end
   end
-  page ~~~ pane["Conversation:<br/>the selected issue's comments"]
+  page ~~~ pane["Activity,<br/>beneath the panel:<br/>the selected issue's"]
 ```
 
 ### Table
@@ -634,8 +635,9 @@ flowchart LR
 
 ### Side panel
 
-- **One issue selected: the issue in full.** Subject line, every field, description, its branches, its relations, its files and what happened to it. Everything edits as on the issue's page.
-- **Its head leads on.** The issue's key opens its page. Comments opens the page's conversation over the panel, which shows the issue's comments. An epic's own conversation, beside its page, gives the panel its place until the panel closes. Edit, More and Close come after.
+- **One issue selected: the issue in full.** Subject line, every field and description. Its branches, relations and files are under a line that counts them, which Show unfolds for this issue and the next. Everything edits as on the issue's page.
+- **Its activity shows beneath the panel** ([KFIRS-1073](https://cobranch.app/kfirs/issues/KFIRS-1073)), as on [its page](./flow.mdx#the-activity), with its composer, and the two scroll together. With several issues selected there is the panel alone.
+- **Its head leads on.** The issue's key opens its page. Edit, More and Close come after. On an epic's page the panel stands in the place of the epic's activity until it closes.
 - **One notice says where its agent stands:** what the agent does or waits for, a button that leads there, and Pause or Resume. An issue without an agent has Give it to an agent in its place.
 - **Several selected: what they share.** The panel names them, and shows status, priority, size, assignee, labels and epic, then the issues, each by its status, its key and where its agent stands. A field whose values differ says Mixed. Status offers every value but Duplicate. A change goes to every selected issue.
 - **It asks before an agent starts on several issues** ([KFIRS-933](https://cobranch.app/kfirs/issues/KFIRS-933)), since each start is work that costs. The question says how many start, and which agent stops on which of them. An epic and a closed issue start none, and nor does one that the agent works on already. One that is the agent's while it does nothing about it, such as an issue opened again, does start. Where none would start, it asks nothing.
@@ -644,7 +646,7 @@ flowchart LR
 - **The panel floats at the page's end** ([KFIRS-933](https://cobranch.app/kfirs/issues/KFIRS-933)), a third of the window wide ([Widths](./flow.mdx#widths)), and scrolls by itself as the list scrolls beside it. The list keeps what is left of the window. The table keeps two fifths of its width, 296 at least, for the subject lines, and leaves out its last columns, those it has no room for then, until the panel closes.
 - **It lies over the list in a window up to 1100 wide,** which keeps its own width, and covers the page on a phone.
 - **Built in slice 9** ([ENG-658](https://linear.app/arikkfir/issue/ENG-658)). The table and the board show the same panel. The board scrolls beside it, and keeps the picked card in sight.
-- **The panel and the page share their fields, their menus and their dialogs,** in [a module for each subject](#an-issues-page), so the two always edit an issue the same way. The panel draws its branches, its relations and its files as small sections, a line each, where the page has a row with more in it.
+- **The panel and the page share their fields, their menus and their dialogs,** in [a module for each subject](#an-issues-page), so the two always edit an issue the same way. The panel draws its branches, its relations and its files as small sections, where the page has a row with more in it.
 - **The address names the one issue selected,** as `?issue=ACME-42`. A link with it opens the panel, even for an issue that the view's filter hides. Reset and Save keep it. A selection of several isn't in the address.
 - **Holding an arrow key reads only the issue it stops at.** The panel waits a fifth of a second before it reads the next selection.
 - **The panel is live.** It follows the issues it shows and draws again only the parts that changed. It waits while any dialog, or a menu of the page, is open. An issue that leaves the view stays in the panel until the selection changes.
@@ -655,7 +657,7 @@ flowchart LR
 
 **One issue selected**
 
-[![The side panel with one issue in full, beside the table: the Console beside the Figma screen, light and dark](./issue-management/side-panel.webp)](./issue-management/side-panel.webp)
+[![The side panel with one issue, over its activity, beside the table: the Console beside the Figma screen](./issue-management/side-panel.webp)](./issue-management/side-panel.webp)
 
 **In a narrow window and on a phone**
 
@@ -663,7 +665,7 @@ flowchart LR
 
 **Beside the board**
 
-[![The side panel beside the board, which keeps the picked card in sight: the Console beside the Figma screen, light and dark](./issue-management/board-side-panel.webp)](./issue-management/board-side-panel.webp)
+[![The side panel over its activity, beside the board, which keeps the picked card in sight: the Console beside the Figma screen](./issue-management/board-side-panel.webp)](./issue-management/board-side-panel.webp)
 
 **Several selected**
 

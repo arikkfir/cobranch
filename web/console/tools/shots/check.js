@@ -129,7 +129,7 @@ function misplacedParts(isPhone) {
   const conversationCount = shownBoxes(".app-conversation").length, askBarCount = shownBoxes(".app-ask-bar > .ask-bar, .app-phone .ask-button[aria-expanded=false]").length;
   if (shownBoxes(':is(.app-wide, .app-phone) [aria-label="Conversation"][aria-pressed]').length && conversationCount + askBarCount !== 1) problems.push(`shows ${conversationCount} conversations and ${askBarCount} ask bars`);
   const top = (island ?? header)?.bottom ?? 0, bottom = bar?.top ?? innerHeight;
-  return problems.concat(shownBoxes(".issue-panel").filter((panel) => panel.top < top || (isPhone && panel.bottom > bottom)).map(() => "has the shell over the issue's panel"));
+  return problems.concat(shownBoxes(".issue-side").filter((panel) => panel.top < top || (isPhone && panel.bottom > bottom)).map(() => "has the shell over the issue's panel"));
 }
 
 // shellHoldings answers the API's paths of the requests that the shell on page holds open, as heldPaths does: with its

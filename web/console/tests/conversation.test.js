@@ -7,9 +7,9 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { aiButton, ghostButton, iconButton, primaryButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
-import { answering, artifactCard, asMention, askMenu, askMenuNote, askMenuRow, composer, composerAsk, composerNote, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading,
-  conversationMessages, conversationThreads, fitText, markLinked, message, messageAsked, messageBody, messageDeleted, messageForm, openThread, openThreadFoot, openThreadHeader, showAsked, showOnPhone, statusReply, thread, threadAnchor, threadCount,
-  threadEnd, threadFold, threadFoot, threadLines, threadList, threadMessages, threadRow, threadRows } from "../public/assets/lib/ui/conversation.js";
+import { answering, artifactCard, askedState, asMention, askMenu, askMenuNote, askMenuRow, cardComposer, composer, composerAsk, composerCardNote, composerNote, composerReaders, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading,
+  conversationMessages, conversationThreads, fitText, markLinked, message, messageAsked, messageAsks, messageBody, messageDeleted, messageForm, messageQuote, messageReply, openThread, openThreadFoot, openThreadHeader, showAsked, showAskedState, showOnPhone, statusReply, thread, threadAnchor, threadCount,
+  threadEnd, threadFold, threadFoot, threadLines, threadList, threadMessages, threadReplies, threadReply, threadRow, threadRows } from "../public/assets/lib/ui/conversation.js";
 import { statusWord } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -30,6 +30,16 @@ const asking = (...names) => {
   names.forEach((name) => showAsked(form, name, () => {}));
   return form;
 };
+// answers is a Composer of an activity, which asks the agent called asks, if any, and taskAt a message's task there, once it
+// stands so.
+const answers = (asks = null) => {
+  const form = cardComposer(composerText("New thread", "Message Acme"), { marks: [composerReaders("KF-42", "everyone who reads it", "everyone")], end: [composerSend("Send")] });
+  if (asks) showAsked(form, asks, () => {});
+  return form;
+};
+const taskAt = (tone, word) => { const el = askedState({ href: "/7" }); showAskedState(el, tone, word, "Task #7"); return el; };
+const readersMarkup = `<span class="composer-readers">${glyph("users")}<code>KF-42</code><span>everyone<span class="composer-readers-more"> who reads it</span></span></span>`;
+const answersMarkup = (asked = "") => `<form class="composer-card">${asked}<div class="composer-field">${textMarkup}</div><div class="composer-card-end">${readersMarkup}<span class="composer-card-sends">${composerSend("Send").outerHTML}</span></div></form>`;
 const foldButton = (word, open) => `<button class="button button-ghost button-xs" type="button" aria-expanded="${open}">${word}</button>`;
 
 for (const { name, drawn, markup } of [
@@ -99,6 +109,20 @@ for (const { name, drawn, markup } of [
   { name: "a Composer whose message asks nobody again", drawn: asking("Builder", null),
     markup: `<form class="composer"><div class="composer-field">${textMarkup}</div><div class="composer-end">${composerSend("Send").outerHTML}</div></form>` },
   { name: "a note in a Composer's place", drawn: composerNote("Only members write here."), markup: `<p class="composer-note">${glyph("lock")}<span>Only members write here.</span></p>` },
+  { name: "an activity's reply, which came while its reader read", drawn: message({ ...noa(), nested: true, isNew: true, actions: [messageReply({ "aria-label": "Reply to Noa Levi" })] }, "Hi."),
+    markup: `<article class="message message-nested" aria-label="Noa Levi"><i>NL</i><div class="message-words">${header(`<time>yesterday</time><span class="message-new">New</span><span class="message-tools">` +
+      `<button class="message-reply" type="button" aria-label="Reply to Noa Levi">Reply</button></span>`)}Hi.</div></article>` },
+  { name: "what a deep reply quotes", drawn: messageQuote("Noa Levi", "Ship it.", { href: "#message-m1" }), markup: `<a class="message-quote" href="#message-m1"><span aria-hidden="true">↳ </span>Noa Levi: Ship it.</a>` },
+  { name: "whom a Message of an activity asks, until its task is read", drawn: messageAsks(named(), askedState({ href: "/7" })),
+    markup: `<p class="message-asks">${glyph("sparkles")}Asked<a class="principal" href="/@builder">Builder</a><a class="message-asks-state" href="/7" hidden></a></p>` },
+  { name: "how that task stands", drawn: taskAt("ai", "Working"), markup: `<a class="message-asks-state tone-ai" href="/7" title="Task #7">Working</a>` },
+  { name: "a thread of an activity, and where its replies go", drawn: thread({ label: "Thread", nested: true }, threadReplies(), threadReply()),
+    markup: `<article class="thread thread-nested" aria-label="Thread"><div class="thread-replies"></div><div class="thread-reply"></div></article>` },
+  { name: "a Composer of an activity, which says who reads what it sends", drawn: answers(), markup: answersMarkup() },
+  { name: "a Composer of an activity that asks an agent", drawn: answers("Builder"),
+    markup: answersMarkup(`<div class="composer-asked composer-asked-card"><span class="composer-asked-agent">${glyph("sparkles")}<span>Asks Builder</span>${iconButton("x", "Ask nobody", { size: 24 }).outerHTML}</span><span>It answers here, in your name.</span></div>`) },
+  { name: "a note in its place", drawn: composerCardNote("You read this."), markup: `<div class="composer-card-note">${glyph("lock")}<p>You read this.</p></div>` },
+  { name: "a visitor's, with the way in", drawn: composerCardNote("Members write here.", "Sign in"), markup: `<div class="composer-card-note composer-card-note-in">${glyph("message-square")}<p>Members write here.</p>Sign in</div>` },
   { name: "an Ask menu", drawn: askMenu("Ask an agent", "Builder"), markup: `<div class="ask-menu" role="menu" aria-label="Ask an agent" tabindex="-1">Builder</div>` },
   { name: "an Ask menu that is a list, for a text that keeps the focus", drawn: askMenu("Mention", [], { role: "listbox", id: "l1" }), markup: `<div class="ask-menu" role="listbox" aria-label="Mention" tabindex="-1" id="l1"></div>` },
   { name: "an item of an Ask menu", drawn: askMenuRow(h("i", {}, "B"), "Builder", "Writes changes"),

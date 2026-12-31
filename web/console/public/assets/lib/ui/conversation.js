@@ -26,13 +26,19 @@ const agentMark = (attrs) => h(attrs.href ? "a" : "span", { class: "message-agen
 // label, what assistive technology calls the message; when is the time it was said, and edited the words that say when
 // it was edited since. agent marks an agent's (agentMark), with the attributes of its link, if any. content is its body
 // (messageBody, messageDeleted or messageForm) and what goes under it. actions, what the viewer may do with it, float
-// over its corner while they point at it or work in it. onLine is its size on a line of a change; markLinked marks the
+// over its corner while they point at it or work in it. onLine is its size on a line of a change, and nested its look in an
+// activity, where actions stand after the time, and isNew says that it came while its reader read; markLinked marks the
 // message that the page's address names.
-export const message = ({ avatar, name, label, when, edited = null, agent = null, actions = [], onLine = false, ...attrs }, ...content) =>
-  h("article", { class: "message" + (onLine ? " message-on-line" : ""), "aria-label": label, ...attrs }, avatar, h("div", { class: "message-words" },
+export const message = ({ avatar, name, label, when, edited = null, agent = null, actions = [], onLine = false, nested = false, isNew = false, ...attrs }, ...content) =>
+  h("article", { class: "message" + (onLine ? " message-on-line" : nested ? " message-nested" : ""), "aria-label": label, ...attrs }, avatar, h("div", { class: "message-words" },
     h("div", { class: "message-header" }, h("span", { class: "message-author" }, name), agent ? agentMark(agent) : null, when, edited ? h("span", { title: edited }, "edited") : null,
-      actions.length ? h("span", { class: "message-actions" }, actions) : null), content));
+      isNew ? h("span", { class: "message-new" }, "New") : null, actions.length ? h("span", { class: nested ? "message-tools" : "message-actions" }, actions) : null), content));
 export const markLinked = (el, linked) => el.classList.toggle("message-linked", linked);
+
+// messageReply is what answers one Message of an activity, among its actions, and messageQuote stands over a reply that is
+// too deep to stand under the message it answers: that message's writer and words, a link to it.
+export const messageReply = (attrs) => h("button", { class: "message-reply", type: "button", ...attrs }, "Reply");
+export const messageQuote = (name, words, attrs) => h("a", { class: "message-quote", ...attrs }, h("span", { "aria-hidden": "true" }, "\u21b3 "), name + ": " + words);
 
 // messageDeleted stands in the place of a deleted Message's words, and says who deleted it, and when.
 export const messageDeleted = (words) => h("p", { class: "message-deleted" }, words);
@@ -42,6 +48,17 @@ export const messageForm = (field, buttons, submit) => h("form", { class: "messa
 
 // messageAsked goes under a Message that asked an agent: who, the link to the task it asked for, and how that stands.
 export const messageAsked = (agent, task, state) => h("p", { class: "message-asked" }, h("span", { class: "message-asked-agent" }, icon("sparkles"), "Asked ", agent), task, state);
+
+// messageAsks is the same in an activity: agent, its face and its name, then state, an askedState, a link to its task.
+// showAskedState has it say how the task stands, in a word and its tone.
+export const messageAsks = (agent, state) => h("p", { class: "message-asks" }, icon("sparkles"), "Asked", agent, state);
+export const askedState = (attrs) => h("a", { class: "message-asks-state", hidden: true, ...attrs });
+export function showAskedState(el, tone, word, title = null) {
+  el.className = "message-asks-state tone-" + tone;
+  el.hidden = false;
+  if (title) el.title = title;
+  el.replaceChildren(word);
+}
 
 // artifactCard is an Artifact card, for the artifact called title that a message brought: note is its format and who
 // reads it, and href its page, for a viewer who may open it.
@@ -67,11 +84,17 @@ export const statusReply = (why, words, when = null) => h("div", { class: "statu
 
 // thread is a Thread, of parts: its messages (threadMessages), or the row they fold into (threadFold), its end
 // (threadEnd), which holds a Status reply or Answering and reads out what comes there, and what the viewer may do
-// (threadFoot). label is what assistive technology calls it, and onLine its look on a line of a change.
-export const thread = ({ label, onLine = false, ...attrs }, ...parts) => h("article", { class: "thread" + (onLine ? " thread-on-line" : ""), "aria-label": label, ...attrs }, parts);
+// (threadFoot). label is what assistive technology calls it, onLine its look on a line of a change, and nested the card it
+// is in an activity.
+export const thread = ({ label, onLine = false, nested = false, ...attrs }, ...parts) => h("article", { class: "thread" + (onLine ? " thread-on-line" : nested ? " thread-nested" : ""), "aria-label": label, ...attrs }, parts);
 export const threadMessages = () => h("div", { class: "thread-messages" });
 export const threadEnd = () => h("div", { class: "thread-end", role: "status" });
 export const threadFoot = (...actions) => h("div", { class: "thread-foot" }, actions);
+
+// threadReplies holds the replies to one Message of an activity, each a threadReply, which holds that reply's own message
+// and what stands under it: its replies, and the Composer that answers it.
+export const threadReplies = () => h("div", { class: "thread-replies" });
+export const threadReply = () => h("div", { class: "thread-reply" });
 
 // threadLines are the lines of a file that a thread is on, as a link to them; threadAnchor holds them under the thread's
 // first message, or in its row (threadFold), with whether a review opened it, and whether its branch changed them since,
@@ -113,24 +136,46 @@ export function composer(text, { field = text, end = [], cancel = null, ...attrs
 }
 
 // composerAsk opens the agents that a Composer's message may ask (askMenu), and composerSend sends it, for one that
-// asks nobody or somebody already: words name what it sends, and size is its Icon button's.
+// asks nobody or somebody already: words name what it sends, size is its Icon button's, and how says which key does.
 export const composerAsk = (attrs) => aiButton("Ask", { size: "m", glyph: "sparkles", "aria-haspopup": "menu", title: "Ask one of the organization's agents", ...attrs });
-export function composerSend(words, size = 32) {
-  const send = iconButton("arrow-up", words, { type: "inverse", size, class: "composer-send", title: words + " (Enter), in Markdown; Shift+Enter starts a new line" });
+export function composerSend(words, size = 32, how = " (Enter), in Markdown; Shift+Enter starts a new line") {
+  const send = iconButton("arrow-up", words, { type: "inverse", size, class: "composer-send", title: words + how });
   send.setAttribute("type", "submit");
   return send;
 }
 
+// cardComposer is the Composer of an activity, a card: its text over marks, who reads the message (composerReaders) and what
+// writes in it, and end, what sends it. Its words take more than a line, so Enter starts another, and the Console's shortcut
+// for a form sends it (lib/shortcuts.js sendForm). Escape calls cancel, for one that closes.
+export function cardComposer(text, { field = text, marks = [], end = [], cancel = null, ...attrs } = {}) {
+  text.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !cancel) return;
+    e.preventDefault();
+    cancel();
+  });
+  return h("form", { class: "composer-card", ...attrs }, h("div", { class: "composer-field" }, field), h("div", { class: "composer-card-end" }, marks, h("span", { class: "composer-card-sends" }, end)));
+}
+
+// composerReaders says in a cardComposer who will read the message: name, the code of what it is about, and words, of which a
+// phone shows firstWords, those they start with.
+export const composerReaders = (name, words, firstWords = words) => h("span", { class: "composer-readers" }, icon("users"), name ? h("code", {}, name) : null, h("span", {}, firstWords, words === firstWords ? null : h("span", { class: "composer-readers-more" }, words.slice(firstWords.length))));
+
 // showAsked shows before form's text the agent that its message asks, by name, whose × calls clear; without a name, that
-// it asks nobody. In the Ask bar the name takes from the words' width, so they are fitted again.
+// it asks nobody. In the Ask bar the name takes from the words' width, so they are fitted again. A cardComposer also says
+// what comes of it.
 export function showAsked(form, name, clear) {
   form.querySelector(".composer-asked")?.remove();
-  if (name) form.querySelector(".composer-field").before(h("div", { class: "composer-asked" }, h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, name), iconButton("x", "Ask nobody", { size: 24, onclick: clear }))));
+  if (name && form.classList.contains("composer-card")) {
+    form.querySelector(".composer-field").before(h("div", { class: "composer-asked composer-asked-card" },
+      h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, "Asks " + name), iconButton("x", "Ask nobody", { size: 24, onclick: clear })), h("span", {}, "It answers here, in your name.")));
+  } else if (name) form.querySelector(".composer-field").before(h("div", { class: "composer-asked" }, h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, name), iconButton("x", "Ask nobody", { size: 24, onclick: clear }))));
   fitText(form.querySelector(".composer-text"));
 }
 
 // composerNote stands in a Composer's place for a reader who may not write, and says who may.
 export const composerNote = (words) => h("p", { class: "composer-note" }, icon("lock"), h("span", {}, words));
+// composerCardNote is the same in a cardComposer's place, and for a visitor, whom action, a button, lets in.
+export const composerCardNote = (words, action = null) => h("div", { class: "composer-card-note" + (action ? " composer-card-note-in" : "") }, icon(action ? "message-square" : "lock"), h("p", {}, words), action);
 
 // askMenu is an Ask menu, which lib/menu.js or lib/mentionmenu.js opens over its composer, as wide as it: under each Menu
 // heading (lib/ui/overlay.js) an askMenuRow for each agent or person, whose attributes say its role, an item of a menu

@@ -4,6 +4,8 @@
 
 /* A conversation's width, beside the page or over it. It is no token of the design system's. */
 :root { --conversation-width: 340px; }
+/* An activity's, at the page's end: about a third of the window (lib/activity.js). */
+:root { --activity-width: clamp(440px, calc(80px + 100vw * 7 / 24), 720px); }
 
 /* What the shell covers of the window, on its own pages alone: the island, or on a phone its header and its bar. The
    document's scroll-padding keeps what comes into view clear of both, and lib/scroll.js tells the modules by it what
