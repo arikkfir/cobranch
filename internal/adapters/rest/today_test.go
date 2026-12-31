@@ -1,9 +1,12 @@
 package rest
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +14,7 @@ import (
 
 	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/adapters/rest/orgsapi"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/overview"
@@ -33,6 +37,43 @@ func landed(f *orgFixture) {
 	f.codeStore.UpdateBranch(f.website.ID, "feature", func(b *code.Branch) {
 		b.Status, b.Merge = code.StatusMerged, &code.Merge{Head: b.Head, By: &code.Principal{ID: f.olivia.User.ID}, At: justNow}
 	})
+}
+
+// mentionOlivia has Max mention her on ACME-7, then on branch feature/login, then on website's delivery 1.
+func mentionOlivia(f *orgFixture) {
+	ctx := context.Background()
+	issue, issueErr := f.chatStore.Issue(ctx, f.acme.ID, 7)
+	branch, branchErr := f.chatStore.Subject(ctx, f.website.ID, "feature/login")
+	delivery, deliveryErr := f.chatStore.Delivery(ctx, f.website.ID, 1)
+	if err := errors.Join(issueErr, branchErr, deliveryErr); err != nil {
+		panic(err)
+	}
+	for _, subj := range []chats.Subject{issue, branch, delivery} {
+		if _, _, err := f.chatStore.StartThread(ctx, chats.Poster{ID: f.max.User.ID}, subj, uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), nil,
+			chats.MessageContent{Body: "Is it yours?", MentionedIDs: []uuid.UUID{f.olivia.User.ID}}); err != nil {
+			panic(err)
+		}
+	}
+}
+
+// checkMentions checks that Today lists Olivia's mentions, each with its message and what that is on.
+func checkMentions(t *testing.T, _ *orgFixture, body []byte) {
+	t.Helper()
+	got := decode[orgsapi.OrganizationToday](t, body).Mentions
+	if got.Count != 3 || len(got.Mentions) != 3 {
+		t.Fatalf("mentions = %+v, want 3", got)
+	}
+	delivery, branch, issue := got.Mentions[0], got.Mentions[1], got.Mentions[2]
+	if delivery.Delivery == nil || delivery.Delivery.Repository != "website" || delivery.Delivery.Number != 1 || delivery.Issue != nil || delivery.Branch != nil {
+		t.Errorf("the first = %+v, want website's delivery 1", delivery)
+	}
+	if branch.Branch == nil || branch.Branch.Repository != "website" || branch.Branch.Name != "feature/login" {
+		t.Errorf("the second = %+v, want website's feature/login", branch)
+	}
+	if issue.Issue == nil || issue.Issue.Identifier != "ACME-7" || issue.Text != "Is it yours?" || issue.Author == nil || issue.Author.DisplayName != "Max" ||
+		!strings.HasPrefix(issue.Url, "https://cobranch.test/acme/") || !strings.Contains(issue.Url, issue.MessageID.String()) {
+		t.Errorf("the third = %+v, want Max's words on ACME-7, with their address", issue)
+	}
 }
 
 // movingLines says each moving branch as "need repository name", its need "moves" when it waits for nobody.
@@ -78,6 +119,13 @@ func TestOrganizationToday(t *testing.T) {
 			check: func(t *testing.T, _ *orgFixture, body []byte) {
 				if got := decode[orgsapi.OrganizationToday](t, body); got.Moving.Count != 0 || got.Moving.Branches == nil {
 					t.Errorf("moving = %+v, want none of Max's", got.Moving)
+				}
+			}},
+		{name: "who mentioned one", viewer: olivia, method: "GET", path: fixed(today), before: mentionOlivia, wantStatus: 200, check: checkMentions},
+		{name: "another's mentions", viewer: maxim, method: "GET", path: fixed(today), before: mentionOlivia, wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				if got := decode[orgsapi.OrganizationToday](t, body).Mentions; got.Count != 0 || got.Mentions == nil {
+					t.Errorf("Max's mentions = %+v, want none", got)
 				}
 			}},
 		{name: "a cursor nobody answered", viewer: olivia, method: "GET", path: fixed(today + "?cursor=x"), wantStatus: 400, wantCode: "cursor.invalid"},

@@ -172,7 +172,7 @@ func openComments(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj
 		if err != nil {
 			return fmt.Errorf("naming the comment's message: %w", err)
 		}
-		if err := insertThread(ctx, q, chats.Poster{ID: actor}, subj, id, messageID, &c.Anchor, &reviewID, chats.MessageContent{Body: c.Body}); err != nil {
+		if err := insertThread(ctx, q, chats.Poster{ID: actor}, subj, id, messageID, &c.Anchor, &reviewID, chats.MessageContent{Body: c.Body, MentionedIDs: c.MentionedIDs}); err != nil {
 			return err
 		}
 		if err := chatChanged(ctx, q, actor, subj, chats.ThreadStarted, chatEvent{Thread: id, Message: &messageID}); err != nil {
@@ -213,6 +213,9 @@ func postReplies(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj 
 		if _, err := q.InsertChatMessage(ctx, queries.InsertChatMessageParams{ID: id, ThreadID: r.ThreadID, OrgID: subj.OrgID, AuthorID: &actor, Body: r.Body,
 			ReviewID: &reviewID}); err != nil {
 			return fmt.Errorf("inserting reply %s: %w", id, err)
+		}
+		if err := insertMentions(ctx, q, id, r.MentionedIDs); err != nil {
+			return err
 		}
 		if err := touchThread(ctx, q, id); err != nil {
 			return err

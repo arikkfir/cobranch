@@ -292,13 +292,14 @@ type ArtifactRef struct {
 }
 
 // MessageContent is what a new message says and to whom: its Markdown, the artifact it names, uuid.Nil for none, the
-// message of its thread it answers, uuid.Nil for the thread's first, and who alone reads it, its author among them, nil
-// for everyone who reads what its chat belongs to.
+// message of its thread it answers, uuid.Nil for the thread's first, who alone reads it, its author among them, nil
+// for everyone who reads what its chat belongs to, and whom its Markdown mentions.
 type MessageContent struct {
 	Body              string
 	ArtifactID        uuid.UUID
 	AnsweredMessageID uuid.UUID
 	ReaderIDs         []uuid.UUID
+	MentionedIDs      []uuid.UUID
 }
 
 // TaskRef names an agent's task: its ID, and its number in its organization.

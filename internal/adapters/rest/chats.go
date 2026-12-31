@@ -36,6 +36,7 @@ type Chats interface {
 	Edit(ctx context.Context, v chats.Viewer, subj chats.Subject, threadID, id uuid.UUID, body string, version int64) (chats.Message, error)
 	Delete(ctx context.Context, v chats.Viewer, subj chats.Subject, threadID, id uuid.UUID, version int64) error
 	Resolve(ctx context.Context, v chats.Viewer, subj chats.Subject, id uuid.UUID, resolved bool, version int64) (chats.Thread, error)
+	OpenMention(ctx context.Context, v chats.Viewer, orgID, messageID uuid.UUID) error
 	Updates(ctx context.Context, v chats.Viewer, subj chats.Subject, after int64, wait time.Duration) ([]chats.Update, error)
 }
 

@@ -463,6 +463,70 @@ type MembersSummary struct {
 	MemberCount int64 `json:"memberCount"`
 }
 
+// Mention A message that mentions the viewer, and the issue, the branch or the delivery it is on.
+type Mention struct {
+	// Author Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
+	Author *externalRef0.Principal `json:"author,omitempty"`
+
+	// Branch The branch that a mention is on, live or archived; absent for one on an issue or a delivery.
+	Branch *MentionBranch `json:"branch,omitempty"`
+
+	// Delivery The delivery that a mention is on; absent for one on an issue or a branch.
+	Delivery *MentionDelivery `json:"delivery,omitempty"`
+
+	// Issue The issue that a mention is on; absent for one on a branch or a delivery.
+	Issue *MentionIssue `json:"issue,omitempty"`
+
+	// MentionedAt When the message, or an edit of it, mentioned them.
+	MentionedAt time.Time          `json:"mentionedAt"`
+	MessageID   openapi_types.UUID `json:"messageID"`
+
+	// Text The line of the message that mentions the viewer, its first 1,000 characters, in Markdown.
+	Text string `json:"text"`
+
+	// Url Where the Console opens the message.
+	Url string `json:"url"`
+}
+
+// MentionBranch The branch that a mention is on, live or archived; absent for one on an issue or a delivery.
+type MentionBranch struct {
+	Name string `json:"name"`
+
+	// Number The branch's number in its repository.
+	Number int32 `json:"number"`
+
+	// Repository The repository's slug.
+	Repository string `json:"repository"`
+}
+
+// MentionDelivery The delivery that a mention is on; absent for one on an issue or a branch.
+type MentionDelivery struct {
+	// Number The delivery's number in its repository.
+	Number int64 `json:"number"`
+
+	// Repository The repository's slug.
+	Repository string `json:"repository"`
+
+	// Target The name of the target it delivers to, such as production.
+	Target string `json:"target"`
+}
+
+// MentionIssue The issue that a mention is on; absent for one on a branch or a delivery.
+type MentionIssue struct {
+	// Identifier The issue's identifier, such as ACME-42.
+	Identifier string `json:"identifier"`
+	Title      string `json:"title"`
+}
+
+// Mentions The messages of issues, branches and deliveries that mention the viewer, who hasn't opened them, of those the viewer reads.
+type Mentions struct {
+	// Count All of them.
+	Count int64 `json:"count"`
+
+	// Mentions The 50 of them that mentioned the viewer last, the latest first.
+	Mentions []Mention `json:"mentions"`
+}
+
 // MergedHead defines model for MergedHead.
 type MergedHead struct {
 	Branch string `json:"branch"`
@@ -655,6 +719,9 @@ type OrganizationToday struct {
 
 	// Mains Where the main of each repository the viewer reads runs, by the repository's slug.
 	Mains []RepositoryMain `json:"mains"`
+
+	// Mentions The messages of issues, branches and deliveries that mention the viewer, who hasn't opened them, of those the viewer reads.
+	Mentions Mentions `json:"mentions"`
 
 	// Moving A page of the branches that wait for the viewer, then of those that move.
 	Moving MovingBranches `json:"moving"`
@@ -1237,6 +1304,9 @@ type ServerInterface interface {
 	// RevokeRole Takes a role from a member; takes org.grants.manage and every permission of the role. The last Owner keeps Owner.
 	// (DELETE /orgs/{org}/members/{user}/roles/{role})
 	RevokeRole(w http.ResponseWriter, r *http.Request, org externalRef0.Org, userID UserID, roleID externalRef0.RoleID)
+	// OpenMention Takes the viewer's mention in a message off their mentions, which getOrganizationToday lists, once they opened the message: the Console asks as it shows them one. Reading a message through the API opens nothing. Opening it again, or a message that doesn't mention the viewer, changes nothing. Takes org.read.
+	// (PUT /orgs/{org}/mentions/{message}/opened)
+	OpenMention(w http.ResponseWriter, r *http.Request, org externalRef0.Org, messageID openapi_types.UUID)
 	// GetOrganizationOverview How the organization's work stands, and what it did over a period of days in a time zone: its members, repositories and agents, its open issues and those opened in the period, its Ready and Blocked branches, its agents at work and tasks queued, the period's totals and each of its days, how its tasks ended, and the shares of each repository, of each agent and of the ten jobs that ran longest. Takes org.read. Branches, repositories, their jobs and agents, and issues are those the viewer reads, and a viewer who reads no issues gets no count of them; the days count every task and job run of the organization, as its usage counts every repository. With If-None-Match and wait, it waits up to wait seconds for the figures to change before it answers 304, so a client follows the figures by asking again with the answer's ETag.
 	// (GET /orgs/{org}/overview)
 	GetOrganizationOverview(w http.ResponseWriter, r *http.Request, org externalRef0.Org, params GetOrganizationOverviewParams)
@@ -1258,7 +1328,7 @@ type ServerInterface interface {
 	// ListRepositoryStandings How each of the organization's repositories that the viewer reads stands now, by slug, as getRepositoryStanding says it of one. Takes org.view. With If-None-Match and wait, it waits up to wait seconds for a standing to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/standings)
 	ListRepositoryStandings(w http.ResponseWriter, r *http.Request, org externalRef0.Org, params ListRepositoryStandingsParams)
-	// GetOrganizationToday What the organization's work comes to right now: a page of 50 of the branches that wait for the viewer to fix, review or merge them, by that need in that order, and then of those whose head moved in the last 7 days, the latest moved first in each group; the issues whose agents wait for the viewer; the branches that merged since the day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered since then. Takes org.read. Branches and mains are those of the repositories the viewer reads, and a viewer who reads no issues gets none of them, nor their count. With If-None-Match and wait, it waits up to wait seconds for the answer to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// GetOrganizationToday What the organization's work comes to right now: a page of 50 of the branches that wait for the viewer to fix, review or merge them, by that need in that order, and then of those whose head moved in the last 7 days, the latest moved first in each group; the issues whose agents wait for the viewer; the messages that mention the viewer, who hasn't opened them (openMention); the branches that merged since the day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered since then. Takes org.read. Branches and mains are those of the repositories the viewer reads, and a viewer who reads no issues gets none of them, nor their count. With If-None-Match and wait, it waits up to wait seconds for the answer to change before it answers 304, so a client follows it by asking again with the answer's ETag.
 	// (GET /orgs/{org}/today)
 	GetOrganizationToday(w http.ResponseWriter, r *http.Request, org externalRef0.Org, params GetOrganizationTodayParams)
 	// GetOrganizationUsage What the organization takes of what its limits cap, each against the limit that applies, with the Git data of each of its repositories the viewer reads; takes org.read. The totals count every repository, those the viewer doesn't read too. With If-None-Match and wait, it waits up to wait seconds for the usage to change before it answers 304, so a client follows the usage by asking again with the answer's ETag.
@@ -2488,6 +2558,41 @@ func (siw *ServerInterfaceWrapper) RevokeRole(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// OpenMention operation middleware
+func (siw *ServerInterfaceWrapper) OpenMention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "org" -------------
+	var org externalRef0.Org
+
+	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "message" -------------
+	var messageID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message", r.PathValue("message"), &messageID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenMention(w, r, org, messageID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOrganizationOverview operation middleware
 func (siw *ServerInterfaceWrapper) GetOrganizationOverview(w http.ResponseWriter, r *http.Request) {
 
@@ -3316,6 +3421,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/overview", wrapper.GetOrganizationOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/settings-summary", wrapper.GetOrganizationSettingsSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/today", wrapper.GetOrganizationToday)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/orgs/{org}/mentions/{message}/opened", wrapper.OpenMention)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/standings", wrapper.ListRepositoryStandings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/attention", wrapper.ListOrganizationAttention)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/activity", wrapper.ListOrganizationActivity)
@@ -6127,6 +6233,84 @@ func (response RevokeRoledefaultApplicationProblemPlusJSONResponse) VisitRevokeR
 	return err
 }
 
+type OpenMentionRequestObject struct {
+	Org       externalRef0.Org   `json:"org"`
+	MessageID openapi_types.UUID `json:"message"`
+}
+
+type OpenMentionResponseObject interface {
+	VisitOpenMentionResponse(w http.ResponseWriter) error
+}
+
+type OpenMention204Response struct {
+}
+
+func (response OpenMention204Response) VisitOpenMentionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type OpenMention401ApplicationProblemPlusJSONResponse struct {
+	externalRef0.ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response OpenMention401ApplicationProblemPlusJSONResponse) VisitOpenMentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenMention403ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response OpenMention403ApplicationProblemPlusJSONResponse) VisitOpenMentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenMention404ApplicationProblemPlusJSONResponse externalRef0.Problem
+
+func (response OpenMention404ApplicationProblemPlusJSONResponse) VisitOpenMentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenMentiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       externalRef0.Problem
+	StatusCode int
+}
+
+func (response OpenMentiondefaultApplicationProblemPlusJSONResponse) VisitOpenMentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetOrganizationOverviewRequestObject struct {
 	Org    externalRef0.Org `json:"org"`
 	Params GetOrganizationOverviewParams
@@ -7465,6 +7649,9 @@ type StrictServerInterface interface {
 	// RevokeRole Takes a role from a member; takes org.grants.manage and every permission of the role. The last Owner keeps Owner.
 	// (DELETE /orgs/{org}/members/{user}/roles/{role})
 	RevokeRole(ctx context.Context, request RevokeRoleRequestObject) (RevokeRoleResponseObject, error)
+	// OpenMention Takes the viewer's mention in a message off their mentions, which getOrganizationToday lists, once they opened the message: the Console asks as it shows them one. Reading a message through the API opens nothing. Opening it again, or a message that doesn't mention the viewer, changes nothing. Takes org.read.
+	// (PUT /orgs/{org}/mentions/{message}/opened)
+	OpenMention(ctx context.Context, request OpenMentionRequestObject) (OpenMentionResponseObject, error)
 	// GetOrganizationOverview How the organization's work stands, and what it did over a period of days in a time zone: its members, repositories and agents, its open issues and those opened in the period, its Ready and Blocked branches, its agents at work and tasks queued, the period's totals and each of its days, how its tasks ended, and the shares of each repository, of each agent and of the ten jobs that ran longest. Takes org.read. Branches, repositories, their jobs and agents, and issues are those the viewer reads, and a viewer who reads no issues gets no count of them; the days count every task and job run of the organization, as its usage counts every repository. With If-None-Match and wait, it waits up to wait seconds for the figures to change before it answers 304, so a client follows the figures by asking again with the answer's ETag.
 	// (GET /orgs/{org}/overview)
 	GetOrganizationOverview(ctx context.Context, request GetOrganizationOverviewRequestObject) (GetOrganizationOverviewResponseObject, error)
@@ -7486,7 +7673,7 @@ type StrictServerInterface interface {
 	// ListRepositoryStandings How each of the organization's repositories that the viewer reads stands now, by slug, as getRepositoryStanding says it of one. Takes org.view. With If-None-Match and wait, it waits up to wait seconds for a standing to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/standings)
 	ListRepositoryStandings(ctx context.Context, request ListRepositoryStandingsRequestObject) (ListRepositoryStandingsResponseObject, error)
-	// GetOrganizationToday What the organization's work comes to right now: a page of 50 of the branches that wait for the viewer to fix, review or merge them, by that need in that order, and then of those whose head moved in the last 7 days, the latest moved first in each group; the issues whose agents wait for the viewer; the branches that merged since the day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered since then. Takes org.read. Branches and mains are those of the repositories the viewer reads, and a viewer who reads no issues gets none of them, nor their count. With If-None-Match and wait, it waits up to wait seconds for the answer to change before it answers 304, so a client follows it by asking again with the answer's ETag.
+	// GetOrganizationToday What the organization's work comes to right now: a page of 50 of the branches that wait for the viewer to fix, review or merge them, by that need in that order, and then of those whose head moved in the last 7 days, the latest moved first in each group; the issues whose agents wait for the viewer; the messages that mention the viewer, who hasn't opened them (openMention); the branches that merged since the day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered since then. Takes org.read. Branches and mains are those of the repositories the viewer reads, and a viewer who reads no issues gets none of them, nor their count. With If-None-Match and wait, it waits up to wait seconds for the answer to change before it answers 304, so a client follows it by asking again with the answer's ETag.
 	// (GET /orgs/{org}/today)
 	GetOrganizationToday(ctx context.Context, request GetOrganizationTodayRequestObject) (GetOrganizationTodayResponseObject, error)
 	// GetOrganizationUsage What the organization takes of what its limits cap, each against the limit that applies, with the Git data of each of its repositories the viewer reads; takes org.read. The totals count every repository, those the viewer doesn't read too. With If-None-Match and wait, it waits up to wait seconds for the usage to change before it answers 304, so a client follows the usage by asking again with the answer's ETag.
@@ -8359,6 +8546,33 @@ func (sh *strictHandler) RevokeRole(w http.ResponseWriter, r *http.Request, org 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeRoleResponseObject); ok {
 		if err := validResponse.VisitRevokeRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OpenMention operation middleware
+func (sh *strictHandler) OpenMention(w http.ResponseWriter, r *http.Request, org externalRef0.Org, messageID openapi_types.UUID) {
+	var request OpenMentionRequestObject
+
+	request.Org = org
+	request.MessageID = messageID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.OpenMention(ctx, request.(OpenMentionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OpenMention")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OpenMentionResponseObject); ok {
+		if err := validResponse.VisitOpenMentionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

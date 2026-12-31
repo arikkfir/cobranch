@@ -13,6 +13,22 @@ import (
 	"github.com/google/uuid"
 )
 
+// OpenMention is the resolver for the openMention field.
+func (r *mutationResolver) OpenMention(ctx context.Context, organizationID string, messageID string) (bool, error) {
+	v, orgID, err := issueOrg(ctx, organizationID)
+	if err != nil {
+		return false, err
+	}
+	id, err := parseID(ctx, messageID, "message")
+	if err != nil {
+		return false, err
+	}
+	if err := r.Chats.OpenMention(ctx, v, orgID, id); err != nil {
+		return false, fail(ctx, err, "organization", "opening the mention")
+	}
+	return true, nil
+}
+
 // Today is the resolver for the today field.
 func (r *organizationResolver) Today(ctx context.Context, obj *models.Organization, zone *string, principalID *string, after *string) (*models.OrganizationToday, error) {
 	orgID, err := parseID(ctx, obj.ID, "organization")

@@ -115,7 +115,7 @@ func (f *chatFixture) changed(t *testing.T) (chats.Thread, uuid.UUID) {
 	ctx := context.Background()
 	thread := f.started(t, f.max, "Hello")
 	id := thread.Messages[0].ID
-	if _, err := f.s.Edit(ctx, f.max, f.feature, id, 1, "Hello, world"); err != nil {
+	if _, err := f.s.Edit(ctx, f.max, f.feature, id, 1, "Hello, world", nil); err != nil {
 		t.Fatal(err)
 	}
 	for i, resolved := range []bool{true, false} { // the edit made the thread's version 2
@@ -252,7 +252,7 @@ func (f *chatFixture) answers(t *testing.T, anchor *chats.Anchor) map[string]cha
 	if err != nil {
 		t.Fatal(err)
 	}
-	edited, err := f.s.Edit(ctx, f.nia, f.feature, posted.ID, chats.AnyVersion, "Because, really")
+	edited, err := f.s.Edit(ctx, f.nia, f.feature, posted.ID, chats.AnyVersion, "Because, really", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,11 +310,11 @@ func TestChatStoreEditResolve(t *testing.T) {
 	ctx := context.Background()
 	thread := f.started(t, f.max, "Hello")
 	id := thread.Messages[0].ID
-	edited, err := f.s.Edit(ctx, f.max, f.feature, id, 1, "Hello, world")
+	edited, err := f.s.Edit(ctx, f.max, f.feature, id, 1, "Hello, world", nil)
 	if err != nil || edited.Body != "Hello, world" || edited.EditedAt == nil || edited.Version != 2 {
 		t.Fatalf("Edit() = %+v, %v", edited, err)
 	}
-	if _, err := f.s.Edit(ctx, f.max, f.feature, id, 1, "Stale"); !errors.Is(err, chats.ErrChanged) {
+	if _, err := f.s.Edit(ctx, f.max, f.feature, id, 1, "Stale", nil); !errors.Is(err, chats.ErrChanged) {
 		t.Errorf("Edit(from version 1) = %v, want %v", err, chats.ErrChanged)
 	}
 	// The edit bumped the thread's version too, so its ETag covers its messages.
@@ -347,7 +347,7 @@ func TestChatStoreDelete(t *testing.T) {
 	if err := f.s.Delete(ctx, f.nia, f.feature, id, chats.AnyVersion); !errors.Is(err, chats.ErrChanged) {
 		t.Errorf("Delete() again = %v, want %v", err, chats.ErrChanged)
 	}
-	if _, err := f.s.Edit(ctx, f.max, f.feature, id, chats.AnyVersion, "Back"); !errors.Is(err, chats.ErrChanged) {
+	if _, err := f.s.Edit(ctx, f.max, f.feature, id, chats.AnyVersion, "Back", nil); !errors.Is(err, chats.ErrChanged) {
 		t.Errorf("Edit() of a deleted message = %v, want %v", err, chats.ErrChanged)
 	}
 }

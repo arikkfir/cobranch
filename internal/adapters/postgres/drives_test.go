@@ -223,7 +223,7 @@ func (f *driveFixture) checkReplies(t *testing.T, d issues.Drive, want error) {
 		t.Fatal(err)
 	}
 	for _, p := range d.Plans {
-		if _, err := f.s.Edit(ctx, f.olivia, subj, p.ReplyID, -1, "Drop the table."); !errors.Is(err, want) {
+		if _, err := f.s.Edit(ctx, f.olivia, subj, p.ReplyID, -1, "Drop the table.", nil); !errors.Is(err, want) {
 			t.Errorf("editing the reply to plan %d = %v, want %v", p.Number, err, want)
 		}
 		if err := f.s.Delete(ctx, f.olivia, subj, p.ReplyID, -1); !errors.Is(err, want) {
@@ -247,7 +247,7 @@ func (f *driveFixture) checkFirstPlan(t *testing.T, d issues.Drive) issues.Plan 
 	if m, err := f.s.Message(ctx, subj, plan.MessageID); err != nil || m.Body != "I fix it." || m.Author == nil || m.Author.ID != f.scout.ID {
 		t.Errorf("the plan's message = %+v, %v; want Scout's", m, err)
 	}
-	if _, err := f.s.Edit(ctx, f.scout.ID, subj, plan.MessageID, -1, "I drop the table."); !errors.Is(err, chats.ErrPlan) {
+	if _, err := f.s.Edit(ctx, f.scout.ID, subj, plan.MessageID, -1, "I drop the table.", nil); !errors.Is(err, chats.ErrPlan) {
 		t.Errorf("editing the plan = %v, want %v", err, chats.ErrPlan)
 	}
 	return *plan

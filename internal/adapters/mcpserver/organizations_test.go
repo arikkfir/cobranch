@@ -26,6 +26,7 @@ var organizationListings = []listedTool{
 	{tool: "leave_organization", wantRequired: []string{"org"}},
 	{tool: "get_organization_overview", wantRequired: []string{"org"}, wantOptional: []string{"from", "ifNoneMatch", "to", "waitSeconds", "zone"}, wantReadOnly: true,
 		wantAnswered: "agents"},
+	{tool: "open_mention", wantRequired: []string{"message", "org"}},
 	{tool: "get_organization_today", wantRequired: []string{"org"}, wantOptional: []string{"cursor", "ifNoneMatch", "principal", "waitSeconds", "zone"}, wantReadOnly: true,
 		wantAnswered: "moving"},
 	{tool: "list_repository_standings", wantRequired: []string{"org"}, wantOptional: []string{"ifNoneMatch", "waitSeconds"}, wantReadOnly: true,

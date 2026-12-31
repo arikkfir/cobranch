@@ -2242,6 +2242,59 @@ type MembersSummary struct {
 	JoinRequestCount *int64 `json:"joinRequestCount,omitempty"`
 }
 
+// A message that mentions the viewer, and the issue, the branch or the delivery it is on.
+type Mention struct {
+	MessageID string `json:"messageID"`
+	// Where the Console opens the message.
+	URL string `json:"url"`
+	// Who posted it; null once they are gone.
+	Author *PrincipalRef `json:"author,omitempty"`
+	// The line of the message that mentions the viewer, its first 1,000 characters, in Markdown.
+	Text string `json:"text"`
+	// When the message, or an edit of it, mentioned them.
+	MentionedAt time.Time `json:"mentionedAt"`
+	// The issue it is on; null for one on a branch or a delivery.
+	Issue *MentionIssue `json:"issue,omitempty"`
+	// The branch it is on, live or archived; null for one on an issue or a delivery.
+	Branch *MentionBranch `json:"branch,omitempty"`
+	// The delivery it is on; null for one on an issue or a branch.
+	Delivery *MentionDelivery `json:"delivery,omitempty"`
+}
+
+// The branch that a mention is on.
+type MentionBranch struct {
+	// The repository's slug.
+	Repository string `json:"repository"`
+	// The branch's number in its repository.
+	Number int    `json:"number"`
+	Name   string `json:"name"`
+}
+
+// The delivery that a mention is on.
+type MentionDelivery struct {
+	// The repository's slug.
+	Repository string `json:"repository"`
+	// The delivery's number in its repository.
+	Number int64 `json:"number"`
+	// The name of the target it delivers to, such as production.
+	Target string `json:"target"`
+}
+
+// The issue that a mention is on.
+type MentionIssue struct {
+	// The issue's identifier, such as ACME-42.
+	Identifier string `json:"identifier"`
+	Title      string `json:"title"`
+}
+
+// The messages that mention the viewer, who hasn't opened them.
+type Mentions struct {
+	// All of them.
+	Count int64 `json:"count"`
+	// The 50 of them that mentioned the viewer last, the latest first.
+	Mentions []*Mention `json:"mentions"`
+}
+
 // How to merge a branch into its base.
 type MergeInput struct {
 	// The head the requester saw; the merge is refused once the branch moved from it.
@@ -2892,8 +2945,10 @@ type OrganizationSpend struct {
 type OrganizationToday struct {
 	Moving *MovingBranches `json:"moving"`
 	// The issues whose agents wait for the viewer; null for a viewer who reads no issues.
-	Issues *WaitingIssues  `json:"issues,omitempty"`
-	Landed *LandedBranches `json:"landed"`
+	Issues *WaitingIssues `json:"issues,omitempty"`
+	// The messages of issues, branches and deliveries that mention the viewer, who hasn't opened them, of those the viewer reads.
+	Mentions *Mentions       `json:"mentions"`
+	Landed   *LandedBranches `json:"landed"`
 	// Where the main of each repository the viewer reads runs, by the repository's slug.
 	Mains    []*RepositoryMain `json:"mains"`
 	Answered *Answered         `json:"answered"`

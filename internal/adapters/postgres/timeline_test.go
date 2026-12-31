@@ -255,7 +255,7 @@ func TestTimelineThreads(t *testing.T) {
 			return err
 		}, true},
 		{"an edit", func() (err error) {
-			posted, err = f.s.Edit(ctx, f.max, f.chat, reply, posted.Version, "And 17.4")
+			posted, err = f.s.Edit(ctx, f.max, f.chat, reply, posted.Version, "And 17.4", nil)
 			return err
 		}, false},
 		{"a resolve", func() error {

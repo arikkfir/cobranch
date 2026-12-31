@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/overview"
@@ -213,4 +214,27 @@ func (i *Issues) OfBranches(_ context.Context, _ overview.Viewer, _ uuid.UUID, _
 		linked[id] = i.Linked[id]
 	}
 	return linked, nil
+}
+
+// Mentions is an overview.MentionReader in memory: each viewer's mentions, by their ID.
+type Mentions struct {
+	mu       sync.Mutex
+	unopened map[uuid.UUID]chats.Mentions
+}
+
+// Set has principalID's mentions be mentions.
+func (m *Mentions) Set(principalID uuid.UUID, mentions chats.Mentions) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.unopened == nil {
+		m.unopened = map[uuid.UUID]chats.Mentions{}
+	}
+	m.unopened[principalID] = mentions
+}
+
+// Mentions answers the viewer's mentions.
+func (m *Mentions) Mentions(_ context.Context, v overview.Viewer, _ uuid.UUID) (chats.Mentions, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.unopened[v.ID], nil
 }

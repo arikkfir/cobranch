@@ -293,12 +293,38 @@ func (s *Service) SubmitReview(ctx context.Context, v Viewer, repoID uuid.UUID, 
 	if err != nil {
 		return Review{}, recordFailure(span, "submitting the review", err)
 	}
+	if in, err = s.withMentions(ctx, repoID, in); err != nil {
+		return Review{}, recordFailure(span, "submitting the review", err)
+	}
 	r, err := s.store.SubmitReview(ctx, v.ID, repoID, sha, in)
 	if err != nil {
 		return Review{}, recordFailure(span, "submitting the review", err)
 	}
 	r.HTML = review.HTML
 	return r, nil
+}
+
+// withMentions is in with whom each of its comments and replies mentions.
+func (s *Service) withMentions(ctx context.Context, repoID uuid.UUID, in ReviewInput) (ReviewInput, error) {
+	if s.markdown == nil || len(in.Comments) == 0 && len(in.Replies) == 0 {
+		return in, nil
+	}
+	slugs, err := s.store.Slugs(ctx, repoID)
+	if err != nil {
+		return in, fmt.Errorf("reading where the review is: %w", err)
+	}
+	in.Comments, in.Replies = slices.Clone(in.Comments), slices.Clone(in.Replies)
+	for i, c := range in.Comments {
+		if in.Comments[i].MentionedIDs, err = s.markdown.MentionedIDs(ctx, []byte(c.Body), slugs.OrgID); err != nil {
+			return in, fmt.Errorf("finding whom comment %d mentions: %w", i, err)
+		}
+	}
+	for i, r := range in.Replies {
+		if in.Replies[i].MentionedIDs, err = s.markdown.MentionedIDs(ctx, []byte(r.Body), slugs.OrgID); err != nil {
+			return in, fmt.Errorf("finding whom reply %d mentions: %w", i, err)
+		}
+	}
+	return in, nil
 }
 
 // permsToReview lists the permissions submitting in takes: reviews.submit, and messages.post when it has comments or

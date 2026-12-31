@@ -12,6 +12,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/live"
@@ -29,6 +30,8 @@ type Today struct {
 	BranchIssues map[uuid.UUID][]issues.RelatedIssue
 	// Issues are those whose agents wait for the viewer; nil for one who reads none.
 	Issues *issues.WaitingIssues
+	// Mentions are the messages that mention the viewer, who hasn't opened them.
+	Mentions chats.Mentions
 	// Landed are the branches that merged since the day began.
 	Landed code.LandedBranches
 	// Mains are the mains of the repositories the viewer reads, by the repository's slug.
@@ -64,6 +67,11 @@ type TodayQuery struct {
 type IssueReader interface {
 	Waiting(ctx context.Context, v Viewer, orgID uuid.UUID) (issues.WaitingIssues, error)
 	OfBranches(ctx context.Context, v Viewer, orgID uuid.UUID, repoIDs, branchIDs []uuid.UUID) (map[uuid.UUID][]issues.RelatedIssue, error)
+}
+
+// MentionReader answers the mentions that Today shows; the chats' service is one.
+type MentionReader interface {
+	Mentions(ctx context.Context, v Viewer, orgID uuid.UUID) (chats.Mentions, error)
 }
 
 // Today answers what the organization's work comes to right now, as v sees it. It takes org.read, and answers
@@ -102,6 +110,9 @@ func (s *Service) today(ctx context.Context, v Viewer, orgID uuid.UUID, q TodayQ
 		today.Issues = &waiting
 	case !errors.Is(err, auth.ErrForbidden): // who reads no issue is told of none
 		return Today{}, fmt.Errorf("listing the issues that wait: %w", err)
+	}
+	if today.Mentions, err = s.mentions.Mentions(ctx, v, orgID); err != nil {
+		return Today{}, fmt.Errorf("listing the mentions: %w", err)
 	}
 	if today.Landed, err = s.branches.LandedBranches(ctx, v, orgID, q.AuthorID, day.To); err != nil {
 		return Today{}, fmt.Errorf("listing the landed branches: %w", err)
@@ -144,6 +155,6 @@ func (s *Service) branchIssues(ctx context.Context, v Viewer, orgID uuid.UUID, b
 func (s *Service) FollowToday(ctx context.Context, v Viewer, orgID uuid.UUID, q TodayQuery) (<-chan Today, error) {
 	ctx, span := tracer.Start(ctx, "overview.Service.FollowToday", trace.WithAttributes(attribute.String("cobranch.organization.id", orgID.String())))
 	defer span.End()
-	today, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) (Today, error) { return s.Today(ctx, v, orgID, q) }, orgID)
+	today, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) (Today, error) { return s.Today(ctx, v, orgID, q) }, orgID, v.ID)
 	return today, recordFailure(span, "following today", err)
 }

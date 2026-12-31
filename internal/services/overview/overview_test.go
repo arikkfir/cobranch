@@ -104,6 +104,7 @@ type fixture struct {
 	grants               *orgstest.Store
 	branches             *overviewtest.Branches
 	issues               *overviewtest.Issues
+	mentions             *overviewtest.Mentions
 	limits               fixedLimits
 	service              *overview.Service
 	org, website, secret uuid.UUID
@@ -128,11 +129,11 @@ func newFixture(t *testing.T) *fixture {
 	grants.Grant(f.ona.ID, auth.RoleOwner, auth.ScopeOrganization, f.org)
 	authorizer := auth.NewAuthorizer(grants)
 	f.branches = &overviewtest.Branches{Open: map[uuid.UUID]*code.OpenBranches{f.website: {Count: 12, NeedsViewerCount: ptr(int64(2)), QueuedCount: ptr(int64(1))}}}
-	f.issues = &overviewtest.Issues{}
+	f.issues, f.mentions = &overviewtest.Issues{}, &overviewtest.Mentions{}
 	f.repoStore, f.checkStore, f.reviewerStore = repostest.NewStore(grants), publicationtest.NewStore(grants), reviewerstest.NewStore(grants)
 	f.reviewerStore.Slugs[f.website] = "website"
 	f.service = overview.NewService(f.store, authorizer, repos.NewService(f.repoStore, authorizer).WithLimits(&f.limits), publication.NewService(f.checkStore, authorizer),
-		reviewers.NewService(f.reviewerStore, authorizer), f.branches, f.issues)
+		reviewers.NewService(f.reviewerStore, authorizer), f.branches, f.issues, f.mentions)
 	p, err := overview.PeriodIn("2026-11-01", "2026-11-05", "Asia/Jerusalem", time.Now())
 	if err != nil {
 		t.Fatalf("PeriodIn() error = %v", err)

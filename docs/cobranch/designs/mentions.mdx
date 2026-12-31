@@ -1,14 +1,14 @@
 ---
 title: Mentions and profile addresses
-description: "Writing @username in a message, comment, review or description names that person or agent, shown as they are everywhere in the Console."
+description: "Writing @username in a message, comment, review or description names that person or agent, shown as they are everywhere in the Console, and a message tells whom it mentions, on Today."
 ---
 
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-12-15" variant="success" /> · Builds on [usernames](./usernames.mdx) · [ENG-413](https://linear.app/arikkfir/issue/ENG-413), with [ENG-414](https://linear.app/arikkfir/issue/ENG-414)
+<Badge text="Agreed 2026-12-15" variant="success" /> · Builds on [usernames](./usernames.mdx) · [ENG-413](https://linear.app/arikkfir/issue/ENG-413), with [ENG-414](https://linear.app/arikkfir/issue/ENG-414) · [KFIRS-1069](https://cobranch.app/kfirs/issues/KFIRS-1069)
 
-Writing @username in a message, comment, review or description names that person or agent, shown as they are everywhere in the Console. Every username has an address, /@username: an agent’s page, or a person’s.
+Writing @username in a message, comment, review or description names that person or agent, shown as they are everywhere in the Console. Every username has an address, /@username: an agent’s page, or a person’s. A person whom a message mentions finds it on [Today](./today.mdx) until they open it.
 
 ## Scope
 
@@ -32,14 +32,15 @@ Usernames are live ([usernames](./usernames.mdx)): every person and every agent 
 </Flow>
 
 - **In scope:** mentions in the messages and comments of every chat, in reviews and in the descriptions of issues and branches; the `@` menu where those are written; the address `/@username`, which for a person is their page ([ENG-414](https://linear.app/arikkfir/issue/ENG-414)), and every person's avatar and name linking to it.
-- **Out of scope:** telling a mentioned person (Cobranch has no notifications yet; that is a slice of its own); mentions in a repository's files and in artifacts, which are documents, as on GitHub. A mention asks no agent: asking stays explicit, as [conversations](./conversations.mdx) has it.
+- **Added since:** [telling who was mentioned](#telling-who-was-mentioned), on Today.
+- **Out of scope:** telling them anywhere else, such as by email ([L2](./flow/later.mdx)); mentions in a repository's files and in artifacts, which are documents, as on GitHub. A mention asks no agent: asking stays explicit, as [conversations](./conversations.mdx) has it.
 
 ## A mention
 
 - **Written** as `@` and a username at the start of a word, in any case (`@Dana` is `@dana`): not inside a word (`dana@example.com` is an email), a link, inline code or a code block.
 - **Names** a member of the text's organization or one of its agents, an organization's or a repository's. Any other username stays as written, so a text never says who holds a name outside the organization, nor whether anyone does.
 - **Shows** as every person and agent shows in the Console: its avatar and name, an agent's name in violet, a link to its address, opening its card on hover or focus. The stored text keeps `@dana`, which the API returns as written; the rendered HTML carries the mention.
-- **Resolved when read.** A rename shows at once; an old `@name` then names whoever in the organization holds it now, or nobody.
+- **Resolved when read,** as the text shows it. A rename shows at once; an old `@name` then names whoever in the organization holds it now, or nobody.
 - **Read by everyone who reads the text,** visitors to a public repository included: they already read the names of the organization's members and agents ([public access](./public-access.mdx#who-sees-what)).
 - **Can't be forged.** The server finds mentions in the text of the HTML it has already sanitized, outside links and code, so a writer's own HTML can't make something look like one.
 
@@ -72,6 +73,44 @@ The same pass links the branches a text cites by their numbers, such as `#412` (
 - **The `@` menu.** Typing `@` at the start of a word, in a chat's composer, a reply, a review or a description, opens a menu of the organization's people and agents, narrowed as the username or name is typed. Picking one writes `@username `.
 - **In a chat, picking an agent also asks it,** as `@` does today, when the writer may ask agents (`agents.assign`); picking a person writes the mention alone. Ask stays beside the composer.
 - **Typing it out works too:** the menu only helps; what is written is what counts.
+
+## Telling who was mentioned
+
+A person finds the messages that mention them on [Today](./today.mdx), under Mentioned you: who wrote each, on which issue, branch or delivery, the line that mentions them, and when. A press leads to the message. It leaves the list once they opened it.
+
+<Flow
+  id="fig-told"
+  title="From a message to Today, until it is opened"
+  label="Dana’s name is in a message that someone posts on an issue. In the transaction that saves the message, the service writes a row in table mentions for her. Today lists the rows that she hasn’t opened, of messages that she may read now. Once the message shows on her screen, the Console says so and the row is opened, so Today lists it no more. An edit that takes her name out, and the message’s deletion, remove the row."
+  nodes={[
+      { id: 'post', x: 16, y: 32, w: 176, h: 64, title: 'A message', lines: ['`@dana, can you look?`'] },
+      { id: 'row', kind: 'store', x: 280, y: 24, w: 176, h: 80, title: '`mentions`', lines: ['Dana, this message,', 'not opened'], tone: 'accent' },
+      { id: 'today', x: 560, y: 32, w: 184, h: 64, title: 'Mentioned you', lines: ['on Dana’s Today'], tone: 'success' },
+      { id: 'shown', x: 560, y: 168, w: 184, h: 64, title: 'The message shows', lines: ['on Dana’s screen'] },
+      { id: 'gone', x: 16, y: 168, w: 176, h: 64, title: 'Edited or deleted', lines: ['her name is gone'], tone: 'muted' },
+    ]}
+  edges={[
+      { from: 'post', to: 'row', label: 'saved with' },
+      { from: 'row', to: 'today', label: ['if she may', 'read it now'] },
+      { from: 'today', to: 'shown', label: 'a press' },
+      { points: [[560, 200], [396, 200], [396, 104]], label: 'opened', label_at: [478, 194] },
+      { points: [[192, 200], [340, 200], [340, 104]], label: 'removed', label_at: [266, 194] },
+    ]}
+/>
+
+- **What tells:** a message in the activity of an issue, a branch or a delivery, a review's comments and replies among them. An edit tells whom it newly mentions, and takes back the mention of whoever it no longer does.
+- **What doesn't:** one's own mention of oneself, a description, a review's summary, a comment imported from elsewhere, and a [private conversation](./conversations.mdx) with an agent. Messages from before this was built told nobody, so each list started empty.
+- **Nobody is told of a message they can't read.** What a person reads is asked each time Today is read, not when they were mentioned. A message for others, or on an issue, a branch or a delivery that is no longer theirs to read, isn't in the list or its count, and is there again if they may read it later.
+- **Opened is seen.** The Console says that a mention is opened once the person's name in the message is on their screen, or the message itself where the address names it, however they came to it. In a folded thread, under a filter or further down, it stays listed.
+- **Reading through the API opens nothing.** An agent may read a person's messages for them, which isn't the person's reading: a client says that a mention was opened with a call of its own.
+- **The list is its person's alone.** Nothing answers another's mentions, nor whether they opened one. An agent's are written too, and shown nowhere.
+
+| It does               | REST                                                                         | GraphQL                      | MCP                      |
+| --------------------- | ---------------------------------------------------------------------------- | ---------------------------- | ------------------------ |
+| Lists them, 50 latest | `mentions` in `GET /v1/orgs/{org}/today`, with the count of all              | `Organization.today.mentions` | `get_organization_today` |
+| Opens one             | `PUT /v1/orgs/{org}/mentions/{message}/opened`: 204, also when there is none | `openMention`                | `open_mention`           |
+
+Opening answers the same for a message that doesn't exist, one that is closed to the caller and one that doesn't mention them, so it says nothing of any of them.
 
 ## A username's address
 
@@ -113,18 +152,20 @@ The same pass links the branches a text cites by their numbers, such as `#412` (
 
 - **The page holds only what its reader's own roles let them read,** and says so under the list. On one's own page it says that others see it the same way.
 - **It follows what it shows,** three lists at a time, however many organizations the two share. Show more reads the next page of each list.
-- **It doesn't say when they were last here** ([L34](./flow/later.mdx)), and offers no mention in a conversation, as Figma draws: a mention tells nobody until there are notifications ([L2](./flow/later.mdx)).
+- **It doesn't say when they were last here** ([L34](./flow/later.mdx)), and offers no mention in a conversation, as Figma draws: starting one from a person's page waits for notifications ([L2](./flow/later.mdx)).
 
 ## Rollout
 
 1. **Backend:** mentions in the renderer, the organization's lookup of usernames, `GET /v1/principals/{username}`, GraphQL and MCP. Part of [ENG-413](https://linear.app/arikkfir/issue/ENG-413).
 2. **Console,** Figma first, light and dark: mentions drawn in rendered text, the `@` menu, the address and a person's page, people's avatars and names linking to it. Closes [ENG-413](https://linear.app/arikkfir/issue/ENG-413) and [ENG-414](https://linear.app/arikkfir/issue/ENG-414).
+3. **[Telling who was mentioned](#telling-who-was-mentioned):** table `mentions`, which starts empty, and the list on Today. Rolling its migration back forgets who was told of what, and nothing else.
 
-No migration beyond one lookup function; nothing to set up.
+The first two need no migration beyond one lookup function; nothing to set up.
 
 ## Risks
 
 - **A rename breaks old mentions.** They name nobody, or whoever in the organization takes the name next. GitHub has the same; the alternative, storing who was meant at write time, needs a table and a rule for edits.
+- **A message that never shows stays listed,** such as one in a file's old version that the Console no longer draws in place. A press on Today leads to it by its address, which opens it.
 - **Rendering reads the organization's people.** One small query per rendered text that has a `@` candidate, by its usernames; a text without one costs nothing.
 
 ## Decisions
@@ -133,10 +174,12 @@ No migration beyond one lookup function; nothing to set up.
 | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
 | A mention shows as people and agents do everywhere: avatar and name, linked, with its card              | The owner's rule, 2026-12-14: always avatar and name                                                                                      | Agreed 2026-12-15 |
 | A mention names only the text's organization's members and agents                                       | Usernames are installation-wide; a text must not say who holds a name elsewhere                                                           | Agreed 2026-12-15 |
-| Resolved when read, not stored                                                                          | No table; renames show at once. Rejected: storing who was meant at write time                                                             | Agreed 2026-12-15 |
-| Mentions tell nobody                                                                                    | Cobranch has no notifications; telling people is its own slice                                                                            | Agreed 2026-12-15 |
+| A text resolves a mention when it is read                                                               | No table; renames show at once. Rejected: storing who was meant at write time                                                             | Agreed 2026-12-15 |
 | A person's address is their page, which closes [ENG-414](https://linear.app/arikkfir/issue/ENG-414) too | The address must show who a person is, which is the page [ENG-414](https://linear.app/arikkfir/issue/ENG-414) asks for: one page, not two | Agreed 2026-12-15 |
 | The address is `/@username`                                                                             | No organization slug holds `@`; one path for people and agents. Rejected: `/users/dana`, a reserved slug and a second path for agents     | Agreed 2026-12-15 |
+| A message tells whom it mentions, on Today and nowhere else, until they open it                         | The owner, 2026-12-31, on [KFIRS-1069](https://cobranch.app/kfirs/issues/KFIRS-1069). Rejected: email as well                             | Agreed 2026-12-31 |
+| Who was meant is stored with the message, for telling alone                                             | A rename must not tell somebody else of an old message. Rejected: finding the mentions in every message as Today is read                  | Agreed 2026-12-31 |
+| Whether the person may read it is asked as Today is read                                                | Access changes after the message. Rejected: asking it once, as the message is posted                                                      | Agreed 2026-12-31 |
 
 ## Open questions
 

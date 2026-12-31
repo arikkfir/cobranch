@@ -6,7 +6,7 @@ description: What an organization's work comes to right now, for the page Today 
 import { Badge } from '@astrojs/starlight/components';
 import { Flow } from './components/index.js';
 
-<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx) · Shares its rules with [a repository's home](./repository-home.mdx) and [branch status](./branch-status.mdx#what-needs-you) · `KFIRS-957`, `KFIRS-955`
+<Badge text="Proposed 2026-12-30" variant="caution" /> · Part of [Flow](./flow.mdx) · Shares its rules with [a repository's home](./repository-home.mdx) and [branch status](./branch-status.mdx#what-needs-you) · `KFIRS-957`, `KFIRS-955`, `KFIRS-1069`
 
 A person opens Cobranch to learn two things: what waits for them, and what moves without them. Today says both across an organization. A list of repositories says them in a few words beside each name. This page says what they count, and how one light read of every open branch answers all of them.
 
@@ -42,7 +42,7 @@ A person opens Cobranch to learn two things: what waits for them, and what moves
 | MCP         | `get_organization_today`                                                          | `list_repository_standings`                                                  |
 | Takes       | `org.read`, then `repo.read` and `issues.read` on what it names                   | `org.view`, then `repo.read` on each repository                              |
 | Visitors    | Never reach it                                                                    | Read those of public repositories                                            |
-| Is followed | Yes. Branches, reviews, deliveries, issues and drives of the organization wake it | The same. The home is read as it opens                                       |
+| Is followed | Yes. Branches, reviews, deliveries, issues, drives and mentions wake it           | The same. The home is read as it opens                                       |
 
 ## What Today says
 
@@ -51,6 +51,7 @@ A person opens Cobranch to learn two things: what waits for them, and what moves
 | Branches that wait for the viewer | Every open branch that is theirs to fix, to review or to merge, by that need in that order, the latest moved first. One whose jobs still run waits for nobody                                                                                                        |
 | Branches that move                | After those, the other open branches whose head a push moved in the last 7 days, the latest first                                                                                                                                                                    |
 | Issues that wait for the viewer   | Those whose agent [needs a person](./issues.mdx#agents): a plan to approve, a question to answer, work that stopped. Only who may answer it counts them: a person who may write the issue and assign agents. A question comes with its words, up to 1,000 characters |
+| Messages that mention the viewer  | Those they may read and [haven't opened](./mentions.mdx#telling-who-was-mentioned), the latest 50 first, each with who wrote it, where, and the line that mentions them. The count is of them all. It is not among the things that need the viewer                   |
 | What landed                       | The branches that merged since the day began where the viewer is, live or archived, with [their stops](./branch-status.mdx#the-six-stops), which say when each went live. One pushed to since its merge is open again                                                |
 | Where each `main` runs            | [The repository's standing](./repository-home.mdx#how-it-stands): the worst of the environments that follow `main`                                                                                                                                                   |
 | What the viewer answered          | Since the day began: their reviews, the plans they approved or sent back, their messages that answered an agent, and the branches they merged                                                                                                                        |
@@ -64,14 +65,15 @@ A person opens Cobranch to learn two things: what waits for them, and what moves
 
 Today is the home of an organization, at `/<org>`. It reads from the top as a person asks: does anything need me, who is at work, what do I do about it, what goes on without me, what is done.
 
-| Part         | Shows                                                                                                                                                                          | Leads to                                                                                                                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The sentence | How many things need the viewer, then the agents at work, or else the branches that move, and how `main` stands. On a phone it greets the viewer and says only what needs them | The environments of a `main` that failed or is unwell                                                                                                                                           |
-| The agents   | A chip each for six, those that say most of now first: what each is on, or that it sleeps on an issue, reads new pushes or is free                                             | What the agent is on, up close: what it spent of what it may spend, what else it holds, its task and its own page. The rest are on Agents                                                       |
-| Needs you    | The branches, then the issues. The first five have a card: who is behind it, why it waits, how far it is, and what settles it. The others have a row                           | What one press settles is pressed here: Merge, Approve, Resume. A review, a check that failed, a plan to read or a branch that the merge queue took out, which says why, opens where it is done |
-| In flight    | The branches that move, a row each: how each stands, its stops, who is behind it and when it moved. Show more brings the next page                                             | The branch                                                                                                                                                                                      |
-| Landed today | The branches that merged since the morning, and where each runs                                                                                                                | The branch                                                                                                                                                                                      |
-| All clear    | Once nothing waits, what the viewer answered since the morning                                                                                                                 | Nothing                                                                                                                                                                                         |
+| Part          | Shows                                                                                                                                                                          | Leads to                                                                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The sentence  | How many things need the viewer, then the agents at work, or else the branches that move, and how `main` stands. On a phone it greets the viewer and says only what needs them | The environments of a `main` that failed or is unwell                                                                                                                                           |
+| The agents    | A chip each for six, those that say most of now first: what each is on, or that it sleeps on an issue, reads new pushes or is free                                             | What the agent is on, up close: what it spent of what it may spend, what else it holds, its task and its own page. The rest are on Agents                                                       |
+| Needs you     | The branches, then the issues. The first five have a card: who is behind it, why it waits, how far it is, and what settles it. The others have a row                           | What one press settles is pressed here: Merge, Approve, Resume. A review, a check that failed, a plan to read or a branch that the merge queue took out, which says why, opens where it is done |
+| Mentioned you | The messages that mention the viewer, a line each: who, on what, their words and when. One goes once the viewer opened it                                                      | The message                                                                                                                                                                                     |
+| In flight     | The branches that move, a row each: how each stands, its stops, who is behind it and when it moved. Show more brings the next page                                             | The branch                                                                                                                                                                                      |
+| Landed today  | The branches that merged since the morning, and where each runs                                                                                                                | The branch                                                                                                                                                                                      |
+| All clear     | Once nothing waits, what the viewer answered since the morning                                                                                                                 | Nothing                                                                                                                                                                                         |
 
 [![Today in Figma beside the Console, at 1440 and on a phone, light and dark](./flow/today.webp)](./flow/today.webp)
 
@@ -79,6 +81,7 @@ Today is the home of an organization, at `/<org>`. It reads from the top as a pe
 - **A press can fail.** The button comes back, and the page says why under the agents. What a press settled leaves the page at once, which reads itself again.
 - **A branch's diff is counted after its card shows,** since the Git server takes a moment. The card says its commits first, and goes on saying them alone if the count fails.
 - **It follows three lists at a time.** A page may hold three requests open beside the shell's one. Today, the agents, their tasks, the reviewers and each further page of branches take turns.
+- **A mention isn't a thing that needs the viewer:** the sentence counts what holds work up, and a message may only say thanks.
 - **An organization without a repository shows the first day:** the six stops that every branch goes through, and the ways forward that the viewer's permissions open, such as New repository.
 - **An address of the Overview** that names a period, `/<org>?period=last-month`, leads to the month in numbers, where its figures are.
 
@@ -110,6 +113,7 @@ The Month counts the moving branches of the whole organization by the same 7 day
 | T9  | A ready branch's Queue stop is green, with a person                      | Proposed | Amber, as a review that waits: amber says that something is missing, and all that is left is a press                     |
 | T10 | Merge on Today turns on auto-merge, as the branch's page does            | Proposed | A merge past the queue, which is the only way `main` takes a branch                                                      |
 | T11 | On a phone what waits leads its card, and the agents stay on their page  | Proposed | The order of a wide screen: the first card would start under the fold                                                    |
+| T12 | Mentions are a part of this read                                         | Agreed   | A list at an address of its own: it would be a fourth thing for the page to follow, and Today is where a person looks    |
 
 ## Security and failure modes
 
@@ -117,13 +121,14 @@ The Month counts the moving branches of the whole organization by the same 7 day
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Someone learns of a repository they can't read                  | Branches, mains and standings come only from the repositories where the viewer holds `repo.read`. The counts are made of the same, so none hints at the rest                                                                            |
 | Someone learns of an issue they can't read                      | A branch names only the issues that the viewer reads. The issues that wait are absent, not zero, for one who reads none                                                                                                                 |
+| Someone learns of a message they can't read                     | Who reads the message, and the issue, the branch or the delivery it is on, is asked at each read ([mentions](./mentions.mdx#telling-who-was-mentioned)). The count leaves out the same ones as the list                                 |
 | A visitor learns what is closed to them                         | What needs them and what is queued are absent, never zero, and a branch's stops leave out the queue. The public home answers as to a visitor even to someone signed in, unless the repository is theirs                                 |
 | An organization with thousands of branches makes the pages slow | Measured on 21 repositories with 4,900 open branches, 30,000 archived ones and 100,000 commits, on a machine of 4 cores: Today takes 190 ms, all the standings 85 ms, and the standing of one repository with 3,000 open branches 40 ms |
 | The Git server is down                                          | Neither read asks it: everything is in the database                                                                                                                                                                                     |
 
 ## Rollout
 
-Nothing to migrate: both reads use the tables and the indexes that are there. A client of before reads what it read, since the answers only gained fields. To roll back, revert the change.
+Nothing to migrate for the branches, the issues and the standings: they use the tables and the indexes that are there. The mentions have [a table of their own](./mentions.mdx#rollout). A client of before reads what it read, since the answers only gained fields. To roll back, revert the change.
 
 ## Open questions
 

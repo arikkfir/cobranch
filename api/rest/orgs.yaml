@@ -439,8 +439,8 @@ paths:
       summary: >-
         What the organization's work comes to right now: a page of 50 of the branches that wait for the viewer to fix,
         review or merge them, by that need in that order, and then of those whose head moved in the last 7 days, the
-        latest moved first in each group; the issues whose agents wait for the viewer; the branches that merged since the
-        day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered
+        latest moved first in each group; the issues whose agents wait for the viewer; the messages that mention the
+        viewer, who hasn't opened them (openMention); the branches that merged since the day began in the zone, the last merged first; where each repository's main runs; and what the viewer answered
         since then. Takes org.read. Branches and mains are those of the repositories the viewer reads, and a viewer who
         reads no issues gets none of them, nor their count.
         With If-None-Match and wait, it waits up to wait seconds for the answer to change before it answers 304, so a
@@ -488,6 +488,34 @@ paths:
         "400":
           $ref: "common.yaml#/components/responses/Problem"
         "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "404":
+          $ref: "common.yaml#/components/responses/Problem"
+        default:
+          $ref: "common.yaml#/components/responses/Problem"
+  /orgs/{org}/mentions/{message}/opened:
+    put:
+      operationId: openMention
+      summary: >-
+        Takes the viewer's mention in a message off their mentions, which getOrganizationToday lists, once they opened the
+        message: the Console asks as it shows them one. Reading a message through the API opens nothing. Opening it again,
+        or a message that doesn't mention the viewer, changes nothing. Takes org.read.
+      parameters:
+        - $ref: "common.yaml#/components/parameters/org"
+        - name: message
+          in: path
+          required: true
+          description: The message, by its ID.
+          x-go-name: MessageID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: The viewer has no unopened mention in the message.
+        "401":
+          $ref: "common.yaml#/components/responses/Problem"
+        "403":
           $ref: "common.yaml#/components/responses/Problem"
         "404":
           $ref: "common.yaml#/components/responses/Problem"
@@ -1601,12 +1629,14 @@ components:
     OrganizationToday:
       type: object
       description: What an organization's work comes to right now, as the viewer sees it.
-      required: [moving, landed, mains, answered]
+      required: [moving, mentions, landed, mains, answered]
       properties:
         moving:
           $ref: "#/components/schemas/MovingBranches"
         issues:
           $ref: "#/components/schemas/WaitingIssues"
+        mentions:
+          $ref: "#/components/schemas/Mentions"
         landed:
           $ref: "#/components/schemas/LandedBranches"
         mains:
@@ -1680,6 +1710,87 @@ components:
           description: >-
             What the agent last wrote in the thread of its task, its first 1,000 characters, in Markdown; absent unless it
             waits for an answer.
+    Mentions:
+      type: object
+      description: >-
+        The messages of issues, branches and deliveries that mention the viewer, who hasn't opened them, of those the viewer
+        reads.
+      required: [count, mentions]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: All of them.
+        mentions:
+          type: array
+          description: The 50 of them that mentioned the viewer last, the latest first.
+          items:
+            $ref: "#/components/schemas/Mention"
+    Mention:
+      type: object
+      description: A message that mentions the viewer, and the issue, the branch or the delivery it is on.
+      required: [messageID, url, text, mentionedAt]
+      properties:
+        messageID:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: Where the Console opens the message.
+        author:
+          $ref: "common.yaml#/components/schemas/Principal"
+        text:
+          type: string
+          description: The line of the message that mentions the viewer, its first 1,000 characters, in Markdown.
+        mentionedAt:
+          type: string
+          format: date-time
+          description: When the message, or an edit of it, mentioned them.
+        issue:
+          $ref: "#/components/schemas/MentionIssue"
+        branch:
+          $ref: "#/components/schemas/MentionBranch"
+        delivery:
+          $ref: "#/components/schemas/MentionDelivery"
+    MentionIssue:
+      type: object
+      description: The issue that a mention is on; absent for one on a branch or a delivery.
+      required: [identifier, title]
+      properties:
+        identifier:
+          type: string
+          description: The issue's identifier, such as ACME-42.
+        title:
+          type: string
+    MentionBranch:
+      type: object
+      description: The branch that a mention is on, live or archived; absent for one on an issue or a delivery.
+      required: [repository, number, name]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        number:
+          type: integer
+          format: int32
+          description: The branch's number in its repository.
+        name:
+          type: string
+    MentionDelivery:
+      type: object
+      description: The delivery that a mention is on; absent for one on an issue or a branch.
+      required: [repository, number, target]
+      properties:
+        repository:
+          type: string
+          description: The repository's slug.
+        number:
+          type: integer
+          format: int64
+          description: The delivery's number in its repository.
+        target:
+          type: string
+          description: The name of the target it delivers to, such as production.
     LandedBranches:
       type: object
       description: The branches that merged into main since the day began.

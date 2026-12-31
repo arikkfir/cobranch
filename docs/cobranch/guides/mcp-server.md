@@ -175,7 +175,8 @@ A message that names `askedAgentID` asks one of the organization's agents, whose
 | --- | --- |
 | `create_organization`, `get_organization`, `update_organization`, `delete_organization` | Creates an organization; reads one with its settings; changes its name, slug, membership role, sign-in providers, issue key, whether it takes join requests or whether Cobranch may write overviews of its repositories; deletes it with everything it holds |
 | `set_organization_visibility`, `leave_organization` | Turns an organization public or private; leaves it |
-| `get_organization_today`, `list_repository_standings` | What moves and what waits for the caller now, what landed today and where each `main` runs; how each repository stands |
+| `get_organization_today`, `list_repository_standings` | What moves, what waits for the caller and who mentioned them now, what landed today and where each `main` runs; how each repository stands |
+| `open_mention` | Says that the caller opened a message that mentions them, so that Today lists it no more |
 | `get_organization_overview`, `list_organization_activity`, `list_branches_needing_attention` | How its work stands over a period of days; what happened in its repositories; the branches that need the caller |
 | `get_organization_usage`, `get_organization_spend` | What it takes of its limits; what its agents spent in a month |
 | `get_organization_settings_summary` | How each part of its settings stands, in a few counts: only the parts the caller may open |

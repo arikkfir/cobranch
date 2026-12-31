@@ -291,7 +291,7 @@ func TestTimelineStoreChanges(t *testing.T) {
 			return err
 		}, []string{"message"}},
 		{"an edit", func() error {
-			m, err := f.s.Edit(ctx, f.max, branch, reply, version, "Very soon")
+			m, err := f.s.Edit(ctx, f.max, branch, reply, version, "Very soon", nil)
 			version = m.Version
 			return err
 		}, []string{"message"}},

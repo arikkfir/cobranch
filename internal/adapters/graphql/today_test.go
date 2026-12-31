@@ -1,10 +1,13 @@
 package graphql
 
 import (
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/overview"
@@ -20,6 +23,51 @@ func onToday(f *orgFixture) {
 	f.issueStore.Drives = append(f.issueStore.Drives, issues.Drive{ID: uuid.New(), OrgID: f.acme.ID, IssueID: issue.ID, Agent: *issue.Assignee, State: issues.DriveNeedsYou, Needs: issues.NeedsAnswer, Version: 1})
 	f.issueStore.Asked = map[uuid.UUID]string{issue.ID: "The old logo, or the new?"}
 	f.overviewStore.AnsweredBy[f.olivia.User.ID] = overview.Answered{ReviewCount: 2, PlanCount: 1, QuestionCount: 3, MergedBranchCount: 4}
+}
+
+// mentionOlivia has Max mention her on ACME-1, then on branch feature/login, then on website's delivery 1.
+func mentionOlivia(f *orgFixture) {
+	ctx := context.Background()
+	issue, issueErr := f.chatStore.Issue(ctx, f.acme.ID, 1)
+	branch, branchErr := f.chatStore.Subject(ctx, f.website.ID, "feature/login")
+	delivery, deliveryErr := f.chatStore.Delivery(ctx, f.website.ID, 1)
+	if err := errors.Join(issueErr, branchErr, deliveryErr); err != nil {
+		panic(err)
+	}
+	for _, subj := range []chats.Subject{issue, branch, delivery} {
+		if _, _, err := f.chatStore.StartThread(ctx, chats.Poster{ID: f.max.User.ID}, subj, uuid.Must(uuid.NewV7()), uuid.Must(uuid.NewV7()), nil,
+			chats.MessageContent{Body: "Is it yours?", MentionedIDs: []uuid.UUID{f.olivia.User.ID}}); err != nil {
+			panic(err)
+		}
+	}
+}
+
+// TestMentionQueries checks who reads that they were mentioned, and that opening a mention takes it off their list.
+func TestMentionQueries(t *testing.T) {
+	ask := ofAcme(`today { mentions { count mentions { author { displayName } text issue { identifier } branch { repository name } delivery { repository number } } } }`)
+	open := func(f *orgFixture) string {
+		mentions, err := f.chats.Mentions(context.Background(), f.olivia.User, f.acme.ID)
+		if err != nil {
+			panic(err)
+		}
+		return `mutation { openMention(organizationID: "` + f.acme.ID.String() + `", messageID: "` + mentions.Mentions[0].Message.ID.String() + `") }`
+	}
+	left := func(want int64) func(*testing.T, *orgFixture, string) {
+		return func(t *testing.T, f *orgFixture, _ string) {
+			if got, err := f.chats.Mentions(context.Background(), f.olivia.User, f.acme.ID); err != nil || got.Count != want {
+				t.Errorf("Olivia has %d mentions left, %v; want %d", got.Count, err, want)
+			}
+		}
+	}
+	runOrgCases(t, []orgCase{
+		{name: "whom they mention", viewer: olivia, before: mentionOlivia, document: ask,
+			want: []string{`"mentions":{"count":3,"mentions":[{"author":{"displayName":"Max"},"text":"Is it yours?","issue":null,"branch":null,"delivery":{"repository":"website","number":1}}`,
+				`"issue":null,"branch":{"repository":"website","name":"feature/login"},"delivery":null}`, `"issue":{"identifier":"ACME-1"},"branch":null,"delivery":null}`}},
+		{name: "anyone else", viewer: maxim, before: mentionOlivia, document: ask, want: []string{`"mentions":{"count":0,"mentions":[]}`}},
+		{name: "opening one", viewer: olivia, before: mentionOlivia, document: open, want: []string{`"openMention":true`}, check: left(2)},
+		{name: "opening another's", viewer: maxim, before: mentionOlivia, document: open, want: []string{`"openMention":true`}, check: left(3)},
+		{name: "opening one as an outsider", viewer: nia, before: mentionOlivia, document: open, wantCode: notFound, check: left(3)},
+	})
 }
 
 // TestTodayQueries checks Organization.today for each kind of viewer, as TestOrganizationToday does GET

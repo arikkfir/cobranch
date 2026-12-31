@@ -3,14 +3,33 @@ package codetest
 import (
 	"context"
 	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/code"
 )
 
 // Renderer is a code.DiffRenderer that wraps a document's Markdown in a div that names where it is, so a test tells what
-// rendered and at which ref, commit and path. Fail, when set, fails every render.
+// rendered and at which ref, commit and path. A text mentions each principal of Mentionable whose @username, its key, it
+// holds. Fail, when set, fails every render.
 type Renderer struct {
-	Fail error
+	Fail        error
+	Mentionable map[string]uuid.UUID
+}
+
+// MentionedIDs answers the principals of Mentionable whose @usernames src holds.
+func (r *Renderer) MentionedIDs(_ context.Context, src []byte, _ uuid.UUID) ([]uuid.UUID, error) {
+	if r.Fail != nil {
+		return nil, r.Fail
+	}
+	var ids []uuid.UUID
+	for username, id := range r.Mentionable {
+		if strings.Contains(string(src), "@"+username) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
 }
 
 // Render wraps src in a div whose data-doc is doc's org/repo@ref:commit:path.

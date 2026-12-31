@@ -73,9 +73,11 @@ type Service struct {
 	repositories Repositories
 	checks       CheckLister
 	reviewers    ReviewerLister
-	// branches says which branches need whoever reads, and which move, and issues which issues wait for them.
+	// branches says which branches need whoever reads, and which move, issues which issues wait for them, and
+	// mentions which messages mention them.
 	branches Branches
 	issues   IssueReader
+	mentions MentionReader
 	// notifier says when an organization's figures may have changed, for those who follow them; nil, which never says,
 	// leaves followers to read again once a minute.
 	notifier live.Notifier
@@ -83,9 +85,10 @@ type Service struct {
 
 // NewService returns a Service over store, checking permissions with authz, which takes an organization's usage, who
 // reaches a repository and the home's lists from repositories, their publication checks from checks, a repository's
-// reviewers from reviewers, what its branches come to from branches, and the issues of its Today from issues.
-func NewService(store Store, authz *auth.Authorizer, repositories Repositories, checks CheckLister, reviewers ReviewerLister, branches Branches, issues IssueReader) *Service {
-	return &Service{store: store, authz: authz, repositories: repositories, checks: checks, reviewers: reviewers, branches: branches, issues: issues}
+// reviewers from reviewers, what its branches come to from branches, and the issues and the mentions of its Today from issues and
+// mentions.
+func NewService(store Store, authz *auth.Authorizer, repositories Repositories, checks CheckLister, reviewers ReviewerLister, branches Branches, issues IssueReader, mentions MentionReader) *Service {
+	return &Service{store: store, authz: authz, repositories: repositories, checks: checks, reviewers: reviewers, branches: branches, issues: issues, mentions: mentions}
 }
 
 // Viewer is who an operation runs for: a signed-in user, or the user or API key a credential acts as.

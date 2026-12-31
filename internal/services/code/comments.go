@@ -40,6 +40,8 @@ const maxAnchorPath = 4096
 type ReviewComment struct {
 	Anchor Anchor
 	Body   string
+	// MentionedIDs are whom Body mentions, which the service finds.
+	MentionedIDs []uuid.UUID
 }
 
 // MaxReviewReplies is the most replies a review carries.
@@ -50,6 +52,8 @@ const MaxReviewReplies = 100
 type ReviewReply struct {
 	ThreadID uuid.UUID
 	Body     string
+	// MentionedIDs are whom Body mentions, as a comment's.
+	MentionedIDs []uuid.UUID
 }
 
 // ValidateMessage reports whether body is a chat's message: not blank, and at most MaxMessageBody characters of UTF-8;
