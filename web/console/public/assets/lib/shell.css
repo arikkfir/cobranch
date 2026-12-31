@@ -126,3 +126,25 @@ code.app-conversation-subject { font: var(--text-code-small-regular); color: var
   .app-crumbs-tools { flex: 1; justify-content: space-between; margin-block: 0; }
   .app-conversation:not(.app-conversation-page) { inset: 0; width: auto; max-height: none; padding-block: var(--inset-top) var(--inset-bottom); border: 0; border-radius: 0; }
 }
+
+/* The activity of what a page is about stands at the page's end, level with the breadcrumbs, and its list scrolls by itself. In a
+   window with no room for the two beside each other, tabs under the title show one of them, and the page scrolls either: what
+   stands over the tabs stays there with the activity. */
+.activity-tabs { display: none; }
+@media screen and (min-width: 1200px) {
+  .app-content:has(.page-activity) { padding-right: calc(var(--app-content-padding) + var(--activity-width) + var(--space-40)); }
+  .page-activity { position: fixed; z-index: var(--layer-panel); top: calc(var(--inset-top) + var(--space-32) + var(--space-4)); right: var(--app-content-padding); bottom: var(--inset-bottom); width: var(--activity-width); }
+  .page-activity > * { height: 100%; }
+  /* Its last part is its list. The room at the list's sides is for the shadows of its cards. */
+  .page-activity > * > :last-child { flex: 1; min-height: 0; margin-inline: calc(-1 * var(--space-20)); padding: 0 var(--space-20) var(--space-40); overflow-y: auto; overscroll-behavior: contain; }
+}
+@media screen and (max-width: 1199px) {
+  .activity-tabs { display: block; }
+  .page-activity { --activity-top: var(--inset-top); }
+  .page:has(.activity-tabs[data-part="activity"]) { gap: var(--space-16); }
+  .page:has(.activity-tabs[data-part="activity"]) > :not(:has(.activity-tabs), .page-activity, [role="status"], [role="alert"]), .activity-tabs[data-part="activity"] ~ *, .page:has(.activity-tabs[data-part="details"]) .page-activity { display: none; }
+}
+@media screen and (max-width: 767px) {
+  .activity-tabs > * { width: auto; }
+  .activity-tabs > * > * { flex-basis: 0; }
+}

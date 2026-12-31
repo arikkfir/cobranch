@@ -5,24 +5,8 @@
 @media screen and (min-width: 768px) { .issue-head { padding-top: var(--space-10); } }
 .issue-text { max-width: var(--text-width); }
 
-/* Its activity stands at the page's end, level with the breadcrumbs, and its list scrolls by itself. An epic's gives its place to
-   the side panel of the issues selected. In a window with no room for the two beside each other, tabs under the title show one of
-   them, and the page scrolls either. */
-.issue-tabs { display: none; }
-@media screen and (min-width: 1200px) {
-  .app-content:has(> main > .issue-activity) { padding-right: calc(var(--app-content-padding) + var(--activity-width) + var(--space-40)); }
-  .issue-activity { position: fixed; z-index: var(--layer-panel); top: calc(var(--inset-top) + var(--space-32) + var(--space-4)); right: var(--app-content-padding); bottom: var(--inset-bottom); width: var(--activity-width); }
-  .issue-activity > * { height: 100%; }
-  /* Its last part is its list. The room at the list's sides is for the shadows of its cards. */
-  .issue-activity > * > :last-child { flex: 1; min-height: 0; margin-inline: calc(-1 * var(--space-20)); padding: 0 var(--space-20) var(--space-40); overflow-y: auto; overscroll-behavior: contain; }
-  .page:has(.issue-side:not([hidden])) > .issue-activity { display: none; }
-}
-@media screen and (max-width: 1199px) {
-  .issue-tabs { display: block; }
-  .issue-activity { --activity-top: var(--inset-top); }
-  .page[data-part="activity"] > .issue-activity { margin-top: calc(-1 * var(--space-16)); }
-  .page[data-part="activity"] > :not(.issue-head, .issue-activity, [role="status"], [role="alert"]), .page[data-part="activity"] > .issue-head > .issue-facts, .page[data-part="details"] > .issue-activity { display: none; }
-}
+/* An epic's activity gives its place to the side panel of the issues selected. */
+@media screen and (min-width: 1200px) { .page:has(.issue-side:not([hidden])) > .page-activity { display: none; } }
 
 /* Its properties side by side, each a Value button, whose room its hover takes stands out of the page's column, or the same
    without a menu. */
@@ -118,8 +102,6 @@
 
 /* A phone has a card's room at its edges alone, and under a row's name what a wide window has beside it. */
 @media screen and (max-width: 767px) {
-  .issue-tabs > * { width: auto; }
-  .issue-tabs > * > * { flex-basis: 0; }
   .issue-standing { gap: var(--space-16); padding: var(--space-16); }
   .issue-stops { margin-left: 0; }
   .issue-standing:has(> .epic-bar) { padding: var(--space-20); }
