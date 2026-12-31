@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -44,6 +45,7 @@ func (s *Server) InternalHandler() http.Handler {
 	mux.HandleFunc("GET "+gitinternal.ReposPath+"{id}/blob", s.internal("blob", s.readBlob))
 	mux.HandleFunc("GET "+gitinternal.ReposPath+"{id}/raw", s.internal("raw", s.readRaw))
 	mux.HandleFunc("GET "+gitinternal.ReposPath+"{id}/log", s.internal("log", s.readLog))
+	mux.HandleFunc("GET "+gitinternal.ReposPath+"{id}/reached", s.internalRead("reached", s.readReached))
 	mux.HandleFunc("GET "+gitinternal.ReposPath+"{id}/last-commits", s.internal("last-commits", s.readLastCommits))
 	mux.HandleFunc("GET "+gitinternal.ReposPath+"{id}/blame", s.internal("blame", s.readBlame))
 	mux.HandleFunc("GET "+gitinternal.ReposPath+"{id}/paths", s.internal("paths", s.readPaths))
@@ -63,22 +65,41 @@ type objects struct {
 	visiting bool
 }
 
-// internal checks the request's viewer, ref and path, and that the viewer reads the repository, builds its
-// repository from a snapshot read now and resolves its ref, then serves read with them.
+// internal serves read as internalRead does, once it checked the request's ref and path and resolved the ref.
 func (s *Server) internal(read string, next func(w http.ResponseWriter, r *http.Request, o objects) error) http.HandlerFunc {
+	return s.internalRead(read, func(w http.ResponseWriter, r *http.Request, o objects) error {
+		ref, path := r.URL.Query().Get("ref"), r.URL.Query().Get("path")
+		if code.ValidateRef(ref) != nil || code.ValidatePath(path) != nil {
+			problem(w, http.StatusBadRequest, gitinternal.Problem{Message: "a ref and a path the API takes"})
+			return nil
+		}
+		span := trace.SpanFromContext(r.Context())
+		span.SetAttributes(attribute.String("cobranch.ref", ref), attribute.String("cobranch.path", path))
+		commit, err := s.resolveFor(r.Context(), o, ref)
+		if err != nil {
+			return err
+		}
+		span.SetAttributes(attribute.String("cobranch.commit", commit))
+		o.commit, o.path = commit, path
+		return next(w, r, o)
+	})
+}
+
+// internalRead checks the request's viewer, and that they read the repository, and builds its repository from a
+// snapshot read now, then serves read with them.
+func (s *Server) internalRead(read string, next func(w http.ResponseWriter, r *http.Request, o objects) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		viewer, ok := s.internalViewer(w, r)
 		if !ok {
 			return
 		}
 		id, err := uuid.Parse(r.PathValue("id"))
-		ref, path := r.URL.Query().Get("ref"), r.URL.Query().Get("path")
-		if err != nil || code.ValidateRef(ref) != nil || code.ValidatePath(path) != nil {
-			problem(w, http.StatusBadRequest, gitinternal.Problem{Message: "a repository's ID, and a ref and a path the API takes"})
+		if err != nil {
+			problem(w, http.StatusBadRequest, gitinternal.Problem{Message: "a repository's ID"})
 			return
 		}
 		ctx, span := tracer.Start(auth.WithViewer(r.Context(), viewer), "gitserver.internal "+read, trace.WithAttributes(
-			attribute.String("cobranch.repository.id", id.String()), attribute.String("cobranch.ref", ref), attribute.String("cobranch.path", path)))
+			attribute.String("cobranch.repository.id", id.String())))
 		defer span.End()
 		ctx, err = s.previewing(ctx, viewer, r.Header.Get(gitinternal.PreviewHeader))
 		if err != nil {
@@ -97,12 +118,8 @@ func (s *Server) internal(read string, next func(w http.ResponseWriter, r *http.
 			return
 		}
 		defer remove()
-		o.dir, o.path = dir, path
-		if o.commit, err = s.resolveFor(ctx, o, ref); err == nil {
-			span.SetAttributes(attribute.String("cobranch.commit", o.commit))
-			err = next(w, r.WithContext(ctx), o)
-		}
-		if err != nil {
+		o.dir = dir
+		if err := next(w, r.WithContext(ctx), o); err != nil {
 			answer(ctx, w, span, read, err)
 		}
 	}
@@ -359,6 +376,22 @@ func (s *Server) readLog(w http.ResponseWriter, r *http.Request, o objects) erro
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(gitinternal.LogOf(log)) // a caller gone away gets nothing more
+	return nil
+}
+
+// readReached answers which of the commits the request names a live branch or tag reaches, all in one walk.
+func (s *Server) readReached(w http.ResponseWriter, r *http.Request, o objects) error {
+	shas := r.URL.Query()["sha"]
+	if len(shas) == 0 || len(shas) > maxLog || slices.ContainsFunc(shas, func(sha string) bool { return code.ValidateSHA("sha", sha) != nil }) {
+		problem(w, http.StatusBadRequest, gitinternal.Problem{Message: "sha must be a commit's full name, given for up to 1000 commits"})
+		return nil
+	}
+	reached, err := s.reached(r.Context(), o.dir, shas)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(gitinternal.Reached{SHAs: reached}) // a caller gone away gets nothing more
 	return nil
 }
 

@@ -88,6 +88,15 @@ func (c *Client) Log(ctx context.Context, repoID uuid.UUID, q code.LogQuery) (co
 	return log.Domain(), nil
 }
 
+// Reached is which of the commits shas names a live branch or tag reaches, asked in one call (code.Objects).
+func (c *Client) Reached(ctx context.Context, repoID uuid.UUID, shas []string) ([]string, error) {
+	var reached Reached
+	if err := c.getJSON(ctx, repoID, "reached", url.Values{"sha": shas}, &reached); err != nil {
+		return nil, err
+	}
+	return reached.SHAs, nil
+}
+
 // LastCommits reads what last changed the directory at path in the commit ref names (code.Objects).
 func (c *Client) LastCommits(ctx context.Context, repoID uuid.UUID, ref, path string) (code.LastCommits, error) {
 	var last LastCommits

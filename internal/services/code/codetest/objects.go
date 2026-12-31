@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
+	"errors"
 	"io"
 	"maps"
 	"slices"
@@ -41,6 +42,7 @@ type Objects struct {
 	Earlier    bool       // answers a walk of history as a Git server of an earlier release: neither filtered nor counted
 	Opened     int        // the readers OpenObjects opened
 	Closed     int        // the readers closed
+	ReachCount int        // the times Reached was asked
 	// Histories are what a reader's History answers, by commit, and Latest what its LatestTag does.
 	Histories map[string]code.History
 	Latest    *code.LatestTag
@@ -189,6 +191,21 @@ func (o *Objects) Log(_ context.Context, _ uuid.UUID, q code.LogQuery) (code.Log
 	log = log[min(q.Skip, len(log)):]
 	out.Entries = slices.Clone(log[:min(q.Limit, len(log))])
 	return out, nil
+}
+
+// Reached is which of shas Objects holds, all of which its refs reach. ReachCount counts the calls.
+func (o *Objects) Reached(_ context.Context, _ uuid.UUID, shas []string) ([]string, error) {
+	o.ReachCount++
+	reached := []string{}
+	for _, sha := range shas {
+		switch _, _, err := o.resolve(sha); {
+		case err == nil:
+			reached = append(reached, sha)
+		case !errors.Is(err, code.ErrRefNotFound):
+			return nil, err
+		}
+	}
+	return reached, nil
 }
 
 // LastCommits answers what LastChanged recorded for the directory at path in the commit ref names, or nothing changed

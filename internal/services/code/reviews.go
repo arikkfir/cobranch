@@ -242,18 +242,20 @@ func (s *Service) ReviewsByID(ctx context.Context, v Viewer, repoID uuid.UUID, i
 
 // reachedReviews is list without the reviews of commits that no live branch or tag of the repository reaches.
 func (s *Service) reachedReviews(ctx context.Context, repoID uuid.UUID, list []Review) ([]Review, error) {
-	reached := map[string]bool{}
+	shas := make([]string, 0, len(list))
 	for _, r := range list {
-		if _, asked := reached[r.SHA]; asked {
-			continue
-		}
-		err := s.reached(ctx, repoID, r.SHA)
-		if err != nil && !errors.Is(err, ErrRefNotFound) {
-			return nil, err
-		}
-		reached[r.SHA] = err == nil
+		shas = append(shas, r.SHA)
 	}
-	return slices.DeleteFunc(list, func(r Review) bool { return !reached[r.SHA] }), nil
+	slices.Sort(shas)
+	shas = slices.Compact(shas)
+	if len(shas) == 0 {
+		return list, nil
+	}
+	reached, err := s.objects.Reached(ctx, repoID, shas)
+	if err != nil {
+		return nil, fmt.Errorf("finding the %d commits of reviews among what the refs reach: %w", len(shas), err)
+	}
+	return slices.DeleteFunc(list, func(r Review) bool { return !slices.Contains(reached, r.SHA) }), nil
 }
 
 // SubmitReview submits v's review of one of the repository's commits, which works out again the status of the branches

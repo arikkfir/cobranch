@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -73,37 +74,83 @@ func (s *Server) unreached(ctx context.Context, dir string, wants []string) (str
 			return want, nil
 		}
 	}
-	listed := strings.Join(wants, "\n") + "\n"
-	if want, err := s.unnamed(ctx, dir, listed, wants); want != "" || err != nil {
+	if want, err := s.unnamed(ctx, dir, wants); want != "" || err != nil {
 		return want, err
 	}
-	// What rev-list lists is what the wants reach and no ref does: an unreached want first among them, or its ancestor.
-	out, err := s.read(ctx, dir, strings.NewReader(listed), "rev-list", "--stdin", "--not", "--all")
+	beyond, err := s.beyondRefs(ctx, dir, wants)
 	if err != nil {
 		return "", err
 	}
-	reaching := map[string]bool{}
-	for line := range strings.Lines(string(out)) {
-		reaching[strings.TrimSpace(line)] = true
-	}
 	for _, want := range wants {
-		if reaching[want] {
+		if beyond[want] {
 			return want, nil
 		}
 	}
 	return "", nil
 }
 
-// unnamed returns the first of wants, listed one a line, that is no commit and that no ref of the repository at dir
-// names, or "" when there is none. A missing object is one, which cat-file answers "<name> missing" for.
-func (s *Server) unnamed(ctx context.Context, dir, listed string, wants []string) (string, error) {
-	types, err := s.read(ctx, dir, strings.NewReader(listed), "cat-file", "--batch-check=%(objecttype)")
+// beyondRefs is every commit that wants name or reach and no ref of the repository at dir does. Each of wants is an
+// object the repository holds.
+func (s *Server) beyondRefs(ctx context.Context, dir string, wants []string) (map[string]bool, error) {
+	out, err := s.read(ctx, dir, listed(wants), "rev-list", "--stdin", "--not", "--all")
 	if err != nil {
-		return "", err
+		return nil, err
+	}
+	beyond := map[string]bool{}
+	for line := range strings.Lines(string(out)) {
+		beyond[strings.TrimSpace(line)] = true
+	}
+	return beyond, nil
+}
+
+// reached is which of shas, full commit names, name a commit that a ref of the repository at dir names or reaches, in
+// shas' order.
+func (s *Server) reached(ctx context.Context, dir string, shas []string) ([]string, error) {
+	kinds, err := s.kinds(ctx, dir, shas)
+	if err != nil {
+		return nil, err
+	}
+	commits := []string{}
+	for i, kind := range kinds {
+		if kind == "commit" {
+			commits = append(commits, shas[i])
+		}
+	}
+	if len(commits) == 0 {
+		return commits, nil
+	}
+	beyond, err := s.beyondRefs(ctx, dir, commits)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(commits, func(sha string) bool { return beyond[sha] }), nil
+}
+
+// listed is names as Git's commands read them on their input, one a line.
+func listed(names []string) io.Reader {
+	return strings.NewReader(strings.Join(names, "\n") + "\n")
+}
+
+// kinds is the type of each of the objects names names in the repository at dir, in their order; a missing one's is
+// "<name> missing", as git cat-file answers it.
+func (s *Server) kinds(ctx context.Context, dir string, names []string) ([]string, error) {
+	types, err := s.read(ctx, dir, listed(names), "cat-file", "--batch-check=%(objecttype)")
+	if err != nil {
+		return nil, err
 	}
 	kinds := strings.Split(strings.TrimSuffix(string(types), "\n"), "\n")
-	if len(kinds) != len(wants) {
-		return "", fmt.Errorf("git cat-file answered %d types for %d wants", len(kinds), len(wants))
+	if len(kinds) != len(names) {
+		return nil, fmt.Errorf("git cat-file answered %d types for %d objects", len(kinds), len(names))
+	}
+	return kinds, nil
+}
+
+// unnamed returns the first of wants that is no commit and that no ref of the repository at dir
+// names, or "" when there is none. A missing object is one.
+func (s *Server) unnamed(ctx context.Context, dir string, wants []string) (string, error) {
+	kinds, err := s.kinds(ctx, dir, wants)
+	if err != nil {
+		return "", err
 	}
 	var tips map[string]bool
 	for i, kind := range kinds {
