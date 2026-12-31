@@ -16,6 +16,10 @@ export function filterIn(search) {
 }
 export const filterParams = ({ types, authors }) => Object.entries({ types: types ?? [], authors }).filter(([, values]) => values.length).map(([name, values]) => [name, values.join(",")]);
 
+// pageFilterIn is the filter of the page's own activity in search: none while a side panel shows an issue, whose activity's it
+// then is.
+export const pageFilterIn = (search) => filterIn(new URLSearchParams(search).has("issue") ? "" : search);
+
 // showInAddress has the address hold filter in place of the one it holds, and dropFilter none, for another issue's activity.
 export function showInAddress(filter) {
   const params = new URLSearchParams(location.search);
