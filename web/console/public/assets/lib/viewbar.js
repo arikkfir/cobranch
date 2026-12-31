@@ -6,7 +6,7 @@
 // views, about the repository alone, and an epic's page those of its issues, in the order they were dragged into while the
 // view has no sort, which it says under them (orderFoot).
 
-import { filterIn } from "./activityfilter.js";
+import { pageFilterIn } from "./activityfilter.js";
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
@@ -52,7 +52,7 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   }
   const [choices, views] = await unlessLeft(Promise.all([choicesRead, listed]));
   const can = issueCan(orgCan, choices.repositories);
-  const v = { org, can, orgCan, repository, epic, epicIssueCount, view: answer.data, viewTag: answer.tag, views, choices, error: failure(), standing: null, mineCount: null, blockedKey: null, epicActivityFilter: filterIn(location.search) };
+  const v = { org, can, orgCan, repository, epic, epicIssueCount, view: answer.data, viewTag: answer.tag, views, choices, error: failure(), standing: null, mineCount: null, blockedKey: null, epicActivityFilter: pageFilterIn(location.search) };
   v.path = viewHref(org, v, v.view.id);
   v.saved = savedDefinition(epic && v.view.id === "all" ? { definition: { ...v.view.definition, groupBy: [], properties: epicProperties } } : v.view);
   const params = new URLSearchParams(location.search);

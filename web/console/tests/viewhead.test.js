@@ -41,6 +41,7 @@ function answerTo(url, method) {
   const { pathname, searchParams } = new URL(url, location.href);
   if (pathname.endsWith("/issue-views")) return { views: [view, { id: "v2", name: "Bugs", builtIn: false, shared: true }, { id: "v3", name: "Agent work", builtIn: false, shared: false, pinned: true }] };
   if (pathname.includes("/issue-views/")) return method === "GET" && !pathname.endsWith("/" + view.id) ? null : view;
+  if (/\/issues\/\d+$/.test(pathname)) return null; // no issue is read by its number here
   const list = met(searchParams), by = searchParams.get("groupBy")?.split(",").filter(Boolean) ?? [];
   return pathname.endsWith("/groups") ? { count: list.length, groups: grouped(list, by) ?? [] } : { issues: list.filter((i) => !searchParams.get("group") || searchParams.get("group").split(",")[0] === i.status) };
 }
@@ -409,6 +410,7 @@ test("an epic's page keeps the filter of the activity in view in its address", a
   const { showIssueKey } = await import("../public/assets/lib/viewchange.js");
   const cases = [
     { name: "the epic's, as the page opens", address: "/acme/issues/ACME-7?types=message", options: onEpic(2), want: "?types=message" },
+    { name: "none of the panel's, once the issue it showed is gone", address: "/acme/issues/ACME-7?issue=ACME-1&types=change", options: onEpic(2), want: "" },
     { name: "no filter of an activity over the organization's issues", address: "/acme/issues?types=message", want: "" },
   ];
   for (const { name, address, options, want } of cases) {
