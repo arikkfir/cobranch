@@ -283,19 +283,71 @@ test("a page's conversation gives its place to an activity, where a link to a me
   assert.deepEqual([isOpen(), title(), openCount], [true, "org:acme", 1]);
 });
 
-test("a page starts a message in its own conversation, for its viewer to finish", async () => {
-  await show(placed("org:acme", "over"));
+const builder = { id: "a1", name: "Builder", description: "Writes changes" };
+const shown = (selector) => conversationElement().querySelectorAll(selector).filter((el) => !el.closest("[hidden]"));
+const composer = () => shown(".composer").at(-1)?.querySelector(".composer-text");
+// showWriting draws a page whose conversation, open unless isClosed, is that of an issue whose viewer may ask an agent, with more.
+async function showWriting({ threads = [], isClosed, ...more } = {}) {
+  const chat = "/orgs/acme/issues/3/chat" + (more.key ?? "");
+  Object.assign(answers, { "/orgs/acme/agents": { agents: [builder] }, [chat]: { threads } });
+  await show({ ...placed("issue:3", "over"), ask: true, placeholder: "Comment on the issue", ...more, chat });
+  setOpen(!isClosed);
+  await settled();
+}
+
+test("a page starts a message, which opens its conversation, for its viewer to finish", async () => {
+  await showWriting({ isClosed: true });
+  compose("Write a report about ", true);
+  await settled();
+  const text = composer(), selections = [];
+  assert.deepEqual([isOpen(), text.value], [true, "Write a report about "]);
+  const rows = document.body.querySelectorAll(".ask-menu-row");
+  assert.deepEqual([rows.map((row) => row.textContent), document.activeElement === rows[0]], [["BuilderWrites changes"], true], "the agents to ask open, with the focus");
+  rows[0].click();
+  assert.equal(document.activeElement === text, true, "the words have it once an agent is picked");
+  text.setSelectionRange = (...range) => selections.push(range);
+  compose("Write a report about ");
+  assert.deepEqual([text.value, selections], ["Write a report about ", [[21, 21]]], "written once, with the caret after them");
+  text.value = "Start with the limit";
+  compose("Write a report about ");
+  assert.equal(text.value, "Start with the limit\n\nWrite a report about ", "after the viewer's own words");
+});
+
+test("words that a page starts stay with its own conversation", async () => {
+  await showWriting({ isClosed: true, key: "issue:8" });
+  compose("Write a report about ", true);
+  await showWriting({ key: "issue:9" });
+  assert.deepEqual([composer().value, document.body.querySelectorAll(".ask-menu-row").length], ["", 0]);
+});
+
+test("who may start a thread, and whom it asks", async (t) => {
+  for (const [name, more, want, wantNote] of [
+    ["a member who may ask an agent", {}, ["Ask"]],
+    ["a member who may not", { ask: false }, ["Send"]],
+    ["a member in an agent's conversation, where every thread asks it", { asks: builder }, ["Send"]],
+    ["a member who may not ask the agent of its conversation", { ask: false, asks: builder }, []],
+    ["a visitor", { post: false, note: "Only members write here." }, [], "Only members write here."],
+    ["anyone once its branch was archived", { gone: true }, []],
+  ]) {
+    await t.test(name, async () => {
+      await showWriting({ key: name.replaceAll(" ", "-"), ...more });
+      assert.deepEqual([[...shown(".button-ai").map(() => "Ask"), ...shown(".composer-send").map(() => "Send")], shown(".composer-note")[0]?.textContent], [want, wantNote]);
+    });
+  }
+});
+
+test("a reply to a thread resolved since keeps its words, and has its height once the thread is unfolded", async () => {
+  const thread = { id: "t1", version: 1, createdAt: "2026-12-18T09:00:00Z", messages: [] };
+  const reply = () => conversationElement().querySelector(".thread .composer-text");
+  await showWriting({ threads: [thread] });
+  shown(".thread button").find((button) => button.textContent === "Reply").click();
+  reply().value = "And the tests";
+  setOpen(false);
+  thread.resolvedAt = "2026-12-19T09:00:00Z";
   setOpen(true);
   await settled();
-  const text = () => conversationElement().querySelector(".composer-text");
-  compose("Write a report about ");
-  await settled();
-  assert.equal(text().value, "Write a report about ");
-  text().value = "";
-  await show(placed("branch:x", "over"));
-  compose("Write a report about ");
-  await show(placed("branch:y", "over"));
-  setOpen(true);
-  await settled();
-  assert.equal(text().value, "", "the next page's composer is empty");
+  assert.deepEqual([reply().value, reply().closest("form").hidden], ["And the tests", true]);
+  reply().scrollHeight = 60; // which a text folded away doesn't have
+  shown(".thread-fold button")[0].click();
+  assert.equal(reply().style.height, "60px");
 });
