@@ -79,9 +79,10 @@ const lines = () => [activityLine({ glyph: "git-commit-horizontal", words: [prin
   activityLine({ glyph: "pencil", words: [principal(dan), " set the priority to ", h("b", {}, "Urgent"), " and the size to ", h("b", {}, "L")], when: when("2 Nov") })];
 
 const commit = (sha) => h("code", {}, link(sha, "#"));
-// remark is a comment that Reviewer left on three lines of a file, over beneath, and settled what Builder answered.
-const remark = (beneath, settled) => talk(said(reviewer, "12 minutes ago", "A crash between acknowledging and writing the graph loses the push. Write the graph first."), { replies: [answered(said(builder, "2 minutes ago", settled, { size: 24 }))],
-  place: threadPlace({ name: "internal/pushworker/worker.go", attrs: { href: "#" }, note: ["Lines 141 to 143, reviewed at ", commit("9f3c2e1")], isOpen: true }, beneath), foot: [ghostButton("Reply", { size: "xs" }), ghostButton("Resolve", { size: "xs" })] });
+// remark is a comment that Reviewer left on three lines of a file, over beneath, and settled what Builder answered, if anything:
+// one that nobody answered was opened from its row, and has Hide.
+const remark = (beneath, settled) => talk(said(reviewer, "12 minutes ago", "A crash between acknowledging and writing the graph loses the push. Write the graph first."), { replies: settled ? [answered(said(builder, "2 minutes ago", settled, { size: 24 }))] : [],
+  place: threadPlace({ name: "internal/pushworker/worker.go", attrs: { href: "#" }, note: ["Lines 141 to 143, reviewed at ", commit("9f3c2e1")], isOpen: true }, beneath), foot: [ghostButton("Reply", { size: "xs" }), ghostButton("Resolve", { size: "xs" }), settled ? null : ghostButton("Hide", { size: "xs" })] });
 const remarkLines = () => threadPlaceLines(codeLines(["func (w *Worker) Finalize(ctx context.Context, p Push) error {", "\tif err := w.ack(ctx, p); err != nil {", '\t\treturn fmt.Errorf("acknowledge push: %w", err)', "\t}"], null, { firstNumber: 140, commented: [141, 143] }).el);
 const resolvedRemark = () => threadResolved({ by: principal(reviewer), place: "queue.go:12", when: h("time", {}, "1 minute ago"), toggle() {} });
 // result is how p's review of a commit, on, ended, as verdict says, over content.
@@ -123,7 +124,7 @@ export const activitySpecimens = () => [
     ["Approved", column(result(noa, "8 minutes ago", "9f3c2e1", ["success", "circle-check", "Approved"], { content: ["Reads well, and the tests cover a slow worker."] }))],
     ["Commented", column(result(dan, "1 hour ago", "9f3c2e1", ["neutral", "message-square", "Commented"], { commentsNote: "1 comment, 1 open", comments: [activityComment({ place: "worker.go:150", note: "No reply yet", words: "Is the retry count a limit or a delay?", isResolved: false })] }))],
     ["No longer counts", column(result(noa, "yesterday", "41d0b6e", ["neutral", "history", "No longer counts"], { note: ["Approved, before ", commit("9f3c2e1"), " was pushed."] }))]),
-    states(["Open", column(remark(remarkLines(), "Agreed. Moving the acknowledgement after the graph write."))], ["Outdated", column(remark(threadPlaceGone(link("See them as they were", "#")), "Fixed in a41c0de."))], ["Resolved", column(thread({ label: "Thread", nested: true }, resolvedRemark(), Object.assign(threadMessages(), { hidden: true })))])]),
+    states(["Open", column(remark(remarkLines(), "Agreed. Moving the acknowledgement after the graph write."))], ["Opened from its row", column(remark(remarkLines()))], ["Outdated", column(remark(threadPlaceGone(link("See them as they were", "#")), "Fixed in a41c0de."))], ["Resolved", column(thread({ label: "Thread", nested: true }, resolvedRemark(), Object.assign(threadMessages(), { hidden: true })))])]),
   section("Activity threads", "A message and its replies, each under what it answers. After four levels a reply moves in no more, and quotes what it answers. Reply shows while the pointer or the focus is on a message, and always on a phone.",
     [["Activity message", "message() messageReply() messageAsks() askedState() showAskedState() messageQuote()"], ["Activity thread", "thread() threadReplies() threadReply()"],
       ["Activity composer", "cardComposer() composerReaders() showComposerReaders() showAsked() showWarning() composerCardNote()"], ["Reader mark", "messageReaders()"], ["Reader menu", "readerMenu() readerName()"]],

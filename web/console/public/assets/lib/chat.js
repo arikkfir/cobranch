@@ -577,7 +577,7 @@ export function threadBoard(s, o) {
   const foldedRow = (v) => {
     const t = v.t, first = [...v.messages.values()][0];
     if (o.nested) return threadResolved({ by: t.resolvedBy && principalParts(t.resolvedBy).name, place: lineLabel({ ...t.anchor, path: t.anchor.path.split("/").pop(), endLine: t.anchor.startLine }), when: timeOf(t.resolvedAt),
-      open: !!v.open, toggle: () => { v.open = !v.open; fold(v); } });
+      open: !!v.open, toggle: () => { if (v.open && v.hide && !v.reply) return v.hide(); v.open = !v.open; fold(v); } });
     const why = [...(t.resolvedAt ? [["Resolved", t.resolvedBy ? [" by ", principal(t.resolvedBy)] : null], ago(t.resolvedAt)] : []), o.folded && o.folded(t)];
     const starts = first && !first.m.deletedAt ? [first.m.author ? first.m.author.displayName + ": " : null, first.m.body.split("\n")[0]] : null;
     return threadFold({ resolved: !!t.resolvedAt, words: separated([...why, v.messages.size === 1 ? "1 message" : v.messages.size + " messages", starts].filter(Boolean)),
@@ -612,12 +612,28 @@ export function threadBoard(s, o) {
     };
     return v.resolveButton = ghostButton(t.resolvedAt ? "Reopen" : "Resolve", { size: "xs", onclick: toggle });
   };
-  // foot is a thread's actions, but a chat's: replying, for a viewer who may post, and resolving or reopening it.
+  // foot is a thread's actions, but a chat's: replying, for a viewer who may post, resolving or reopening it, and Hide for an
+  // open one that offerHide says it for: the row of a resolved one has its own.
   const foot = (v) => {
     if (o.chat) return null;
-    const resolve = o.nested && !v.t.anchor ? null : resolveButton(v), more = o.actions ? o.actions(v) : null;
+    const resolve = o.nested && !v.t.anchor ? null : resolveButton(v), more = o.actions ? o.actions(v) : null, hide = v.hide && !v.t.resolvedAt ? ghostButton("Hide", { size: "xs", onclick: v.hide }) : null;
     v.replyButton = post ? ghostButton("Reply", { size: "xs", onclick: () => replying(v) }) : null;
-    return v.replyButton || resolve || more ? threadFoot(v.replyButton, resolve, more) : null;
+    return v.replyButton || resolve || more || hide ? threadFoot(v.replyButton, resolve, more, hide) : null;
+  };
+  // drawFoot draws v's foot again.
+  const drawFoot = (v) => {
+    const after = foot(v) || h("span", { hidden: true });
+    put(v.foot, after);
+    v.foot = after;
+    showFoot(v);
+  };
+  // offerHide has the thread of id, nested, offer Hide, which calls hide, or, given null, offer it no more.
+  const offerHide = (id, hide) => {
+    const v = threadViews.get(id), isOffered = Boolean(v.hide);
+    v.hide = hide;
+    if (isOffered === Boolean(hide)) return;
+    drawFoot(v);
+    fold(v);
   };
   // replying opens a thread's reply under its actions, which Escape closes, with Add to review with o.draftReply. In the
   // thread of a plan that waits for the viewer, the form of their answer to it is the reply.
@@ -769,10 +785,7 @@ export function threadBoard(s, o) {
       const again = anchorOf(t);
       put(v.anchor, again);
       v.anchor = again;
-      const after = foot(v) || h("span", { hidden: true });
-      put(v.foot, after);
-      v.foot = after;
-      showFoot(v);
+      drawFoot(v);
     }
     (t.messages || []).forEach((m) => drawMessage(v, m));
     if (o.nested) {
@@ -809,7 +822,7 @@ export function threadBoard(s, o) {
     if (o.nested && named) showEarlier(named, [messageID]);
     return named ?? null;
   };
-  return { views: threadViews, place, showLines, apply, fold, newThreadBox, writerOf, linked, show: settle, isWorking };
+  return { views: threadViews, place, showLines, offerHide, apply, fold, newThreadBox, writerOf, linked, show: settle, isWorking };
 }
 
 // threadPages is a conversation's threads as the API answers them, a page at a time, the newest first: first is the page
