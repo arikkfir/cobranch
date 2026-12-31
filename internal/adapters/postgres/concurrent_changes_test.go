@@ -8,8 +8,11 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/sync/errgroup"
 
+	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/git"
@@ -21,6 +24,7 @@ import (
 // does that PostgreSQL ends to break a deadlock. The publication check is what makes each of them write the repository's
 // one row of publication_changes as it commits.
 func TestConcurrentChanges(t *testing.T) {
+	t.Parallel()
 	f := newTimelineFixture(t)
 	ctx := context.Background()
 	exec(ctx, t, f.pool, `INSERT INTO publication_checks (id, org_id, repo_id, state, sources) VALUES (uuidv7(), $1, $2, 'done', '{git}')`, f.acme.ID, f.website.ID)
@@ -43,6 +47,7 @@ func TestConcurrentChanges(t *testing.T) {
 // TestPostingAsBranchIsDeleted posts on an archived branch while it is deleted for good: the message is there before the
 // deletion, or finds no branch.
 func TestPostingAsBranchIsDeleted(t *testing.T) {
+	t.Parallel()
 	f := newTimelineFixture(t)
 	ctx, repo := context.Background(), f.website.ID
 	for n := range 20 {
@@ -116,7 +121,34 @@ func (f *timelineFixture) concurrentChanges(t *testing.T) map[string]func(ctx co
 		"keeping a run's steps": func(ctx context.Context, _ int) error {
 			return NewRunStore(f.pool).KeepSteps(ctx, run.ID, []jobs.Step{{Name: "build", State: jobs.StepSucceeded}, {Name: "test", State: jobs.StepWaiting}})
 		},
+		"deleting an agent that posts": func(ctx context.Context, n int) error { return f.deletePostingAgent(ctx, branch, thread, n) },
 	}
+}
+
+// deletePostingAgent deletes a new agent, which holds the auto-merge of the subject's branch, while it posts a reply to the
+// thread. The reply may come too late to have an author.
+func (f *timelineFixture) deletePostingAgent(ctx context.Context, s chats.Subject, thread uuid.UUID, n int) error {
+	store, a := NewAgentStore(f.pool), agents.Agent{ID: v7(), OrgID: f.acme.ID, Name: "Builder " + strconv.Itoa(n)}
+	if err := store.CreateAgent(ctx, f.olivia, a); err != nil {
+		return err
+	}
+	if _, err := f.enable(ctx, auth.Principal{ID: a.ID, DisplayName: a.Name}, s.Branch, 0, code.MethodMerge, nil); err != nil {
+		return err
+	}
+	var g errgroup.Group
+	g.Go(func() error {
+		_, _, err := f.s.Post(ctx, chats.Poster{ID: a.ID}, s, thread, v7(), chats.MessageContent{Body: "Building"})
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+			return nil
+		}
+		return err
+	})
+	g.Go(func() error { return store.DeleteAgent(ctx, f.olivia, a.OrgID, a.ID, -1) })
+	if err := g.Wait(); err != nil {
+		return fmt.Errorf("posting or deleting: %w", err)
+	}
+	return nil
 }
 
 // startThread starts a thread of Max's in the subject's chat.

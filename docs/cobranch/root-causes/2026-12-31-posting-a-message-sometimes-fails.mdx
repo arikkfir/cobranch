@@ -17,7 +17,7 @@ A transaction that works out a branch's status, its links or its head locks the 
 
 ## 💥 Root cause
 
-Every row that refers to another, by a foreign key, makes PostgreSQL lock the other `FOR KEY SHARE`, so that it stays. `FOR UPDATE` refuses even that; `FOR NO KEY UPDATE` allows it, and still keeps out every other change. The queries that lock branches and repositories used `FOR UPDATE`, such as `LockBranchText`, `LockLiveBranches` and `LockRepository` in `db/queries`.
+Every row that refers to another, by a foreign key, makes PostgreSQL lock the other `FOR KEY SHARE`, so that it stays. `FOR UPDATE` refuses even that; `FOR NO KEY UPDATE` allows it, and still keeps out every other change. The queries that lock branches, repositories and organizations used `FOR UPDATE`, such as `LockBranchText`, `LockLiveBranches`, `LockRepository` and `LockOrganization` in `db/queries`.
 
 <Sequence
   id="fig-circle"
@@ -64,6 +64,6 @@ High: the logs name the rows, and the test fails and passes with the locks alone
 
 ## 🏁 Outcome
 
-Branches and repositories that stay are locked `FOR NO KEY UPDATE`. Only what deletes a row locks it `FOR UPDATE`. Posting on a branch holds it from deletion until the message is there.
+Branches, repositories and organizations that stay are locked `FOR NO KEY UPDATE`, in the queries and in `end_auto_merges_of`, the function that runs as an agent is deleted. Only what deletes one locks it `FOR UPDATE`. Posting on a branch holds it from deletion until the message is there.
 
 Two more deadlocks of these days are another matter: a migration that changed busy tables waited for a reader that waited for it, on 31 December at 04:36 UTC, and passed when it was tried again.

@@ -362,11 +362,12 @@ func (q *Queries) ListenOrganizations(ctx context.Context) error {
 }
 
 const lockOrganization = `-- name: LockOrganization :one
-SELECT id FROM organizations WHERE id = $1 AND deleting_at IS NULL FOR UPDATE
+SELECT id FROM organizations WHERE id = $1 AND deleting_at IS NULL FOR NO KEY UPDATE
 `
 
 // LockOrganization holds a live organization's row until the transaction ends, so changes to who may act there
-// happen one at a time, and none once it is being deleted.
+// happen one at a time, and none once it is being deleted. It locks FOR NO KEY UPDATE, for the reason
+// LockOrganizationVersion gives.
 func (q *Queries) LockOrganization(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, lockOrganization, id)
 	var id_2 uuid.UUID
