@@ -465,7 +465,7 @@ func (a api) DeleteIssue(ctx context.Context, req issuesapi.DeleteIssueRequestOb
 }
 
 // ListIssueActivity lists what happened to one of the organization's issues, or 304 while the caller holds that list,
-// after waiting for more to happen as wait asks.
+// after waiting for more to happen as wait asks: deprecated for ListIssueTimeline.
 func (a api) ListIssueActivity(ctx context.Context, req issuesapi.ListIssueActivityRequestObject) (issuesapi.ListIssueActivityResponseObject, error) {
 	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
 	if err != nil {
@@ -478,12 +478,13 @@ func (a api) ListIssueActivity(ctx context.Context, req issuesapi.ListIssueActiv
 		events, err := a.issues.FollowActivity(ctx, v, org.ID, req.Number)
 		return events, failIssue(err)
 	}, func(events []issues.Event) (issuesapi.ListIssueActivityResponseObject, bool, error) {
-		out := issuesapi.ListIssueActivity200JSONResponse{}
+		deprecation, sunset := chatListsDeprecation, chatListsSunset
+		out := issuesapi.ListIssueActivity200JSONResponse{Headers: issuesapi.ListIssueActivity200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
 		out.Body.Events = mapAll(events, issueEvent)
 		return listAnswer("issue activity", out.Body, req.Params.IfNoneMatch,
 			func(etag string) issuesapi.ListIssueActivityResponseObject { out.Headers.ETag = etag; return out },
 			func(etag string) issuesapi.ListIssueActivityResponseObject {
-				return issuesapi.ListIssueActivity304Response{Headers: issuesapi.ListIssueActivity304ResponseHeaders{ETag: etag}}
+				return issuesapi.ListIssueActivity304Response{Headers: issuesapi.ListIssueActivity304ResponseHeaders{ETag: etag, Deprecation: &deprecation, Sunset: &sunset}}
 			})
 	})
 }

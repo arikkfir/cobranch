@@ -158,6 +158,20 @@ One way to read what happened means one place to say who sees what. So every cli
 | An agent, through [the MCP server's tools](./agent-tools.mdx) | What it needs. Its prompt says that one read answers what the branch's reviewers still ask for: `types` `["review_comment"]` with `open` true                              |
 | [The Claude Code plugin](./claude-code.mdx)                   | Its skills name the same read, and its mod counts a branch's open threads from it                                                                                          |
 
+### The lists it takes the place of
+
+Older lists hold parts of an activity: a branch's or an issue's threads, their updates, and an issue's events. They answer until 31 January 2027, so what was built on them has a month to move. In the meantime their answers carry `Deprecation` (RFC 9745) and `Sunset` (RFC 8594), their GraphQL fields are `@deprecated` with what to read instead, and the descriptions of their MCP tools say it too. [KFIRS-1084](https://cobranch.app/kfirs/issues/KFIRS-1084) removes them after that date.
+
+| Deprecated                                                                        | GraphQL            | MCP tool                                                        | In its place                                                     |
+| --------------------------------------------------------------------------------- | ------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `GET …/branches/{branch}/chat`, `GET …/archived-branches/{archivedBranchID}/chat` | `Repository.chat`  | `list_branch_threads`, `list_archived_branch_threads`           | The branch's activity, of `types` `message` and `review_comment` |
+| `GET …/chat/updates` of either                                                    | `chatUpdates`      | `list_branch_chat_updates`, `list_archived_branch_chat_updates` | The updates of the branch's activity                             |
+| `GET /issues/{number}/chat`                                                       | `Issue.chat`       | `list_issue_threads`                                            | The issue's activity, of `types` `message`                       |
+| `GET /issues/{number}/chat/updates`                                               | `issueChatUpdates` | `list_issue_chat_updates`                                       | The updates of the issue's activity                              |
+| `GET /issues/{number}/activity`                                                   | `Issue.activity`   | `list_issue_activity`                                           | The issue's activity, of `types` `action` and `change`           |
+
+What reads or writes one thread or one message stays, and so do the lists of a person's private conversations, which have no activity.
+
 ## Messages
 
 A timeline's messages are its subject's chat: a [branch's](./agents.mdx), an [issue's](./issues.mdx#comments), and a delivery's, which works as they do.

@@ -345,13 +345,22 @@ func (a api) chatUpdates(ctx context.Context, v chats.Viewer, subj chats.Subject
 	return mapAll(list, chatUpdate), after, nil
 }
 
-// ListChatThreads lists a page of a branch's chat, and links the next.
+// The lists of the threads of a branch, an archived branch and an issue, their updates, and an issue's list of events
+// went when an activity came to hold them all: timeline.go serves it. Their answers announce their end (RFC 9745 and
+// RFC 8594).
+const (
+	chatListsDeprecation = "@1798675200" // 2026-12-31
+	chatListsSunset      = "Sun, 31 Jan 2027 00:00:00 GMT"
+)
+
+// ListChatThreads lists a page of a branch's chat, and links the next: deprecated for ListBranchTimeline.
 func (a api) ListChatThreads(ctx context.Context, req chatsapi.ListChatThreadsRequestObject) (chatsapi.ListChatThreadsResponseObject, error) {
 	v, subj, err := a.chat(ctx, req.Org, req.Repo, req.BranchName)
 	if err != nil {
 		return nil, err
 	}
-	out := chatsapi.ListChatThreads200JSONResponse{}
+	deprecation, sunset := chatListsDeprecation, chatListsSunset
+	out := chatsapi.ListChatThreads200JSONResponse{Headers: chatsapi.ListChatThreads200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
 	out.Body.Threads, out.Body.UpdatesCursor, out.Headers.Link, err = a.chatPage(ctx, v, subj, req.Params.Cursor, req.Params.Limit)
 	if err != nil {
 		return nil, err
@@ -455,7 +464,8 @@ func (a api) DeleteChatMessage(ctx context.Context, req chatsapi.DeleteChatMessa
 	return chatsapi.DeleteChatMessage204Response{}, nil
 }
 
-// ListChatUpdates lists the changes to a branch's chat after a cursor, waiting for one when there is none yet.
+// ListChatUpdates lists the changes to a branch's chat after a cursor, waiting for one when there is none yet:
+// deprecated for ListBranchTimelineUpdates.
 func (a api) ListChatUpdates(ctx context.Context, req chatsapi.ListChatUpdatesRequestObject) (chatsapi.ListChatUpdatesResponseObject, error) {
 	v, subj, err := a.chat(ctx, req.Org, req.Repo, req.BranchName)
 	if err != nil {
@@ -465,7 +475,10 @@ func (a api) ListChatUpdates(ctx context.Context, req chatsapi.ListChatUpdatesRe
 	if err != nil {
 		return nil, err
 	}
-	return chatsapi.ListChatUpdates200JSONResponse{Updates: updates, UpdatesCursor: after}, nil
+	deprecation, sunset := chatListsDeprecation, chatListsSunset
+	out := chatsapi.ListChatUpdates200JSONResponse{Headers: chatsapi.ListChatUpdates200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
+	out.Body.Updates, out.Body.UpdatesCursor = updates, after
+	return out, nil
 }
 
 // versionMatch is the version of a thread, a message, an agent or a task that If-Match names, anyVersion for *: a

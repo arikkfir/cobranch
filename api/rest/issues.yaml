@@ -1223,8 +1223,10 @@ paths:
   /orgs/{org}/issues/{number}/activity:
     get:
       operationId: listIssueActivity
+      deprecated: true
+      x-sunset: "2027-01-31"
       x-visitor: true
-      summary: What happened to one of the organization's issues, oldest first; takes issues.read, on the issue, its repository or the organization. A move between repositories names only those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for more to happen before it answers 304, so a client follows the activity by asking again with the answer's ETag.
+      summary: What happened to one of the organization's issues, oldest first; takes issues.read, on the issue, its repository or the organization. A move between repositories names only those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for more to happen before it answers 304, so a client follows the activity by asking again with the answer's ETag. Deprecated, since the issue's activity holds what happened to it, beside its messages, and listIssueTimeline reads it.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/number"
@@ -1234,6 +1236,14 @@ paths:
         "200":
           description: The issue's events.
           headers:
+            Deprecation:
+              description: When the route was deprecated, as RFC 9745 says.
+              schema:
+                type: string
+            Sunset:
+              description: When the route goes, as RFC 8594 says.
+              schema:
+                type: string
             ETag:
               $ref: "common.yaml#/components/headers/ETag"
           content:
@@ -1249,6 +1259,14 @@ paths:
         "304":
           description: The activity is still the one If-None-Match names, after waiting waitSeconds for a change.
           headers:
+            Deprecation:
+              description: When the route was deprecated, as RFC 9745 says.
+              schema:
+                type: string
+            Sunset:
+              description: When the route goes, as RFC 8594 says.
+              schema:
+                type: string
             ETag:
               $ref: "common.yaml#/components/headers/ETag"
         "401":

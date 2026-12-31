@@ -1108,8 +1108,10 @@ type ServerInterface interface {
 	// ListOrganizationConversationUpdates The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
 	// (GET /orgs/{org}/conversation/updates)
 	ListOrganizationConversationUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, params ListOrganizationConversationUpdatesParams)
-	// ListIssueChatThreads A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack.
+	// ListIssueChatThreads A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack. Deprecated, since the issue's activity holds its messages: listIssueTimeline.
 	// (GET /orgs/{org}/issues/{number}/chat)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListIssueChatThreads(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, params ListIssueChatThreadsParams)
 	// StartIssueChatThread Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/issues/{number}/chat/threads)
@@ -1132,8 +1134,10 @@ type ServerInterface interface {
 	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes messages.post, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	EditIssueChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, messageID MessageID, params EditIssueChatMessageParams)
-	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is. Deprecated, since the updates of the issue's activity hold them: listIssueTimelineUpdates.
 	// (GET /orgs/{org}/issues/{number}/chat/updates)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListIssueChatUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, params ListIssueChatUpdatesParams)
 	// ListIssueTimeline A page of the issue's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes issues.read, on the issue, its repository or the organization. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listIssueTimelineUpdates after it answers every change the page may lack.
 	// (GET /orgs/{org}/issues/{number}/timeline)
@@ -1141,8 +1145,10 @@ type ServerInterface interface {
 	// ListIssueTimelineUpdates The entries of the issue's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 	// (GET /orgs/{org}/issues/{number}/timeline/updates)
 	ListIssueTimelineUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, params ListIssueTimelineUpdatesParams)
-	// ListArchivedChatThreads A page of the archived branch's chat, which stays open: people post to it as to a live branch's. Its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listArchivedChatUpdates after it answers every change the page may lack.
+	// ListArchivedChatThreads A page of the archived branch's chat, which stays open: people post to it as to a live branch's. Its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listArchivedChatUpdates after it answers every change the page may lack. Deprecated, since the branch's activity holds its messages and its review comments: listArchivedBranchTimeline.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListArchivedChatThreads(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params ListArchivedChatThreadsParams)
 	// StartArchivedChatThread Starts a thread on the archived branch's chat for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/threads)
@@ -1165,8 +1171,10 @@ type ServerInterface interface {
 	// EditArchivedChatMessage Changes the body of one of the viewer's messages; takes messages.post, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
 	// (PATCH /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/threads/{thread}/messages/{message})
 	EditArchivedChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, threadID ThreadID, messageID MessageID, params EditArchivedChatMessageParams)
-	// ListArchivedChatUpdates The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListArchivedChatUpdates The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is. Deprecated, since the updates of the branch's activity hold them: listArchivedBranchTimelineUpdates.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/updates)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListArchivedChatUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params ListArchivedChatUpdatesParams)
 	// ListArchivedBranchTimeline A page of the archived branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listArchivedBranchTimelineUpdates after it answers every change the page may lack.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline)
@@ -1174,8 +1182,10 @@ type ServerInterface interface {
 	// ListArchivedBranchTimelineUpdates The entries of the archived branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline/updates)
 	ListArchivedBranchTimelineUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params ListArchivedBranchTimelineUpdatesParams)
-	// ListChatThreads A page of the branch's chat, its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listChatUpdates after it answers every change the page may lack.
+	// ListChatThreads A page of the branch's chat, its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listChatUpdates after it answers every change the page may lack. Deprecated, since the branch's activity holds its messages and its review comments: listBranchTimeline.
 	// (GET /orgs/{org}/repos/{repo}/branches/{branch}/chat)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListChatThreads(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params ListChatThreadsParams)
 	// StartChatThread Starts a thread on the branch's chat for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/repos/{repo}/branches/{branch}/chat/threads)
@@ -1198,8 +1208,10 @@ type ServerInterface interface {
 	// EditChatMessage Changes the body of one of the viewer's messages; takes messages.post, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
 	// (PATCH /orgs/{org}/repos/{repo}/branches/{branch}/chat/threads/{thread}/messages/{message})
 	EditChatMessage(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, threadID ThreadID, messageID MessageID, params EditChatMessageParams)
-	// ListChatUpdates The changes to the branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListChatUpdates The changes to the branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is. Deprecated, since the updates of the branch's activity hold them: listBranchTimelineUpdates.
 	// (GET /orgs/{org}/repos/{repo}/branches/{branch}/chat/updates)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListChatUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params ListChatUpdatesParams)
 	// ListBranchTimeline A page of the branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listBranchTimelineUpdates after it answers every change the page may lack.
 	// (GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline)
@@ -8354,7 +8366,9 @@ type ListIssueChatThreadsResponseObject interface {
 }
 
 type ListIssueChatThreads200ResponseHeaders struct {
-	Link *string
+	Deprecation *string
+	Link        *string
+	Sunset      *string
 }
 
 type ListIssueChatThreads200JSONResponse struct {
@@ -8374,8 +8388,14 @@ func (response ListIssueChatThreads200JSONResponse) VisitListIssueChatThreadsRes
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Deprecation != nil {
+		w.Header().Set("Deprecation", fmt.Sprint(*response.Headers.Deprecation))
+	}
 	if response.Headers.Link != nil {
 		w.Header().Set("Link", fmt.Sprint(*response.Headers.Link))
+	}
+	if response.Headers.Sunset != nil {
+		w.Header().Set("Sunset", fmt.Sprint(*response.Headers.Sunset))
 	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
@@ -9343,20 +9363,34 @@ type ListIssueChatUpdatesResponseObject interface {
 	VisitListIssueChatUpdatesResponse(w http.ResponseWriter) error
 }
 
-type ListIssueChatUpdates200JSONResponse struct {
-	Updates []ChatUpdate `json:"updates"`
+type ListIssueChatUpdates200ResponseHeaders struct {
+	Deprecation *string
+	Sunset      *string
+}
 
-	// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
-	UpdatesCursor string `json:"updatesCursor"`
+type ListIssueChatUpdates200JSONResponse struct {
+	Body struct {
+		Updates []ChatUpdate `json:"updates"`
+
+		// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
+		UpdatesCursor string `json:"updatesCursor"`
+	}
+	Headers ListIssueChatUpdates200ResponseHeaders
 }
 
 func (response ListIssueChatUpdates200JSONResponse) VisitListIssueChatUpdatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Deprecation != nil {
+		w.Header().Set("Deprecation", fmt.Sprint(*response.Headers.Deprecation))
+	}
+	if response.Headers.Sunset != nil {
+		w.Header().Set("Sunset", fmt.Sprint(*response.Headers.Sunset))
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -9669,7 +9703,9 @@ type ListArchivedChatThreadsResponseObject interface {
 }
 
 type ListArchivedChatThreads200ResponseHeaders struct {
-	Link *string
+	Deprecation *string
+	Link        *string
+	Sunset      *string
 }
 
 type ListArchivedChatThreads200JSONResponse struct {
@@ -9689,8 +9725,14 @@ func (response ListArchivedChatThreads200JSONResponse) VisitListArchivedChatThre
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Deprecation != nil {
+		w.Header().Set("Deprecation", fmt.Sprint(*response.Headers.Deprecation))
+	}
 	if response.Headers.Link != nil {
 		w.Header().Set("Link", fmt.Sprint(*response.Headers.Link))
+	}
+	if response.Headers.Sunset != nil {
+		w.Header().Set("Sunset", fmt.Sprint(*response.Headers.Sunset))
 	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
@@ -10610,20 +10652,34 @@ type ListArchivedChatUpdatesResponseObject interface {
 	VisitListArchivedChatUpdatesResponse(w http.ResponseWriter) error
 }
 
-type ListArchivedChatUpdates200JSONResponse struct {
-	Updates []ChatUpdate `json:"updates"`
+type ListArchivedChatUpdates200ResponseHeaders struct {
+	Deprecation *string
+	Sunset      *string
+}
 
-	// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
-	UpdatesCursor string `json:"updatesCursor"`
+type ListArchivedChatUpdates200JSONResponse struct {
+	Body struct {
+		Updates []ChatUpdate `json:"updates"`
+
+		// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
+		UpdatesCursor string `json:"updatesCursor"`
+	}
+	Headers ListArchivedChatUpdates200ResponseHeaders
 }
 
 func (response ListArchivedChatUpdates200JSONResponse) VisitListArchivedChatUpdatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Deprecation != nil {
+		w.Header().Set("Deprecation", fmt.Sprint(*response.Headers.Deprecation))
+	}
+	if response.Headers.Sunset != nil {
+		w.Header().Set("Sunset", fmt.Sprint(*response.Headers.Sunset))
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -10896,7 +10952,9 @@ type ListChatThreadsResponseObject interface {
 }
 
 type ListChatThreads200ResponseHeaders struct {
-	Link *string
+	Deprecation *string
+	Link        *string
+	Sunset      *string
 }
 
 type ListChatThreads200JSONResponse struct {
@@ -10916,8 +10974,14 @@ func (response ListChatThreads200JSONResponse) VisitListChatThreadsResponse(w ht
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Deprecation != nil {
+		w.Header().Set("Deprecation", fmt.Sprint(*response.Headers.Deprecation))
+	}
 	if response.Headers.Link != nil {
 		w.Header().Set("Link", fmt.Sprint(*response.Headers.Link))
+	}
+	if response.Headers.Sunset != nil {
+		w.Header().Set("Sunset", fmt.Sprint(*response.Headers.Sunset))
 	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
@@ -11837,20 +11901,34 @@ type ListChatUpdatesResponseObject interface {
 	VisitListChatUpdatesResponse(w http.ResponseWriter) error
 }
 
-type ListChatUpdates200JSONResponse struct {
-	Updates []ChatUpdate `json:"updates"`
+type ListChatUpdates200ResponseHeaders struct {
+	Deprecation *string
+	Sunset      *string
+}
 
-	// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
-	UpdatesCursor string `json:"updatesCursor"`
+type ListChatUpdates200JSONResponse struct {
+	Body struct {
+		Updates []ChatUpdate `json:"updates"`
+
+		// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
+		UpdatesCursor string `json:"updatesCursor"`
+	}
+	Headers ListChatUpdates200ResponseHeaders
 }
 
 func (response ListChatUpdates200JSONResponse) VisitListChatUpdatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Deprecation != nil {
+		w.Header().Set("Deprecation", fmt.Sprint(*response.Headers.Deprecation))
+	}
+	if response.Headers.Sunset != nil {
+		w.Header().Set("Sunset", fmt.Sprint(*response.Headers.Sunset))
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -14172,8 +14250,10 @@ type StrictServerInterface interface {
 	// ListOrganizationConversationUpdates The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
 	// (GET /orgs/{org}/conversation/updates)
 	ListOrganizationConversationUpdates(ctx context.Context, request ListOrganizationConversationUpdatesRequestObject) (ListOrganizationConversationUpdatesResponseObject, error)
-	// ListIssueChatThreads A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack.
+	// ListIssueChatThreads A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack. Deprecated, since the issue's activity holds its messages: listIssueTimeline.
 	// (GET /orgs/{org}/issues/{number}/chat)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListIssueChatThreads(ctx context.Context, request ListIssueChatThreadsRequestObject) (ListIssueChatThreadsResponseObject, error)
 	// StartIssueChatThread Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/issues/{number}/chat/threads)
@@ -14196,8 +14276,10 @@ type StrictServerInterface interface {
 	// EditIssueChatMessage Changes the body of one of the viewer's messages; takes messages.post, on the issue, its repository or the organization, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409, and so does an agent's plan (message.plan), whose agent posts a new version instead, and what a person answered a plan with, while its agent works on the issue (message.plan_reply).
 	// (PATCH /orgs/{org}/issues/{number}/chat/threads/{thread}/messages/{message})
 	EditIssueChatMessage(ctx context.Context, request EditIssueChatMessageRequestObject) (EditIssueChatMessageResponseObject, error)
-	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is. Deprecated, since the updates of the issue's activity hold them: listIssueTimelineUpdates.
 	// (GET /orgs/{org}/issues/{number}/chat/updates)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListIssueChatUpdates(ctx context.Context, request ListIssueChatUpdatesRequestObject) (ListIssueChatUpdatesResponseObject, error)
 	// ListIssueTimeline A page of the issue's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes issues.read, on the issue, its repository or the organization. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listIssueTimelineUpdates after it answers every change the page may lack.
 	// (GET /orgs/{org}/issues/{number}/timeline)
@@ -14205,8 +14287,10 @@ type StrictServerInterface interface {
 	// ListIssueTimelineUpdates The entries of the issue's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 	// (GET /orgs/{org}/issues/{number}/timeline/updates)
 	ListIssueTimelineUpdates(ctx context.Context, request ListIssueTimelineUpdatesRequestObject) (ListIssueTimelineUpdatesResponseObject, error)
-	// ListArchivedChatThreads A page of the archived branch's chat, which stays open: people post to it as to a live branch's. Its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listArchivedChatUpdates after it answers every change the page may lack.
+	// ListArchivedChatThreads A page of the archived branch's chat, which stays open: people post to it as to a live branch's. Its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listArchivedChatUpdates after it answers every change the page may lack. Deprecated, since the branch's activity holds its messages and its review comments: listArchivedBranchTimeline.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListArchivedChatThreads(ctx context.Context, request ListArchivedChatThreadsRequestObject) (ListArchivedChatThreadsResponseObject, error)
 	// StartArchivedChatThread Starts a thread on the archived branch's chat for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/threads)
@@ -14229,8 +14313,10 @@ type StrictServerInterface interface {
 	// EditArchivedChatMessage Changes the body of one of the viewer's messages; takes messages.post, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
 	// (PATCH /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/threads/{thread}/messages/{message})
 	EditArchivedChatMessage(ctx context.Context, request EditArchivedChatMessageRequestObject) (EditArchivedChatMessageResponseObject, error)
-	// ListArchivedChatUpdates The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListArchivedChatUpdates The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is. Deprecated, since the updates of the branch's activity hold them: listArchivedBranchTimelineUpdates.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/updates)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListArchivedChatUpdates(ctx context.Context, request ListArchivedChatUpdatesRequestObject) (ListArchivedChatUpdatesResponseObject, error)
 	// ListArchivedBranchTimeline A page of the archived branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listArchivedBranchTimelineUpdates after it answers every change the page may lack.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline)
@@ -14238,8 +14324,10 @@ type StrictServerInterface interface {
 	// ListArchivedBranchTimelineUpdates The entries of the archived branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 	// (GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline/updates)
 	ListArchivedBranchTimelineUpdates(ctx context.Context, request ListArchivedBranchTimelineUpdatesRequestObject) (ListArchivedBranchTimelineUpdatesResponseObject, error)
-	// ListChatThreads A page of the branch's chat, its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listChatUpdates after it answers every change the page may lack.
+	// ListChatThreads A page of the branch's chat, its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listChatUpdates after it answers every change the page may lack. Deprecated, since the branch's activity holds its messages and its review comments: listBranchTimeline.
 	// (GET /orgs/{org}/repos/{repo}/branches/{branch}/chat)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListChatThreads(ctx context.Context, request ListChatThreadsRequestObject) (ListChatThreadsResponseObject, error)
 	// StartChatThread Starts a thread on the branch's chat for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/repos/{repo}/branches/{branch}/chat/threads)
@@ -14262,8 +14350,10 @@ type StrictServerInterface interface {
 	// EditChatMessage Changes the body of one of the viewer's messages; takes messages.post, and only a message's author edits it. The edit names the message's ETag in If-Match; without it, the answer is 428. A deleted message answers 409.
 	// (PATCH /orgs/{org}/repos/{repo}/branches/{branch}/chat/threads/{thread}/messages/{message})
 	EditChatMessage(ctx context.Context, request EditChatMessageRequestObject) (EditChatMessageResponseObject, error)
-	// ListChatUpdates The changes to the branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListChatUpdates The changes to the branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is. Deprecated, since the updates of the branch's activity hold them: listBranchTimelineUpdates.
 	// (GET /orgs/{org}/repos/{repo}/branches/{branch}/chat/updates)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListChatUpdates(ctx context.Context, request ListChatUpdatesRequestObject) (ListChatUpdatesResponseObject, error)
 	// ListBranchTimeline A page of the branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listBranchTimelineUpdates after it answers every change the page may lack.
 	// (GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline)
