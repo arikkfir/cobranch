@@ -143,9 +143,15 @@ function reviewedFiles({ path, at }, b, d, { threads, marks, drafting, whitespac
       return false;
     }
   };
-  // readButton is Mark read of the file that shows, or Read once it is, which takes the mark off again.
+  // readButton is Mark read of the file that shows, or Read once it is, which takes the mark off again. A file that leaves the
+  // list as it is read, one of those not read, leaves the page too: the next takes its place.
   const readButton = () => (isRead(shown) ? inverseButton : secondaryButton)(isRead(shown) ? "Read" : "Mark read", { size: "xs", glyph: "check", "aria-pressed": String(isRead(shown)),
-    onclick: async () => { if (await mark([shown], !isRead(shown))) markSlot.firstChild.focus({ preventScroll: true }); } });
+    onclick: async () => {
+      const next = nextOf(shown), isListed = () => list.places().includes(shown), wasListed = isListed();
+      if (!await mark([shown], !isRead(shown))) return;
+      if (wasListed && !isListed()) return pick(next, true);
+      markSlot.firstChild.focus({ preventScroll: true });
+    } });
   const markSlot = h("span", {});
   const paintRead = () => {
     if (shown < 0) return;

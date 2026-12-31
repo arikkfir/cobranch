@@ -194,6 +194,14 @@ test("the files, narrowed", async (t) => {
     await press("Mark read and go on");
     assert.deepEqual([listed(), shown()], [["[lib]", "c.go"], "lib/c.go"]);
   });
+  await t.test("to those not read, where Mark read opens the next of them too", async () => {
+    const { press, listed, shown } = await reviewPage(files, { read: ["lib/a.go", "web/b.go"] });
+    await press("Unread");
+    await press("Mark read");
+    assert.deepEqual([listed(), shown()], [["[lib]", "c.go"], "lib/c.go"]);
+    await press("Mark read");
+    assert.deepEqual([listed(), shown()], [[], null], "none is left");
+  });
   await t.test("to those with open comments, on every branch from then on", async () => {
     const threads = [threadOn("t1", "lib/c.go"), threadOn("t2", "lib/a.go", { resolvedAt: "2026-12-18T10:00:00Z" })];
     await (await reviewPage(files, { threads })).press("With comments");
