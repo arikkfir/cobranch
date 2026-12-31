@@ -503,6 +503,7 @@ A task's page (`lib/task.js`, its words in `lib/sentences/task.js`) opens on wha
 
 - **Where it came from is one of six:** an issue, and which of its tasks this is; a person, who gave it the work directly, on a branch, in a repository or neither; a conversation; a private one; a branch it reviews; or a run of a job. A review names nobody, since Cobranch starts it by itself.
 - **Its facts and its spend stand beside the transcript,** in a card each. The meter turns amber from 80% of the cap, and red once it is reached. On a phone the spend comes first.
+- **A task asked in a message for some people** is private to them as another's is to its owner ([who reads a message](./activity.mdx#who-reads-a-message)).
 - **Somebody else's private task isn't found.** The drawing has a page that says it is private. The API answers that there is no such task, so the page does too, and tells nobody that there is one.
 - **A task that started may wait for a pod again,** as when the cluster moved it. The sentence then ends with what the pod waits for, until the Notice says that it can't start.
 - **Answer it shows to whoever may answer:** who gives agents work (`agents.assign`) and writes where it asked, in its issue's chat or its branch's (`messages.post`). A role on the repository alone is enough for that. Anyone else reads where it asked. The agents' cards and the pages of issues ask for the same, and for `issues.write` in place of `messages.post` where they offer to answer a plan or to let the work go on.

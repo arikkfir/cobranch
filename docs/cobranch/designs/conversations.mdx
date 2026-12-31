@@ -148,6 +148,7 @@ The Console shows a conversation with every page, in its activity, over it or as
 - **The owner check comes first.** Every operation compares the viewer with the conversation's owner before any rule, and answers 404 to anyone else, as for a conversation that doesn't exist, so nobody can learn whether another's conversation has anything in it.
 - **Then the subject's permission,** checked at every read and every change: `org.read` for the organization's and an agent's, `repo.read` for a repository's. A person who loses it loses the conversation with it, and finds it again, untouched, if they regain it.
 - **Nobody else, by role.** No permission reads another's conversation: an organization's Owners manage its members, not their conversations. What an agent sees of one is what its task's thread shows it, while it works for the conversation's owner.
+- **A message on an issue, a branch or a delivery** can be for some people alone too. That keeps it among several, where a conversation is one person's ([who reads a message](./activity.mdx#who-reads-a-message)).
 - **Audited all the same.** The audit log keeps every conversation's row, and the events log every change to it, as for every chat.
 
 ## Agents in every chat

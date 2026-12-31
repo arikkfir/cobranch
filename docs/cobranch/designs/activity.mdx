@@ -196,6 +196,52 @@ A timeline's messages are its subject's chat: a [branch's](./agents.mdx), an [is
 - **A `cobranch.yaml`** that gives a job or an agent `issues.write` or `issues.manage` gives it the messages' permission with it.
 - **An issue shared with an Editor** gives `messages.post` on that issue.
 
+### Who reads a message
+
+A message is for everyone who reads its subject, unless whoever posts it names who reads it: some people and agents, and themselves with them. For anyone else nothing tells that it is there.
+
+<Flow
+  id="fig-readers"
+  title="The database keeps a message for some from every read but its readers’"
+  label="A request, or the task of an agent, pins who will see what it reads. Tables chat_messages, chat_threads, timeline_entries and events each have a policy that leaves out the rows for some people alone, unless everyone pinned is among the readers that table chat_message_readers names. Everything above reads through it: the activity, its counts and its updates, the chat, REST, GraphQL and the MCP server. Triggers leave the message out of webhooks and of the check of what would become public"
+  nodes={[
+      { id: 'req', x: 16, y: 16, w: 220, h: 68, title: 'A request', lines: ['pins its viewer'] },
+      { id: 'task', x: 16, y: 108, w: 220, h: 68, title: 'An agent’s task', lines: ['pins all who see the task'], tone: 'ai' },
+      { id: 'policy', x: 290, y: 52, w: 210, h: 88, title: 'Policy `readers`', lines: ['are all of them among', 'the message’s readers?'], tone: 'accent' },
+      { id: 'rows', x: 554, y: 16, w: 190, h: 84, title: 'Its rows', lines: ['message, thread,', 'entry and event'], tone: 'success' },
+      { id: 'none', x: 554, y: 124, w: 190, h: 52, title: 'No row at all', tone: 'danger' },
+      { id: 'out', x: 290, y: 200, w: 454, h: 56, title: 'Never told of it', lines: ['webhooks, sessions that wait on events, the publication check'] },
+    ]}
+  edges={[
+      { from: 'req', to: 'policy' },
+      { from: 'task', to: 'policy', tone: 'ai' },
+      { from: 'policy', to: 'rows', label: 'yes', label_at: [527, 66] },
+      { from: 'policy', to: 'none', label: 'no', label_at: [527, 146] },
+    ]}
+>
+  Every query of the servers runs under the policy, today’s and a later one’s, so one that forgets the readers still finds nothing.
+</Flow>
+
+- **Named before it is posted, fixed after.** `readerIDs` names them, on what starts a thread or posts a message, in every API: at most 50, each of whom reads the subject. The answer gives them as `readers`. Nothing changes them later, and the database refuses a write that would.
+- **A reply starts with the readers of the message it answers** and can only narrow them. So whoever reads a message reads every message above it. Without `readerIDs`, it is for the same ones.
+- **No role reads it,** an organization's Owner included. Who runs the installation still can, in its database and its audit log. A reader who loses the subject loses its messages too.
+- **The order is each reader's own.** A reply for fewer people than its thread raises the thread, and changes its version and its updates, for them alone. For everyone else the thread stays where it was, with the `ETag` it had. The reply keeps its transaction (`chat_messages.transaction_id`), and a read of the activity takes the later of the entry's and of the replies' that the viewer reads.
+- **Always for everyone:** a review's comments and every reply to one, and reviews. A [private conversation](./conversations.mdx#privacy) is its owner's already. Neither takes readers.
+- **An agent asked in such a message** must be among its readers, and its task is as private as the message. What the task posts is for the same readers, or for fewer who still hold everyone that sees its transcript. Its token reads the messages that all of them read, since its transcript shows them. It takes answers from messages to the same readers alone.
+- **What others see of that task** is what they see of a private conversation's: a place in its agent's queue, with its number, agent, state and times, and its cost within the organization's totals. It is told as a chat's task, even when it was asked on an issue, and a list of a repository's, a branch's or an issue's tasks leaves it out.
+- **A run's job, a delivery and a preview** read messages for everyone alone, and post none for some: more people see what they do than the one they act as.
+- **A branch** is archived by its age as if the message weren't there, or its staying would tell of it. Deleting an archived branch cancels a task that whoever deletes it can't see, rather than name it as at work.
+
+| Refused with          | When                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| `readers.not_reader`  | Someone named isn't there, or doesn't read the subject: one answer for both              |
+| `readers.wider`       | A reply names someone who doesn't read what it answers                                   |
+| `readers.alone`       | It names nobody but its poster                                                           |
+| `readers.too_many`    | It names more than 50                                                                    |
+| `readers.not_allowed` | On a review's comment, or in a private conversation                                      |
+| `readers.unseen`      | More people see what its poster does than it names, such as those who read a run's log   |
+| `ask.not_reader`      | It asks an agent that isn't among its readers                                            |
+
 ## Decisions
 
 | Decision                                                   | Why                                                                                                                                               | Instead of                                                                                      |
@@ -208,11 +254,16 @@ A timeline's messages are its subject's chat: a [branch's](./agents.mdx), an [is
 | Each entry is shown by the service that shows it elsewhere | One rule for what a viewer sees of a thread, an issue's event or a review, wherever they read it                                                  | A second copy of those rules in the timeline's query                                            |
 | Changes in the order of their transactions                 | No cursor misses a change, and no lock makes the writers of a timeline wait for each other, as `recent_events` already does                       | A counter for each timeline, which every writer would lock                                      |
 | One view for each source, for triggers and migration alike | What happened before the table and after it read the same, which a test holds: it writes one of everything, then runs the migration over it again | A mapping in the triggers and another in the migration                                          |
+| A policy in the database keeps a message for some          | A leak is worse than a refusal, and every query passes there, a later one too                                                                     | A condition in each query that reads messages, threads, entries or events: one forgotten leaks  |
+| The readers belong to a message, not to its thread         | A reply can be for fewer than its thread, and a thread for everyone can hold one                                                                  | Readers of a thread, with a thread of its own for each aside                                    |
+| Webhooks and waiting sessions hear of no message for some  | Whoever set up a webhook, or reads its log, isn't who the message names                                                                           | An event without the text, which would tell that there is one                                   |
 
 ## Security and failure modes
 
 - **Tenants.** The table has row-level security like every table of an organization ([tenant isolation](./tenant-isolation.mdx)). The views read as whoever queries them.
 - **Visitors** read the entries of the issues, branches and deliveries they read, but for what they don't see there: an agent's drive and its tasks, a delivery's roots, an artifact that is closed to them, an issue they don't read, and a branch's auto-merge ([public access](./public-access.mdx)).
+- **Messages for some** are kept by the restrictive policies above, for members and visitors alike. Work that spans organizations runs without policies, so what it does with messages says itself that it leaves those out: webhooks, the publication check, archiving and the clock of tasks that wait. Tests read everything that REST, GraphQL and the MCP server answer to three people whom a message isn't for, before it is posted and after, and find not a byte changed.
+- **Someone who knows a message's ID** and posts another with it is refused (`409`), which tells that the ID is taken. The IDs are random enough that nobody guesses one.
 - **A trigger that fails** fails the transaction, so nothing happens without its entry. That is also the risk: a bug in a view stops the writes of its table. One such failure is expected: a branch deleted for good in the instant that its run ends, whose end is then tried again.
 - **Deleting** an issue, a branch, a delivery, a thread or a review deletes its entries. An archived branch keeps them.
 
@@ -226,6 +277,8 @@ Migration `00202_answers_and_delivery_threads.sql` adds the message answered, a 
 
 Migration `00203_timeline_changes.sql` adds `transaction_id` and the triggers that mark and tell of a change. It writes no entry again. It also fills in the message answered of a reply that an older server posted while `00202` rolled out.
 
+Migration `00205_message_readers.sql` adds the readers. Every message there is stays for everyone. Rolling it back deletes the messages for some, since nothing would keep them from everyone else.
+
 A page of 30 stays fast on a branch of 5,000 entries with 2,000 threads and 20,000 messages:
 
 | Read                                     | A member | A visitor |
@@ -235,6 +288,8 @@ A page of 30 stays fast on a branch of 5,000 entries with 2,000 threads and 20,0
 | An author with a message in most threads | 8 ms     | 18 ms     |
 | Open review comments                     | 3 ms     | 9 ms      |
 | 100 changes after a cursor               | 4 ms     | 9 ms      |
+
+Messages for some take a member about 15 ms more for every 1,000 of them on the subject, whether they read them or not, as each is checked against its readers. A few dozen take nothing one can measure.
 
 These are the query's times alone, before the threads and the reviews are read. Counting that branch's entries takes a member 40 ms more, so only a page that asks is counted.
 
