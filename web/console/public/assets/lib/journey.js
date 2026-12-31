@@ -7,7 +7,7 @@ import { directsAgents, pauseButton, readNotes, takeButton } from "./agentatwork
 import { api } from "./api.js";
 import { artifactHref } from "./artifacts.js";
 import { messageNodes } from "./chat.js";
-import { openMessage, openThread } from "./conversationhost.js";
+import { openMessage, openThread } from "./shownactivity.js";
 import { deedsOfTask } from "./deeds.js";
 import { h } from "./dom.js";
 import { atWhen, capitalized, money } from "./format.js";

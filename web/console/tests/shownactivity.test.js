@@ -4,11 +4,10 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { app } from "./support/shell.js";
 import { h } from "../public/assets/lib/dom.js";
-import { hasActivity, keepActivity, openActivity, stopGoneActivities } from "../public/assets/lib/shownactivity.js";
+import { hasActivity, keepActivity, openMessage, openThread, stopGoneActivities } from "../public/assets/lib/shownactivity.js";
 
+history.replaceState = (kept, title, address) => { location.href = new URL(address, location.href).href; };
 let openedHashes = [];
-// openAt opens the page's activity as the address names one of its threads or messages.
-const openAt = (hash) => { location.hash = hash; return openActivity(); };
 const activityOf = (more = {}) => ({ el: h("section"), open: () => openedHashes.push(location.hash), ...more });
 
 beforeEach(() => {
@@ -18,13 +17,13 @@ beforeEach(() => {
   location.href = "https://cobranch.test/acme/web/branches/x?tab=merge";
 });
 
-test("a thread, or a message, opens in the page's activity", () => {
+test("a thread, or a message, opens in the page's activity, which the address then names", () => {
   const activity = activityOf();
   hasActivity(activity);
   app.append(activity.el);
-  openAt("#thread-t1");
-  openAt("#message-m1");
-  assert.deepEqual(openedHashes, ["#thread-t1", "#message-m1"]);
+  openThread("t1");
+  openMessage("m1");
+  assert.deepEqual([openedHashes, location.search], [["#thread-t1", "#message-m1"], "?tab=merge"]);
 });
 
 test("of two activities the last that shows opens it, and none where none does", () => {
@@ -33,11 +32,11 @@ test("of two activities the last that shows opens it, and none where none does",
   app.append(under.el, panel);
   hasActivity(under);
   hasActivity(over);
-  openAt("#thread-t1");
+  openThread("t1");
   panel.hidden = true;
-  openAt("#thread-t2");
+  openThread("t2");
   under.el.remove();
-  assert.equal(openAt("#thread-t3"), false);
+  openThread("t3");
   assert.deepEqual(openedHashes, ["over", "#thread-t2"]);
 });
 

@@ -72,13 +72,12 @@ async function pageOf(page, place, rest, { search = "", hash = "", viewer = memb
   const followed = new Set(), failures = [], named = { crumbs: null, last: null };
   const org = { id: "o1", slug: "acme", name: "Acme", issueKey: "ACME", viewerPermissions: viewer.permissions, viewerIssuePermissions: viewer.issuePermissions };
   const main = h("main", { class: "page" }), ctx = { org, main, repo: { slug: "web", name: "Web" }, path: "/orgs/acme/repos/web", at, root: "/acme/web", rest, can: (p) => viewer.allowed.includes(p), orgCan: (p) => viewer.permissions.includes(p), follow: (path) => followed.add(path), fail: (err) => failures.push(err.message), recrumb: (crumbs) => { named.crumbs = crumbs; }, nameCrumb: (last) => { named.last = last; } };
-  const subject = page.hasActivity(ctx) ? null : await page.subject(ctx); // the page and its conversation read what they are about once, together
   main.append(...(await page.default(ctx)).filter(Boolean));
   const drawn = main;
   document.body.replaceChildren(drawn);
   await settled();
   const reading = readingOf(drawn), texts = (selector) => drawn.querySelectorAll(selector).map((el) => el.textContent);
-  return { page: drawn, followed: [...followed], failures, named, subject, texts, ...reading,
+  return { page: drawn, followed: [...followed], failures, named, texts, ...reading,
     // title is the part that shows, and rows are its rows.
     title: () => drawn.querySelector(".branch-part h2")?.textContent ?? null, note: () => drawn.querySelector(".branch-part-note")?.textContent ?? null, rows: () => texts(".list-row"),
     says: () => drawn.querySelector(".branch-way-words")?.textContent ?? null,

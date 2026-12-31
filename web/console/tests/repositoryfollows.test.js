@@ -72,7 +72,7 @@ test("a repository's page draws again once what it shows changes elsewhere", asy
   for (const c of cases) {
     await t.test(c.name, async () => {
       location.pathname = "/acme/web/" + c.page;
-      await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", c.page, []);
+      await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, "web", c.page, []);
       // What the page follows settles once the shell follows its lists, a task after it drew.
       await new Promise((resolve) => setTimeout(resolve, 50));
       reads = [];
@@ -92,7 +92,7 @@ test("the mirrors a repository's heading counts change the count, and draw nothi
   let draws = 0;
   repoPages.set("read", { under: "agents", default: async () => { draws++; return [document.createElement("p")]; } });
   location.pathname = "/acme/web/read";
-  await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", "read", []);
+  await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, "web", "read", []);
   const follower = () => waits.find((w) => w.path === list);
   const count = headingShown().querySelector(".page-header-line").children.find((el) => el.getAttribute("href")?.endsWith("/settings/mirrors"));
   assert.ok(await within(follower), "the page doesn't follow the mirrors");
@@ -123,7 +123,7 @@ test("how a repository stands changes its heading in place, and draws nothing ag
     return [document.createElement("p")];
   } });
   location.pathname = "/acme/web/read";
-  await showRepository(org, (p) => ["org.read", "issues.read"].includes(p), { label: "Acme" }, {}, "web", "read", []);
+  await showRepository(org, (p) => ["org.read", "issues.read"].includes(p), { label: "Acme" }, "web", "read", []);
   const heading = headingShown(), follower = () => waits.find((w) => w.path === path);
   assert.ok(await within(follower), "the page doesn't follow how the repository stands");
   assert.equal(heading.hasAttribute("aria-busy"), false, "the heading is still hidden");
@@ -146,7 +146,7 @@ test("a repository's Issues follow how many issues each group holds, beside the 
     "/orgs/acme/labels": { labels: [] }, "/orgs/acme/repos": { repositories: [repo] }, "/orgs/acme/issues": { issues: [] }, "/orgs/acme/home": {} });
   repoPages.set("issues", await import("../public/assets/pages/repo/issues.js"));
   location.pathname = "/acme/web/issues";
-  await showRepository(org, (p) => ["org.read", "issues.read"].includes(p), { label: "Acme" }, {}, "web", "issues", []);
+  await showRepository(org, (p) => ["org.read", "issues.read"].includes(p), { label: "Acme" }, "web", "issues", []);
   const followed = () => new Set(waits.map((w) => w.path));
   assert.ok(await within(() => followed().has("/orgs/acme/repos/web/mirrors")), "the page doesn't follow the mirrors");
   await new Promise((resolve) => setTimeout(resolve, 50)); // the page has drawn, and follows all it follows
@@ -170,7 +170,7 @@ test("a page follows two queries of one list when one names a key", async (t) =>
         return [document.createElement("p")];
       } });
       location.pathname = "/acme/web/twice";
-      await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", "twice", []);
+      await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, "web", "twice", []);
       await new Promise((resolve) => setTimeout(resolve, 50));
       assert.deepEqual(waits.filter((w) => w.path === runs).map((w) => w.query).sort(), c.want);
       unfollow();
@@ -199,7 +199,7 @@ test("a number alone opens the page of the branch that has it", async (t) => {
       }
       let opened = null;
       history.replaceState = (_, __, url) => { opened ??= url; };
-      await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", c.number, []);
+      await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, "web", c.number, []);
       Object.assign(globalThis, { fetch });
       assert.equal(opened, c.want);
       unfollow();
@@ -220,7 +220,7 @@ test("a repository's page drawn again keeps its reader's place in it, and the pa
     return [rows, more, kept.activity];
   } });
   location.pathname = "/acme/web/runs";
-  await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", "runs", []);
+  await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, "web", "runs", []);
   await new Promise((resolve) => setTimeout(resolve, 50));
   const [first] = draws, { remove } = first.activity;
   first.activity.remove = () => assert.fail("the activity was taken out of the page");

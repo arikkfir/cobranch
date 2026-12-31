@@ -10,7 +10,7 @@
   --layer-part: 1; /* what stays over the list, the card or the panel it is part of */
   --layer-part-header: 2; /* the header that stays over such a part's own */
   --layer-panel: 3; /* a panel that lies over a narrow window's page */
-  --layer-conversation: 4;
+  --layer-chat: 4;
   --layer-island: 5; /* the island, and the phone's bars, over whatever scrolls under them */
   --layer-popover: 6;
   --layer-progress: 7; /* the line that says a page is loading */

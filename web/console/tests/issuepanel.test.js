@@ -56,12 +56,9 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: sent } = {}
   return found({ issues: issues.filter((i) => filter.conditions?.[0].values.includes(String(i.number))) });
 };
 const { changeIssues, issuePanel, labelsPatch } = await import("../public/assets/lib/issuepanel.js");
-const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { closeSidePanel } = await import("../public/assets/lib/layout.js");
 const { setMe, unfollow } = await import("../public/assets/lib/state.js");
 setMe({ id: "u1" });
-// The conversation is open, so its header names what it is about.
-setOpen(true);
 
 const bug = { id: "l1", name: "Bug", tone: "red" };
 const docs = { id: "l2", name: "Docs", tone: "green" };
@@ -163,10 +160,8 @@ test("the panel follows the selection", async (t) => {
   }
 });
 
-// activityIn is the activity beneath the panel, and shownInstead whether the page's own conversation shows, which gives it its
-// place.
+// activityIn is the activity beneath the panel.
 const activityIn = (el) => el.querySelector(".activity-column");
-const shownInstead = () => !conversationElement().hidden;
 
 test("a read of an issue that fails says why, and leaves no other issue's activity", async (t) => {
   const cases = [
@@ -177,16 +172,15 @@ test("a read of an issue that fails says why, and leaves no other issue's activi
   for (const c of cases) {
     await t.test(c.name, async () => {
       issues = [issueOf(2), issueOf(3)];
-      converse({ key: "page", title: "Page" });
       const { panel, selection, names, el } = await shown([c.from]);
       const activity = activityIn(el);
-      assert.deepEqual([Boolean(activity), shownInstead()], [true, false]);
+      assert.ok(activity);
       readRefusals = { 3: c.refusal };
       selection.numbers = new Set(["3"]);
       await panel.show();
       await wait();
       assert.ok(el.textContent.includes((await c.refusal.json()).detail), el.textContent);
-      assert.deepEqual([activityIn(el), shownInstead()], c.keeps ? [activity, false] : [null, true]);
+      assert.equal(activityIn(el), c.keeps ? activity : null);
       assert.equal(names.at(-1), "3");
       const count = readCount;
       await new Promise((resolve) => setTimeout(resolve, 1700));
@@ -197,7 +191,6 @@ test("a read of an issue that fails says why, and leaves no other issue's activi
 
 test("an issue's activity shows beneath its panel, and with several selected there is only the panel", async () => {
   issues = [issueOf(2), issueOf(3)];
-  converse({ key: "page", title: "Page" });
   const { panel, selection, el } = await shown([2]);
   const activity = activityIn(el);
   assert.deepEqual(el.children.map((part) => part.className), ["issue-panel", "activity-column"]);
@@ -206,11 +199,11 @@ test("an issue's activity shows beneath its panel, and with several selected the
   const select = async (...numbers) => { selection.numbers = new Set(numbers.map(String)); await panel.show(); };
   await select(3);
   assert.notEqual(activityIn(el), activity);
-  assert.deepEqual([el.children.length, shownInstead()], [2, false]);
+  assert.equal(el.children.length, 2);
   await select(2, 3);
-  assert.deepEqual([activityIn(el), shownInstead()], [null, true]);
+  assert.equal(activityIn(el), null);
   await select();
-  assert.deepEqual([el.hidden, shownInstead()], [true, true]);
+  assert.equal(el.hidden, true);
 });
 
 test("another issue's activity shows without the filter of the one before", async () => {
