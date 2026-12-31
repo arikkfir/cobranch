@@ -28,7 +28,7 @@ globalThis.fetch = async (url, { method = "GET", body: written, signal } = {}) =
     signal.addEventListener("abort", () => reject(signal.reason));
     update = (...entries) => resolve(answer({ entries, updatesCursor: "2" }));
   });
-  if (pathname !== place + "/timeline") return answer({ agents: [builder], members: [noa, omer, dan].map(({ id: userID, displayName, username }) => ({ userID, displayName, username })) });
+  if (pathname !== place + "/timeline") return answer({ agents: [{ ...builder, name: "Builder" }], members: [noa, omer, dan].map(({ id: userID, displayName, username }) => ({ userID, displayName, username })) });
   asked.push(searchParams.toString());
   if (timeline.refusal) return answer({ detail: "Broken" }, timeline.refusal);
   const types = searchParams.getAll("types"), kept = timeline.entries.filter(({ type }) => !types.length || types.includes(type)), start = Number(searchParams.get("cursor") ?? 0), end = start + timeline.pageSize;
@@ -387,6 +387,23 @@ test("whom the text names who won't read it is said before it is sent, and one p
   await c.write("@dan look");
   buttonNamed(c.form, "Let Dan read it").click();
   assert.deepEqual([c.warns(), c.reads()], [null, "Only Omer, Dan and you"]);
+  await clear(c);
+});
+
+test("an agent asked who won't read it is said as soon as it is picked, and no longer once nobody is asked", async () => {
+  const { el } = await opened([]), c = writing(el);
+  c.pick(1);
+  await c.find("omer");
+  c.enter();
+  c.text.focus();
+  Object.assign(c.text, { selectionStart: 4, selectionEnd: 4 });
+  await c.write("@bui");
+  c.text.dispatchEvent({ type: "keydown", key: "Enter" });
+  c.text.value = "Look"; // before the agents are read, and so before it is asked
+  await settled();
+  assert.equal(c.warns(), "Builder won’t read this.Let Builder read it");
+  buttonNamed(c.form, "Ask nobody").click();
+  assert.equal(c.warns(), null);
   await clear(c);
 });
 

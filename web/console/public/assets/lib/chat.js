@@ -300,8 +300,8 @@ export function threadBoard(s, o) {
 
   // asker picks the agent that the message of form asks: ask opens the agents that work here in a menu over form, and
   // picking one of them in the @ menu asks it too (askMentioned). The agent picked shows over text until its × asks nobody
-  // again; text's placeholder asks it, and send takes ask's place, where there is ask.
-  const asker = (form, text, ask, send) => {
+  // again; text's placeholder asks it, and send takes ask's place, where there is ask. changed runs after each pick.
+  const asker = (form, text, ask, send, changed) => {
     const placeholder = text.placeholder;
     let picked = null;
     const pick = (a) => {
@@ -312,6 +312,7 @@ export function threadBoard(s, o) {
       }
       text.placeholder = a ? "Ask " + a.name : placeholder;
       showAsked(form, a && a.name, () => { pick(null); text.focus(); });
+      changed?.();
     };
     pick(null);
     // rowsOf are the agents of list, each a row that picks its agent.
@@ -726,6 +727,7 @@ export function threadBoard(s, o) {
     };
     // Nested, the @ that starts a mention has a button of its own, and the composer says who reads what it sends, and lets its
     // writer choose.
+    let picker = null;
     const choice = o.nested ? readerChoice(s, org, { answered, isForAll, text, asked: () => picker?.agent()?.id, form: () => form }) : null;
     const mentionButton = o.nested ? iconButton("at-sign", "Mention someone", { onclick: () => {
       const { value, selectionStart: at, selectionEnd: end } = text, lead = !at || /\s/.test(value[at - 1]) ? "@" : " @";
@@ -741,7 +743,7 @@ export function threadBoard(s, o) {
       if (choice?.isMissing()) return choice.open();
       deliver();
     } });
-    const picker = asks ? asker(form, text, ask, send) : null;
+    if (asks) picker = asker(form, text, ask, send, choice?.warn);
     mentionMenu(text, { anchor: form, under: Boolean(o.nested), picked: picker && picker.askMentioned });
     s.takeFiles?.(text, failed);
     const draft = drafts.get(threadID);

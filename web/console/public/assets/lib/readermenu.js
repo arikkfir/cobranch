@@ -120,13 +120,14 @@ export function readerChoice(s, org, { answered = null, isForAll = false, text, 
     return menu;
   };
   if (isChoice) opens(el, build, { gap: 16 }); // under the composer, not over its end
-  text.addEventListener("input", () => {
+  const check = () => {
     if (!others()) return;
     warn();
     if (!peopleOf(org).people) peopleOf(org).request.then(warn);
-  });
+  };
+  text.addEventListener("input", check);
   show();
-  return { el, take, warn, named: () => named, isMissing: () => named?.length === 0, open: () => {
+  return { el, take, warn: check, named: () => named, isMissing: () => named?.length === 0, open: () => {
     if (el.getAttribute("aria-expanded") !== "true") el.click();
     field.focus();
   } };
