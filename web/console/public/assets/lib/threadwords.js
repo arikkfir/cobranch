@@ -1,4 +1,5 @@
-// What a list says that a thread of messages is about, as a Conversation page's does (lib/conversationpage.js).
+// What a list says that a thread of messages is about, as the page of an agent's chats does (lib/agentchatpage.js) and the
+// chat's list of agents (lib/agentchat.js).
 
 import { plainSubject } from "./subjectline.js";
 

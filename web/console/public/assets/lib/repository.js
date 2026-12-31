@@ -1,9 +1,8 @@
 import { api } from "./api.js";
 import { repoPages } from "./assets.js";
-import { linkedMessage, linkedThread, privateSubject } from "./chat.js";
 import { frame, nameCrumb, recrumb } from "./layout.js";
 import { drawAgain, followLists } from "./live.js";
-import { crumbsOf, subjectOf, visiting } from "./organization.js";
+import { crumbsOf, visiting } from "./organization.js";
 import { showNothing } from "./pagefailure.js";
 import { goTo } from "./place.js";
 import { busyUntil } from "./reads.js";
@@ -14,10 +13,6 @@ import { base, carried, config, setCarried } from "./state.js";
 import { branchIcon } from "./statusicons.js";
 import { failure } from "./ui/containers.js";
 
-// repoSubject is a repository's conversation, which every page of the repository that names no other has: each
-// viewer's own, private to them, where the agents they ask work in the repository.
-const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "/" + repo.slug, repo.slug, true, "/orgs/" + org.slug + "/repos/" + repo.slug + "/conversation", orgCan);
-
 // A repository's pages, each a module of pages/repo/ (its home index.js), in the app shell, under the
 // repository's heading and its tabs. A page's module answers the sections it shows from its default export, given the
 // organization, the repository, its API path, its links, the route's parts after the page's own (rest), can, orgCan,
@@ -26,8 +21,7 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 // which parts it shows. Its heading, true or a function of rest, says whether the repository's heading and tabs show
 // above it (a page about one branch, commit or run shows its own instead); its crumbs name it in the breadcrumbs after
 // the repository, its list(ctx), when it has one, answers the list that what it shows is one of, to which Escape returns
-// (lib/layout.js frame), and its subject and placement the conversation that shows with it (lib/conversationhost.js). Its told
-// answers what its tab says of it, { note, count }, from how the repository stands (ctx.standing), or, for one with a
+// (lib/layout.js frame). Its told answers what its tab says of it, { note, count }, from how the repository stands (ctx.standing), or, for one with a
 // count(ctx), from the number that answers; a tab whose nav has a glyph is no Tile but that icon beside Clone.
 // A page whose address doesn't hold the name of
 // what it shows names itself in the breadcrumbs with ctx.nameCrumb(crumb), once it has read it, or, where more than the
@@ -40,14 +34,14 @@ const repoSubject = (org, repo, orgCan) => privateSubject("repo:" + org.slug + "
 // activity beside it (lib/pageactivity.js), redraw draws the page again, as a list that it follows does, and kept holds what it
 // keeps from one draw to the next: a section that it answers again stays where it is, with its scroll and its focus. Any
 // other route opens the repository's home, but a number alone opens the page of the branch that has it.
-export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, sub, rest) {
+export async function showRepository(org, orgCan, orgCrumb, slug, sub, rest) {
   let repo;
   try {
     repo = await unlessLeft(api("GET", "/orgs/" + org.slug + "/repos/" + encodeURIComponent(slug)));
   } catch (err) {
     if (err.status !== 404) throw err;
     forgetRepository(org, slug);
-    const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: slug, code: true }], subject: visiting(org) ? null : orgSubject });
+    const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: slug, code: true }] });
     return showNothing({ main, org, can: orgCan });
   }
   if (repo.slug !== slug) return redirect("/" + [org.slug, repo.slug, sub, ...rest].filter(Boolean).map(encodeURIComponent).join("/"));
@@ -64,8 +58,6 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   // Files.
   const tabOf = pageModule && pageModule.under !== undefined ? pageModule.under : sub;
   if (!tabs.some(([t]) => t === tabOf) || !allowed(pageModule) || (pageModule.accepts && !pageModule.accepts(rest))) return redirect("/" + org.slug + "/" + repo.slug);
-  // The API's links to what was said in the viewer's conversation about the repository name the repository alone.
-  if (!sub && !visiting(org) && (linkedThread() || linkedMessage())) return redirect("/" + org.slug + "/" + repo.slug + "/conversation");
   const root = base + org.slug + "/" + repo.slug;
   const path = "/orgs/" + org.slug + "/repos/" + repo.slug;
   const at = repoLinks(org, repo);
@@ -73,8 +65,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
   const ctx = { org, repo, path, at, rest, can, orgCan, root, tab: tabOf || "", standing };
   const headed = pageModule.heading === undefined || (typeof pageModule.heading === "function" ? pageModule.heading(rest) : pageModule.heading);
   const heading = headed ? repositoryHeading(ctx, tabs, tabOf || "") : null, head = heading && heading.el;
-  const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: repo.slug, href: root, code: true }, ...crumbsOf(pageModule, ctx)],
-    subject: subjectOf(pageModule, ctx, repoSubject(org, repo, orgCan)), head, list: pageModule.list?.(ctx) });
+  const main = frame({ org, can: orgCan, crumbs: [orgCrumb, { label: repo.slug, href: root, code: true }, ...crumbsOf(pageModule, ctx)], head, list: pageModule.list?.(ctx) });
   const { el: error, fail } = failure();
   const carriedErr = carried;
   if (carriedErr) {

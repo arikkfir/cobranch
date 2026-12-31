@@ -95,6 +95,12 @@ a.message-agent:hover { text-decoration: underline; }
 .message-asks-state { color: var(--tone-fg); font: var(--text-caption-medium); text-decoration: none; }
 .message-asks-state:hover { text-decoration: underline; }
 
+/* Message task: in a chat with an agent, how the task that a message started or answers from stands. */
+.message-task { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-6); max-width: none; margin: 0; padding-top: var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+.message-task > .icon, .message-task-state { color: var(--tone-fg); }
+.message-task > .icon svg { width: var(--space-14); height: var(--space-14); }
+.message-task > .link, .message-task-state { font: var(--text-caption-medium); }
+
 /* Artifact card. On a line of a change it stands on the surface, since the box there is the canvas. */
 .artifact-card { display: flex; align-items: center; gap: var(--space-10); margin-top: var(--space-4); padding: var(--space-10) var(--space-12); border-radius: var(--radius-2xl); background: var(--color-bg-canvas); --fill-bg: initial; }
 .message-on-line .artifact-card { background: var(--color-bg-surface); }
@@ -115,8 +121,6 @@ a.message-agent:hover { text-decoration: underline; }
 @keyframes answering-dot { 0%, 60%, 100% { opacity: 1; } 30% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { .answering-dots > span { animation: none; } }
 .answering-words { min-width: 0; overflow-wrap: anywhere; }
-.answering-task { flex: none; color: inherit; text-decoration: none; }
-.answering-task:hover { text-decoration: underline; }
 
 /* Status reply: the icon stands where a message has a face (Message), and the time after the words. */
 .status-reply { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
@@ -129,15 +133,6 @@ a.message-agent:hover { text-decoration: underline; }
 .thread { display: flex; flex-direction: column; min-width: 0; scroll-margin-top: var(--space-12); }
 .thread-messages { display: flex; flex-direction: column; }
 .thread-foot { display: flex; flex-wrap: wrap; gap: var(--space-4); padding-left: calc(var(--space-8) + var(--space-28) + var(--space-12) - var(--space-10)); }
-/* The lines it is on, under its first message, or in the row it folds into. */
-.thread-anchor { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-8); padding-top: var(--space-4); color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-.thread-lines { display: inline-flex; align-items: center; gap: var(--space-6); box-sizing: border-box; max-width: 100%; padding: var(--space-2) var(--space-8); border-radius: var(--radius-md); background: var(--fill-bg, var(--color-bg-canvas)); color: var(--color-fg-default); text-decoration: none; }
-.thread-lines > .icon { color: var(--color-fg-muted); }
-.thread-lines > .icon svg { width: var(--space-12); height: var(--space-12); }
-.thread-lines > code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--text-code-small-regular); }
-.thread-lines:hover > code { text-decoration: underline; }
-.thread-note { flex-basis: 100%; margin: 0; color: var(--color-fg-muted); overflow-wrap: anywhere; }
-.thread-note code { font: var(--text-code-small-regular); }
 /* The row it folds into: the icon stands where a message has a face, and Show where its actions float. */
 .thread-fold { display: flex; align-items: flex-start; gap: var(--space-12); padding: var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
 .thread-fold > .icon { justify-content: center; width: var(--space-28); padding-block: var(--space-2); }
@@ -158,6 +153,12 @@ a.message-agent:hover { text-decoration: underline; }
 .thread-on-line > .thread-fold > .icon svg { width: var(--space-14); height: var(--space-14); }
 .thread-on-line > .thread-fold > .thread-fold-words { margin-block: calc(-1 * var(--space-4)); padding-block: var(--space-4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-on-line > .thread-fold-resolved > .thread-fold-words { color: var(--color-status-success-fg); }
+
+/* Thread in a chat with an agent: its messages alone, one under the other. */
+.thread-chat > .thread-messages { gap: var(--space-20); }
+.thread-chat > .thread-end > * { padding: var(--space-20) 0 0; }
+.thread-chat .status-reply > .icon { width: var(--space-24); }
+.open-thread-body > .thread-chat .status-reply > .icon { width: var(--space-32); }
 
 /* Thread in an activity: a card, whose replies stand under what they answer, along a line from the face of each. */
 .thread-nested { gap: var(--space-12); padding: var(--space-16) var(--space-16) var(--space-12); border-radius: var(--radius-3xl); background: var(--color-bg-surface); --fill-bg: initial; box-shadow: var(--shadow-raised); }
@@ -275,20 +276,6 @@ a.thread-place-name:hover { text-decoration: underline; }
 .ask-menu-words > span { color: var(--color-fg-muted); font: var(--text-small-regular); }
 .ask-menu-note { margin: 0; padding: var(--space-4) var(--space-10) var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
 
-/* Conversation: a line between two threads, and the composer at the foot, while the messages scroll, and not the page
-   once they are at an end. The first message
-   starts at its top, where what scrolls is cut, so its actions float 4px lower, for a button's focus ring to be whole. */
-.conversation { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-.conversation-notices { display: grid; flex: none; gap: var(--space-12); padding: var(--space-12); }
-.conversation-notices:not(:has(> :not([hidden]))) { display: none; }
-.conversation-messages { display: flex; flex-direction: column; gap: var(--space-12); flex: 1; min-height: 0; padding: 0 var(--space-12) var(--space-12); overflow-y: auto; overscroll-behavior: contain; }
-.conversation-messages > button { align-self: center; margin-top: var(--space-8); }
-.conversation-empty { margin: auto calc(-1 * var(--space-12)); }
-.conversation-threads { display: flex; flex-direction: column; gap: var(--space-12); }
-.conversation-threads > .thread:first-child .message:first-child > .message-words .message-actions { top: var(--space-4); }
-.conversation-threads > .thread + .thread { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); }
-.conversation-foot { flex: none; padding: 0 var(--space-12) var(--space-12); }
-
 /* Thread row: one thread of the list, a link to it. The one that shows lies on the surface, raised. */
 .thread-row { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-14) var(--space-16); border-radius: var(--radius-2xl); color: var(--color-fg-default); text-decoration: none; }
 .thread-row:hover:not([aria-current]) { background: var(--color-bg-sunken); }
@@ -316,15 +303,15 @@ a.thread-place-name:hover { text-decoration: underline; }
 .open-thread-title:focus { box-shadow: none; }
 .open-thread-people { min-width: 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); overflow-wrap: anywhere; }
 .open-thread-header > a.button { display: none; } /* the way back to the list, on a phone */
-.open-thread-body { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: var(--space-12) var(--space-16); }
+.open-thread-body { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: var(--space-20) var(--space-24); }
 .open-thread-body .message, .open-thread-body .thread-end { scroll-margin-block: var(--space-24) 100px; }
 .open-thread-foot { position: sticky; z-index: var(--layer-part); bottom: var(--inset-bottom); padding: var(--space-8) var(--space-16) var(--space-16); border-radius: 0 0 var(--radius-4xl) var(--radius-4xl); background: var(--color-bg-surface); }
 .open-thread-foot:empty { display: none; }
 
-/* The threads of a Conversation page: the list beside the thread that shows, in the room of whatever holds them. The list
+/* The page of an agent's chats: the list beside the thread that shows, in the room of whatever holds them. The list
    stays in the window while the page scrolls the thread, and scrolls by itself. A phone shows one of the two. */
 .conversation-heading { display: grid; justify-items: start; gap: var(--space-16); }
-.conversation-columns { display: grid; grid-template-columns: minmax(240px, 424fr) minmax(0, 768fr); align-items: start; gap: var(--space-24); }
+.conversation-columns { display: grid; grid-template-columns: minmax(240px, 424fr) minmax(0, 912fr); align-items: start; gap: var(--space-24); }
 .conversation-columns-notices { position: sticky; z-index: var(--layer-part-header); top: calc(var(--inset-top) + var(--space-8)); grid-column: 1 / -1; display: grid; gap: var(--space-8); }
 .conversation-columns-notices:not(:has(> :not([hidden]))) { display: none; }
 .conversation-columns > .thread-list[hidden] { display: none; }
@@ -342,8 +329,8 @@ a.thread-place-name:hover { text-decoration: underline; }
   .open-thread-header { padding: var(--space-12) var(--space-16); }
   .open-thread-header > a.button { display: inline-flex; margin: 0 auto 0 calc(-1 * var(--space-8)); }
   .open-thread-title { flex-basis: 100%; order: 1; }
-  .open-thread-header > .status-word, .open-thread-header > .open-thread-people { order: 2; }
-  .open-thread-body { padding: var(--space-8); }
+  .open-thread-header > .open-thread-people { order: 2; }
+  .open-thread-body { padding: var(--space-16); }
   .open-thread-foot { padding: var(--space-8); }
 }
 /* Paper holds the thread alone. */

@@ -28,7 +28,7 @@ export async function showHome() {
   }
   const org = await lastOrganization();
   const can = (p) => !!org && org.viewerPermissions.includes(p);
-  const main = frame({ org, can, crumbs: [{ label: "Home", trailHidden: true }], subject: null });
+  const main = frame({ org, can, crumbs: [{ label: "Home", trailHidden: true }] });
   const { el: failed, fail } = failure();
   const { yours, public: open } = home, isMember = orgs.length > 0;
   const { now, rest, waits } = welcome(me, { isMember, isOpen: me ? publicAccess : open.repositories.length > 0, isWhole: !yours.next, needCount: yours.repositories.reduce((sum, r) => sum + (r.standing.branches.needsViewerCount ?? 0), 0) });

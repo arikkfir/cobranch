@@ -1,4 +1,4 @@
-// Tests of a thread in words (lib/threadwords.js), as a list of threads has it. Run with `node --test web/console/tests/`.
+// Tests of a thread in words (lib/threadwords.js), as the lists of an agent's chats have it. Run with `node --test web/console/tests/`.
 import "./support/dom.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";

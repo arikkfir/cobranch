@@ -7,7 +7,7 @@ import { section, states } from "./specimens.js";
 import { issueStatuses } from "./statusicons.js";
 import { aiButton, iconButton, secondaryButton, segmentedControl } from "./ui/actions.js";
 import { choicesButton, menu, menuDivider, menuGroup, menuHeading, menuItem, menuNote } from "./ui/overlay.js";
-import { crumbTrail, island, islandDonate, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneHeader } from "./ui/shell.js";
+import { crumbTrail, island, islandChat, islandDonate, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneChat, phoneHeader, showAnswered } from "./ui/shell.js";
 import { statusIcon, statusWord } from "./ui/status.js";
 
 // latest is what a menu holds of its latest of kind: rows, filled, or what stands in their place while they are "loading",
@@ -39,7 +39,7 @@ const artifactRows = (state, readAgain, first) => [menuItem("All artifacts", { g
 // Artifacts, for which the bar has no room. newOrganization is its last row, and the one row for someone in none.
 const newOrganization = () => menuItem("Create or join an organization", { glyph: "plus" });
 const organizationRows = (isPhone) => [organizationChoice("Acme", { current: true }), organizationChoice("Globex Labs"), menuDivider(), isPhone === true ? menuItem("Artifacts", { glyph: "file" }) : null, menuItem("The month in numbers", { glyph: "activity" }),
-  menuItem("Activity", { glyph: "history" }), menuItem("Conversation", { glyph: "message-square" }), menuItem("Settings", { glyph: "settings" }), menuItem("Members", { glyph: "users", tail: "6" }), menuDivider(), newOrganization()];
+  menuItem("Activity", { glyph: "history" }), menuItem("Settings", { glyph: "settings" }), menuItem("Members", { glyph: "users", tail: "6" }), menuDivider(), newOrganization()];
 const themes = [["light", "sun", "Light"], ["dark", "moon", "Dark"], ["system", "monitor", "System"]].map(([value, glyph, name]) => ({ value, glyph, title: name, "aria-label": name }));
 const accountRows = () => [menuHeading("Olivia Owner · olivia@example.com"), menuItem("Account", { glyph: "user" }), menuItem("Connected apps", { glyph: "plug" }), menuItem("SSH keys", { glyph: "key-round" }), menuItem("Preferences", { glyph: "settings" }),
   menuDivider(), menuSetting("Theme", segmentedControl("Theme, a specimen", themes, "system", () => {}, { size: "s" })), menuDivider(), menuItem("Your page", { glyph: "user", tail: "@olivia" }), menuItem("Sign out", { glyph: "log-out" }), menuDivider(), menuNote("Cobranch is a Kfirs project")];
@@ -50,8 +50,9 @@ const viewer = { name: "Olivia Owner", rows: accountRows };
 const places = [{ name: "Today", glyph: "house" }, { name: "Issues", glyph: "circle-dot", rows: () => issueRows() }, { name: "Repositories", glyph: "folder-git-2", rows: () => repositoryRows() }, { name: "Agents", glyph: "bot", rows: () => agentRows() },
   { name: "Artifacts", glyph: "file", rows: () => artifactRows() }].map((place) => ({ ...place, href: "#" + place.name.toLowerCase() }));
 const without = (name) => places.filter((place) => place.name !== name);
-const outside = { search: null, conversation: null, places: [{ name: "In the open", href: "#open" }, { name: "Documentation", href: "#documentation" }], currentHref: "#open" };
-const conversation = (attrs) => iconButton("message-square", "Conversation", { size: 36, "aria-pressed": "false", ...attrs });
+const outside = { search: null, chat: null, places: [{ name: "In the open", href: "#open" }, { name: "Documentation", href: "#documentation" }], currentHref: "#open" };
+const answered = (button) => { showAnswered(button, true); return button; };
+const chat = (attrs) => islandChat("⌘J", { "aria-expanded": "false", ...attrs });
 const search = (attrs) => islandSearch("⌘K", attrs), phoneSearch = () => iconButton("search", "Search", { size: 36 });
 
 const donationLinks = [["GitHub Sponsors", "Monthly or one-time"], ["Ko-fi", "Buy a coffee"], ["PayPal", "Send any amount"]].map(([name, note]) => ({ name, note, url: "https://example.com" }));
@@ -72,7 +73,7 @@ const over = (shell, { class: name = "", page = null } = {}) => h("div", { class
 
 // around is the island as held holds it, where the rest is as usual, and with state, one that place, by its href, holds.
 function around(held, { place, state, ...box } = {}) {
-  const { el } = island({ homeHref: "#", search: search(), conversation: conversation(), organization, places, currentHref: "#today", viewer, ...held });
+  const { el } = island({ homeHref: "#", chat: chat(), search: search(), organization, places, currentHref: "#today", viewer, ...held });
   const link = place && el.querySelector(`[href="${place}"]`);
   if (state) link.dataset.held = state;
   else link?.setAttribute("aria-expanded", "true");
@@ -86,8 +87,8 @@ const named = (state) => {
   else if (state) button.dataset.held = state;
   return button;
 };
-const header = (held) => over(phoneHeader({ homeHref: "#", search: phoneSearch(), conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer, ...held }).el, { class: "specimens-phone specimens-phone-top" });
-const visitor = { conversation: null, organization: { name: "Acme" }, viewer: { signInHref: "#sign-in" } };
+const header = (held) => over(phoneHeader({ homeHref: "#", search: phoneSearch(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer, ...held }).el, { class: "specimens-phone specimens-phone-top" });
+const visitor = { organization: { name: "Acme" }, viewer: { signInHref: "#sign-in" } };
 const phonePlaces = without("Artifacts");
 // bar is the Phone bar at currentHref, and with place, by its href, its menu open.
 function bar(currentHref, place) {
@@ -135,7 +136,7 @@ function inUse(build, shown) {
   });
   return standing.el;
 }
-const phoneInUse = () => [phoneHeader({ homeHref: "#", search: phoneSearch(), conversation: conversation(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer }).el, h("div", { class: "app-phone-foot" }, inUse(phoneBar, phonePlaces))];
+const phoneInUse = () => [phoneHeader({ homeHref: "#", search: phoneSearch(), organization: { name: "Acme", rows: () => organizationRows(true) }, viewer }).el, h("div", { class: "app-phone-foot" }, inUse(phoneBar, phonePlaces))];
 
 const longName = "Acme International Holdings and Sons";
 const copyButton = () => iconButton("copy", "Copy the issue’s key", { size: 24 });
@@ -144,18 +145,18 @@ const everyState = (name, rows) => [name, menusOf(...["filled", "loading", "fail
 
 // shellSpecimens are the family's sections on the page.
 export const shellSpecimens = () => [
-  section("Island", "The way around, over every page. Each name on it is a link to its place, and opens its latest under it: on a hover after a moment, with the down arrow, and with a finger’s first tap, whose menu’s first row leads there. The mark leads home, and the organization’s name opens its menu, or, for someone in none, Cobranch the way to create or join one. A hover takes neither the focus nor the place of what the page has open. Text on its glass is fg/default or fg/muted, which read over anything. The conversation’s button leaves its room empty on a page without one, so that the island is as wide on every page. As the window narrows the organization’s name is cut, and the places never are; under 768 the phone’s header and bar take the island’s place. Donate stands there where the installation has ways to donate, and is off by default.",
-    [["Island", "island() islandSearch() islandDonate()"], ["Island organization", "island({ organization })"]],
-    () => [states(["Without a conversation", around({ conversation: null })], ["Conversation, closed", around()], ["Conversation, open", around({ conversation: conversation({ "aria-pressed": "true" }) })], ["No conversation here", around({ conversation: conversation({ hidden: true }) })],
+  section("Island", "The way around, over every page. Each name on it is a link to its place, and opens its latest under it: on a hover after a moment, with the down arrow, and with a finger’s first tap, whose menu’s first row leads there. The mark leads home, and the organization’s name opens its menu, or, for someone in none, Cobranch the way to create or join one. A hover takes neither the focus nor the place of what the page has open. Text on its glass is fg/default or fg/muted, which read over anything. Chat opens a chat with an agent, over any page, and has a dot once one answered there. As the window narrows the organization’s name is cut, and the places never are; under 768 the phone’s header and bar take the island’s place. Donate stands there where the installation has ways to donate, and is off by default.",
+    [["Island", "island() islandChat() islandSearch() islandDonate()"], ["Island organization", "island({ organization })"]],
+    () => [states(["At rest", around()], ["Chat, open", around({ chat: chat({ "aria-expanded": "true" }) })], ["Chat, an agent answered", around({ chat: answered(chat()) })], ["Without Chat", around({ chat: null })],
       ["A long name", around({ organization: { name: longName, rows: organizationRows } })], ["Without Agents", around({ places: without("Agents") })], ["A place, hovered", around({}, { place: "#issues", state: "hover" })],
       ["A place, pressed", around({}, { place: "#issues", state: "pressed" })], ["A place, focused", around({}, { place: "#issues", state: "focus" })], ["A place, its menu open", around({}, { place: "#issues" })],
       ["The current place, its menu open", around({ currentHref: "#issues" }, { place: "#issues" })], ["With ways to donate", around({ donate: islandDonate(donationLinks) })], ["No place", around({ currentHref: null })],
-      ["A visitor", around({ conversation: null, organization: { name: "Acme" }, places: [{ name: "Repositories", href: "#repositories" }], currentHref: "#repositories", viewer: { signInHref: "#sign-in" } }, { class: "specimens-visited" })],
+      ["A visitor", around({ chat: null, organization: { name: "Acme" }, places: [{ name: "Repositories", href: "#repositories" }], currentHref: "#repositories", viewer: { signInHref: "#sign-in" } }, { class: "specimens-visited" })],
       ["Signed out", around({ ...outside, organization: { name: "Cobranch" }, viewer: { signInHref: "#sign-in" } }, { class: "specimens-visited" })], ["In no organization", around({ ...outside, organization: { name: "Cobranch", rows: newOrganization } })],
       ["1024 wide", around({ organization: { name: longName, rows: organizationRows } }, { class: "specimens-1024" })], ["768 wide", around({ organization: { name: longName, rows: organizationRows } }, { class: "specimens-768" })],
       ["768 wide, with ways to donate", around({ organization: { name: longName, rows: organizationRows }, donate: islandDonate(donationLinks) }, { class: "specimens-768" })],
       ["Island organization", h("div", { class: "specimens-row" }, [null, "hover", "pressed", "focus", "open"].map(named))], ["Island search", h("div", { class: "specimens-row" }, [null, "hover", "pressed", "focus"].map((state) => search({ "data-held": state })))]),
-    over(inUse((held) => island({ homeHref: "#", search: search(), conversation: conversation(), ...held }), places), { page: page() })]),
+    over(inUse((held) => island({ homeHref: "#", chat: chat(), search: search(), ...held }), places), { page: page() })]),
   section("Island menu", "What a name on the island opens: a Menu, 12 under it. A place’s is centred on its name, 320 wide in every state, so that it stays where it is as it fills, and at most 480 high, where it scrolls. Its first row leads to the place. It shows its latest at once where it knows them, and says so while they load, when they fail and when there are none. The organization’s starts at its name, and the account’s ends at the avatar.",
     [["Island menu", "islandMenu() latestIssue() latestRepository() latestAgent() latestRows() organizationChoice() menuSetting()"]],
     () => states(["Organization", menusOf(menu("Acme", organizationRows()), menu("Acme, on a phone", organizationRows(true)), menu("Cobranch", newOrganization()))], everyState("Issues", issueRows), everyState("Repositories", repositoryRows), everyState("Agents", agentRows), everyState("Artifacts", artifactRows), ["Account", menusOf(menu("Your account", accountRows()))],
@@ -164,10 +165,11 @@ export const shellSpecimens = () => [
     [["Crumbs", "crumbTrail()"]],
     () => states(["A path", boxed("specimens-crumbs", pathCrumbs())], ...[["Words", [{ label: "Settings", href: "#" }, { label: "Members" }]], ["Code", [{ label: "website", href: "#", code: true }, { label: "web/console/index.html", code: true }]], ["Code to copy", [{ label: "Issues", href: "#" }, { label: "ACME-42", code: true }], { copyButton: copyButton() }],
       ["Cut", [{ label: "Artifacts", href: "#" }, { label: "How a delivery reaches production, from the push that starts it to the last environment" }]]].map(([name, steps, options]) => [name, boxed("specimens-crumbs", crumbTrail([{ label: "Acme", href: "#" }, ...steps], options))]))),
-  section("Phone header, phone bar and phone actions", "The island on a phone: its ends at the top, and its places over the window’s foot, an icon each, and the current one its name too. Inside a place the header has the way back, the name of what the page is in and what else can be done there. A first tap on a place opens its menu, over the bar, and the next leads there; Today has no menu. A page that is there to do something has that at its foot, in the bar’s place.",
-    [["Phone header", "phoneHeader()"], ["Phone bar", "phoneBar()"], ["Phone actions", "phoneActions()"]],
+  section("Phone header, phone bar and phone actions", "The island on a phone: its ends at the top, and its places over the window’s foot, an icon each, and the current one its name too. Inside a place the header has the way back, the name of what the page is in and what else can be done there. A first tap on a place opens its menu, over the bar, and the next leads there; Today has no menu. A page that is there to do something has that at its foot, in the bar’s place. The round button beside the bar opens the chat with an agent.",
+    [["Phone header", "phoneHeader()"], ["Phone bar", "phoneBar()"], ["Phone actions", "phoneActions()"], ["Phone chat", "phoneChat()"]],
     () => states(["At a place", header()], ["Inside one", header({ parent: { name: "Issues", child: "ACME-61", href: "#issues" }, more: () => menuItem("Copy link", { glyph: "link" }) })], ["A long name", header({ organization: { name: longName, rows: organizationRows } })], ["In no organization", header({ organization: { name: "Cobranch", rows: newOrganization } })],
       ["A visitor", header(visitor)], ["A visitor, inside one", header({ ...visitor, parent: { name: "website", href: "#repositories" } })],
       ...phonePlaces.map(({ name, href }) => ["Bar, " + name, bar(href)]), ["Bar, no place", bar(null)], ["Bar, a place’s menu open", bar("#today", "#issues")], ["Actions", actions("Give it to an agent", "Edit")], ["One action", actions("Answer")],
+      ["Phone chat", h("div", { class: "specimens-row" }, [phoneChat(), phoneChat({ "data-held": "focus" }), answered(phoneChat())])],
       ["To use", over(phoneInUse(), { class: "specimens-phone", page: page() })])),
 ];

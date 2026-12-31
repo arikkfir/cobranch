@@ -3,8 +3,8 @@
 // who reads it, who wrote it and where.
 
 import { taskPage } from "./agent.js";
+import { startChat } from "./agentchat.js";
 import { formats, holdsWords, isMine, isPublic, kinds, listedOnly, privateAudience } from "./artifacts.js";
-import { compose } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { whenExactly } from "./format.js";
 import { icon } from "./icons.js";
@@ -48,10 +48,11 @@ export function taskOf(org, a, { visitor = false } = {}) {
 export const changedAt = (a, words, attrs) => (a.updatedAt ? h("time", { datetime: a.updatedAt, title: whenExactly(a.updatedAt), ...attrs }, words(a.updatedAt)) : null);
 
 // waysToArtifacts are the ways forward of a list with none, for a viewer who may ask an agent for one: a card for each of
-// three things to ask for, which goes to the composer of the page's conversation.
-export const waysToArtifacts = () => waysForward(...[[kinds.document, "A document", "Write how a push travels from Git to a green check."], [kinds.report, "A report", "How long did branches wait in the queue this month, and why?"],
+// three things to ask for, which starts a chat with an agent (lib/agentchat.js). The words name repo, the repository that the
+// list is of, if any.
+export const waysToArtifacts = (repo = null) => waysForward(...[[kinds.document, "A document", "Write how a push travels from Git to a green check."], [kinds.report, "A report", "How long did branches wait in the queue this month, and why?"],
   [kinds.diagram, "A diagram", "Draw what happens between a merge and its delivery."]].map(([kind, title, words]) =>
-  emptyState(kind.icon, title, "\u201c" + words + "\u201d", secondaryButton("Ask for it", { glyph: "sparkles", onclick: () => compose(words, true) }), { tone: kind.tone })));
+  emptyState(kind.icon, title, "\u201c" + words + "\u201d", secondaryButton("Ask for it", { glyph: "sparkles", onclick: () => startChat(words + (repo ? " It belongs in repository " + repo.slug + "." : "")) }), { tone: kind.tone })));
 
 // passes are the filters, by the parameter of the page's address that holds the value of each: whether an artifact, which
 // audience reads, is one to show.

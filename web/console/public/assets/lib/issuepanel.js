@@ -8,7 +8,6 @@
 import { worksIn } from "./agent.js";
 import { dropFilter } from "./activityfilter.js";
 import { agentNotice } from "./agentatwork.js";
-import { converseOn } from "./conversationhost.js";
 import { openDialog } from "./dialog.js";
 import { h, putChildren } from "./dom.js";
 import { epicIssues, issueLine } from "./epic.js";
@@ -59,15 +58,13 @@ function followed() {
   return stop.signal;
 }
 
-// showActivity shows activity, that of the one issue that the panel shows, beneath the panel, in place of the page's
-// conversation, or none for null.
+// showActivity shows activity, that of the one issue that the panel shows, beneath the panel, or none for null.
 function showActivity(p, activity) {
   if (p.activity === activity) return;
   p.activity?.stop();
   p.activity?.el.remove();
   p.activity = activity;
   if (activity) p.el.append(activity.el);
-  converseOn(!activity);
 }
 
 async function show(p) {

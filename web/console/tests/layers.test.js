@@ -13,7 +13,7 @@ const layerIndex = Object.fromEntries(ladder.map(([name, index]) => [`var(${name
 const layered = sheets.flatMap((path) => rulesOf(sourceOf(path)).filter(({ declarations }) => declarations["z-index"]).map(({ selectorText, declarations }) => ({ path, selectorText, layer: declarations["z-index"] })));
 
 test("the ladder of layers rises one step at a time, and each step holds something", () => {
-  assert.deepEqual(ladder, ["part", "part-header", "panel", "conversation", "island", "popover", "progress"].map((name, i) => ["--layer-" + name, String(i + 1)]));
+  assert.deepEqual(ladder, ["part", "part-header", "panel", "chat", "island", "popover", "progress"].map((name, i) => ["--layer-" + name, String(i + 1)]));
   assert.deepEqual(Object.keys(layerIndex).filter((layer) => !layered.some((rule) => rule.layer === layer)), []);
 });
 
@@ -32,13 +32,13 @@ test("what lies over what", async (t) => {
   // indexOf is the step of the rule whose selector is exactly selector, wherever it is.
   const indexOf = (selector) => layerIndex[layered.find(({ selectorText }) => selectorText === selector).layer];
   const cases = [
-    { name: "a menu over the conversation, over the content", over: ".app-popover", under: ".app-conversation" },
+    { name: "a menu over the chat with an agent", over: ".app-popover", under: ".app-agent-chat" },
     { name: "the way past the island over it", over: ".app-skip", under: ".island, .phone-header" },
-    { name: "the conversation over what a page opens over itself", over: ".app-conversation", under: ".issue-side" },
-    { name: "the palette over the conversation", over: ".app-palette", under: ".app-conversation" },
+    { name: "the chat over what a page opens over itself", over: ".app-agent-chat", under: ".issue-side" },
+    { name: "the palette over the chat", over: ".app-palette", under: ".app-agent-chat" },
     ...[".island, .phone-header", ".app-phone-foot"].flatMap((bars) => [
       { name: bars + " over the header that a file's change pins under them", over: bars, under: ".diff-card-header" },
-      { name: bars + " over the conversation", over: bars, under: ".app-conversation" },
+      { name: bars + " over the chat", over: bars, under: ".app-agent-chat" },
       { name: "the palette over " + bars, over: ".app-palette", under: bars },
       { name: "a menu over " + bars, over: ".app-popover", under: bars },
     ]),

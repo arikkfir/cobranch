@@ -1,7 +1,6 @@
 import { branchPage, liveBranch, noLiveBranch } from "../../lib/branch.js";
 import { repositoryBranches } from "../../lib/branchlist.js";
 import { changePage } from "../../lib/change.js";
-import { branchSubject } from "../../lib/chat.js";
 import { redirect, unlessLeft } from "../../lib/router.js";
 import { stopNamed } from "../../lib/sentences/branch.js";
 import { branchesCaption } from "../../lib/sentences/repository.js";
@@ -26,12 +25,6 @@ export const crumbs = ({ at, rest }) => !rest.length ? [{ label: "Branches" }] :
   : [{ label: rest.join("/"), code: true, isTitled: true }];
 // list is the branches, for a branch's page, and the branch, for the page that reviews its change.
 export const list = ({ root, at, rest }) => !rest.length ? null : reviews() ? at.branchPage(rest.join("/")) : root + "/branches";
-export const hasActivity = ({ rest }) => rest.length > 0 && !reviews();
-// The change under review takes the page's whole width, so the branch's conversation shows over it, which a visitor reads too, as
-// anyone who reads the repository does.
-export const visitorsSeeSubject = true;
-export const placement = "over";
-export const subject = ({ org, repo, path, at, rest, can }) => rest.length ? branchSubject(org, repo, path, at, rest.join("/"), can) : null;
 // A name no live branch has opens the page of the branch archived last under it, or says there is none; a branch with no
 // base, the default one, has no changes to open: its page shows instead.
 export default async (ctx) => {

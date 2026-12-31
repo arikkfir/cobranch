@@ -6,39 +6,18 @@ const mac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "");
 // what Ctrl does in a field on a Mac stays as it is.
 const withCommand = (e, key, onMac) => (e.key || "").toLowerCase() === key && e.metaKey === onMac && e.ctrlKey === !onMac && !e.altKey && !e.shiftKey;
 
-// conversationKey is whether key event e is the conversation's shortcut: ⌘J on a Mac, Ctrl+J elsewhere.
-export const conversationKey = (e, onMac = mac()) => withCommand(e, "j", onMac);
+// chatKey is whether key event e is the shortcut of the chat with an agent: ⌘J on a Mac, Ctrl+J elsewhere.
+export const chatKey = (e, onMac = mac()) => withCommand(e, "j", onMac);
 
-// conversationKeyName is the shortcut as a title says it, and conversationKeyARIA as aria-keyshortcuts names it.
-export const conversationKeyName = (onMac = mac()) => (onMac ? "⌘J" : "Ctrl+J");
-export const conversationKeyARIA = (onMac = mac()) => (onMac ? "Meta+J" : "Control+J");
+// chatKeyName is the shortcut as a Key and a title say it, and chatKeyARIA as aria-keyshortcuts names it.
+export const chatKeyName = (onMac = mac()) => (onMac ? "⌘J" : "Ctrl+J");
+export const chatKeyARIA = (onMac = mac()) => (onMac ? "Meta+J" : "Control+J");
 
 // paletteKey is whether key event e is the palette's shortcut, ⌘K on a Mac and Ctrl+K elsewhere; paletteKeyName is it as a
 // Key and a title say it, and paletteKeyARIA as aria-keyshortcuts names it.
 export const paletteKey = (e, onMac = mac()) => withCommand(e, "k", onMac);
 export const paletteKeyName = (onMac = mac()) => (onMac ? "⌘K" : "Ctrl+K");
 export const paletteKeyARIA = (onMac = mac()) => (onMac ? "Meta+K" : "Control+K");
-
-// focusComposer answers key event e when it is the conversation's shortcut on a Conversation page, where nothing opens or
-// closes: it puts the focus in the composer of host, which holds the conversation.
-export function focusComposer(e, host, onMac = mac()) {
-  if (e.repeat || !conversationKey(e, onMac)) return;
-  e.preventDefault();
-  host.querySelector(".composer-text")?.focus();
-}
-
-// toggleConversation answers key event e when it is the conversation's shortcut, pressed once, on a page that
-// shows toggle, one of the conversation's: it opens or closes host, which holds it, with setOpen, and closing from
-// inside it hands the focus to the toggle, which stays on screen, unless setOpen gave it to something else. Any other
-// event is left to the page and the browser.
-export function toggleConversation(e, toggle, host, setOpen, onMac = mac()) {
-  if (e.repeat || !conversationKey(e, onMac) || !toggle) return;
-  e.preventDefault();
-  const { ownerDocument } = host, isFocusIn = () => host.contains(ownerDocument.activeElement);
-  const within = !host.hidden && isFocusIn();
-  setOpen(host.hidden);
-  if (within && (isFocusIn() || ownerDocument.activeElement === ownerDocument.body)) toggle.focus();
-}
 
 // focusField answers key event e when its key is a letter that a field of the page shown names as the way to it, in its
 // aria-keyshortcuts (lib/ui/forms.js searchField): it puts the focus there. A letter that somebody types, or presses in a

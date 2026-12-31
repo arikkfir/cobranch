@@ -43,7 +43,7 @@ const isMe = (person) => Boolean(me && person?.id === me.id);
 // writerOf is who wrote a review, or who did what happened.
 const writerOf = ({ actor, review }) => review?.reviewer ?? actor;
 
-// activity is the activity of s, a subject as the conversation host takes it (lib/conversationhost.js), whose timeline is
+// activity is the activity of s, a subject of lib/chat.js, whose timeline is
 // its activity's path in the API, types the types of entries it has (issueTypes), eventLine(entry) the line of something
 // that happened, reviewCard(review, comments, isOpenOnly) the card of a review with the rows of its comments, all or the
 // open ones alone, and noteAction what stands beside its note, for a viewer who may not post. It follows it until signal
