@@ -167,6 +167,9 @@ type ChatMessage struct {
 	Html string             `json:"html"`
 	Id   openapi_types.UUID `json:"id"`
 
+	// Readers Who alone reads it, by name, its author among them; absent for a message for everyone who reads what its chat belongs to. They stay as they were when it was posted, and whoever isn't among them finds no trace of it.
+	Readers *[]externalRef0.Principal `json:"readers,omitempty"`
+
 	// ReviewID The review that sent it as its reply to the thread; absent for a message posted on its own, for a review's comment, whose thread carries the review instead, and once the review is gone.
 	ReviewID *openapi_types.UUID `json:"reviewID,omitempty"`
 
@@ -192,7 +195,7 @@ type ChatMessageInput struct {
 	// ArtifactID An artifact of the organization that the poster reads, which the message names as its card; 400 message.artifact_invalid for any other.
 	ArtifactID *openapi_types.UUID `json:"artifactID,omitempty"`
 
-	// AskedAgentID One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation. In an archived branch's chat, the task reads the branch at the head it was archived at and pushes nothing. Refused with ask.busy while another task talks in the thread, which reads what is posted there.
+	// AskedAgentID One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation, and to the readers of a message for some. In an archived branch's chat, the task reads the branch at the head it was archived at and pushes nothing. Refused with ask.busy while another task talks in the thread to the same readers, which reads what is posted there.
 	AskedAgentID *openapi_types.UUID `json:"askedAgentID,omitempty"`
 
 	// Body Its Markdown, at most 20,000 characters.
@@ -200,6 +203,9 @@ type ChatMessageInput struct {
 
 	// Id The message's ID, a UUIDv7 its poster picks so that posting it again finds it; Cobranch picks one when it is left out.
 	Id *openapi_types.UUID `json:"id,omitempty"`
+
+	// ReaderIDs The people and agents, at most 50, who alone read it besides its poster, whatever role anyone else holds; the readers of the message it answers when it is left out. Each is one of those (400 readers.wider), and reads what the chat belongs to (400 readers.not_reader), and an agent it asks is one of them (400 ask.not_reader). They stay as they are once it is posted. A review comment's thread and a private conversation's take none (400 readers.not_allowed).
+	ReaderIDs *[]openapi_types.UUID `json:"readerIDs,omitempty"`
 }
 
 // ChatPosition Where a thread's lines are in its branch's diff now: lines startLine to endLine of the file at path of a commit, the diff's head, or its base for lines the branch removes. The server follows them from the anchor's commit through every push: past the lines added and removed before them, to the file's new path when it was renamed, to where a change moved them within the file, and, once rewritten, to the lines that took their place.
@@ -252,7 +258,7 @@ type ChatThread struct {
 	// StartedBy Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
 	StartedBy *externalRef0.Principal `json:"startedBy,omitempty"`
 
-	// Version Counts its changes and its messages' from 1. Its ETag is this number and a digest of how it reads, which the branch's head, the slugs its links name and its people's names shape too, in quotes; If-Match names it, or this number alone in quotes, to refuse a change made meanwhile.
+	// Version Counts its changes and those of the messages the viewer reads from 1. Its ETag is this number and a digest of how it reads, which the branch's head, the slugs its links name and its people's names shape too, in quotes; If-Match names it, or this number alone in quotes, to refuse a change made meanwhile.
 	Version int64 `json:"version"`
 }
 
@@ -264,7 +270,7 @@ type ChatThreadInput struct {
 	// ArtifactID An artifact of the organization that the poster reads, which its first message names as its card; 400 message.artifact_invalid for any other.
 	ArtifactID *openapi_types.UUID `json:"artifactID,omitempty"`
 
-	// AskedAgentID One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation. In an archived branch's chat, the task reads the branch at the head it was archived at and pushes nothing. Left out, the message asks nobody, but in an agent's conversation, where it asks that agent.
+	// AskedAgentID One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation, and to the readers of a message for some. In an archived branch's chat, the task reads the branch at the head it was archived at and pushes nothing. Left out, the message asks nobody, but in an agent's conversation, where it asks that agent.
 	AskedAgentID *openapi_types.UUID `json:"askedAgentID,omitempty"`
 
 	// Body Its first message's Markdown, at most 20,000 characters.
@@ -272,6 +278,9 @@ type ChatThreadInput struct {
 
 	// Id The thread's ID, a UUIDv7 its starter picks so that starting it again finds it; Cobranch picks one when it is left out.
 	Id *openapi_types.UUID `json:"id,omitempty"`
+
+	// ReaderIDs The people and agents, at most 50, who alone read the thread besides its poster, whatever role anyone else holds; everyone who reads what the chat belongs to when it is left out. Each reads what the chat belongs to (400 readers.not_reader), and an agent it asks is one of them (400 ask.not_reader). They stay as they are once it is posted. A thread on lines of a file and a private conversation's take none (400 readers.not_allowed).
+	ReaderIDs *[]openapi_types.UUID `json:"readerIDs,omitempty"`
 }
 
 // ChatThreadPatch How a thread changes.

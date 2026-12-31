@@ -238,7 +238,7 @@ type Task {
   agent: PrincipalRef!
   "What it is for: assigned for a task a principal assigned, chat for one a message asked for in a branch's chat or a private conversation, issue_chat for one asked in an issue's, and job for a run of a job that names its agent."
   kind: String!
-  "Whether its assigner asked for it in their private conversation. To anyone else such a task shows only its number, agent, kind, state and times, which place it in its agent's queue: its title, instructions, reason and summary are empty and nothing says who assigned it or where it works."
+  "Whether its assigner asked for it in their private conversation, or in a message for some people alone. To anyone but them, or those people, such a task shows only its number, agent, kind, state and times, which place it in its agent's queue: its title, instructions, reason and summary are empty and nothing says who assigned it or where it works."
   private: Boolean!
   "Its assigner, whose permissions cap it; null once they are gone, when it may do nothing."
   assignedBy: PrincipalRef

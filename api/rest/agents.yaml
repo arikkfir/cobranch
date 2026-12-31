@@ -1617,9 +1617,10 @@ components:
         private:
           type: boolean
           description: >-
-            Whether its assigner asked for it in their private conversation. To anyone else such a task shows only its
-            number, agent, kind, state and times, which place it in its agent's queue: its title, instructions, reason
-            and summary are empty and nothing says who assigned it or where it works.
+            Whether its assigner asked for it in their private conversation, or in a message for some people alone. To
+            anyone but them, or those people, such a task shows only its number, agent, kind, state and times, which place
+            it in its agent's queue: its title, instructions, reason and summary are empty and nothing says who assigned
+            it or where it works.
         assignedBy:
           $ref: "common.yaml#/components/schemas/Principal"
         title:

@@ -274,6 +274,9 @@ func (s *CodeStore) DeleteArchivedBranch(ctx context.Context, actor, repoID, id 
 		if len(atWork) > 0 {
 			return &code.TasksAtWorkError{Branch: b.Name, Tasks: tasksAtWorkFrom(atWork)}
 		}
+		if err := cancelHiddenTasks(ctx, q, actor, id); err != nil {
+			return err
+		}
 		if _, err := q.DeleteArchivedBranch(ctx, id); err != nil {
 			return fmt.Errorf("deleting archived branch %s: %w", id, err)
 		}
@@ -281,6 +284,21 @@ func (s *CodeStore) DeleteArchivedBranch(ctx context.Context, actor, repoID, id 
 			"branch": b.Name, "branchID": id, "head": b.Head, "merged": b.Merged,
 		})
 	})
+}
+
+// cancelHiddenTasks cancels for actor the tasks at work on an archived branch about to be deleted for good that were
+// asked in a message actor doesn't read. TasksAtWork leaves them out, since a deletion they held back would tell of the
+// message, which goes with the branch.
+func cancelHiddenTasks(ctx context.Context, q *queries.Queries, actor, branchID uuid.UUID) error {
+	rows, err := q.CancelHiddenTasks(ctx, &actor, &branchID)
+	if err != nil {
+		return fmt.Errorf("cancelling the tasks on archived branch %s: %w", branchID, err)
+	}
+	cancelled := make([]queries.CancelArchivedTasksRow, len(rows))
+	for i, r := range rows {
+		cancelled[i] = queries.CancelArchivedTasksRow(r)
+	}
+	return tasksCancelled(ctx, q, actor, cancelled)
 }
 
 // TasksAtWork lists the agent tasks that haven't ended on the live branch of branchID, by number, but agentID's own

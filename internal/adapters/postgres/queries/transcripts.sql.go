@@ -143,7 +143,7 @@ func (q *Queries) MoveTask(ctx context.Context, arg MoveTaskParams) (int64, erro
 }
 
 const taskByID = `-- name: TaskByID :one
-SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.assigned_by, t.title, t.instructions, t.repo_id, t.branch_id, t.thread_id, t.state, t.reason, t.summary, t.cancelled_by, t.created_at, t.started_at, t.ended_at, t.version, t.issue_id, t.sha, t.private, t.cap_reached, t.run_id, t.drive_id, ag.name AS agent_name, agp.username AS agent_username, asg.display_name AS assigner_name, asg.username AS assigner_username,
+SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.assigned_by, t.title, t.instructions, t.repo_id, t.branch_id, t.thread_id, t.state, t.reason, t.summary, t.cancelled_by, t.created_at, t.started_at, t.ended_at, t.version, t.issue_id, t.sha, t.private, t.cap_reached, t.run_id, t.drive_id, t.readers_message_id, ag.name AS agent_name, agp.username AS agent_username, asg.display_name AS assigner_name, asg.username AS assigner_username,
     cn.display_name AS canceller_name, cn.username AS canceller_username,
     rp.slug AS repo_slug, b.name AS branch_name, o.slug AS org_slug, o.issue_key, ag.instructions AS agent_instructions,
     i.number AS issue_number, ti.number AS thread_issue_number, dl.number AS thread_delivery_number, th.conversation_id, cr.slug AS conversation_repo_slug,
@@ -237,6 +237,7 @@ func (q *Queries) TaskByID(ctx context.Context, id uuid.UUID) (TaskByIDRow, erro
 		&i.AgentTask.CapReached,
 		&i.AgentTask.RunID,
 		&i.AgentTask.DriveID,
+		&i.AgentTask.ReadersMessageID,
 		&i.AgentName,
 		&i.AgentUsername,
 		&i.AssignerName,

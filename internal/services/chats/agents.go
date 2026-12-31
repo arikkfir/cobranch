@@ -19,7 +19,7 @@ import (
 // The kinds of the tasks a message asks an agent for: in a branch's chat or a private conversation, and in an issue's
 // chat, whose tasks carry its comments and so show only to viewers who read the issue.
 const (
-	KindTask      = "chat"
+	KindTask      = agents.KindChat
 	KindIssueTask = "issue_chat"
 )
 
@@ -34,8 +34,9 @@ type Agents interface {
 // Tasks is the agents' store, as a chat records the tasks its messages ask for: called with the context of the chats
 // store's Transact, it finds the task that talks in a thread, or records one, in that transaction.
 type Tasks interface {
-	// ActiveTask answers the number of a task that talks in the thread and has yet to end, or orgs.ErrNotFound.
-	ActiveTask(ctx context.Context, threadID uuid.UUID) (int64, error)
+	// ActiveTask answers the number of a task that talks in the thread, for the readers of message readersMessageID, or
+	// for everyone when it is uuid.Nil, and has yet to end, or orgs.ErrNotFound.
+	ActiveTask(ctx context.Context, threadID, readersMessageID uuid.UUID) (int64, error)
 	// Assign numbers the task in its organization and records it for actor, Queued, and answers it.
 	Assign(ctx context.Context, actor uuid.UUID, t agents.Task) (agents.Task, error)
 }
@@ -49,19 +50,22 @@ func (s *Service) WithAgents(a Agents, t Tasks) *Service {
 	return s
 }
 
-// asking answers the task a message in the subject's chat asks agentID for, to record with the message, or nil when
+// asking answers the task a message of content in the subject's chat asks agentID for, to record with the message, or nil when
 // agentID is uuid.Nil: assigned by v, which takes agents.assign at the organization, working in the chat's repository,
-// on its branch for a branch's chat, and private in a private conversation. The agent must read the chat, where the
-// task talks. A task asked in an archived branch's chat reads the branch at the head it was archived at, and pushes
+// on its branch for a branch's chat, and private in a private conversation, and in a message for some alone. The agent
+// must read the message, and the chat, where the task talks. A task asked in an archived branch's chat reads the branch at the head it was archived at, and pushes
 // nothing.
-func (s *Service) asking(ctx context.Context, v Viewer, subj Subject, agentID uuid.UUID, body string) (*agents.Task, error) {
+func (s *Service) asking(ctx context.Context, v Viewer, subj Subject, agentID uuid.UUID, content MessageContent) (*agents.Task, error) {
 	if agentID == uuid.Nil {
 		return nil, nil
 	}
 	if s.agents == nil || s.tasks == nil {
 		return nil, &orgs.ValidationError{Field: "ask", Code: "ask.unavailable", Message: "this installation's chats ask no agents"}
 	}
-	in := agents.TaskInput{Title: taskTitle(body), Instructions: cut(body, agents.MaxInstructions)}
+	if content.ReaderIDs != nil && !slices.Contains(content.ReaderIDs, agentID) {
+		return nil, &orgs.ValidationError{Field: "ask", Code: "ask.not_reader", Message: "the agent isn't among the message's readers: name it there to ask it"}
+	}
+	in := agents.TaskInput{Title: taskTitle(content.Body), Instructions: cut(content.Body, agents.MaxInstructions)}
 	switch subj.Kind() {
 	case KindBranch:
 		in.RepoID, in.BranchID, in.Archived = subj.RepoID, subj.BranchID, subj.Archived
@@ -79,7 +83,7 @@ func (s *Service) asking(ctx context.Context, v Viewer, subj Subject, agentID uu
 	if err := s.agentTalks(ctx, agentID, subj); err != nil {
 		return nil, err
 	}
-	t.Kind, t.Private = KindTask, subj.Private()
+	t.Kind, t.Private = KindTask, subj.Private() || content.ReaderIDs != nil
 	if subj.OfIssue() {
 		t.Kind = KindIssueTask
 	}
@@ -116,21 +120,21 @@ func needs(r rules, permission string) string {
 	return "it needs a role with " + permission + " " + r.where + ", which an agent gets when it is made"
 }
 
-// record runs write, which starts a thread or posts a message with task's ID as what it asks, and then, when write
-// made the message and task is set, records task, talking in the message's thread: all in one transaction of the
-// store's, unless task is nil. A thread where another task has yet to end is refused, since its task reads what is
-// posted there.
-func (s *Service) record(ctx context.Context, v Viewer, task *agents.Task, write func(ctx context.Context) (uuid.UUID, bool, error)) error {
+// record runs write, which starts a thread or posts a message with task's ID as what it asks, and answers the message,
+// and then, when write made it and task is set, records task, talking in the message's thread to the message's readers:
+// all in one transaction of the store's, unless task is nil. A thread where another task that talks to them has yet to
+// end is refused, since that task reads what is posted there.
+func (s *Service) record(ctx context.Context, v Viewer, task *agents.Task, write func(ctx context.Context) (Message, bool, error)) error {
 	if task == nil {
 		_, _, err := write(ctx)
 		return err
 	}
 	err := s.store.Transact(ctx, v.ID, func(ctx context.Context) error {
-		threadID, created, err := write(ctx)
+		m, created, err := write(ctx)
 		if err != nil || !created {
 			return err
 		}
-		number, err := s.tasks.ActiveTask(ctx, threadID)
+		number, err := s.tasks.ActiveTask(ctx, m.ThreadID, m.ReadersMessageID)
 		switch {
 		case err == nil:
 			return &orgs.ValidationError{Field: "ask", Code: "ask.busy",
@@ -138,7 +142,7 @@ func (s *Service) record(ctx context.Context, v Viewer, task *agents.Task, write
 		case !errors.Is(err, orgs.ErrNotFound):
 			return fmt.Errorf("finding the thread's task: %w", err)
 		}
-		task.ThreadID = threadID
+		task.ThreadID, task.ReadersMessageID = m.ThreadID, m.ReadersMessageID
 		if _, err := s.tasks.Assign(ctx, v.ID, *task); err != nil {
 			return fmt.Errorf("giving the agent its task: %w", err)
 		}

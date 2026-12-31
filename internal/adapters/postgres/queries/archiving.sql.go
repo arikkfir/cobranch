@@ -118,6 +118,50 @@ func (q *Queries) CancelArchivedTasks(ctx context.Context, cancelledBy *uuid.UUI
 	return items, nil
 }
 
+const cancelHiddenTasks = `-- name: CancelHiddenTasks :many
+UPDATE agent_tasks SET state = 'cancelled', cancelled_by = $1, ended_at = now(), reason = 'The branch was deleted.'
+WHERE branch_id = $2 AND state IN ('queued', 'running', 'waiting') AND readers_message_id IS NOT NULL AND NOT reads_message(readers_message_id)
+RETURNING id, org_id, number, kind, repo_id, sha
+`
+
+type CancelHiddenTasksRow struct {
+	ID     uuid.UUID
+	OrgID  uuid.UUID
+	Number int64
+	Kind   string
+	RepoID *uuid.UUID
+	Sha    *string
+}
+
+// CancelHiddenTasks cancels the agent tasks on a branch that haven't ended and were asked in a message whoever deletes
+// the branch for good doesn't read, for them, and answers them.
+func (q *Queries) CancelHiddenTasks(ctx context.Context, cancelledBy *uuid.UUID, branchID *uuid.UUID) ([]CancelHiddenTasksRow, error) {
+	rows, err := q.db.Query(ctx, cancelHiddenTasks, cancelledBy, branchID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CancelHiddenTasksRow
+	for rows.Next() {
+		var i CancelHiddenTasksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrgID,
+			&i.Number,
+			&i.Kind,
+			&i.RepoID,
+			&i.Sha,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dueBranches = `-- name: DueBranches :many
 WITH policies AS (
     SELECT m.repo_id,
@@ -133,7 +177,7 @@ WITH policies AS (
         CASE WHEN b.merged_head = b.head THEN b.merged_at + make_interval(secs => p.merged_after_seconds::double precision)
             WHEN p.inactive_after_seconds IS NULL THEN NULL
             ELSE greatest(b.updated_at,
-                (SELECT max(cm.created_at) FROM chat_threads ct JOIN chat_messages cm ON cm.thread_id = ct.id WHERE ct.branch_id = b.id),
+                (SELECT max(cm.created_at) FROM chat_threads ct JOIN chat_messages cm ON cm.thread_id = ct.id WHERE ct.branch_id = b.id AND cm.readers_message_id IS NULL),
                 (SELECT max(r.submitted_at) FROM reviews r WHERE r.repo_id = b.repo_id AND r.sha = b.head))
                 + make_interval(secs => p.inactive_after_seconds::double precision)
         END AS due_at
@@ -217,9 +261,10 @@ func (q *Queries) MainArchiveSettings(ctx context.Context, repoID uuid.UUID) (Ma
 }
 
 const tasksAtWork = `-- name: TasksAtWork :many
-SELECT t.number, t.title, t.state, t.private, t.assigned_by, a.name AS agent_name
+SELECT t.number, t.title, t.state, (t.private AND t.readers_message_id IS NULL)::boolean AS private, t.assigned_by, a.name AS agent_name
 FROM agent_tasks t JOIN agents a ON a.principal_id = t.agent_id
 WHERE t.branch_id = $1 AND t.state IN ('queued', 'running', 'waiting') AND t.agent_id <> $2
+    AND (t.readers_message_id IS NULL OR reads_message(t.readers_message_id))
 ORDER BY t.number
 `
 
@@ -234,7 +279,8 @@ type TasksAtWorkRow struct {
 
 // TasksAtWork lists the agent tasks on a branch that haven't ended, but an agent's own, by number, with whether each
 // is private and who assigned it: those a person's archive cancels once they confirm, and those that hold back the
-// deletion of an archived branch for good.
+// deletion of an archived branch for good. One asked in a message whoever asks doesn't read is left out, since it would
+// tell of the message.
 func (q *Queries) TasksAtWork(ctx context.Context, branchID *uuid.UUID, agentID uuid.UUID) ([]TasksAtWorkRow, error) {
 	rows, err := q.db.Query(ctx, tasksAtWork, branchID, agentID)
 	if err != nil {

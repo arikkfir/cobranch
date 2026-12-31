@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -30,7 +31,7 @@ func seedPublished(t *testing.T, f *jobsFixture) {
 		t.Fatal(err)
 	}
 	exec(ctx, t, f.pool, "INSERT INTO written_overviews (repo_id, org_id, body, written_at) VALUES ($1, $2, 'overview-secret', now())", repo, f.acme.ID)
-	issue, label, issueThread, branchThread := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	issue, label, issueThread, branchThread, branchChat := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	exec(ctx, t, f.pool, "UPDATE repositories SET description = 'The website' WHERE id = $1", repo)
 	exec(ctx, t, f.pool, "INSERT INTO job_run_steps (run_id, position, name, state, reason) SELECT id, 0, 'build', 'failed', 'step-secret' FROM job_runs WHERE repo_id = $1", repo)
 	exec(ctx, t, f.pool, `INSERT INTO environment_objects (environment_id, position, api_group, version, kind, namespace, name, uid, message)
@@ -53,8 +54,12 @@ func seedPublished(t *testing.T, f *jobsFixture) {
 		uuid.Must(uuid.NewV7()), issueThread, f.acme.ID, f.olivia)
 	exec(ctx, t, f.pool, `INSERT INTO chat_threads (id, org_id, repo_id, branch_id, sha, path, start_line, end_line)
 		SELECT $1, $2, $3, id, $4, 'README.md', 1, 1 FROM branches WHERE repo_id = $3 AND name = 'feature/login'`, branchThread, f.acme.ID, repo, shaB)
+	exec(ctx, t, f.pool, `INSERT INTO chat_threads (id, org_id, repo_id, branch_id) SELECT $1, $2, $3, id FROM branches WHERE repo_id = $3 AND name = 'feature/login'`, branchChat, f.acme.ID, repo)
 	exec(ctx, t, f.pool, "INSERT INTO chat_messages (id, thread_id, org_id, author_id, body) VALUES ($1, $2, $3, $4, 'thread-secret')",
 		uuid.Must(uuid.NewV7()), branchThread, f.acme.ID, f.max)
+	for _, thread := range []uuid.UUID{issueThread, branchChat} {
+		whisperedRow(ctx, t, f.pool, thread, f.olivia, f.max, "whispered-secret", time.Now())
+	}
 	exec(ctx, t, f.pool, "UPDATE branches SET description = 'description-secret' WHERE repo_id = $1 AND name = 'feature/login'", repo)
 	exec(ctx, t, f.pool, `INSERT INTO branches (id, org_id, repo_id, name, head, created_at, updated_at, archived_at, archive_cause, description)
 		VALUES ($1, $2, $3, 'archived-branch-secret', $4, now(), now(), now(), 'request', 'archived-description-secret')`, uuid.New(), f.acme.ID, repo, shaA)
@@ -105,15 +110,16 @@ var publishedFields = []struct{ at, holds string }{
 }
 
 // TestPublicationStoreWalk checks that a walk reads every source the repository publishes, the fields of each kind of
-// row with where in the row they are, and nothing of another repository's, a deleted message or environment, or a
-// label no issue bears.
+// row with where in the row they are, and nothing of another repository's, a deleted message or environment, a
+// message for some, or a label no issue bears.
 func TestPublicationStoreWalk(t *testing.T) {
 	t.Parallel()
 	f := newJobsFixture(t)
 	seedPublished(t, f)
 	checks := NewPublicationStore(f.pool)
 	var rows []publication.Row
-	err := checks.Walk(context.Background(), f.acme.ID, f.website.ID, publication.RepositorySources, func(r publication.Row) error {
+	// Max reads the messages for some, which nobody's walk reads all the same.
+	err := checks.Walk(asReader(f.max), f.acme.ID, f.website.ID, publication.RepositorySources, func(r publication.Row) error {
 		rows = append(rows, r)
 		return nil
 	})
@@ -138,7 +144,7 @@ func TestPublicationStoreWalk(t *testing.T) {
 	}
 	all := fmt.Sprint(read)
 	for _, unread := range []string{"other-repository-secret", "unused-label-secret", "deleted-environment-secret", "private-artifact-secret",
-		"private-version-secret", "closed-artifact-secret", "closed-version-secret"} {
+		"private-version-secret", "closed-artifact-secret", "closed-version-secret", "whispered-secret"} {
 		if strings.Contains(all, unread) {
 			t.Errorf("the walk read %q", unread)
 		}

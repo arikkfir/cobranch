@@ -445,13 +445,14 @@ func (s *AgentStore) ThreadBranch(ctx context.Context, threadID uuid.UUID) (uuid
 	return *id, nil
 }
 
-// ActiveTask answers the number of a task that talks in the thread and has yet to end, or orgs.ErrNotFound. Called
-// with the context of another store's transaction, it reads in that transaction (agents.Store).
-func (s *AgentStore) ActiveTask(ctx context.Context, threadID uuid.UUID) (int64, error) {
+// ActiveTask answers the number of a task that talks in the thread, for the readers of message readersMessageID, or for
+// everyone when it is uuid.Nil, and has yet to end, or orgs.ErrNotFound. Called with the context of another store's
+// transaction, it reads in that transaction (agents.Store).
+func (s *AgentStore) ActiveTask(ctx context.Context, threadID, readersMessageID uuid.UUID) (int64, error) {
 	var number int64
 	err := s.db.Of(ChatThreads, threadID).Transact(ctx, "finding the thread's task", uuid.Nil, func(ctx context.Context, q *queries.Queries) error {
 		var err error
-		number, err = q.ActiveThreadTask(ctx, &threadID)
+		number, err = q.ActiveThreadTask(ctx, &threadID, idOrNil(readersMessageID))
 		return notFound(err)
 	})
 	return number, err
@@ -475,6 +476,8 @@ type taskRow struct {
 	issueNumber *int32
 	issueTitle  *string
 	taskIndex   int64
+	// isReader is whether whoever the read is for reads the message that asked for the task.
+	isReader bool
 	// wait is what its pod's row keeps of the pod waiting for the cluster; empty for a task without a pod.
 	wait taskPodWait
 }
@@ -490,7 +493,7 @@ func task(r taskRow) agents.Task {
 	t := r.t
 	agent := agents.Principal{ID: t.AgentID, DisplayName: r.agent, Username: orEmpty(r.agentUsername)}
 	out := agents.Task{ID: t.ID, OrgID: t.OrgID, OrgSlug: r.org, Number: t.Number, Agent: agent, Kind: t.Kind,
-		Title: t.Title, Instructions: t.Instructions, Private: t.Private, State: agents.TaskState(t.State), Reason: t.Reason, Summary: t.Summary,
+		Title: t.Title, Instructions: t.Instructions, Private: t.Private, ReadersMessageID: orNil(t.ReadersMessageID), IsReader: r.isReader, State: agents.TaskState(t.State), Reason: t.Reason, Summary: t.Summary,
 		CreatedAt: t.CreatedAt, StartedAt: zero(t.StartedAt), EndedAt: zero(t.EndedAt), Version: t.Version}
 	out.AssignedBy = taskPrincipal(t.AssignedBy, r.assigner, r.assignerUsername)
 	out.CancelledBy = taskPrincipal(t.CancelledBy, r.canceller, r.cancellerUsername)
@@ -572,7 +575,7 @@ func (s *AgentStore) Tasks(ctx context.Context, orgID uuid.UUID, f agents.TaskFi
 			branchOf: r.BranchName, agentUsername: r.AgentUsername, assignerUsername: r.AssignerUsername, cancellerUsername: r.CancellerUsername,
 			spent: r.Spent, input: r.InputTokens, output: r.OutputTokens, cacheRead: r.CacheReadTokens, cacheWrite: r.CacheWriteTokens,
 			cap: r.Cap, run: r.RunNumber, branchNumber: r.BranchNumber, subjectIssueID: r.SubjectIssueID, issueRepoID: r.IssueRepoID,
-			issueKey: r.IssueKey, issueNumber: r.IssueNumber, issueTitle: r.IssueTitle, taskIndex: r.TaskIndex, wait: taskPodWait{since: r.WaitSince, failsAt: r.WaitFailsAt, stalledAt: r.WaitStalledAt, reason: r.WaitReason}}))
+			issueKey: r.IssueKey, issueNumber: r.IssueNumber, issueTitle: r.IssueTitle, taskIndex: r.TaskIndex, isReader: r.IsReader, wait: taskPodWait{since: r.WaitSince, failsAt: r.WaitFailsAt, stalledAt: r.WaitStalledAt, reason: r.WaitReason}}))
 	}
 	return out, nil
 }
@@ -592,7 +595,7 @@ func findTask(ctx context.Context, q *queries.Queries, orgID uuid.UUID, number i
 		branchOf: r.BranchName, agentUsername: r.AgentUsername, assignerUsername: r.AssignerUsername, cancellerUsername: r.CancellerUsername,
 		spent: r.Spent, input: r.InputTokens, output: r.OutputTokens, cacheRead: r.CacheReadTokens, cacheWrite: r.CacheWriteTokens,
 		cap: r.Cap, run: r.RunNumber, branchNumber: r.BranchNumber, subjectIssueID: r.SubjectIssueID, issueRepoID: r.IssueRepoID,
-		issueKey: r.IssueKey, issueNumber: r.IssueNumber, issueTitle: r.IssueTitle, taskIndex: r.TaskIndex, wait: taskPodWait{since: r.WaitSince, failsAt: r.WaitFailsAt, stalledAt: r.WaitStalledAt, reason: r.WaitReason}}), nil
+		issueKey: r.IssueKey, issueNumber: r.IssueNumber, issueTitle: r.IssueTitle, taskIndex: r.TaskIndex, isReader: r.IsReader, wait: taskPodWait{since: r.WaitSince, failsAt: r.WaitFailsAt, stalledAt: r.WaitStalledAt, reason: r.WaitReason}}), nil
 }
 
 // Assign numbers the task in its organization and records it for actor, Queued, and answers it; orgs.ErrNotFound
@@ -614,7 +617,7 @@ func (s *AgentStore) Assign(ctx context.Context, actor uuid.UUID, t agents.Task)
 		}
 		p := queries.InsertTaskParams{ID: t.ID, OrgID: t.OrgID, Number: number, AgentID: t.Agent.ID, Kind: t.Kind, Title: t.Title,
 			Instructions: t.Instructions, RepoID: idOrNil(t.RepoID), BranchID: idOrNil(t.BranchID), ThreadID: idOrNil(t.ThreadID),
-			IssueID: idOrNil(t.IssueID), DriveID: idOrNil(t.DriveID), Sha: optional(t.SHA), Private: t.Private}
+			IssueID: idOrNil(t.IssueID), DriveID: idOrNil(t.DriveID), Sha: optional(t.SHA), Private: t.Private, ReadersMessageID: idOrNil(t.ReadersMessageID)}
 		if t.AssignedBy != nil {
 			p.AssignedBy = &t.AssignedBy.ID
 		}

@@ -924,7 +924,7 @@ func (q *Queries) PublishedArtifacts(ctx context.Context, repoID *uuid.UUID, aft
 const publishedBranchComments = `-- name: PublishedBranchComments :many
 SELECT m.id, m.body, t.sha, b.name AS branch_name
 FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id JOIN branches b ON b.id = t.branch_id
-WHERE t.repo_id = $1 AND m.id > $2 AND m.deleted_at IS NULL
+WHERE t.repo_id = $1 AND m.id > $2 AND m.deleted_at IS NULL AND m.readers_message_id IS NULL
 ORDER BY m.id LIMIT $3
 `
 
@@ -936,8 +936,8 @@ type PublishedBranchCommentsRow struct {
 }
 
 // PublishedBranchComments lists a page of the messages on the chats of the repository's branches, its reviews' threads
-// among them, by ID, each with its branch's name and the commit its thread points at; never deleted ones. A person's
-// private conversation about the repository isn't a branch's.
+// among them, by ID, each with its branch's name and the commit its thread points at; never deleted ones, nor those for
+// some people alone. A person's private conversation about the repository isn't a branch's.
 func (q *Queries) PublishedBranchComments(ctx context.Context, repoID *uuid.UUID, afterID uuid.UUID, rowLimit int32) ([]PublishedBranchCommentsRow, error) {
 	rows, err := q.db.Query(ctx, publishedBranchComments, repoID, afterID, rowLimit)
 	if err != nil {
@@ -1085,7 +1085,7 @@ func (q *Queries) PublishedEnvironments(ctx context.Context, repoID uuid.UUID, a
 const publishedIssueComments = `-- name: PublishedIssueComments :many
 SELECT m.id, m.body, i.number AS issue_number
 FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id JOIN issues i ON i.id = t.issue_id
-WHERE i.repo_id = $1 AND m.id > $2 AND m.deleted_at IS NULL
+WHERE i.repo_id = $1 AND m.id > $2 AND m.deleted_at IS NULL AND m.readers_message_id IS NULL
 ORDER BY m.id LIMIT $3
 `
 
@@ -1096,7 +1096,7 @@ type PublishedIssueCommentsRow struct {
 }
 
 // PublishedIssueComments lists a page of the messages on the chats of the issues attached to the repository, by ID,
-// each with its issue's number; never deleted ones.
+// each with its issue's number; never deleted ones, nor those for some people alone.
 func (q *Queries) PublishedIssueComments(ctx context.Context, repoID uuid.UUID, afterID uuid.UUID, rowLimit int32) ([]PublishedIssueCommentsRow, error) {
 	rows, err := q.db.Query(ctx, publishedIssueComments, repoID, afterID, rowLimit)
 	if err != nil {

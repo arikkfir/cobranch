@@ -13,12 +13,13 @@ import (
 )
 
 const activeThreadTask = `-- name: ActiveThreadTask :one
-SELECT number FROM agent_tasks WHERE thread_id = $1 AND state IN ('queued', 'running', 'waiting') ORDER BY number LIMIT 1
+SELECT number FROM agent_tasks WHERE thread_id = $1 AND readers_message_id IS NOT DISTINCT FROM $2::uuid AND state IN ('queued', 'running', 'waiting') ORDER BY number LIMIT 1
 `
 
-// ActiveThreadTask finds the number of a task that talks in the thread and has yet to end.
-func (q *Queries) ActiveThreadTask(ctx context.Context, threadID *uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, activeThreadTask, threadID)
+// ActiveThreadTask finds the number of a task that talks in the thread, with the readers of message readers_message_id, or
+// with everyone for null, and has yet to end.
+func (q *Queries) ActiveThreadTask(ctx context.Context, threadID *uuid.UUID, readersMessageID *uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, activeThreadTask, threadID, readersMessageID)
 	var number int64
 	err := row.Scan(&number)
 	return number, err
@@ -246,7 +247,7 @@ const cancelTask = `-- name: CancelTask :one
 UPDATE agent_tasks SET state = 'cancelled', cancelled_by = $1, ended_at = now(), reason = $2
 WHERE org_id = $3 AND number = $4 AND state IN ('queued', 'running', 'waiting')
     AND ($5::bigint < 0 OR version = $5::bigint)
-RETURNING id, org_id, number, agent_id, kind, assigned_by, title, instructions, repo_id, branch_id, thread_id, state, reason, summary, cancelled_by, created_at, started_at, ended_at, version, issue_id, sha, private, cap_reached, run_id, drive_id
+RETURNING id, org_id, number, agent_id, kind, assigned_by, title, instructions, repo_id, branch_id, thread_id, state, reason, summary, cancelled_by, created_at, started_at, ended_at, version, issue_id, sha, private, cap_reached, run_id, drive_id, readers_message_id
 `
 
 type CancelTaskParams struct {
@@ -294,6 +295,7 @@ func (q *Queries) CancelTask(ctx context.Context, arg CancelTaskParams) (AgentTa
 		&i.CapReached,
 		&i.RunID,
 		&i.DriveID,
+		&i.ReadersMessageID,
 	)
 	return i, err
 }
@@ -440,28 +442,29 @@ func (q *Queries) InsertRepositoryAgent(ctx context.Context, arg InsertRepositor
 
 const insertTask = `-- name: InsertTask :exec
 INSERT INTO agent_tasks (id, org_id, number, agent_id, kind, assigned_by, title, instructions, repo_id, branch_id, thread_id, issue_id, drive_id,
-    sha, private, run_id)
+    sha, private, readers_message_id, run_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-    $11, $12, $13, $14, $15, $16)
+    $11, $12, $13, $14, $15, $16, $17)
 `
 
 type InsertTaskParams struct {
-	ID           uuid.UUID
-	OrgID        uuid.UUID
-	Number       int64
-	AgentID      uuid.UUID
-	Kind         string
-	AssignedBy   *uuid.UUID
-	Title        string
-	Instructions string
-	RepoID       *uuid.UUID
-	BranchID     *uuid.UUID
-	ThreadID     *uuid.UUID
-	IssueID      *uuid.UUID
-	DriveID      *uuid.UUID
-	Sha          *string
-	Private      bool
-	RunID        *uuid.UUID
+	ID               uuid.UUID
+	OrgID            uuid.UUID
+	Number           int64
+	AgentID          uuid.UUID
+	Kind             string
+	AssignedBy       *uuid.UUID
+	Title            string
+	Instructions     string
+	RepoID           *uuid.UUID
+	BranchID         *uuid.UUID
+	ThreadID         *uuid.UUID
+	IssueID          *uuid.UUID
+	DriveID          *uuid.UUID
+	Sha              *string
+	Private          bool
+	ReadersMessageID *uuid.UUID
+	RunID            *uuid.UUID
 }
 
 // InsertTask records a task, Queued.
@@ -482,6 +485,7 @@ func (q *Queries) InsertTask(ctx context.Context, arg InsertTaskParams) error {
 		arg.DriveID,
 		arg.Sha,
 		arg.Private,
+		arg.ReadersMessageID,
 		arg.RunID,
 	)
 	return err
@@ -622,11 +626,11 @@ func (q *Queries) RetireRepositoryAgents(ctx context.Context, repoID *uuid.UUID,
 }
 
 const task = `-- name: Task :one
-SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.assigned_by, t.title, t.instructions, t.repo_id, t.branch_id, t.thread_id, t.state, t.reason, t.summary, t.cancelled_by, t.created_at, t.started_at, t.ended_at, t.version, t.issue_id, t.sha, t.private, t.cap_reached, t.run_id, t.drive_id, ag.name AS agent_name, agp.username AS agent_username, asg.display_name AS assigner_name, asg.username AS assigner_username,
+SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.assigned_by, t.title, t.instructions, t.repo_id, t.branch_id, t.thread_id, t.state, t.reason, t.summary, t.cancelled_by, t.created_at, t.started_at, t.ended_at, t.version, t.issue_id, t.sha, t.private, t.cap_reached, t.run_id, t.drive_id, t.readers_message_id, ag.name AS agent_name, agp.username AS agent_username, asg.display_name AS assigner_name, asg.username AS assigner_username,
     cn.display_name AS canceller_name, cn.username AS canceller_username,
     rp.slug AS repo_slug, b.name AS branch_name, coalesce(b.number, 0)::integer AS branch_number, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens,
     coalesce(ag.cap, 0)::bigint AS cap, jr.number AS run_number, o.slug AS org_slug, i.repo_id AS issue_repo_id, i.id AS subject_issue_id,
-    i.number AS issue_number, i.title AS issue_title, o.issue_key, it.task_index,
+    i.number AS issue_number, i.title AS issue_title, o.issue_key, it.task_index, reads_message(t.readers_message_id) AS is_reader,
     tp.wait_since, tp.wait_reason, tp.wait_fails_at, tp.wait_stalled_at
 FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principals agp ON agp.id = t.agent_id
     JOIN organizations o ON o.id = t.org_id
@@ -644,7 +648,8 @@ FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principal
     CROSS JOIN LATERAL (
         SELECT ((SELECT count(*) FROM agent_tasks n WHERE n.issue_id = i.id AND n.number <= t.number)
             + (SELECT count(*) FROM chat_threads nt JOIN agent_tasks n ON n.thread_id = nt.id
-                WHERE nt.issue_id = i.id AND n.issue_id IS NULL AND n.number <= t.number))::bigint AS task_index
+                WHERE nt.issue_id = i.id AND n.issue_id IS NULL AND n.number <= t.number
+                    AND (n.readers_message_id IS NULL OR reads_message(n.readers_message_id))))::bigint AS task_index
     ) it
 WHERE t.org_id = $1 AND t.number = $2
 `
@@ -674,6 +679,7 @@ type TaskRow struct {
 	IssueTitle        *string
 	IssueKey          string
 	TaskIndex         int64
+	IsReader          bool
 	WaitSince         *time.Time
 	WaitReason        *string
 	WaitFailsAt       *time.Time
@@ -712,6 +718,7 @@ func (q *Queries) Task(ctx context.Context, orgID uuid.UUID, number int64) (Task
 		&i.AgentTask.CapReached,
 		&i.AgentTask.RunID,
 		&i.AgentTask.DriveID,
+		&i.AgentTask.ReadersMessageID,
 		&i.AgentName,
 		&i.AgentUsername,
 		&i.AssignerName,
@@ -735,6 +742,7 @@ func (q *Queries) Task(ctx context.Context, orgID uuid.UUID, number int64) (Task
 		&i.IssueTitle,
 		&i.IssueKey,
 		&i.TaskIndex,
+		&i.IsReader,
 		&i.WaitSince,
 		&i.WaitReason,
 		&i.WaitFailsAt,
@@ -762,11 +770,11 @@ func (q *Queries) TaskBranch(ctx context.Context, repoID uuid.UUID, iD *uuid.UUI
 }
 
 const tasks = `-- name: Tasks :many
-SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.assigned_by, t.title, t.instructions, t.repo_id, t.branch_id, t.thread_id, t.state, t.reason, t.summary, t.cancelled_by, t.created_at, t.started_at, t.ended_at, t.version, t.issue_id, t.sha, t.private, t.cap_reached, t.run_id, t.drive_id, ag.name AS agent_name, agp.username AS agent_username, asg.display_name AS assigner_name, asg.username AS assigner_username,
+SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.assigned_by, t.title, t.instructions, t.repo_id, t.branch_id, t.thread_id, t.state, t.reason, t.summary, t.cancelled_by, t.created_at, t.started_at, t.ended_at, t.version, t.issue_id, t.sha, t.private, t.cap_reached, t.run_id, t.drive_id, t.readers_message_id, ag.name AS agent_name, agp.username AS agent_username, asg.display_name AS assigner_name, asg.username AS assigner_username,
     cn.display_name AS canceller_name, cn.username AS canceller_username,
     rp.slug AS repo_slug, b.name AS branch_name, coalesce(b.number, 0)::integer AS branch_number, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens,
     coalesce(ag.cap, 0)::bigint AS cap, jr.number AS run_number, o.slug AS org_slug, i.repo_id AS issue_repo_id, i.id AS subject_issue_id,
-    i.number AS issue_number, i.title AS issue_title, o.issue_key, it.task_index,
+    i.number AS issue_number, i.title AS issue_title, o.issue_key, it.task_index, reads_message(t.readers_message_id) AS is_reader,
     tp.wait_since, tp.wait_reason, tp.wait_fails_at, tp.wait_stalled_at
 FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principals agp ON agp.id = t.agent_id
     JOIN organizations o ON o.id = t.org_id
@@ -784,7 +792,8 @@ FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principal
     CROSS JOIN LATERAL (
         SELECT ((SELECT count(*) FROM agent_tasks n WHERE n.issue_id = i.id AND n.number <= t.number)
             + (SELECT count(*) FROM chat_threads nt JOIN agent_tasks n ON n.thread_id = nt.id
-                WHERE nt.issue_id = i.id AND n.issue_id IS NULL AND n.number <= t.number))::bigint AS task_index
+                WHERE nt.issue_id = i.id AND n.issue_id IS NULL AND n.number <= t.number
+                    AND (n.readers_message_id IS NULL OR reads_message(n.readers_message_id))))::bigint AS task_index
     ) it
 WHERE t.org_id = $1
     AND ($2::uuid IS NULL OR t.agent_id = $2::uuid)
@@ -793,7 +802,9 @@ WHERE t.org_id = $1
     AND ($5::uuid IS NULL OR t.branch_id = $5::uuid)
     AND ($6::uuid IS NULL OR i.id = $6::uuid)
     AND (t.repo_id IS NULL OR t.repo_id = ANY ($7::uuid[]))
-    AND (NOT (t.kind = ANY ($8::text[])) OR coalesce(i.repo_id = ANY ($9::uuid[]) OR i.id = ANY ($9::uuid[]), false))
+    AND (NOT (t.kind = ANY ($8::text[])) OR coalesce(i.repo_id = ANY ($9::uuid[]) OR i.id = ANY ($9::uuid[]), false)
+        OR (t.readers_message_id IS NOT NULL AND NOT reads_message(t.readers_message_id)))
+    AND (t.readers_message_id IS NULL OR reads_message(t.readers_message_id) OR num_nonnulls($4::uuid, $5::uuid, $6::uuid) = 0)
     AND ($10::bigint IS NULL OR t.number < $10::bigint)
 ORDER BY t.number DESC LIMIT $11
 `
@@ -837,6 +848,7 @@ type TasksRow struct {
 	IssueTitle        *string
 	IssueKey          string
 	TaskIndex         int64
+	IsReader          bool
 	WaitSince         *time.Time
 	WaitReason        *string
 	WaitFailsAt       *time.Time
@@ -848,7 +860,8 @@ type TasksRow struct {
 // and, of the kinds in issue_kinds, only those about an issue of one of issue_scope_ids, with the names of their agents,
 // assigners, cancellers, repositories and branches, their runs' numbers, what each spent and the most it may spend: its
 // agent's cap, or 0 for none; the issue each is about, null for none, and which of its tasks it is; what its pod waits
-// for; and the organization's slug.
+// for; and the organization's slug. A task asked in a message for some comes to others too, for the service to redact, but
+// when a repository, a branch or an issue is given, which would tell where the message is.
 func (q *Queries) Tasks(ctx context.Context, arg TasksParams) ([]TasksRow, error) {
 	rows, err := q.db.Query(ctx, tasks,
 		arg.OrgID,
@@ -896,6 +909,7 @@ func (q *Queries) Tasks(ctx context.Context, arg TasksParams) ([]TasksRow, error
 			&i.AgentTask.CapReached,
 			&i.AgentTask.RunID,
 			&i.AgentTask.DriveID,
+			&i.AgentTask.ReadersMessageID,
 			&i.AgentName,
 			&i.AgentUsername,
 			&i.AssignerName,
@@ -919,6 +933,7 @@ func (q *Queries) Tasks(ctx context.Context, arg TasksParams) ([]TasksRow, error
 			&i.IssueTitle,
 			&i.IssueKey,
 			&i.TaskIndex,
+			&i.IsReader,
 			&i.WaitSince,
 			&i.WaitReason,
 			&i.WaitFailsAt,
@@ -935,10 +950,11 @@ func (q *Queries) Tasks(ctx context.Context, arg TasksParams) ([]TasksRow, error
 }
 
 const threadBranch = `-- name: ThreadBranch :one
-SELECT branch_id FROM chat_threads WHERE id = $1
+SELECT branch_id FROM chat_threads WHERE id = $1 AND readers_message_id IS NULL
 `
 
-// ThreadBranch answers the branch a chat thread belongs to.
+// ThreadBranch answers the branch a chat thread for everyone belongs to: a task assigned to a thread for some would show it
+// to everyone.
 func (q *Queries) ThreadBranch(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, threadBranch, id)
 	var branch_id *uuid.UUID

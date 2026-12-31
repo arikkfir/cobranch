@@ -454,7 +454,7 @@ type Task {
   agent: PrincipalRef!
   "What it is for: assigned for a task a principal assigned, chat for one a message asked for in a branch's chat or a private conversation, issue_chat for one asked in an issue's, and job for a run of a job that names its agent."
   kind: String!
-  "Whether its assigner asked for it in their private conversation. To anyone else such a task shows only its number, agent, kind, state and times, which place it in its agent's queue: its title, instructions, reason and summary are empty and nothing says who assigned it or where it works."
+  "Whether its assigner asked for it in their private conversation, or in a message for some people alone. To anyone but them, or those people, such a task shows only its number, agent, kind, state and times, which place it in its agent's queue: its title, instructions, reason and summary are empty and nothing says who assigned it or where it works."
   private: Boolean!
   "Its assigner, whose permissions cap it; null once they are gone, when it may do nothing."
   assignedBy: PrincipalRef
@@ -1035,7 +1035,7 @@ type ChatThread {
   resolvedAt: Time
   "Who resolved it; null while it is open, and once they are gone."
   resolvedBy: PrincipalRef
-  "Counts its changes and its messages' from 1: resolveChatThread names it as expectedVersion to refuse one made meanwhile."
+  "Counts its changes and those of the messages the viewer reads from 1: resolveChatThread names it as expectedVersion to refuse one made meanwhile."
   version: Int!
   "Its messages in the order they were posted; null in an update."
   messages: [ChatMessage!]
@@ -1088,6 +1088,8 @@ type ChatMessage {
   reviewID: ID
   "The message of its thread it answers, deleted or not; null for the thread's first message, which answers none."
   answeredMessageID: ID
+  "Who alone reads it, by name, its author among them; null for a message for everyone who reads what its chat belongs to. They stay as they were when it was posted, and whoever isn't among them finds no trace of it."
+  readers: [PrincipalRef!]
   "Counts its changes from 1: an edit or a deletion names it as expectedVersion to refuse one made meanwhile."
   version: Int!
 }
@@ -1139,10 +1141,12 @@ input ChatThreadInput {
   anchor: ChatAnchorInput
   "Its first message's Markdown, at most 20,000 characters."
   body: String!
-  "One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation. Left out, the message asks nobody, but in an agent's conversation, where it asks that agent."
+  "One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation, and to the readers of a message for some. Left out, the message asks nobody, but in an agent's conversation, where it asks that agent."
   askedAgentID: ID
   "An artifact of the organization that the poster reads, which its first message names as its card; any other is refused (BAD_USER_INPUT, message.artifact_invalid)."
   artifactID: ID
+  "The people and agents, at most 50, who alone read the thread besides its poster, whatever role anyone else holds; everyone who reads what the chat belongs to when it is left out. Each reads what the chat belongs to (BAD_USER_INPUT, readers.not_reader), and an agent it asks is one of them (ask.not_reader). They stay as they are once it is posted. A thread on lines of a file and a private conversation's take none (readers.not_allowed)."
+  readerIDs: [ID!]
 }
 
 "A message to post."
@@ -1151,12 +1155,14 @@ input ChatMessageInput {
   id: ID
   "Its Markdown, at most 20,000 characters."
   body: String!
-  "One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation. Refused (BAD_USER_INPUT, ask.busy) while another task talks in the thread, which reads what is posted there."
+  "One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned by the poster and capped by their permissions, that talks in the thread, private in a private conversation, and to the readers of a message for some. Refused (BAD_USER_INPUT, ask.busy) while another task talks in the thread to the same readers, which reads what is posted there."
   askedAgentID: ID
   "An artifact of the organization that the poster reads, which the message names as its card; any other is refused (BAD_USER_INPUT, message.artifact_invalid)."
   artifactID: ID
   "The message of the thread it answers, a deleted one too; the thread's first when it is left out, and refused for one the thread doesn't have (BAD_USER_INPUT, message.not_found)."
   answeredMessageID: ID
+  "The people and agents, at most 50, who alone read it besides its poster, whatever role anyone else holds; the readers of the message it answers when it is left out. Each is one of those (BAD_USER_INPUT, readers.wider), and reads what the chat belongs to (readers.not_reader), and an agent it asks is one of them (ask.not_reader). They stay as they are once it is posted. A review comment's thread and a private conversation's take none (readers.not_allowed)."
+  readerIDs: [ID!]
 }
 
 extend type Mutation {
@@ -7689,6 +7695,8 @@ func (ec *executionContext) childFields_ChatMessage(ctx context.Context, field g
 		return ec.fieldContext_ChatMessage_reviewID(ctx, field)
 	case "answeredMessageID":
 		return ec.fieldContext_ChatMessage_answeredMessageID(ctx, field)
+	case "readers":
+		return ec.fieldContext_ChatMessage_readers(ctx, field)
 	case "version":
 		return ec.fieldContext_ChatMessage_version(ctx, field)
 	}

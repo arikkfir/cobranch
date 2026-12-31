@@ -61,7 +61,7 @@ func TestChatStoreAsk(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.checkAsked(t, thread, 0, first.ID, number)
-	if got, err := f.a.ActiveTask(ctx, thread); err != nil || got != number {
+	if got, err := f.a.ActiveTask(ctx, thread, uuid.Nil); err != nil || got != number {
 		t.Errorf("ActiveTask() = %d, %v; want %d", got, err, number)
 	}
 
@@ -86,7 +86,7 @@ func TestChatStoreAsk(t *testing.T) {
 	if _, err := f.a.Cancel(ctx, f.max, f.acme.ID, number, agents.AnyVersion); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.a.ActiveTask(ctx, thread); !errors.Is(err, orgs.ErrNotFound) {
+	if _, err := f.a.ActiveTask(ctx, thread, uuid.Nil); !errors.Is(err, orgs.ErrNotFound) {
 		t.Errorf("ActiveTask(the task ended) = %v, want %v", err, orgs.ErrNotFound)
 	}
 	second := f.chatTask(false)
@@ -94,7 +94,7 @@ func TestChatStoreAsk(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.checkAsked(t, thread, 1, second.ID, number)
-	if got, err := f.a.ActiveTask(ctx, thread); err != nil || got != number {
+	if got, err := f.a.ActiveTask(ctx, thread, uuid.Nil); err != nil || got != number {
 		t.Errorf("ActiveTask(asked again) = %d, %v; want %d", got, err, number)
 	}
 }
