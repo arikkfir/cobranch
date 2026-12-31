@@ -14,14 +14,13 @@ const setters = (property) => rules.filter(({ path, declarations }) => path !== 
 
 test("the shell says once what it covers of the window, on its own pages alone", () => {
   const shellPages = "html:has(> body.app-body-shell)", signedOut = "html:has(> body.app-body-shell .app-signed-out)", phone = "html:has(> body.app-body-shell .app)";
-  const asked = "html:has(> body.app-body-shell .app-ask-bar:not([hidden]))";
-  const wantByProperty = { "--inset-top": [shellPages, signedOut, phone], "--inset-bottom": [shellPages, phone, asked], "scroll-padding-block": [shellPages], "scrollbar-gutter": [shellPages] };
+  const wantByProperty = { "--inset-top": [shellPages, signedOut, phone], "--inset-bottom": [shellPages, phone], "scroll-padding-block": [shellPages], "scrollbar-gutter": [shellPages] };
   for (const [property, want] of Object.entries(wantByProperty)) {
     // A menu and a dialog's body keep room for a focus ring in what they scroll.
     assert.deepEqual(setters(property).filter((selector) => property !== "scroll-padding-block" || selector.startsWith("html")), want, property);
   }
-  const measuring = rules.filter(({ path, cssText }) => path !== "ui/shell.css" && path !== "pages/help.css" && /var\(--(island|phone|ask-bar)-/.test(cssText)).map(({ selectorText }) => selectorText);
-  assert.deepEqual([...new Set(measuring)], [shellPages, signedOut, phone, asked, ".app-ask-bar", ".app-palette", ".app-phone-foot"], "whoever else needs a bar's height goes by what it covers");
+  const measuring = rules.filter(({ path, cssText }) => path !== "ui/shell.css" && path !== "pages/help.css" && /var\(--(island|phone)-/.test(cssText)).map(({ selectorText }) => selectorText);
+  assert.deepEqual([...new Set(measuring)], [shellPages, signedOut, phone, ".app-phone-foot", ".app-palette"], "whoever else needs a bar's height goes by what it covers");
 });
 
 test("every page is as wide as the window, and its running text has one width", () => {
@@ -42,7 +41,7 @@ test("what stays in the window as the page scrolls goes by what the shell covers
 
 // A sticky part moves with the page as far as a browser that brings its focused control into view can tell.
 test("the focus moving into the shell leaves the page where it is", async (t) => {
-  for (const selector of [".app-skip", ".island, .phone-header", ".app-ask-bar", ".app-palette", ".app-phone-foot", ".app-conversation"]) {
+  for (const selector of [".app-skip", ".island, .phone-header", ".app-palette", ".app-phone-foot", ".app-conversation"]) {
     await t.test(selector, () => {
       const positions = rules.filter(({ selectorText, declarations }) => selectorText === selector && "position" in declarations).map(({ declarations }) => declarations.position);
       assert.deepEqual(positions, ["fixed"]);
@@ -57,18 +56,10 @@ test("an issue's side panel stands clear of what the shell covers, above and bel
   assert.equal(onPhone.inset, "var(--inset-top) 0 var(--inset-bottom)");
 });
 
-// What is fixed takes no room by itself.
-test("the page leaves the conversation its room beside it on a screen, and none on paper or once a narrow window has it over the page", () => {
-  const roomMaking = blocksOf(sourceOf("lib/shell.css")).filter((block) => /:not\(\[hidden\]\)\)[^{]*\{ padding-right/.test(block));
-  assert.deepEqual(roomMaking, [
-    "@media screen { .app-body:has(> .app-conversation-beside:not([hidden])) > .app-content { padding-right: calc(var(--app-content-padding) + var(--conversation-width) + var(--space-40)); } }"]);
-  assert.equal(rules.find(({ selectorText }) => selectorText === ".app-conversation").declarations.width, "var(--conversation-width)");
-});
-
 test("what is over the page isn't on its print", () => {
   const unprinted = ["ui/shell.css", "lib/shell.css"].flatMap((path) => blocksOf(sourceOf(path))).filter((block) => block.startsWith("@media print"))
     .flatMap((block) => rulesOf(block.slice(block.indexOf("{") + 1, -1))).filter(({ declarations }) => declarations.display === "none").flatMap(({ selectorText }) => selectorText.split(", "));
-  assert.deepEqual(unprinted, [".island", ".phone-header", ".app-ask-bar", ".app-palette", ".app-phone-foot", ".app-conversation:not(.app-conversation-page)", ".app-popover"]);
+  assert.deepEqual(unprinted, [".island", ".phone-header", ".app-palette", ".app-phone-foot", ".app-conversation:not(.app-conversation-page)", ".app-popover"]);
 });
 
 // printed are the rules for paper alone.

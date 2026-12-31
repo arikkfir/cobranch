@@ -143,8 +143,8 @@ for (const { name, drawn, markup } of [
   { name: "a Thread row of a resolved thread, whose title says all of it", drawn: threadRow({ title: "Two secrets", isResolved: true, people: "You", when: h("time", {}, "yesterday"), href: "#thread-t1" }),
     markup: `<a class="thread-row" href="#thread-t1"><span class="thread-row-title">Two secrets</span>` +
       `<span class="thread-row-foot">${statusWord("success", "circle-check", "Resolved", { size: "s" }).outerHTML}<span class="thread-row-people">You</span><time>yesterday</time></span></a>` },
-  { name: "a Thread list", drawn: threadList(threadCount(), ghostButton("New thread"), threadRows(), ghostButton("Older threads"), "The ask bar writes here too."),
-    markup: `<nav class="thread-list" aria-label="Threads"><div class="thread-list-head"><p class="thread-list-count"></p>${ghostButton("New thread").outerHTML}</div><ul class="thread-list-rows"></ul>${ghostButton("Older threads").outerHTML}<p class="thread-list-note">The ask bar writes here too.</p></nav>` },
+  { name: "a Thread list", drawn: threadList(threadCount(), ghostButton("New thread"), threadRows(), ghostButton("Older threads"), "One is private."),
+    markup: `<nav class="thread-list" aria-label="Threads"><div class="thread-list-head"><p class="thread-list-count"></p>${ghostButton("New thread").outerHTML}</div><ul class="thread-list-rows"></ul>${ghostButton("Older threads").outerHTML}<p class="thread-list-note">One is private.</p></nav>` },
   { name: "an Open thread, resolved", drawn: openThread(openThreadHeader({ back: ghostButton("Threads"), title: "Two secrets", people: "You and Builder", resolved: "Resolved by you", action: secondaryButton("Reopen") }), "Words.", openThreadFoot()),
     markup: `<section class="open-thread"><header class="open-thread-header">${ghostButton("Threads").outerHTML}<h2 class="open-thread-title" tabindex="-1">Two secrets</h2>` +
       `${statusWord("success", "circle-check", "Resolved", { size: "s", title: "Resolved by you" }).outerHTML}<span class="open-thread-people">You and Builder</span>${secondaryButton("Reopen").outerHTML}</header>` +
@@ -205,15 +205,6 @@ test("a Composer's text grows with what is written", () => {
   text.scrollHeight = 0;
   fitText(text);
   assert.equal(text.style.height, "auto", "one that isn't drawn has no height to take");
-});
-
-test("a Composer's text is as high as its words take beside the agent they ask", () => {
-  const form = asking(), text = form.querySelector(".composer-text");
-  for (const [name, height] of [["Builder", 76], [null, 54]]) {
-    text.scrollHeight = height;
-    showAsked(form, name, () => {});
-    assert.equal(text.style.height, height + "px", String(name));
-  }
 });
 
 test("the × beside the agent a message asks clears it", () => {

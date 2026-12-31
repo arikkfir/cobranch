@@ -30,7 +30,7 @@ function contrast(...colours) {
   return (Math.max(...luminances) + 0.05) / (Math.min(...luminances) + 0.05);
 }
 
-const sheets = { actions: rulesOf(sourceOf("ui/actions.css")), containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")), overlay: rulesOf(sourceOf("ui/overlay.css")), shell: rulesOf(sourceOf("ui/shell.css")), askBar: rulesOf(sourceOf("ui/askbar.css")), palette: rulesOf(sourceOf("ui/palette.css")) };
+const sheets = { actions: rulesOf(sourceOf("ui/actions.css")), containers: rulesOf(sourceOf("ui/containers.css")), diff: rulesOf(sourceOf("ui/code.css")), document: rulesOf(sourceOf("ui/document.css")), overlay: rulesOf(sourceOf("ui/overlay.css")), shell: rulesOf(sourceOf("ui/shell.css")), palette: rulesOf(sourceOf("ui/palette.css")) };
 
 // tokenOf is the token that a rule of sheet, by its selector, gives property, alone or in a gradient of nothing else; for
 // one that inherits it, the token of around, the rule of what the element stands in.
@@ -223,15 +223,9 @@ test("what is written on glass passes AA whatever scrolls under it, and so does 
   }
 });
 
-test("the words of the ask bar and of the palette, which lie over any page, pass AA on their grounds, and so do their icons", async (t) => {
+test("the words of the palette, which lies over any page, pass AA on their grounds, and so do their icons", async (t) => {
   const field = ["palette", ".palette-field", "background"], results = ["palette", ".palette-results", "background"];
-  const bar = ["askBar", ".ask-bar > .composer", "background"], mark = ["askBar", ".ask-bar-mark", "background"], button = ["askBar", ".ask-button", "background"];
   const cases = [
-    { name: "who reads", text: ["askBar", ".ask-bar-mark", "color"], ground: mark },
-    { name: "the name of what they read", text: ["askBar", ".ask-bar-mark-name", "color"], ground: mark },
-    { name: "the sparkles", text: ["askBar", ".ask-bar-lead-agent > .icon", "color"], ground: bar, needs: 3 },
-    { name: "the icon of who writes to people alone", text: ["askBar", ".ask-bar-lead", "color"], ground: bar, needs: 3 },
-    { name: "a phone's button", text: ["askBar", ".ask-button", "color"], ground: button, needs: 3 },
     { name: "what is typed to jump to", text: ["palette", ".palette-text", "color"], ground: field },
     { name: "what may be typed there", text: ["palette", ".palette-text::placeholder", "color"], ground: field },
     { name: "the magnifier", text: ["palette", ".palette-field > .icon", "color"], ground: field, needs: 3 },

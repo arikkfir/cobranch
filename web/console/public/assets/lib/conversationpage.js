@@ -17,7 +17,7 @@ import { shownPrincipal } from "./principaldata.js";
 import { endShows, reveal as scrollTo, setScrollTop, shows } from "./scroll.js";
 import { latestItems, readSection } from "./sections.js";
 import { base, me } from "./state.js";
-import { plainSubject } from "./subjectline.js";
+import { threadWords } from "./threadwords.js";
 import { ghostButton, secondaryButton, segmentedLinks } from "./ui/actions.js";
 import { hero } from "./ui/containers.js";
 import { conversationColumns, conversationHeading, fitText, openThread, openThreadFoot, openThreadHeader, showOnPhone, threadCount, threadItem, threadList, threadRow, threadRows } from "./ui/conversation.js";
@@ -26,19 +26,6 @@ import { conversationColumns, conversationHeading, fitText, openThread, openThre
 const newThread = "new";
 // phone is a window that shows the list or the thread, and not both (ui/conversation.css).
 const phone = matchMedia("(max-width: 767px)");
-
-// linesOf are the lines of a message's Markdown that hold words, without the marks around them.
-const linesOf = (body) => body.split("\n").filter((line) => !/^\s*(?:`{3,}|~{3,}|\|?\s*:?-{3,})/.test(line))
-  .map((line) => plainSubject(line.replace(/^\s*(?:(?:>|#{1,6}|[-*+](?:\s+\[[ xX]\])?|\d+[.)])\s+)*/, "").replaceAll("![", "[")).trim()).filter(Boolean);
-
-// threadWords is what a list says a thread of messages is about: its title, the first line written in it, without whom
-// it was put to; and words, what was said last in it, or what else its only message says.
-export function threadWords(messages) {
-  const written = messages.filter((m) => !m.deletedAt).map((m) => linesOf(m.body)).filter((lines) => lines.length);
-  if (!written.length) return { title: messages.length && messages.every((m) => m.deletedAt) ? "Deleted messages" : "No words", words: "" };
-  const [title, ...rest] = written[0];
-  return { title: title.replace(/^(?:@[A-Za-z0-9-]+[,:]?\s+)+/, ""), words: (written.length > 1 ? written.at(-1) : rest).join(" ") };
-}
 
 // peopleOf names who takes part in a thread of messages, the viewer first, with each agent that was asked in it.
 export function peopleOf(messages) {
@@ -122,7 +109,7 @@ export async function conversationPage(s, signal, drafts) {
     return boxes.get(v.t.id);
   };
   const start = newBox ? secondaryButton("New thread", { size: "xs", glyph: "plus", href: "#thread-" + newThread, onclick: moveTo("#thread-" + newThread) }) : null;
-  const list = threadList(count, start, rows, more, newBox && s.askBarNote);
+  const list = threadList(count, start, rows, more);
   list.hidden = true;
   const none = h("div", {});
   const drawNew = () => {

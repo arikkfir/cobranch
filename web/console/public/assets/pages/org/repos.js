@@ -53,7 +53,6 @@ const reposPath = (org) => "/orgs/" + org.slug + "/repos";
 const standingsPath = (org) => "/orgs/" + org.slug + "/standings";
 export const view = "organization.repositories";
 export const crumbs = [{ label: "Repositories" }];
-export const hint = "Ask about your repositories, or start a new one";
 
 // The organization's repositories that the viewer may read (Figma "The list"), a row each with its branches on their way to
 // main, under what they come to and their filters. It follows them, and how they stand, while it shows. For a visitor, whose

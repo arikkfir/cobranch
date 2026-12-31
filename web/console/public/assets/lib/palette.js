@@ -1,5 +1,5 @@
-// The palette: Jump to, a search field in the ask bar's place, over which the names that its words find stand. ⌘K, the
-// island's Search, a phone's magnifier and the key at the ask bar's end open it, on every page of an organization. It reads
+// The palette: Jump to, a search field at the window's foot, over which the names that its words find stand. ⌘K, the
+// island's Search and a phone's magnifier open it, on every page of an organization. It reads
 // what the Console lists already, as its viewer may read it, and searches no code, message or log: a visitor finds what the
 // organization makes public. Enter goes to the marked row, and what is typed is sent to nobody.
 //
@@ -27,7 +27,6 @@ import { base } from "./state.js";
 import { issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { plainSubject, subjectLine } from "./subjectline.js";
 import { iconButton } from "./ui/actions.js";
-import { askBarSearch } from "./ui/askbar.js";
 import { palette, paletteBranchRow, paletteRow, paletteWorkRow } from "./ui/palette.js";
 import { agentAvatar } from "./ui/people.js";
 import { islandSearch } from "./ui/shell.js";
@@ -52,12 +51,11 @@ const { el, field, show, mark, holdHeight, toStart, say } = palette({ placeholde
 el.hidden = true;
 const toggles = []; // the island's Search and a phone's magnifier
 
-// paletteElement is what holds the palette. searchButton is the island's Search, phoneSearchButton the magnifier of a
-// phone's header, and barSearchButton the key at the ask bar's end, which the palette hides while it is open.
+// paletteElement is what holds the palette. searchButton is the island's Search, and phoneSearchButton the
+// magnifier of a phone's header.
 export const paletteElement = () => el;
 export const searchButton = () => toggle(islandSearch(paletteKeyName(), opening()));
 export const phoneSearchButton = () => toggle(iconButton("search", "Search", { size: 36, ...opening() }));
-export const barSearchButton = () => askBarSearch(paletteKeyName(), opening());
 const opening = () => ({ title: `Search (${paletteKeyName()})`, "aria-keyshortcuts": paletteKeyARIA(), "aria-haspopup": "dialog", onclick: (e) => (opened ? close() : open(e.currentTarget)) });
 function toggle(button) {
   button.hidden = !page;

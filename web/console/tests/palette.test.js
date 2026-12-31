@@ -6,8 +6,6 @@ import { beforeEach, test } from "node:test";
 import { abandoned, answers, asked, hold, resizeWindow, settled, statuses, tellWindow } from "./support/shell.js";
 
 const { orgPages } = await import("../public/assets/lib/assets.js");
-const { askBarElement } = await import("../public/assets/lib/askbar.js");
-const { privateSubject } = await import("../public/assets/lib/chat.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { frame, showMove, showOutside } = await import("../public/assets/lib/layout.js");
 const { paletteElement } = await import("../public/assets/lib/palette.js");
@@ -39,14 +37,14 @@ function organization({ permissions = ["org.read"], issuePermissions = ["issues.
   can = (p) => permissions.includes(p);
   const lists = { repositories: [repository("website"), repository("push-relay")], views: [{ id: "all", name: "All issues", builtIn: true }, { id: "v1", name: "Pushed this week", pinned: true }], issues: [issue(57, "Annotation API")], agents: [agent("a1", "Builder"), agent("a2", "Pusher", { retiredAt: "2026-12-01T09:00:00Z" })], artifacts: [artifact("d1", "Push times, November"), artifact("d2", "Pushes nobody may open", [])], branches: [branch("main", 1), branch("feature/push-worker", 412, "blocked", 3)], ...held };
   Object.assign(answers, { [path + "/repos"]: { repositories: lists.repositories }, [path + "/issue-views"]: { views: lists.views }, [path + "/issues"]: { issues: lists.issues }, [path + "/agents"]: { agents: lists.agents }, [path + "/tasks"]: { tasks: [] },
-    [path + "/artifacts"]: { artifacts: lists.artifacts }, [path + "/repos/website/branches"]: { branches: lists.branches }, [path + "/conversation"]: { threads: [], updatesCursor: "c1" }, [path + "/members"]: { members: [] } });
+    [path + "/artifacts"]: { artifacts: lists.artifacts }, [path + "/repos/website/branches"]: { branches: lists.branches }, [path + "/members"]: { members: [] } });
   return path;
 }
 
 // show draws the page of org at the path after its own, under no organization with org null.
 async function show(after = "", { of = org } = {}) {
   location.href = "https://cobranch.test/" + (of?.slug ?? "account") + after;
-  const main = frame({ org: of, can, crumbs: [{ label: "Page" }], subject: of && can("org.read") ? privateSubject("org:" + of.slug, "Acme", false, "/orgs/" + of.slug + "/conversation", (p) => p !== "agents.assign") : null });
+  const main = frame({ org: of, can, crumbs: [{ label: "Page" }] });
   main.append(h("h1", {}, "Page"));
   await settled();
   return main;
@@ -63,7 +61,7 @@ const marked = () => options().filter((row) => row.getAttribute("aria-selected")
 const notes = () => el().querySelectorAll(".menu-note").map((note) => note.textContent);
 const heading = () => el().querySelector(".menu-heading").textContent;
 const search = (holder) => document.querySelector(holder + ' [aria-label="Search"]');
-const lists = (path) => asked.filter((one) => one.startsWith(path) && !one.endsWith("/conversation"));
+const lists = (path) => asked.filter((one) => one.startsWith(path));
 const status = () => el().querySelector("[role=status]").textContent;
 // openRead opens the palette and waits until its lists came.
 async function openRead() {
@@ -93,7 +91,7 @@ test("what opens it, and gets the focus back as it closes", async (t) => {
   const main = await show("/website"), button = h("button", { type: "button" }, "On the page");
   main.append(button);
   const ways = { "⌘K or Ctrl+K": () => { button.focus(); pressShortcut(); return button; }, "the island's Search": () => { const el = search(".island"); el.focus(); el.click(); return el; },
-    "a phone's magnifier": () => { const el = search(".phone-header"); el.focus(); el.click(); return el; }, "the key at the ask bar's end": () => { const el = search(".app-ask-bar"); el.focus(); el.click(); return el; } };
+    "a phone's magnifier": () => { const el = search(".phone-header"); el.focus(); el.click(); return el; } };
   for (const [name, openIt] of Object.entries(ways)) {
     await t.test(name, () => {
       const from = openIt();
@@ -106,7 +104,7 @@ test("what opens it, and gets the focus back as it closes", async (t) => {
       assert.equal(search(".island").getAttribute("aria-expanded"), "false");
     });
   }
-  for (const holder of [".island", ".phone-header", ".app-ask-bar"]) assert.deepEqual([search(holder).title, search(holder).getAttribute("aria-haspopup")], ["Search (Ctrl+K)", "dialog"]);
+  for (const holder of [".island", ".phone-header"]) assert.deepEqual([search(holder).title, search(holder).getAttribute("aria-haspopup")], ["Search (Ctrl+K)", "dialog"]);
 });
 
 test("what closes it", async (t) => {
@@ -245,10 +243,10 @@ test("on a phone its field says less, which fits", async () => {
   assert.equal(field().placeholder, "Jump to a repository, an issue, an agent…");
 });
 
-test("whoever writes in the ask bar finds the words, and the focus, where they left them", async () => {
+test("whoever writes on the page finds the words, and the focus, where they left them", async () => {
   organization();
-  await show("/website");
-  const text = askBarElement().querySelector("textarea");
+  const text = h("textarea");
+  (await show("/website")).append(text);
   text.value = "Why does it wait?";
   text.focus();
   pressShortcut();

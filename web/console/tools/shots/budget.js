@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 // shellLimit is that of the shell: the viewer's organizations, and one list of the menu that is open.
 export const shellLimit = 2;
-// pageBudget is that of every page that the table doesn't name, and conversationBudget that of the conversation beside a
-// page or over it, or of the activity in its place: what is new in it, and on an issue its agent's plan.
+// pageBudget is that of every page that the table doesn't name, and conversationBudget that of the conversation over a
+// page, or of the activity in its place: what is new in it, and on an issue its agent's plan.
 const pageBudget = { limit: 3 };
 export const conversationBudget = { limit: 2 };
 

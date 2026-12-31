@@ -1,5 +1,4 @@
 import { activitySpecimens } from "../lib/activityspecimens.js";
-import { askBarSpecimens } from "../lib/askbarspecimens.js";
 import { logo, mark, markSmall } from "../lib/brand.js";
 import { containerSpecimens } from "../lib/containerspecimens.js";
 import { h } from "../lib/dom.js";
@@ -49,7 +48,7 @@ const families = () => [
   { name: "Actions", sections: [actions()] },
   { name: "Choices and fields", sections: [choices(), options(), fields(), sentenceSpecimens()] },
   { name: "Status and people", sections: statusSpecimens() },
-  { name: "Getting around", sections: [...shellSpecimens(), ...askBarSpecimens(), ...paletteSpecimens()] },
+  { name: "Getting around", sections: [...shellSpecimens(), ...paletteSpecimens()] },
   { name: "Overlays", sections: overlaySpecimens() },
   { name: "Containers", sections: containerSpecimens() },
   { name: "Data", sections: dataSpecimens() },

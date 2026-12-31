@@ -101,7 +101,7 @@ Object.defineProperty(globalThis, "navigator", { configurable: true, value: { cl
 const branch = "/orgs/acme/repos/web/branches/x";
 const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
 // subject is the branch's conversation, as the host shows it.
-const subject = { key: "branch:acme/web/x", placement: "beside", chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true, at };
+const subject = { key: "branch:acme/web/x", chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true, at };
 const ada = { id: "p1", displayName: "Ada", username: "ada" };
 const message = (id, extra = {}) => ({ id, version: 1, body: "About " + id + ".", author: ada, createdAt: "2026-12-18T09:00:00Z", ...extra });
 const resolved = { resolvedAt: "2026-12-18T10:00:00Z" };
