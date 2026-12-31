@@ -6,6 +6,7 @@
 // views, about the repository alone, and an epic's page those of its issues, in the order they were dragged into while the
 // view has no sort, which it says under them (orderFoot).
 
+import { filterIn } from "./activityfilter.js";
 import { api } from "./api.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
@@ -21,7 +22,7 @@ import { readTagged } from "./live.js";
 import { visiting } from "./organization.js";
 import { go, unlessLeft } from "./router.js";
 import { base, me } from "./state.js";
-import { addressOf, change, editsView, keepAddress, listedDefinition, offeredProperties, phoneWidth, viewHref, widen, withConditions } from "./viewchange.js";
+import { addressOf, change, editsView, listedDefinition, offeredProperties, phoneWidth, showIssueKey, viewHref, widen, withConditions } from "./viewchange.js";
 import { viewConditions } from "./viewconditions.js";
 import { isEmpty, isUnmatched, keptConditions, noneHint } from "./viewempty.js";
 import { noSuchView, viewHead } from "./viewhead.js";
@@ -51,7 +52,7 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   }
   const [choices, views] = await unlessLeft(Promise.all([choicesRead, listed]));
   const can = issueCan(orgCan, choices.repositories);
-  const v = { org, can, orgCan, repository, epic, epicIssueCount, view: answer.data, viewTag: answer.tag, views, choices, error: failure(), standing: null, mineCount: null, blockedKey: null };
+  const v = { org, can, orgCan, repository, epic, epicIssueCount, view: answer.data, viewTag: answer.tag, views, choices, error: failure(), standing: null, mineCount: null, blockedKey: null, epicActivityFilter: filterIn(location.search) };
   v.path = viewHref(org, v, v.view.id);
   v.saved = savedDefinition(epic && v.view.id === "all" ? { definition: { ...v.view.definition, groupBy: [], properties: epicProperties } } : v.view);
   const params = new URLSearchParams(location.search);
@@ -69,7 +70,7 @@ export async function issuesView({ org, can: orgCan, repository = null, epic = n
   v.foot = orderFoot(v);
   v.body = issuesBody({ org, can, choices: v.choices, repository, epic, followKind: epic ? "epic" : "issues", viewID: v.view.id, fail: (err) => v.error.fail(err), empty: () => noneHint(v), onDrag: (isDragging) => v.foot.show(isDragging),
     onChange: v.head.changed, onProperties: (properties) => change(v, { ...v.shown, properties }), selection: v.selection, onSelect: () => v.panel.show(), isPanelShown: () => !v.panel.el.hidden });
-  v.panel = issuePanel({ org, can, choices: v.choices, selection: v.selection, onName: (identifier) => { v.issueKey = identifier; keepAddress(v, location.hash); }, onClose: () => {
+  v.panel = issuePanel({ org, can, choices: v.choices, selection: v.selection, onName: (identifier) => showIssueKey(v, identifier), onClose: () => {
     Object.assign(v.selection, { numbers: new Set(), anchor: null });
     v.body.mark();
     v.panel.show();
