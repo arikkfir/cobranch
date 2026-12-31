@@ -29,7 +29,7 @@ import { islandChat, phoneChat, showAnswered } from "./ui/shell.js";
 const phone = matchMedia("(max-width: 767px)");
 
 let page = null; // { org, can } of the page on screen, or null where its viewer has no chat
-let opened = null; // { agents, talk, isChoosing } while it is open: the agents to chat with, what the viewer says to one, and whether they choose another
+let opened = null; // { agents, talk, isChoosing, askedID } while it is open: the agents to chat with, what the viewer says to one, whether they choose another, and the ID of the one that they chose last
 let openingCount = 0; // how many times it opened or closed, by which what was read for one that closed is dropped
 let answeredID = null; // the ID of the agent that answered since the viewer last saw its chat
 let ownPage = null; // { shows, focus }, the page of an agent's chats drawn last
@@ -174,9 +174,11 @@ function letGo(talk) {
 
 // showTalk shows what the viewer says to agent, the latest of it, or, with words, a new chat that starts with them.
 async function showTalk(agent, words = "") {
-  const { org, can } = page, n = openingCount, before = opened.talk;
-  const talk = talks.get(agent.id) ?? await talkWith(org, agent, can);
-  if (n !== openingCount) return letGo(talk);
+  const { org, can } = page, asking = opened, before = opened.talk;
+  asking.askedID = agent.id;
+  const latest = talks.has(agent.id) ? null : (await apiPage(agentSubject(org, agent, can).chat + "?limit=1")).data;
+  if (opened !== asking || asking.askedID !== agent.id) return; // closed since, or another was chosen
+  const talk = talks.get(agent.id) ?? talkWith(org, agent, can, latest);
   Object.assign(opened, { talk, isChoosing: false });
   if (before && before !== talk) letGo(before);
   keepLastAgent(org, agent.id);
@@ -222,11 +224,11 @@ function choicesOf(org, agents, current) {
   return agentChatChoices(choices, "Every agent of " + org.name + " that you may ask.");
 }
 
-// talkWith is what the viewer says to agent, one of org's, and what it answers, read and followed until stop: parts, what
+// talkWith is what the viewer says to agent, one of org's, and what it answers, from latest on, the page of the chat that
+// holds its latest thread, followed until stop: parts, what
 // shows of it, shown, which hears that they do, and startWith, which starts a new chat with words in its composer.
-async function talkWith(org, agent, can) {
+function talkWith(org, agent, can, latest) {
   const stopped = new AbortController(), { signal } = stopped, s = agentSubject(org, agent, can);
-  const { data } = await apiPage(s.chat + "?limit=1");
   const { error, fail, live } = conversationNotices(), foot = agentChatFoot(), intro = introOf(org, agent), messages = agentChatMessages(intro);
   const atEnd = () => messages.scrollHeight - messages.scrollTop - messages.clientHeight < 24, toEnd = () => { messages.scrollTop = messages.scrollHeight; };
   const pageLink = iconButton("maximize-2", "All your chats with " + agent.name, { size: 32, href: chatPage(org, agent.id), "data-nav": "" });
@@ -259,8 +261,8 @@ async function talkWith(org, agent, can) {
     startWith: (words) => { showThread(null); if (words) newBox.fill(words); },
     stop: () => { stopped.abort(); if (talks.get(agent.id) === talk) talks.delete(agent.id); } };
   talks.set(agent.id, talk);
-  data.threads.forEach((t) => board.place(t));
+  latest.threads.forEach((t) => board.place(t));
   showThread([...board.views.values()][0] ?? null);
-  followChat(s.chat, data.updatesCursor, board.apply, live, signal);
+  followChat(s.chat, latest.updatesCursor, board.apply, live, signal);
   return talk;
 }

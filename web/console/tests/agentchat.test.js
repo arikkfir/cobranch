@@ -4,7 +4,7 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { abandoned, app, answers, hold, resizeWindow, sent, settled, statuses, tellWindow } from "./support/shell.js";
+import { abandoned, app, answers, asked, hold, resizeWindow, sent, settled, statuses, tellWindow } from "./support/shell.js";
 import { builder, button, chatOf, critic, org, pathOf, press, retired, said, showChats, showIssues, taskOf, threadOf, tied } from "./support/agentchats.js";
 
 const { agentChatElement, chatWith, closeAgentChat, startChat } = await import("../public/assets/lib/agentchat.js");
@@ -150,6 +150,31 @@ test("closed as a message is on its way, it keeps the words that couldn't be sen
   await opened();
   assert.equal(composerText().value, "And now?");
   composerText().value = "";
+});
+
+test("a chat that is read late follows nothing, once it was opened again or another agent was chosen", async () => {
+  const updates = chatOf(builder) + "/updates", release = hold(chatOf(builder), 1);
+  hold(updates);
+  chatWith(builder.id);
+  await settledTwice();
+  closeAgentChat();
+  chatWith(builder.id);
+  await settledTwice();
+  asked.length = abandoned.length = 0;
+  release();
+  await settledTwice();
+  assert.deepEqual([asked, shownMessages()], [[], ["message-m1", "message-m2"]]);
+  press(chat.querySelector(".agent-chat-agent"));
+  await settledTwice();
+  const choices = chat.querySelectorAll(".agent-chat-choice"), releaseCritic = hold(chatOf(critic), 1);
+  press(choices[1]);
+  press(choices[0]);
+  releaseCritic();
+  await settledTwice();
+  assert.equal(name(), "Builder");
+  showOutside({ class: "centered" }, h("main"));
+  await settledTwice();
+  assert.deepEqual(abandoned, [updates], "and the one that shows stops with its page");
 });
 
 test("an agent that can't be asked here never leads to another", async (t) => {
