@@ -4,8 +4,8 @@
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { app, answers, hold, resizeWindow, sent, settled, statuses, tellWindow } from "./support/shell.js";
-import { builder, button, chatOf, critic, org, pathOf, press, said, showChats, showIssues, taskOf, threadOf } from "./support/agentchats.js";
+import { abandoned, app, answers, hold, resizeWindow, sent, settled, statuses, tellWindow } from "./support/shell.js";
+import { builder, button, chatOf, critic, org, pathOf, press, retired, said, showChats, showIssues, taskOf, threadOf, tied } from "./support/agentchats.js";
 
 const { agentChatElement, chatWith, closeAgentChat, startChat } = await import("../public/assets/lib/agentchat.js");
 const { h } = await import("../public/assets/lib/dom.js");
@@ -131,6 +131,34 @@ test("a page starts a new chat with words of its own, which the viewer finishes"
   await settledTwice();
   assert.deepEqual([isOpen(), name(), introShows(), composerText().value, document.activeElement === composerText(), sent], [true, "Builder", true, "Why did run 7 fail?", true, []]);
   composerText().value = "";
+});
+
+test("closed as a message is on its way, it keeps the words that couldn't be sent, and follows nothing more", async (t) => {
+  const messages = chatOf(builder) + "/threads/t1/messages", updates = chatOf(builder) + "/updates";
+  t.after(() => { delete statuses[messages]; });
+  hold(updates);
+  await opened();
+  const release = hold(messages, 1);
+  statuses[messages] = 500;
+  await send("And now?");
+  abandoned.length = 0;
+  closeAgentChat();
+  assert.deepEqual(abandoned, [], "the message may yet be sent");
+  release();
+  await settledTwice();
+  assert.deepEqual(abandoned, [updates]);
+  await opened();
+  assert.equal(composerText().value, "And now?");
+  composerText().value = "";
+});
+
+test("an agent that can't be asked here never leads to another", async (t) => {
+  for (const agent of [tied, retired]) {
+    await t.test(agent.name, async () => {
+      await chatWith(agent.id);
+      assert.deepEqual([name(), chat.querySelector(".agent-chat-intro-title").textContent, composerText()], [null, "No agent to ask", null]);
+    });
+  }
 });
 
 test("the buttons say that the agent answered while its chat was closed, until it opens", async (t) => {

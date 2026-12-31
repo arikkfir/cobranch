@@ -163,7 +163,7 @@ new ScrolledPage();
 const branch = "/orgs/acme/repos/web/branches/x";
 const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
 // drawn is the cards of the branch's diff, with its threads.
-const drawn = async () => ({ cards: (await diffCards(branch + "/diff", at, { chat: { chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true } })).cards.children });
+const drawn = async () => ({ cards: (await diffCards(branch + "/diff", at, { chat: { chat: branch + "/chat", timeline: branch + "/timeline", activityHref: "/acme/web/branches/b", post: true, moderate: true } })).cards.children });
 // placed is where a card shows its threads: those at its top and those under its lines, each folded or open.
 const placed = (card) => {
   const state = (el) => el.getAttribute("data-thread") + (find(el, hasClass("thread-messages")).hidden ? " folded" : " open");
@@ -312,13 +312,14 @@ test("a reopened thread opens again", async () => {
 
 test("replying and resolving under the line", async () => {
   threads = [thread("t1", "h1", "a.go")];
-  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true });
+  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", activityHref: "/acme/web/branches/b", post: true, moderate: true });
   let calls = 0;
   // A part drawn again replaces its listener: the first one here is never called.
   tallied.listen("files\na.go", () => { throw new Error("a replaced listener ran"); });
   tallied.listen("files\na.go", () => calls++);
   const [view] = tallied.under(threads[0].position, new Element("div"));
   button(view, "Reply").dispatch("click");
+  assert.equal(find(view, (el) => el.tagName === "a" && textOf(el) === "Open in the activity")?.getAttribute("href"), "/acme/web/branches/b#thread-t1");
   const form = find(view, (el) => el.tagName === "form");
   form.querySelector("textarea").value = "Because.";
   form.dispatch("submit");
@@ -345,7 +346,7 @@ test("drafting a reply to a thread, for the review", async () => {
   threads = [thread("t1", "h1", "a.go")];
   posted.length = 0;
   const d = drafting();
-  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true }, d);
+  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", activityHref: "/acme/web/branches/b", post: true, moderate: true }, d);
   const [view] = tallied.under(threads[0].position, new Element("div"));
   button(view, "Reply").dispatch("click");
   find(view, (el) => el.tagName === "form").querySelector("textarea").value = "Fixed in h1.";
@@ -369,7 +370,7 @@ test("editing and removing a drafted reply", async () => {
   threads = [thread("t1", "h1", "a.go")];
   const d = drafting();
   d.replies.push({ threadID: "t1", body: "First." }, { threadID: "t9", body: "Another thread's." });
-  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true }, d);
+  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", activityHref: "/acme/web/branches/b", post: true, moderate: true }, d);
   const [view] = tallied.under(threads[0].position, new Element("div"));
   assert.deepEqual(drafts(view), ["First."], "the drafts the tab kept show under their threads");
   button(view, "Edit").dispatch("click");
@@ -388,7 +389,7 @@ test("editing and removing a drafted reply", async () => {
 
 test("a reply box offers Add to review only while drafting a review", async () => {
   threads = [thread("t1", "h1", "a.go")];
-  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true });
+  const tallied = await lineThreads({ chat: branch + "/chat", timeline: branch + "/timeline", activityHref: "/acme/web/branches/b", post: true, moderate: true });
   const [view] = tallied.under(threads[0].position, new Element("div"));
   button(view, "Reply").dispatch("click");
   assert.equal(button(view, "Add to review"), null);

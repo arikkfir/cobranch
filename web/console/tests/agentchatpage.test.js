@@ -3,8 +3,8 @@
 // (agentchat.test.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
-import { app, answers, hold, resizeWindow, sent, settled, tellWindow } from "./support/shell.js";
-import { builder, button, chatOf, critic, moves, noa, pathOf, press, retired, said, scrolledPage, showChats, showIssues, taskOf, threadOf } from "./support/agentchats.js";
+import { app, answers, asked, hold, resizeWindow, sent, settled, tellWindow } from "./support/shell.js";
+import { builder, button, chatOf, critic, moves, noa, pathOf, press, retired, said, scrolledPage, showChats, showIssues, taskOf, threadOf, tied } from "./support/agentchats.js";
 
 const { goToThread } = await import("../public/assets/lib/agentchatpage.js");
 const chat = chatOf(builder);
@@ -47,6 +47,10 @@ test("the agents to chat with lead to their own pages, a retired one's while it 
     main = await showChats(retired, [threadOf("t9", [said("m9", "Write it down.")])]);
     assert.deepEqual(places(), [placeOf(builder, false), placeOf(critic, false), placeOf(retired, true)]);
     assert.deepEqual([shownMessages(), composerText(), button(main, "New chat"), main.querySelector(".composer-note").textContent], [["message-m9"], null, undefined, "Scribe is retired, and takes no more work."]);
+  });
+  await t.test("nor does one that works in a repository alone", async () => {
+    main = await showChats(tied, []);
+    assert.deepEqual([composerText(), main.querySelector(".composer-note").textContent], [null, "Mender works in web alone: ask it on a branch there."]);
   });
 });
 
@@ -165,6 +169,20 @@ test("the chat that the address names once older ones are read shows, whichever 
   assert.deepEqual([shownRow(), shownMessages(), main.querySelector(".thread-list-count").textContent], [["The mirror"], ["message-m1", "message-m2"], "2 chats"]);
 });
 
+test("a page that its viewer left reads no more of the older chats", async (t) => {
+  const read = globalThis.fetch, older = chat + "/older";
+  t.after(() => { globalThis.fetch = read; });
+  globalThis.fetch = (url, options) => read(url, options).then((r) => ({ ...r, headers: { get: (name) => (name === "Link" ? `</v1${older}>; rel="next"` : r.headers.get(name)) } }));
+  answers[older] = { threads: [mirror] };
+  const release = hold(older, 1);
+  await show("#message-gone", [secrets]);
+  await showIssues();
+  asked.length = 0;
+  release();
+  for (let i = 0; i < 4; i++) await settled();
+  assert.deepEqual(asked.filter((path) => path === older), []);
+});
+
 test("a phone shows the list, or the chat that the address names, whose way back is the list", async () => {
   resizeWindow(390);
   const showsThread = () => main.querySelector(".conversation-columns").classList.contains("conversation-columns-thread");
@@ -191,6 +209,17 @@ test("no chat opens over it: the island's Chat, and its keys, lead to its compos
     opening();
     assert.deepEqual([over.hidden, document.activeElement === composerText()], [true, true]);
   }
+  resizeWindow(390);
+  press(button(main, "Chats"));
+  await settled();
+  const thread = main.querySelector(".open-thread");
+  thread.hidden = true; // as the styles have it, beside a phone's list
+  document.body.focus();
+  island.click();
+  thread.hidden = false;
+  await settled();
+  assert.deepEqual([over.hidden, location.hash, document.activeElement === composerText()], [true, "#thread-new", true], "from a phone's list, a new chat's");
+  resizeWindow(1440);
   await showIssues();
   island.click();
   await settled();

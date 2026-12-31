@@ -13,6 +13,7 @@ import { h } from "./dom.js";
 import { ago, plural, whenExactly } from "./format.js";
 import { replaceKeeping } from "./keepstate.js";
 import { goesBack, goToPlace, keepPlace, settle } from "./place.js";
+import { unlessLeft } from "./router.js";
 import { endShows, reveal as scrollTo, setScrollTop, shows } from "./scroll.js";
 import { agents, follows } from "./state.js";
 import { threadWords } from "./threadwords.js";
@@ -41,8 +42,7 @@ export function goToThread() {
 // until the Console draws another page.
 export async function showAgentChats(org, main, can, agent) {
   const s = agentSubject(org, agent, can), stopped = new AbortController(), { signal } = stopped, readers = "Only you and " + agent.name;
-  const first = await apiPage(s.chat);
-  if (!main.isConnected) return;
+  const first = await unlessLeft(apiPage(s.chat));
   follows(stopped, "own");
   const { error, fail, live, missing } = conversationNotices();
   const count = threadCount(), rows = threadRows(), threads = h("div", {}), foot = openThreadFoot(), header = h("div", {});
@@ -50,11 +50,9 @@ export async function showAgentChats(org, main, can, agent) {
   let shown = null; // the view of the thread that shows, null for a new one
   let isWhole = true; // whether the list holds every thread
 
-  // moveTo moves within the page, to the thread that hash names, or with none to a phone's list, from its top, as a link
-  // to it does, but for one opened in a new tab.
-  const moveTo = (hash) => (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-    e.preventDefault();
+  // goTo moves within the page, to the thread that hash names, or with none to a phone's list, from its top. moveTo has a
+  // link do so, but for one opened in a new tab.
+  const goTo = (hash) => {
     if (location.hash !== hash) {
       keepPlace();
       history.pushState(null, "", location.pathname + location.search + hash);
@@ -62,6 +60,11 @@ export async function showAgentChats(org, main, can, agent) {
     }
     reveal();
     if (!hash) setScrollTop(0);
+  };
+  const moveTo = (hash) => (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    goTo(hash);
   };
   const messagesOf = (v) => [...v.messages.values()].map(({ m }) => m);
   const drawRow = (v) => {
@@ -79,8 +82,8 @@ export async function showAgentChats(org, main, can, agent) {
   const showNewest = () => { if (shown) scrollTo(shown.status, "nearest"); };
   const more = ghostButton("Older chats", { size: "xs", hidden: true });
   // The chat over the page leaves its drafts first.
-  setOwnPage(header, agent.id, () => foot.querySelector("textarea")?.focus());
-  const board = threadBoard(s, { post: s.post, moderate: s.moderate, signal, fail, drafts: draftsOf(agent.id), atBottom: endShows, keepDown: (was) => { if (was) showNewest(); }, chat: { faceSize: 32, onTask: () => {} },
+  setOwnPage(agent.id, { shows: () => !!newBox && shows(columns), focus: () => (shows(foot) ? foot.querySelector("textarea").focus() : goTo("#thread-" + newThread)) });
+  const board = threadBoard(s, { post: s.post, moderate: s.moderate, signal, fail, drafts: draftsOf(agent.id), atBottom: endShows, keepDown: (was) => { if (was) showNewest(); }, chat: { faceSize: 32 },
     attach: (v, older) => {
       const item = threadItem();
       items.set(v.t.id, item);
@@ -133,7 +136,7 @@ export async function showAgentChats(org, main, can, agent) {
     let named = board.linked();
     if (!named && isNamed() && linkedThread() !== newThread) {
       try {
-        named = await pages.find(board.linked);
+        named = await pages.find(board.linked, signal);
       } catch (err) {
         fail(err);
       }
