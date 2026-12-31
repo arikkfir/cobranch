@@ -59,7 +59,7 @@ export async function showIssue(org, main, can, identifier, { viewID = "all", me
   const section = its ? kept.epic ??= await epicSection(page, viewID, kept) : null;
   const deliveredAt = issue.status === "delivered" ? statusHistory(issue, read.events).at(-1).at : null;
   const { els, actions } = section ? { els: [] } : journeyParts(page, journey, { branches: read.branches, deliveredAt }, kept);
-  const tabs = kept.tabs ??= pageTabs();
+  const tabs = kept.tabs ??= pageTabs(main);
   kept.activity = issueActivity(page, read.branches, "activity", { kept: kept.activity, show: () => tabs.show("activity"), onCount: tabs.count });
   recrumb(main, issueCrumbs(page, actions));
   // The section and the activity stay in the page while the rest is drawn again, with their scroll, a drag and what is written
