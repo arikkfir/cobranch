@@ -4,7 +4,7 @@ import { api } from "./api.js";
 import { deliverySubject } from "./chat.js";
 import { eventLine } from "./deliveryevents.js";
 import { capitalized } from "./format.js";
-import { drawnActivity, writersNote } from "./pageactivity.js";
+import { drawnActivity, sayReaders, writersNote } from "./pageactivity.js";
 import { environmentName } from "./sentences/environments.js";
 
 // deliveryActivity is the activity of delivery d on its page, whose lines say facts too: kept, the one drawn before, while its
@@ -16,7 +16,7 @@ export function deliveryActivity({ org, repo, path, at, can, orgCan }, d, facts,
   let told = facts;
   const subject = Object.assign(deliverySubject(org, repo, path, d.number), may, writersNote(org, repo.slug), { at, timeline: path + "/deliveries/" + d.number + "/timeline",
     types: ["message", "action"], foldedCount: Infinity, eventLine: (entry) => eventLine(at, entry, told) });
-  if (isPublic) Object.assign(subject.readers, { words: "everyone, visitors too", firstWords: undefined });
+  sayReaders(subject.readers, org, isPublic);
   const shown = drawnActivity(subject, "activity", { marks, show, onCount });
   shown.tell = (now) => {
     if (JSON.stringify(now) === JSON.stringify(told)) return;

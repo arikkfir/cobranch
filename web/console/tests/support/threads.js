@@ -2,7 +2,7 @@
 // they show: api holds what the API answers and the changes it was sent, and boardOf draws threads in a conversation.
 import "./dom.js";
 
-Object.assign(globalThis, { window: globalThis, location: { href: "http://console.test/", pathname: "/", search: "", hash: "" }, addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
+Object.assign(globalThis, { window: globalThis, location: { href: "http://console.test/", pathname: "/", search: "", hash: "" }, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }),
   localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} }, setInterval: () => 0, requestAnimationFrame: () => 0, getComputedStyle: () => ({}),
   HTMLTextAreaElement: class { get value() { return this.text || ""; } set value(text) { this.text = text; } setRangeText() {} } });
 Object.assign(document, { hidden: false, createTextNode: (text) => text });

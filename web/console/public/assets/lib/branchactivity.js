@@ -11,7 +11,7 @@ import { hasActivity, keepActivity } from "./shownactivity.js";
 import { h } from "./dom.js";
 import { ago, commitLink, plural, whenExactly } from "./format.js";
 import { visiting } from "./organization.js";
-import { pageActivity, pageTabs, writersNote } from "./pageactivity.js";
+import { pageActivity, pageTabs, sayReaders, writersNote } from "./pageactivity.js";
 import { authorParts, principalParts } from "./principal.js";
 import { shownPrincipal } from "./principaldata.js";
 import { countsNoMore, verdictOf } from "./sentences/branchrows.js";
@@ -78,7 +78,7 @@ function subjectOf(ctx, b, may, asks) {
     eventLine: (entry) => eventLine({ org, at, isMain }, entry),
     reviewCard: (review, comments, isOpenOnly) => reviewCard({ org, at, head: isMain ? null : subject.head }, review, comments, isOpenOnly) });
   subject.readers.name = isMain ? b.name : "#" + b.number;
-  if (repo.visibility === "public") Object.assign(subject.readers, { words: "everyone, visitors too", firstWords: undefined });
+  sayReaders(subject.readers, org, repo.visibility === "public");
   return subject;
 }
 

@@ -14,9 +14,10 @@ import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // peopleRead are the members of each organization a menu read, by its slug: { at, request, people }, where request
 // is the read and people its answer once it arrives. A text box reads them as it gets the focus, so they are there by
-// the time an @ is typed; they are read again once a minute has passed.
+// the time an @ is typed; they are read again once a minute has passed. The menu of who reads a message offers them too
+// (lib/readermenu.js).
 const peopleRead = new Map();
-const peopleOf = (slug) => {
+export const peopleOf = (slug) => {
   const read = peopleRead.get(slug);
   if (read && Date.now() - read.at < 60000) return read;
   const fresh = { at: Date.now(), people: read ? read.people : null };

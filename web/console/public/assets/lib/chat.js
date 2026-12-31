@@ -16,6 +16,8 @@ import { mentionMenu } from "./mentionmenu.js";
 import { planAnswers } from "./plan.js";
 import { mention, principal, principalParts } from "./principal.js";
 import { shownPrincipal } from "./principaldata.js";
+import { othersOf, readerChoice } from "./readermenu.js";
+import { allWords, narrowest, onlyWords } from "./readers.js";
 import { replyTree } from "./replytree.js";
 import { revealInPart } from "./scroll.js";
 import { sendKeyGlyphs, sendKeyName } from "./shortcuts.js";
@@ -24,8 +26,8 @@ import { keepTranscript } from "./transcriptsteps.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { codeLines } from "./ui/code.js";
 import { failure, notice } from "./ui/containers.js";
-import { answering, artifactCard, askedState as askedStateLink, askMenu, askMenuNote, askMenuRow, cardComposer, composer, composerAsk, composerReaders, composerSend, composerText, fitText, markLinked, message, messageAsked, messageAsks,
-  messageBody, messageDeleted, messageForm, messageQuote, messageReply, messageTask, putTask, showAsked, showAskedState, showMessageTask, statusReply, thread, threadEnd, threadFold, threadFoot, threadMessages, threadPlace, threadPlaceGone, threadPlaceLines, threadReplies, threadReply, threadResolved } from "./ui/conversation.js";
+import { answering, artifactCard, askedState as askedStateLink, askMenu, askMenuNote, askMenuRow, cardComposer, composer, composerAsk, composerSend, composerText, fitText, markLinked, message, messageAsked, messageAsks,
+  messageBody, messageDeleted, messageForm, messageQuote, messageReaders, messageReply, messageTask, putTask, showAsked, showAskedState, showMessageTask, statusReply, thread, threadEnd, threadFold, threadFoot, threadMessages, threadPlace, threadPlaceGone, threadPlaceLines, threadReplies, threadReply, threadResolved } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
 import { menuHeading, menuItem, moreButton } from "./ui/overlay.js";
 import { agentAvatar, unclaimedAvatar } from "./ui/people.js";
@@ -161,7 +163,7 @@ const shownLineCount = 10;
 const writers = new WeakMap();
 // joined are the texts that aren't empty, a blank line between them, and together the drafts there are, as one.
 const joined = (...texts) => texts.filter(Boolean).join("\n\n");
-const together = (...drafts) => ({ words: joined(...drafts.map((draft) => draft?.words)), agent: drafts.find((draft) => draft?.agent)?.agent });
+const together = (...drafts) => ({ words: joined(...drafts.map((draft) => draft?.words)), agent: drafts.find((draft) => draft?.agent)?.agent, readers: drafts.reduce((readers, draft) => narrowest(readers, draft?.readers ?? null), null) });
 
 // threadBoard draws the threads of what is said about subject s: place(t) draws
 // a thread, or draws it again as it is now, and apply(u) one of the conversation's updates. o says what its viewer may
@@ -181,7 +183,7 @@ const together = (...drafts) => ({ words: joined(...drafts.map((draft) => draft?
 // lines of a file, a review comment, says over its messages which they are, with the lines themselves once showLines(id) asks
 // for them, which s.linesAt(anchor, startLine, endLine) reads; it can be resolved, and folds into a line then. No other is.
 // o.drafts is a Map that keeps what the viewer wrote and hasn't sent once signal stops the board, for the next that draws
-// the conversation: { words, agent }, agent the one it asks, by the ID of the thread it replies to, "" for one it starts.
+// the conversation: { words, agent, readers }, agent the one it asks and readers those it names (lib/readermenu.js), by the ID of the thread it replies to, "" for one it starts.
 export function threadBoard(s, o) {
   const chat = s.chat, { post, moderate, signal } = o;
   const fail = (err, v) => o.fail(err, v);
@@ -280,8 +282,8 @@ export function threadBoard(s, o) {
 
   // asker picks the agent that the message of form asks: ask opens the agents that work here in a menu over form, and
   // picking one of them in the @ menu asks it too (askMentioned). The agent picked shows over text until its × asks nobody
-  // again; text's placeholder asks it, and send takes ask's place, where there is ask.
-  const asker = (form, text, ask, send) => {
+  // again; text's placeholder asks it, and send takes ask's place, where there is ask. changed runs after each pick.
+  const asker = (form, text, ask, send, changed) => {
     const placeholder = text.placeholder;
     let picked = null;
     const pick = (a) => {
@@ -292,6 +294,7 @@ export function threadBoard(s, o) {
       }
       text.placeholder = a ? "Ask " + a.name : placeholder;
       showAsked(form, a && a.name, () => { pick(null); text.focus(); });
+      changed?.();
     };
     pick(null);
     // rowsOf are the agents of list, each a row that picks its agent.
@@ -490,7 +493,7 @@ export function threadBoard(s, o) {
       text.focus();
     };
     const remove = () => ask(mine ? "Delete your message?" : "Delete " + (m.author ? m.author.displayName + "'s" : "this") + " message?",
-      "It shows as deleted to everyone in the conversation. This can't be undone.", "Delete",
+      "It shows as deleted to everyone who reads it. This can't be undone.", "Delete",
       () => api("DELETE", target, undefined, { "If-Match": `"${m.version}"` }).then(() => api("GET", target)).then((gone) => placeMessage(v, gone)));
     const act = (glyph, label, onclick) => iconButton(glyph, label, { size: 24, onclick });
     // copy(text, glyph, label) puts text on the clipboard, and its button says so for a moment: Copy the message's
@@ -526,7 +529,8 @@ export function threadBoard(s, o) {
       if (e.task) taskState(askedState, e.task);
     }
     const askedAgent = m.askedAgent ? principal(m.askedAgent, { agent: true }) : "an agent since gone";
-    const el = message({ ...who, nested: inCard, isNew: !isFirst && !m.deletedAt && !!o.isNew?.(m), label: m.author ? shownPrincipal(m.author).name : gone, when: timeOf(m.createdAt), edited: m.editedAt ? "Edited " + whenExactly(m.editedAt) : null, actions, onLine, id: idOf("message-" + m.id),
+    const readers = othersOf(m);
+    const el = message({ ...who, nested: inCard, isNew: !isFirst && !m.deletedAt && !!o.isNew?.(m), readers: readers && messageReaders(onlyWords(readers), allWords(readers)), label: m.author ? shownPrincipal(m.author).name : gone, when: timeOf(m.createdAt), edited: m.editedAt ? "Edited " + whenExactly(m.editedAt) : null, actions, onLine, id: idOf("message-" + m.id),
       agent: !agent ? null : m.taskNumber ? { href: taskAt(m.author, m.taskNumber), "data-nav": "", title: "An agent posted it, working task #" + m.taskNumber + "." } : {} },
     content, m.artifact && !m.deletedAt ? artifactOf(m.artifact) : null, m.taskNumber ? plans?.under(m, v) : null,
     !m.askedTaskNumber || o.chat || (o.nested && m.deletedAt) ? null : o.nested ? messageAsks(askedAgent, askedState) : messageAsked(askedAgent, link("#" + m.askedTaskNumber, taskHref, { "data-nav": "" }), askedState));
@@ -647,7 +651,8 @@ export function threadBoard(s, o) {
   const showFoot = (v) => { if (o.nested) v.foot.hidden = !!v.reply; };
   // replyBox is the composer that answers a thread, or the one of its messages that answeredMessageID names, by what
   // composerBox takes; sent runs once a reply was sent.
-  const replyBox = (v, { sent = () => {}, answeredMessageID, label = "Reply", ...options } = {}) => composerBox(o.chat ? "Send" : "Reply", label, { asks: s.ask, threadID: answeredMessageID ?? v.t.id, ...options }, (body, asked) => {
+  const replyBox = (v, { sent = () => {}, answeredMessageID, label = "Reply", ...options } = {}) => composerBox(o.chat ? "Send" : "Reply", label, { asks: s.ask, threadID: answeredMessageID ?? v.t.id,
+    answered: answeredMessageID ? v.messages.get(answeredMessageID).m : v.messages.values().next().value?.m, isForAll: !!(v.t.anchor || v.t.reviewID), ...options }, (body, asked) => {
     const was = atBottom();
     const send = (asks) => api("POST", chat + "/threads/" + v.t.id + "/messages", { body, answeredMessageID, ...asks });
     // In a chat each message asks the agent, but one that comes while a task of the thread has yet to end, which reads it.
@@ -667,30 +672,32 @@ export function threadBoard(s, o) {
   // asked) sends it, with what the API is told of the agent asked. Its text and ask let a page start one, and fill puts
   // words in it, after those that its viewer wrote, for them to finish. It starts with the draft of its thread, or of the
   // message it answers (threadID, none for a new thread), which it takes from drafts, and leaves its own there when the board
-  // stops, unless cancel closed it.
+  // stops, unless cancel closed it. Nested, it is for the readers of answered, the message it answers, for everyone, or for
+  // those its writer names (lib/readermenu.js), who stay named for the next one: it would tell everyone what was meant for
+  // them.
   //
   // The words stay as they are while they are sent, and are no draft meanwhile. Where the board stopped by the time they
   // couldn't be, the form that writes there now takes them back (writers), or else the drafts do. failed hears why, and
   // whether they are in the form it is of.
-  const composerBox = (sends, label, { asks, cancel, extra, placeholder = label, threadID = "" }, submit, failed = fail) => {
+  const composerBox = (sends, label, { asks, cancel, extra, placeholder = label, threadID = "", answered, isForAll }, submit, failed = fail) => {
     const text = composerText(label, placeholder, { name: "body", required: true, maxlength: 20000 });
     const send = composerSend(sends, o.chat ? 36 : undefined, o.nested ? " (" + sendKeyName() + "), in Markdown" : undefined), ask = asks && !inCard ? composerAsk() : null;
     let busy = false;
-    const written = () => ({ words: text.value, agent: picker?.agent() });
-    const write = ({ words, agent = null }) => { text.value = words; fitText(text); picker?.pick(agent); };
+    const written = () => ({ words: text.value, agent: picker?.agent(), readers: choice?.named() ?? null });
+    const write = ({ words, agent = null, readers }) => { text.value = words; fitText(text); picker?.pick(agent); if (readers !== undefined) choice?.take(readers); else choice?.warn(); };
     const isOpen = () => !cancel || !!form.parentElement; // which cancel takes one that closes out of, and sending a reply
     const writer = { isWriting: () => !busy && !signal.aborted && isOpen(), takeBack: (sent, err) => { write(together(sent, written())); failed(err, true); } };
     // leave leaves those drafts, as one, for the next form that writes there.
     const leave = (...left) => {
       const draft = together(...left);
-      if (draft.words || draft.agent) drafts.set(threadID, draft);
+      if (draft.words || draft.agent || draft.readers) drafts.set(threadID, draft);
     };
     const deliver = () => {
       const sent = written(), pressed = ask && !ask.hidden ? ask : send;
       busy = text.readOnly = true;
       showBusy(pressed);
       sendingCount++;
-      submit(sent.words, sent.agent ? { askedAgentID: sent.agent.id } : {}).finally(() => { sendingCount--; busy = text.readOnly = false; showReady(pressed); }).then(() => write({ words: "" }), (err) => {
+      submit(sent.words, { ...(sent.agent ? { askedAgentID: sent.agent.id } : {}), ...(sent.readers ? { readerIDs: sent.readers.map(({ id }) => id) } : {}) }).finally(() => { sendingCount--; busy = text.readOnly = false; showReady(pressed); }).then(() => write({ words: "" }), (err) => {
         if (writer.isWriting()) return failed(err, true);
         const now = writers.get(drafts)?.get(threadID);
         if (now?.isWriting()) return now.takeBack(sent, err);
@@ -698,7 +705,10 @@ export function threadBoard(s, o) {
         failed(err, false);
       }).then(() => o.chat?.onSettled?.());
     };
-    // Nested, the @ that starts a mention has a button of its own, and the composer says who reads what it sends.
+    // Nested, the @ that starts a mention has a button of its own, and the composer says who reads what it sends, and lets its
+    // writer choose.
+    let picker = null;
+    const choice = o.nested ? readerChoice(s, org, { answered, isForAll, text, asked: () => picker?.agent()?.id, form: () => form }) : null;
     const mentionButton = o.nested ? iconButton("at-sign", "Mention someone", { onclick: () => {
       const { value, selectionStart: at, selectionEnd: end } = text, lead = !at || /\s/.test(value[at - 1]) ? "@" : " @";
       text.value = value.slice(0, at) + lead + value.slice(end);
@@ -706,12 +716,14 @@ export function threadBoard(s, o) {
       text.setSelectionRange(at + lead.length, at + lead.length);
       text.dispatchEvent(new Event("input", { bubbles: true }));
     } }) : null;
-    const form = (o.nested ? cardComposer : composer)(text, { field: markCode(text), marks: o.nested ? [composerReaders(s.readers.name, s.readers.words, s.readers.firstWords), mentionButton] : undefined,
+    const form = (o.nested ? cardComposer : composer)(text, { field: markCode(text), marks: o.nested ? [choice.el, mentionButton] : undefined,
       end: [extra && extra(text), ask, o.nested ? key(sendKeyGlyphs()) : null, send].filter(Boolean), cancel, onsubmit: (e) => {
       e.preventDefault();
-      if (!busy && text.value.trim()) deliver();
+      if (busy || !text.value.trim()) return;
+      if (choice?.isMissing()) return choice.open();
+      deliver();
     } });
-    const picker = asks && !o.chat ? asker(form, text, ask, send) : null;
+    if (asks && !o.chat) picker = asker(form, text, ask, send, choice?.warn);
     mentionMenu(text, { anchor: form, under: Boolean(o.nested), picked: picker && picker.askMentioned });
     s.takeFiles?.(text, failed);
     const draft = drafts.get(threadID);
@@ -720,6 +732,8 @@ export function threadBoard(s, o) {
       text.value = draft.words;
       requestAnimationFrame(() => fitText(text));
       if (draft.agent) picker?.pick(draft.agent);
+      if (draft.readers) choice?.take(draft.readers);
+      else choice?.warn();
     }
     if (!signal.aborted) writers.set(drafts, (writers.get(drafts) ?? new Map()).set(threadID, writer));
     signal.addEventListener("abort", () => {

@@ -29,6 +29,12 @@ export const writersNote = (org, repoSlug) => ({
   noteAction: () => (me ? null : secondaryButton("Sign in", { size: "s", href: base + "sign-in?" + new URLSearchParams({ return: shownAddress() }), "data-nav": "" })),
 });
 
+// sayReaders has readers, those of a subject of org's, say who everyone is who reads it: visitors too, where it is public.
+export function sayReaders(readers, org, isPublic) {
+  Object.assign(readers, { isPublic, orgName: org.name });
+  if (isPublic) Object.assign(readers, { words: "everyone, visitors too", firstWords: undefined });
+}
+
 // pageActivity is where a page has the activity of what it is about, el, an activityColumn (lib/ui/activity.js): at its right, or,
 // in a window with no room for both, where pageTabs say so, in the place of its details (lib/shell.css).
 export const pageActivity = (el) => h("div", { class: "page-activity" }, el);

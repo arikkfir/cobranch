@@ -10,8 +10,9 @@ import { ghostButton, iconButton, link, secondaryButton } from "./ui/actions.js"
 import { activityChips, activityColumn, activityComment, activityEmpty, activityEntries, activityEntry, activityFold, activityHeading, activityLine, activityList, activityNews, activityPill, activityReview, filterButton, filterMenu, filterRow,
   showChips, showCount, showFiltered } from "./ui/activity.js";
 import { codeLines } from "./ui/code.js";
-import { askedState, asMention, cardComposer, composerCardNote, composerReaders, composerSend, composerText, message, messageAsks, messageBody, messageDeleted, messageQuote, messageReply, showAsked, showAskedState, thread, threadEnd,
-  threadFoot, threadMessages, threadPlace, threadPlaceGone, threadPlaceLines, threadReplies, threadReply, threadResolved } from "./ui/conversation.js";
+import { askedState, askMenuRow, asMention, cardComposer, composerCardNote, composerReaders, composerSend, composerText, message, messageAsks, messageBody, messageDeleted, messageQuote, messageReaders, messageReply, readerMenu, readerName, showAsked,
+  showAskedState, showComposerReaders, showWarning, thread, threadEnd, threadFoot, threadMessages, threadPlace, threadPlaceGone, threadPlaceLines, threadReplies, threadReply, threadResolved } from "./ui/conversation.js";
+import { textField } from "./ui/forms.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 import { key } from "./ui/status.js";
 
@@ -52,14 +53,23 @@ const deep = () => answered(said(dan, "3 hours ago", "Can it ship without the re
     answered(said(noa, "just now", "Agreed. I’ll watch the first hour.", { size: 24, isNew: true }), { quote: messageQuote("Dan Cohen", "Then ship it.", { href: "#" }) })] })] })] });
 
 // writing is an Activity composer that holds words, which asks the agent called asks, if any.
-function writing(words, { placeholder = "Write a message, or @mention someone", asks = null, held = null } = {}) {
+function writing(words, { placeholder = "Write a message, or @mention someone", asks = null, held = null, only = null, warns = null } = {}) {
   const text = composerText("Message", placeholder, { "data-held": held });
-  const form = cardComposer(text, { marks: [composerReaders("KF-42", "everyone who reads it", "everyone"), iconButton("at-sign", "Mention someone")], end: [key(sendKeyGlyphs()), composerSend("Send", 32, "")], onsubmit: (e) => e.preventDefault() });
+  const readers = composerReaders("KF-42", "everyone who reads it", "everyone", { isButton: true });
+  if (only) showComposerReaders(readers, null, only, only, { isOnly: true });
+  const form = cardComposer(text, { marks: [readers, iconButton("at-sign", "Mention someone")], end: [key(sendKeyGlyphs()), composerSend("Send", 32, "")], onsubmit: (e) => e.preventDefault() });
   if (words) text.value = words;
   if (asks) showAsked(form, asks, () => {});
+  if (warns) showWarning(form, ...warns);
   if (words) requestAnimationFrame(() => text.dispatchEvent(new Event("input")));
   return form;
 }
+
+// readsMenu is a Reader menu, of those named alone, if any.
+let menuCount = 0;
+const readsMenu = (named = null, found = []) => readerMenu("readers-" + ++menuCount, { everyone: { words: "Everyone who reads KF-42", note: "Now and later. KF-42 is private to Kfirs." }, isOnly: !!named, pick() {},
+  chips: h("div", {}, (named ?? []).map((p) => readerName(faceOf(p, 20), p.displayName, () => {}))), field: textField({ placeholder: "Add someone who reads KF-42", "aria-label": "Add a reader" }),
+  list: h("div", { hidden: !found.length }, found.map((p) => askMenuRow(faceOf(p, 24), p.displayName, "@" + p.displayName.split(" ")[0].toLowerCase()))) });
 
 const when = (words) => h("time", {}, words);
 const lines = () => [activityLine({ glyph: "git-commit-horizontal", words: [principal(builder), " pushed 2 commits, up to ", h("code", {}, "a41c0de")], when: when("9 minutes ago") }),
@@ -116,11 +126,13 @@ export const activitySpecimens = () => [
     states(["Open", column(remark(remarkLines(), "Agreed. Moving the acknowledgement after the graph write."))], ["Outdated", column(remark(threadPlaceGone(link("See them as they were", "#")), "Fixed in a41c0de."))], ["Resolved", column(thread({ label: "Thread", nested: true }, resolvedRemark(), Object.assign(threadMessages(), { hidden: true })))])]),
   section("Activity threads", "A message and its replies, each under what it answers. After four levels a reply moves in no more, and quotes what it answers. Reply shows while the pointer or the focus is on a message, and always on a phone.",
     [["Activity message", "message() messageReply() messageAsks() askedState() showAskedState() messageQuote()"], ["Activity thread", "thread() threadReplies() threadReply()"],
-      ["Activity composer", "cardComposer() composerReaders() showAsked() composerCardNote()"]],
+      ["Activity composer", "cardComposer() composerReaders() showComposerReaders() showAsked() showWarning() composerCardNote()"], ["Reader mark", "messageReaders()"], ["Reader menu", "readerMenu() readerName()"]],
     () => [states(["One message", column(talk(needs()))], ["With replies", column(talk(needs(), { replies: [waits(), done()] }))], ["Pointed at", column(talk(needs(), { replies: [waits({ replyTo: "Dan Cohen", "data-held": "hover" }), done()] }))],
       ["Long", column(talk(needs(), { earlier: ghostButton("Show 9 earlier replies", { size: "xs" }), replies: [waits(), done()] }))], ["Four levels", column(talk(needs(), { replies: [deep()] }))],
       ["Being answered", column(talk(needs(), { replies: [done()], reply: writing("Then I wait for it.", { held: "focus" }), foot: null }))],
-      ["Asked an agent", column(talk(asked("ai", "Working")))], ["Answered", column(talk(asked("success", "Answered")))], ["Deleted", column(talk(said(noa, "4 hours ago", messageDeleted("Deleted by Noa Levi, 12 December 2026 at 15:40.")), { replies: [done()] }))]),
+      ["For some alone", column(talk(said(noa, "4 hours ago", "The customer who reported this is Acme.", { readers: messageReaders("Only Dan and you", "Only Dan Cohen and you read it.") })))], ["Asked an agent", column(talk(asked("ai", "Working")))], ["Answered", column(talk(asked("success", "Answered")))], ["Deleted", column(talk(said(noa, "4 hours ago", messageDeleted("Deleted by Noa Levi, 12 December 2026 at 15:40.")), { replies: [done()] }))]),
     states(["At rest", column(writing(""))], ["Focus", column(writing("The push should not return until the branch status is recomputed.", { held: "focus" }))], ["Asks an agent", column(writing("@Builder help me with the review comments on the branch.", { asks: "Builder", held: "focus" }))],
-      ["May only read", column(composerCardNote("You read this. Writing here takes the permission to post messages in cobranch."))], ["Visitor", column(composerCardNote("Members of Kfirs write here.", secondaryButton("Sign in", { size: "xs" })))])]),
+      ["For those named", column(writing("The customer who reported this is Acme.", { only: "Only Noa and you", held: "focus" }))], ["Names someone who won’t read it", column(writing("@Dan the customer is Acme.", { only: "Only Noa and you", held: "focus", warns: ["Dan Cohen won’t read this.", secondaryButton("Let Dan read it", { size: "xs" })] }))],
+      ["May only read", column(composerCardNote("You read this. Writing here takes the permission to post messages in cobranch."))], ["Visitor", column(composerCardNote("Members of Kfirs write here.", secondaryButton("Sign in", { size: "xs" })))]),
+    states(["Everyone reads it", readsMenu()], ["Those named", readsMenu([noa, builder])], ["Finding one", readsMenu([noa], [dan])])]),
 ];
