@@ -111,6 +111,26 @@ func reviewIDs(t *testing.T, f *fixture, commits []int) []uuid.UUID {
 
 // TestVisitorsReadReachedReviews holds a page of reviews, of commits 3, 3, 6 and 7, to one call to the Git server for a
 // visitor, who reads those of the commits that a live ref reaches, and to none for a reader, who reads them all.
+// reviewedSHAs is the commits of reviews, sorted.
+func reviewedSHAs(reviews map[uuid.UUID]code.Review) []string {
+	shas := make([]string, 0, len(reviews))
+	for _, r := range reviews {
+		shas = append(shas, r.SHA)
+	}
+	slices.Sort(shas)
+	return shas
+}
+
+// sortedSHAs is the names of commits, given by their numbers in a fixture, sorted.
+func sortedSHAs(commits []int) []string {
+	shas := make([]string, 0, len(commits))
+	for _, n := range commits {
+		shas = append(shas, sha(n))
+	}
+	slices.Sort(shas)
+	return shas
+}
+
 func TestVisitorsReadReachedReviews(t *testing.T) {
 	for _, tt := range []struct {
 		name       string
@@ -136,19 +156,13 @@ func TestVisitorsReadReachedReviews(t *testing.T) {
 			if !sameError(err, tt.wantErr) {
 				t.Fatalf("got error %v, want %v", err, tt.wantErr)
 			}
-			var got, want []string
-			for _, r := range reviews {
-				got = append(got, r.SHA)
+			if err != nil {
+				return
 			}
-			for _, n := range tt.want {
-				want = append(want, sha(n))
-			}
-			slices.Sort(got)
-			slices.Sort(want)
-			if err == nil && !slices.Equal(got, want) {
+			if got, want := reviewedSHAs(reviews), sortedSHAs(tt.want); !slices.Equal(got, want) {
 				t.Errorf("read the reviews of %v, want those of %v", got, want)
 			}
-			if err == nil && f.objects.ReachCount != tt.reachCount {
+			if f.objects.ReachCount != tt.reachCount {
 				t.Errorf("asked the Git server %d times, want %d", f.objects.ReachCount, tt.reachCount)
 			}
 		})
