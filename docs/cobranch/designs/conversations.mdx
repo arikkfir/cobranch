@@ -339,6 +339,7 @@ sequenceDiagram
 - **Migration 00054** (second pull request) adds the asked task, the private flag and the two task kinds. Rolling it back deletes the tasks asked in chats, then the columns and the kinds.
 - **The second pull request** changes how tasks are listed and who reads them, after telling the agents' slice; the third waits for the app shell.
 - **Links to messages** come in two pull requests: the Console's Copy link and opening a link first, which shows Copy link only on a message the API gives a `url`, then the API's `url`. Every server already reads the chart's `urls.console`; nothing to configure.
+- **Migration 00205** ([KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076)) moves each thread about an organization or a repository in which its owner asked an agent into their conversation with the agent asked first, with its messages, its tasks and its events. It is written in Go, since a conversation's ID is a UUIDv5, which PostgreSQL can't work out. A thread whose task has yet to end stays, since the task answers in the conversation that it was asked in, and one whose agents were all deleted has no chat to go to. It deletes nothing, and rolling it back moves nothing back.
 
 ## Open questions
 

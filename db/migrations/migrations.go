@@ -19,6 +19,7 @@ import (
 //go:embed *.sql
 var FS embed.FS
 
-// Go holds the migrations written in Go, each made with goose.NewGoMigration and numbered among the SQL files. None
-// yet.
-var Go []*goose.Migration
+// Go holds the migrations written in Go, each made with goose.NewGoMigration and numbered among the SQL files.
+var Go = []*goose.Migration{
+	goose.NewGoMigration(205, &goose.GoFunc{RunTx: moveAskedThreads}, nil),
+}
