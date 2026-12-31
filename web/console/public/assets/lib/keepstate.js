@@ -62,29 +62,42 @@ export function passFocus(active, focused) {
   focused.focus({ preventScroll: true });
 }
 
-// replaceKeeping replaces el's children with nodes, as replaceChildren does, in one step, and keeps what stateOf finds
-// in those shown, and how far the page was scrolled. An element stays only where the
-// browser can move it without loading it again (moveBefore); elsewhere its new one takes its place, as before. A new
-// frame is as tall as the old one until its document loads, so that the page stays long enough for its scroll.
+// replaceKeeping replaces el's children with nodes, as replaceChildren does, and keeps what stateOf finds in those
+// shown, and how far the page was scrolled. A node that el has already stays in the page, with all that it holds.
+// Another element stays only where the browser can move it without loading it again (moveBefore); elsewhere its new one
+// takes its place, as before. A new frame is as tall as the old one until its document loads, so that the page stays
+// long enough for its scroll.
 export function replaceKeeping(el, nodes) {
-  const replace = Object.getPrototypeOf(el).replaceChildren;
-  const before = [...el.childNodes];
+  const before = [...el.childNodes], leaving = new Set(before.filter((n) => !nodes.includes(n)));
   const top = scrollTop();
   const active = el.ownerDocument.activeElement;
   const state = stateOf([...el.children], nodes.filter((n) => n.nodeType === 1), active);
   for (const [now, height] of state.sized) now.style.height = height;
-  if (state.kept.length && typeof el.moveBefore === "function") {
-    el.append(...nodes);
+  placeAmong(el, nodes, leaving);
+  if (typeof el.moveBefore === "function") {
     for (const [old, now] of state.kept) {
       now.parentNode.moveBefore(old, now);
       now.remove();
+      leaving.delete(old);
     }
-    const staying = new Set([...nodes, ...state.kept.map(([old]) => old)]);
-    before.filter((n) => !staying.has(n)).forEach((n) => n.remove());
-  } else {
-    replace.call(el, ...nodes);
   }
+  leaving.forEach((n) => n.remove());
   for (const [now, partTop, partLeft] of state.scrolled) Object.assign(now, { scrollTop: partTop, scrollLeft: partLeft });
   passFocus(active, state.focused);
   if (el.isConnected && before.length) setScrollTop(top);
+}
+
+// placeAmong puts nodes in el in their order, among its children that leave: leaving. One at its place already isn't
+// taken out, or it would lose its scroll and its focus.
+function placeAmong(el, nodes, leaving) {
+  let at = el.firstChild;
+  for (const [i, node] of nodes.entries()) {
+    while (at && leaving.has(at)) at = at.nextSibling;
+    if (!at) {
+      el.append(...nodes.slice(i));
+      return;
+    }
+    if (node === at) at = at.nextSibling;
+    else at.before(node);
+  }
 }

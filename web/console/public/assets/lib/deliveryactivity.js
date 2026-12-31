@@ -36,8 +36,9 @@ export const factsOf = ({ d, e, roots, mergedBranch, previousNumber }) => ({
 // waited behind, the last of its environment that ended while it waited. Either is null where there is none, or it can't be read.
 export async function readBefore(path, d) {
   const isWithin = (at) => Date.parse(at) > Date.parse(d.queuedAt) && Date.parse(at) <= Date.parse(d.startedAt);
+  const endedLast = (deliveries) => deliveries.filter((o) => isWithin(o.endedAt)).sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt))[0]?.number ?? null;
   const [mergedBranch, previousNumber] = await Promise.all([
     d.trigger === "push" && d.sha && !d.tag ? api("GET", path + "/commits/" + d.sha).then(({ landing }) => (landing?.commitSHA === d.sha && landing.branch) || null, () => null) : null,
-    d.startedAt ? api("GET", path + "/environments/" + d.environmentID + "/deliveries?limit=30").then(({ deliveries }) => deliveries.find((o) => o.number < d.number && isWithin(o.endedAt))?.number ?? null, () => null) : null]);
+    d.startedAt ? api("GET", path + "/environments/" + d.environmentID + "/deliveries?cursor=" + d.number).then(({ deliveries }) => endedLast(deliveries), () => null) : null]);
   return { mergedBranch, previousNumber };
 }

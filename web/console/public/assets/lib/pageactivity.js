@@ -34,8 +34,8 @@ export const writersNote = (org, repoSlug) => ({
 export const pageActivity = (el) => h("div", { class: "page-activity" }, el);
 
 // pageTabs are Details and Activity, of which a window with no room for both shows one on the page main (lib/shell.css): el, which
-// goes right under the page's title, show(part), which shows one of them, and count(entryCount), which says how much is in the
-// activity.
+// goes right under the page's title, in the child of main that holds it, show(part), which shows one of them, and
+// count(entryCount), which says how much is in the activity.
 export function pageTabs(main) {
   const el = h("div", { class: "activity-tabs" });
   let entryCount;

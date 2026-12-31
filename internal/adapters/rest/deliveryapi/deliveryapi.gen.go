@@ -1145,7 +1145,7 @@ type ListDeliveriesParams struct {
 	// Kind Only the deliveries of these kinds, as kind=deliver&kind=teardown; every kind when left out.
 	Kind *[]externalRef0.DeliveryKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Cursor Where the page starts, as the previous page's Link names it; the newest delivery when left out. Opaque.
+	// Cursor The number of the delivery right after which the page starts, going back, as the previous page's Link names it; the newest delivery when left out.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 
 	// Limit How many deliveries the page holds at most.

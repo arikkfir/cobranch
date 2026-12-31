@@ -19,6 +19,13 @@ class El {
   get children() { return this.childNodes.filter((n) => n.nodeType === 1); }
   get id() { return this.attrs.id || ""; }
   get isConnected() { return this.nodeName === "MAIN" || !!this.parentNode?.isConnected; }
+  get firstChild() { return this.childNodes[0] ?? null; }
+  get nextSibling() { return this.parentNode?.childNodes[this.parentNode.childNodes.indexOf(this) + 1] ?? null; }
+  before(node) {
+    node.detach();
+    node.parentNode = this.parentNode;
+    this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 0, node);
+  }
   getAttribute(name) { return this.attrs[name] ?? null; }
   detach() { if (this.parentNode) this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1); this.parentNode = null; }
   // What leaves the page shortens it, and a browser scrolls a page up that ends above where it shows.
@@ -141,6 +148,14 @@ test("replaceKeeping", async (t) => {
     assert.equal(main.children[1], frame);
     assert.equal(main.children[2], kept);
     assert.equal(page.removed.includes(frame) || page.removed.includes(kept), false);
+  });
+  await t.test("an element drawn again as it is never leaves its place, between others that are new", () => {
+    const activity = el("ASIDE"), main = el("MAIN", {}, el("P"), activity, el("DIV"));
+    activity.detach = () => assert.fail("it was taken out, and lost its scroll and its focus");
+    for (const news of [[el("P"), el("P"), activity], [activity, el("DIV"), el("DIV")], [activity], [el("P"), activity]]) {
+      replaceKeeping(main, news);
+      assert.deepEqual(main.children, news);
+    }
   });
   // A scroll, even to where the page is, would stop one of the viewer's still going on.
   const unscrolled = [

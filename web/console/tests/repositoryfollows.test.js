@@ -206,3 +206,30 @@ test("a number alone opens the page of the branch that has it", async (t) => {
     });
   }
 });
+
+test("a repository's page drawn again keeps its reader's place in it, and the parts that it draws as they were", async (t) => {
+  t.after(() => repoPages.delete("runs"));
+  const list = "/orgs/acme/agents", draws = [];
+  repoPages.set("runs", { nav: { label: "Jobs", order: 1 }, heading: false, default: async ({ kept, follow }) => {
+    kept.activity ??= document.createElement("aside");
+    const rows = document.createElement("ul"), more = document.createElement("button");
+    rows.id = "rows";
+    more.id = "more";
+    follow(list, '"e1"');
+    draws.push({ rows, more, activity: kept.activity });
+    return [rows, more, kept.activity];
+  } });
+  location.pathname = "/acme/web/runs";
+  await showRepository(org, (p) => org.viewerPermissions.includes(p), { label: "Acme" }, {}, "web", "runs", []);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const [first] = draws, { remove } = first.activity;
+  first.activity.remove = () => assert.fail("the activity was taken out of the page");
+  first.rows.scrollTop = 120;
+  first.more.focus();
+  waits.find((w) => w.path === list).change();
+  assert.ok(await within(() => draws[1]?.rows.isConnected), "the page wasn't drawn again");
+  const [, { rows, more, activity }] = draws;
+  assert.deepEqual([rows.scrollTop, document.activeElement === more, activity === first.activity, activity.isConnected, first.rows.isConnected], [120, true, true, true, false]);
+  first.activity.remove = remove;
+  unfollow();
+});
