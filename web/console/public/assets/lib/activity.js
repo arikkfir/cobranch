@@ -270,6 +270,7 @@ function draw(a) {
   a.comments = Map.groupBy(kept.map((key) => a.entries.get(key)).filter(({ thread }) => thread?.reviewID).sort((one, other) => (one.thread.id < other.thread.id ? -1 : 1)), ({ thread }) => thread.reviewID);
   const reviewIDs = new Set([...a.entries.values()].map(({ review }) => review?.id)), nodes = [];
   const order = kept.filter((key) => !isRowAlone(a, key, reviewIDs));
+  for (const key of order) if (a.entries.get(key).thread) a.board.offerHide(key, isRowOnly(a, key, reviewIDs) ? () => hideComment(a, key) : null);
   for (let n = 0; n < order.length;) {
     let end = n;
     while (a.entries.get(order[end])?.type === "action") end++;
@@ -286,12 +287,13 @@ function draw(a) {
   showCounts(a);
 }
 
-// isRowAlone is whether the entry of key in a is a review's comment that nobody answered, whose review, one of reviewIDs, is in
-// a too: it shows as a row there, until its reader opens it.
-function isRowAlone(a, key, reviewIDs) {
-  const { thread } = a.entries.get(key), v = thread && a.board.views.get(key);
-  return Boolean(thread?.reviewID && reviewIDs.has(thread.reviewID) && v.messages.size < 2 && !v.reply && !a.openKeys.has(key));
+// isRowOnly is whether the entry of key in a is a review's comment that nobody answered, whose review, one of reviewIDs, is in
+// a too: a row there is all it needs. isRowAlone is whether that row is all that shows of it, as it is until its reader opens it.
+function isRowOnly(a, key, reviewIDs) {
+  const { thread } = a.entries.get(key);
+  return Boolean(thread?.reviewID && reviewIDs.has(thread.reviewID) && a.board.views.get(key).messages.size < 2);
 }
+const isRowAlone = (a, key, reviewIDs) => isRowOnly(a, key, reviewIDs) && !a.board.views.get(key).reply && !a.openKeys.has(key);
 
 // entryOf is the element of the entry of key in a, which draws what happened, and a review with its comments, again only once it
 // changed.
@@ -332,6 +334,19 @@ function showComment(a, key) {
   el.tabIndex = -1;
   el.focus({ preventScroll: true });
   revealOnPage(el, el.offsetHeight > window.innerHeight / 2 ? "start" : "center");
+}
+
+// hideComment puts the comment of key away, one that showComment showed, and gives its row in its review's result the focus.
+function hideComment(a, key) {
+  const v = a.board.views.get(key), { reviewID } = v.t;
+  a.openKeys.delete(key);
+  v.open = false;
+  a.board.fold(v);
+  draw(a);
+  const reviewKey = a.order.find((other) => a.entries.get(other).review?.id === reviewID), n = commentsOf(a, reviewID).findIndex(({ id }) => id === key);
+  const row = a.lines.get(reviewKey).el.querySelectorAll(".activity-comment")[n];
+  row.focus({ preventScroll: true });
+  revealOnPage(row, "nearest");
 }
 
 // foldOf are the elements of the actions of keys, a run: one line, which says how many they are and who did them, and those

@@ -430,7 +430,7 @@ flowchart LR
   Comments -->|"one that somebody answered,<br/>or whose row was pressed"| Card["A card of its own:<br/>the file, the lines,<br/>whether it is open"]
 ```
 
-- **A comment is a row of its review's result,** with its place, whether it is open, and its first words. Once somebody answers it, it is a conversation, so it gets a card of its own too, which rises with each reply. A press on a row brings up its comment's card.
+- **A comment is a row of its review's result,** with its place, whether it is open, and its first words. Once somebody answers it, it is a conversation, so it gets a card of its own too, which rises with each reply. A press on a row brings up its comment's card, which has Hide while nobody answered: it puts the card away and leads back to the row.
 - **A card shows the lines as the reviewer saw them,** with the one before them, at the commit that the review read: up to ten of them. Once the branch changed those lines, the card says so, and leads to them as they were. Every comment of a review is on lines, since the API takes no other.
 - **It is answered, resolved and reopened there,** by those whom [the chat](./agents.mdx#branch-chats) lets. A resolved one folds to a line, which says who resolved it.
 - **"Only open ones"** stands under Review comments in the filter, and leaves those that nobody resolved: one resolved there goes at once. The stop Review leads to them. Without the results, each comment has its card.

@@ -48,6 +48,30 @@ test("a press on a row opens the comment, folded or not", async () => {
   assert.equal(page.page.querySelector(".thread-resolved button").getAttribute("aria-expanded"), "true");
 });
 
+test("Hide puts a comment opened from its row back there, resolved or not", async () => {
+  for (const [n, name] of [[1, "worker_test.go:88"], [2, "queue.go:12"]]) {
+    const page = await branchPageOf(stoppedAt("review"), { answers }), before = shownIn(page);
+    page.page.querySelectorAll(".activity-comment")[n].click();
+    await settled();
+    assert.equal(shownIn(page).length, before.length + 1);
+    await page.press("Hide");
+    assert.deepEqual(shownIn(page), before);
+    assert.equal(wordsOf(document.activeElement.querySelector(".activity-comment-place > code")), name, "the focus goes back to the row");
+    page.page.querySelectorAll(".activity-comment")[n].click();
+    await settled();
+    assert.equal(shownIn(page).length, before.length + 1, "the row opens it again");
+  }
+});
+
+test("a comment with a card of its own has no Hide, answered or without its review", async () => {
+  const hides = ({ page }) => page.querySelectorAll(".activity-entry button").filter((button) => wordsOf(button) === "Hide").length;
+  const page = await branchPageOf(stoppedAt("review"), { answers });
+  page.page.querySelector(".activity-comment").click();
+  await settled();
+  assert.equal(hides(page), 0);
+  assert.equal(hides(await branchPageOf(stoppedAt("review"), { search: "?types=review_comment&open=true", answers: { ...answers, "/timeline": timelineOf([answered, unanswered]) } })), 0);
+});
+
 test("a review of an older head", async (t) => {
   for (const [name, state, pill, note] of [["an approval counts no more", "approved", "No longer counts", "Approved, before 9f3c2e1 was pushed."], ["nor a request for changes", "changes_requested", "No longer counts", "Asked for changes, before 9f3c2e1 was pushed."], ["one without a verdict never did", "neutral", "Commented", null]]) await t.test(name, async () => {
     const { page } = await branchPageOf(stoppedAt("review"), { answers: { "/timeline": timelineOf([review({ sha: older, state })]) } });
