@@ -8,6 +8,7 @@ import { abandoned, app, answers, asked, hold, resizeWindow, sent, settled, stat
 import { builder, button, chatOf, critic, org, pathOf, press, retired, said, showChats, showIssues, taskOf, threadOf, tied } from "./support/agentchats.js";
 
 const { agentChatElement, chatWith, closeAgentChat, startChat } = await import("../public/assets/lib/agentchat.js");
+const { readAgents } = await import("../public/assets/lib/agents.js");
 const { h } = await import("../public/assets/lib/dom.js");
 const { showOutside, showMove } = await import("../public/assets/lib/layout.js");
 
@@ -186,24 +187,35 @@ test("an agent that can't be asked here never leads to another", async (t) => {
   }
 });
 
-test("the buttons say that the agent answered while its chat was closed, until it opens", async (t) => {
-  const says = () => buttons().map((el) => el.getAttribute("aria-label"));
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+test("the buttons say that the agent answered while its chat was closed, until one opens", async (t) => {
+  const says = () => buttons().map((el) => el.getAttribute("aria-label")), all = answers["/orgs/acme/agents"].agents;
   const settle = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
-  answers["/orgs/acme/tasks/219"] = taskOf(219, builder, "running");
-  answers[chatOf(builder)] = { threads: [threadOf("t1", [asking("m3", "And now?", 219)])] };
-  buttons()[0].click();
-  await settle();
-  assert.match(chat.querySelector(".message-task").textContent, /^Task #219Working/);
-  closeAgentChat();
-  assert.deepEqual(says(), ["Chat", "Chat"]);
-  answers["/orgs/acme/tasks/219"] = taskOf(219, builder, "succeeded", { version: 2 });
-  t.mock.timers.tick(5000);
-  await settle();
-  assert.deepEqual(says(), ["Chat, an agent answered", "Chat, an agent answered"]);
-  buttons()[0].click();
-  await settle();
-  assert.deepEqual(says(), ["Chat", "Chat"]);
+  for (const { name: caseName, agents, opens } of [{ name: "with it", agents: all, opens: "Builder" }, { name: "with another, since it was retired meanwhile", agents: [critic], opens: "Critic" }]) {
+    await t.test(caseName, async (t) => {
+      t.mock.timers.enable({ apis: ["setTimeout"] });
+      t.after(async () => {
+        answers["/orgs/acme/agents"] = { agents: all };
+        await readAgents(org, true);
+      });
+      answers["/orgs/acme/tasks/219"] = taskOf(219, builder, "running");
+      answers[chatOf(builder)] = { threads: [threadOf("t1", [asking("m3", "And now?", 219)])] };
+      buttons()[0].click();
+      await settle();
+      assert.match(chat.querySelector(".message-task").textContent, /^Task #219Working/);
+      closeAgentChat();
+      assert.deepEqual(says(), ["Chat", "Chat"]);
+      answers["/orgs/acme/tasks/219"] = taskOf(219, builder, "succeeded", { version: 2 });
+      t.mock.timers.tick(5000);
+      await settle();
+      assert.deepEqual(says(), ["Chat, an agent answered", "Chat, an agent answered"]);
+      answers["/orgs/acme/agents"] = { agents };
+      await readAgents(org, true);
+      buttons()[0].click();
+      await settle();
+      assert.deepEqual([name(), says()], [opens, ["Chat", "Chat"]]);
+      closeAgentChat();
+    });
+  }
 });
 
 test("Escape in it closes it, and gives the focus back to the button that shows", async () => {
