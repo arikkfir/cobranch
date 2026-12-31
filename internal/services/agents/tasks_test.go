@@ -327,6 +327,24 @@ func TestPrivateTasks(t *testing.T) {
 	}
 }
 
+// TestTasksForSome checks that a task asked in a message for some is hidden from everyone but its readers, its assigner
+// included once a read isn't for them, and that its redacted kind doesn't tell where the message is.
+func TestTasksForSome(t *testing.T) {
+	t.Parallel()
+	mel := uuid.New()
+	task := agents.Task{Number: 3, Kind: "issue", Private: true, ReadersMessageID: uuid.New(), AssignedBy: &agents.Principal{ID: mel}, Title: "Fix it"}
+	if !task.HiddenFrom(mel) {
+		t.Error("the task shows to a read that isn't for its readers")
+	}
+	if got := task.Redacted(); got.Kind != agents.KindChat || got.ReadersMessageID != uuid.Nil || got.Title != "" || got.AssignedBy != nil {
+		t.Errorf("Redacted() = %+v, want a chat's task that names no message", got)
+	}
+	task.IsReader = true
+	if task.HiddenFrom(uuid.New()) {
+		t.Error("the task is hidden from its readers")
+	}
+}
+
 // wholeOrRedacted checks that each of Scout's queued tasks listed is whole when whole numbers it, and redacted
 // otherwise.
 func wholeOrRedacted(t *testing.T, tasks []agents.Task, whole []int64, scout uuid.UUID) {

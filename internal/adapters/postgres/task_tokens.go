@@ -39,7 +39,10 @@ func (s *AuthStore) TaskToken(ctx context.Context, tokenHash []byte) (auth.Crede
 	if err != nil {
 		return auth.Credential{}, auth.User{}, err
 	}
-	grant := auth.TaskGrant{ID: row.TaskID, OrgID: row.OrgID, AssignerID: assigner, Private: row.Private, ThreadID: orNil(row.ThreadID),
+	if len(row.ReaderIDs) == 0 {
+		row.ReaderIDs = nil
+	}
+	grant := auth.TaskGrant{ID: row.TaskID, OrgID: row.OrgID, AssignerID: assigner, Private: row.InConversation, ThreadID: orNil(row.ThreadID), ReaderIDs: row.ReaderIDs,
 		IsJob: row.OfJob, IsReview: row.OfReview, AtCommit: row.AtCommit}
 	if row.RunRepoID != nil {
 		grant.Run.RepoID = *row.RunRepoID

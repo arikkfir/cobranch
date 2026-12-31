@@ -444,7 +444,7 @@ type Task struct {
 	// OutputTokens The tokens its model wrote so far.
 	OutputTokens int64 `json:"outputTokens"`
 
-	// Private Whether its assigner asked for it in their private conversation. To anyone else such a task shows only its number, agent, kind, state and times, which place it in its agent's queue: its title, instructions, reason and summary are empty and nothing says who assigned it or where it works.
+	// Private Whether its assigner asked for it in their private conversation, or in a message for some people alone. To anyone but them, or those people, such a task shows only its number, agent, kind, state and times, which place it in its agent's queue: its title, instructions, reason and summary are empty and nothing says who assigned it or where it works.
 	Private *bool `json:"private,omitempty"`
 
 	// Reason Why it failed or was cancelled; empty otherwise.

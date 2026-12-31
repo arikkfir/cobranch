@@ -18,7 +18,8 @@ WITH queued AS (
         (SELECT coalesce(sum(s.cost), 0) FROM task_spend s WHERE s.task_id = t.id)::bigint AS spent,
         ((t.repo_id IS NULL OR t.repo_id = ANY ($2::uuid[]))
             AND (NOT (t.kind = ANY ($3::text[])) OR coalesce(i.repo_id = ANY ($4::uuid[]) OR i.id = ANY ($4::uuid[]), false))
-            AND (NOT t.private OR coalesce(t.assigned_by = $5::uuid, false)))::boolean AS shown
+            AND (NOT t.private OR CASE WHEN t.readers_message_id IS NULL THEN coalesce(t.assigned_by = $5::uuid, false)
+                ELSE reads_message(t.readers_message_id) END))::boolean AS shown
     FROM agent_tasks t
         LEFT JOIN chat_threads ct ON ct.id = t.thread_id LEFT JOIN issues i ON i.id = coalesce(t.issue_id, ct.issue_id)
     WHERE t.org_id = $1 AND t.created_at >= $6 AND t.created_at < $7
@@ -83,8 +84,9 @@ type AgentSpendRow struct {
 // AgentSpend answers each of an organization's agents, by name, with its model and cap and what it spent in
 // [since, until): its tasks queued then, of every repository and kind, counted by how they stand, what its calls then
 // cost, and the costliest of those tasks that names no repository or one of readable, is about an issue of one of
-// issue_scope_ids when it is of one of issue_kinds, and isn't private to another than private_for, with what it spent
-// in all, number 0 for none. A task failed on its cap when it reached its agent's cap then, whatever the cap is now.
+// issue_scope_ids when it is of one of issue_kinds, and isn't private to another than private_for, nor asked in a
+// message for others, with what it spent in all, number 0 for none. A task failed on its cap when it reached its
+// agent's cap then, whatever the cap is now.
 func (q *Queries) AgentSpend(ctx context.Context, arg AgentSpendParams) ([]AgentSpendRow, error) {
 	rows, err := q.db.Query(ctx, agentSpend,
 		arg.OrgID,

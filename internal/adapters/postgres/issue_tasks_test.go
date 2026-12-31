@@ -173,6 +173,63 @@ func TestTasksOfAnIssue(t *testing.T) {
 	}
 }
 
+// TestTasksOfAnIssueForSome has Max ask Scout twice on ACME-1 for himself and Nia, in a thread for everyone and in one of
+// their own, before a task of the issue that everyone sees: to Olivia, who reads the issue, that one is the issue's first,
+// and the others have their place among the organization's tasks, but none among the issue's.
+func TestTasksOfAnIssueForSome(t *testing.T) {
+	t.Parallel()
+	f := newIssueTaskFixture(t)
+	ctx := context.Background()
+	issue := issues.Issue{ID: v7(), OrgID: f.acme.ID, Repository: &issues.Repository{ID: f.website.ID}, Kind: issues.KindIssue, Title: "Fix", Status: issues.StatusTodo,
+		CreatedBy: &issues.Principal{ID: f.max}, CreatedAt: now, UpdatedAt: now, Version: 1}
+	if _, err := f.is.Create(ctx, f.max, issue); err != nil {
+		t.Fatal(err)
+	}
+	subj, err := f.s.Issue(ctx, f.acme.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, thread := range []uuid.UUID{f.everyones(t, subj), uuid.Nil} {
+		hidden := f.chatTask(true)
+		hidden.Kind = chats.KindIssueTask
+		f.whisper(t, subj, thread, &hidden, f.max, f.nia, f.scout.ID)
+	}
+	open := f.chatTask(false)
+	open.Kind, open.IssueID = issues.KindTask, issue.ID
+	if _, err := f.a.Assign(ctx, f.max, open); err != nil {
+		t.Fatal(err)
+	}
+	readable := agents.ReadableTasks{RepoIDs: []uuid.UUID{f.website.ID}, IssueKinds: []string{issues.KindTask, chats.KindIssueTask}, IssueScopeIDs: []uuid.UUID{f.website.ID}}
+	for _, tt := range []struct {
+		name       string
+		reader     uuid.UUID
+		taskIndex  int64
+		ofTheIssue int
+		hidden     int
+	}{
+		{name: "Max", reader: f.max, taskIndex: 3, ofTheIssue: 3},
+		{name: "Olivia", reader: f.olivia, taskIndex: 1, ofTheIssue: 1, hidden: 2},
+	} {
+		all, err := f.a.Tasks(asReader(tt.reader), f.acme.ID, agents.TaskFilter{}, readable, 10)
+		if err != nil || len(all) != 3 || all[0].Issue == nil || all[0].Issue.TaskIndex != tt.taskIndex {
+			t.Fatalf("Tasks() for %s = %+v, %v; want 3, the newest the issue's number %d", tt.name, all, err, tt.taskIndex)
+		}
+		hidden := 0
+		for _, task := range all {
+			if task.HiddenFrom(tt.reader) {
+				hidden++
+			}
+		}
+		of, err := f.a.Tasks(asReader(tt.reader), f.acme.ID, agents.TaskFilter{IssueID: issue.ID}, readable, 10)
+		if err != nil || len(of) != tt.ofTheIssue || hidden != tt.hidden {
+			t.Errorf("Tasks(the issue's) for %s = %+v, %v, with %d hidden of all; want %d and %d", tt.name, of, err, hidden, tt.ofTheIssue, tt.hidden)
+		}
+		if one, err := f.a.Task(asReader(tt.reader), f.acme.ID, all[0].Number); err != nil || one.Issue.TaskIndex != tt.taskIndex {
+			t.Errorf("Task() for %s = %+v, %v; want the issue's number %d", tt.name, one.Issue, err, tt.taskIndex)
+		}
+	}
+}
+
 // TestIssueTaskRepository checks that a task is read with the repository its issue belongs to now, whatever repository it
 // works in, and listed for whoever reads that repository's issues.
 func TestIssueTaskRepository(t *testing.T) {

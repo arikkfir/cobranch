@@ -3082,7 +3082,7 @@ components:
           type: integer
           format: int64
           description: >-
-            Counts its changes and its messages' from 1. Its ETag is this number and a digest of how it reads, which the
+            Counts its changes and those of the messages the viewer reads from 1. Its ETag is this number and a digest of how it reads, which the
             branch's head, the slugs its links name and its people's names shape too, in quotes; If-Match names it, or
             this number alone in quotes, to refuse a change made meanwhile.
         messages:
@@ -3156,6 +3156,13 @@ components:
           type: string
           format: uuid
           description: The message of its thread it answers, deleted or not; absent for the thread's first message, which answers none.
+        readers:
+          type: array
+          description: >-
+            Who alone reads it, by name, its author among them; absent for a message for everyone who reads what its chat
+            belongs to. They stay as they were when it was posted, and whoever isn't among them finds no trace of it.
+          items:
+            $ref: "common.yaml#/components/schemas/Principal"
         version:
           type: integer
           format: int64
@@ -3191,13 +3198,24 @@ components:
           format: uuid
           description: >-
             One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned
-            by the poster and capped by their permissions, that talks in the thread, private in a private conversation.
+            by the poster and capped by their permissions, that talks in the thread, private in a private conversation,
+            and to the readers of a message for some.
             In an archived branch's chat, the task reads the branch at the head it was archived at and pushes nothing.
             Left out, the message asks nobody, but in an agent's conversation, where it asks that agent.
         artifactID:
           type: string
           format: uuid
           description: An artifact of the organization that the poster reads, which its first message names as its card; 400 message.artifact_invalid for any other.
+        readerIDs:
+          type: array
+          description: >-
+            The people and agents, at most 50, who alone read the thread besides its poster, whatever role anyone else
+            holds; everyone who reads what the chat belongs to when it is left out. Each reads what the chat belongs to
+            (400 readers.not_reader), and an agent it asks is one of them (400 ask.not_reader). They stay as they are once
+            it is posted. A thread on lines of a file and a private conversation's take none (400 readers.not_allowed).
+          items:
+            type: string
+            format: uuid
     ChatThreadPatch:
       type: object
       description: How a thread changes.
@@ -3223,9 +3241,11 @@ components:
           format: uuid
           description: >-
             One of the organization's agents the message asks, which takes agents.assign: the agent gets a task, assigned
-            by the poster and capped by their permissions, that talks in the thread, private in a private conversation.
+            by the poster and capped by their permissions, that talks in the thread, private in a private conversation,
+            and to the readers of a message for some.
             In an archived branch's chat, the task reads the branch at the head it was archived at and pushes nothing.
-            Refused with ask.busy while another task talks in the thread, which reads what is posted there.
+            Refused with ask.busy while another task talks in the thread to the same readers, which reads what is posted
+            there.
         artifactID:
           type: string
           format: uuid
@@ -3234,6 +3254,17 @@ components:
           type: string
           format: uuid
           description: The message of the thread it answers, a deleted one too; the thread's first when it is left out, and 400 message.not_found for one the thread doesn't have.
+        readerIDs:
+          type: array
+          description: >-
+            The people and agents, at most 50, who alone read it besides its poster, whatever role anyone else holds; the
+            readers of the message it answers when it is left out. Each is one of those (400 readers.wider), and reads what
+            the chat belongs to (400 readers.not_reader), and an agent it asks is one of them (400 ask.not_reader). They
+            stay as they are once it is posted. A review comment's thread and a private conversation's take none (400
+            readers.not_allowed).
+          items:
+            type: string
+            format: uuid
     ChatMessagePatch:
       type: object
       description: How a message changes.

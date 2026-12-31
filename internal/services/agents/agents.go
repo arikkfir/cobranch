@@ -33,6 +33,9 @@ const (
 // starts itself.
 const KindAssigned = "assigned"
 
+// KindChat is the kind of a task a message asked for, in any chat but an issue's.
+const KindChat = "chat"
+
 // Limits of what an agent and a task hold.
 const (
 	MaxName         = 100
@@ -241,10 +244,15 @@ type Task struct {
 	// RunID and RunNumber name the job's run a task of KindJob is; uuid.Nil and 0 for none, and once the run is gone.
 	RunID     uuid.UUID
 	RunNumber int64
-	// Private is whether its assigner asked for it in their private conversation: it shows what it is and where it
-	// works to them alone, and to others only Redacted, as a place in its agent's queue.
+	// Private is whether its assigner asked for it in their private conversation, or in a message for some people alone:
+	// it shows what it is and where it works to them alone, or to those people, and to others only Redacted, as a place
+	// in its agent's queue.
 	Private bool
-	State   TaskState
+	// ReadersMessageID is the message whose readers alone read it, for a task asked in a message for some; uuid.Nil for
+	// any other. IsReader is whether they are all among them whom the read that found it is for (auth.ReaderIDs).
+	ReadersMessageID uuid.UUID
+	IsReader         bool
+	State            TaskState
 	// Reason says why it failed or was cancelled; empty otherwise.
 	Reason string
 	// StartProblem is what its newest pod, which the cluster took and hasn't started, waits for while the task runs or
@@ -291,15 +299,24 @@ func (t Task) ByCobranch() bool {
 }
 
 // HiddenFrom reports whether the task is private to someone other than viewer, the principal whose private records a
-// request reads (auth.PrivateFor): a private task once its assigner is gone is everyone's to keep out of.
+// request reads (auth.PrivateFor): a private task once its assigner is gone is everyone's to keep out of. A task asked in
+// a message for some is private to its readers instead.
 func (t Task) HiddenFrom(viewer uuid.UUID) bool {
+	if t.ReadersMessageID != uuid.Nil {
+		return !t.IsReader
+	}
 	return t.Private && (t.AssignedBy == nil || t.AssignedBy.ID != viewer)
 }
 
 // Redacted is the task as others than its assigner see a private one: its number, agent, kind, state and times, which
-// place it in its agent's queue, and nothing of who asked for it, what it is, where it works or how it went.
+// place it in its agent's queue, and nothing of who asked for it, what it is, where it works or how it went. One asked in
+// a message for some is of the kind of a private conversation's, whatever it is, which would say where the message is.
 func (t Task) Redacted() Task {
-	return Task{ID: t.ID, OrgID: t.OrgID, OrgSlug: t.OrgSlug, Number: t.Number, Agent: t.Agent, Kind: t.Kind, Private: true, State: t.State,
+	kind := t.Kind
+	if t.ReadersMessageID != uuid.Nil {
+		kind = KindChat
+	}
+	return Task{ID: t.ID, OrgID: t.OrgID, OrgSlug: t.OrgSlug, Number: t.Number, Agent: t.Agent, Kind: kind, Private: true, State: t.State,
 		CreatedAt: t.CreatedAt, StartedAt: t.StartedAt, EndedAt: t.EndedAt, Version: t.Version}
 }
 

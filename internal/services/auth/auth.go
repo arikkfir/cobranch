@@ -267,6 +267,10 @@ type TaskGrant struct {
 	// ThreadID alone, the thread it talks in; uuid.Nil for a task that talks in none yet.
 	Private  bool
 	ThreadID uuid.UUID
+	// ReaderIDs are the principals who see the task, for one that not everyone in the organization sees: its assigner and
+	// its agent for a private one, and the readers of the message that asked for it, for one asked in a message for some
+	// alone. None for any other.
+	ReaderIDs []uuid.UUID
 	// IsJob is whether the task is a job's run's, which may do nothing once its run ended.
 	IsJob bool
 	// IsReview is whether the task is a review, which reads and says what it thinks, and changes nothing else.

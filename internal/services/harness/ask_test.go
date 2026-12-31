@@ -41,6 +41,7 @@ func askProgramCases() []chatCase {
 	wordless, large := entry(entry(entry(nil, agents.EntryInput, `{"text":"# Sweep"}`), agents.EntryTurn,
 		`{"calls":[{"id":"a","name":"ask","arguments":{},"dropped":true}]}`), agents.EntryState, `{"state":"waiting"}`),
 		&program{resumed: true, rounds: [][]act{finishing()}}
+	private, readerIDs := &program{resumed: true, rounds: [][]act{finishing()}}, []uuid.UUID{uuid.New(), uuid.New()}
 	restarted := kinds("input", "turn", "state", "input", "state", "turn", "state")
 	return []chatCase{
 		{name: "a program's pod that starts again once its question is answered", branch: "tidy", state: agents.TaskWaiting, thread: ours,
@@ -76,6 +77,17 @@ func askProgramCases() []chatCase {
 				{ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?"}, olivia}}},
 			entries: wordless, program: large, check: func(t *testing.T, _ *cobranch, _ *program) {
 				containsAll(t, large.sent[0], "Answered, in the thread after your question:", "Tidy.")
+			}},
+		{name: "a program's pod that starts again once its question for some is answered", branch: "tidy", state: agents.TaskWaiting, thread: ours,
+			threads: map[uuid.UUID]*thread{ours: {chat: tidy, messages: []harness.ChatMessage{
+				{ID: question, Author: "Scout", Task: 7, Body: "Main or tidy?", ReaderIDs: readerIDs},
+				{ID: uuid.New(), Author: "Max", Body: "Lunch?", ReaderIDs: readerIDs[:1]},
+				{ID: uuid.New(), Author: "Olivia", Body: "Tidy.", ReaderIDs: readerIDs}}}},
+			entries: waiting, program: private, check: func(t *testing.T, _ *cobranch, _ *program) {
+				containsAll(t, private.sent[0], "Answered, in the thread after your question:", "Tidy.")
+				if strings.Contains(private.sent[0], "Lunch?") {
+					t.Errorf("the program was sent %q, with a message for others", private.sent[0])
+				}
 			}},
 	}
 }

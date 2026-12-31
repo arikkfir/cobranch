@@ -39,10 +39,12 @@ func NewChatStore(pool *pgxpool.Pool) *ChatStore {
 
 var _ chats.Store = (*ChatStore)(nil)
 
-// chatEvent is the details of a chat's event: the thread it changed and the message, if any.
+// chatEvent is the details of a chat's event: the thread it changed and the message, if any; and the message whose
+// readers alone read the event, nil for everyone.
 type chatEvent struct {
-	Thread  uuid.UUID  `json:"thread"`
-	Message *uuid.UUID `json:"message,omitempty"`
+	Thread           uuid.UUID  `json:"thread"`
+	Message          *uuid.UUID `json:"message,omitempty"`
+	ReadersMessageID *uuid.UUID `json:"-"`
 }
 
 // Subject finds a repository's branch by name as a chat's subject: the live one, or else the one of that name deleted
@@ -188,7 +190,7 @@ func (s *ChatStore) Threads(ctx context.Context, subj chats.Subject, before uuid
 	}
 	list := make([]chats.Thread, len(rows))
 	for i, r := range rows {
-		list[i] = chatThreadOf(r.ChatThread, r.StarterName, r.StarterUsername, r.ResolverName, r.ResolverUsername, r.ReviewedSha)
+		list[i] = chatThreadOf(r.ChatThread, r.Version, r.StarterName, r.StarterUsername, r.ResolverName, r.ResolverUsername, r.ReviewedSha)
 	}
 	if err := withMessages(ctx, s.db.In(subj.OrgID).Queries, list); err != nil {
 		return nil, 0, err
@@ -236,7 +238,7 @@ func chatThreads(ctx context.Context, q *queries.Queries, subj chats.Subject, id
 	}
 	out := make(map[uuid.UUID]chats.Thread, len(rows))
 	for _, r := range rows {
-		out[r.ChatThread.ID] = chatThreadOf(r.ChatThread, r.StarterName, r.StarterUsername, r.ResolverName, r.ResolverUsername, r.ReviewedSha)
+		out[r.ChatThread.ID] = chatThreadOf(r.ChatThread, r.Version, r.StarterName, r.StarterUsername, r.ResolverName, r.ResolverUsername, r.ReviewedSha)
 	}
 	return out, nil
 }
@@ -260,15 +262,54 @@ func withMessages(ctx context.Context, q *queries.Queries, threads []chats.Threa
 	for i, r := range rows {
 		messages[i] = r.ChatMessage
 	}
-	tasks, err := chatTasks(ctx, q, messages)
+	around, err := chatNames(ctx, q, messages)
 	if err != nil {
 		return err
 	}
 	for _, r := range rows {
 		i := at[r.ChatMessage.ThreadID]
-		threads[i].Messages = append(threads[i].Messages, chatMessageOf(queries.ChatMessagesByIDRow(r), tasks, threads[i].Anchor != nil))
+		threads[i].Messages = append(threads[i].Messages, chatMessageOf(queries.ChatMessagesByIDRow(r), around, threads[i].Anchor != nil))
 	}
 	return nil
+}
+
+// messageNames is what messages name besides their authors: the tasks they came from and asked for, by ID, and who alone
+// reads those for some, by the message that names their readers.
+type messageNames struct {
+	tasks   map[uuid.UUID]queries.ChatTasksRow
+	readers map[uuid.UUID][]chats.Principal
+}
+
+// chatNames finds what messages name.
+func chatNames(ctx context.Context, q *queries.Queries, messages []queries.ChatMessage) (messageNames, error) {
+	tasks, err := chatTasks(ctx, q, messages)
+	if err != nil {
+		return messageNames{}, err
+	}
+	readers, err := messageReaders(ctx, q, messages)
+	return messageNames{tasks: tasks, readers: readers}, err
+}
+
+// messageReaders finds who alone reads those of messages that are for some, by the message that names their readers.
+func messageReaders(ctx context.Context, q *queries.Queries, messages []queries.ChatMessage) (map[uuid.UUID][]chats.Principal, error) {
+	var ids []uuid.UUID
+	for _, m := range messages {
+		if m.ReadersMessageID != nil && !slices.Contains(ids, *m.ReadersMessageID) {
+			ids = append(ids, *m.ReadersMessageID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := q.MessageReaders(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("finding the messages' readers: %w", err)
+	}
+	out := make(map[uuid.UUID][]chats.Principal, len(ids))
+	for _, r := range rows {
+		out[r.MessageID] = append(out[r.MessageID], chats.Principal{ID: r.ReaderID, DisplayName: r.DisplayName, Username: orEmpty(r.Username)})
+	}
+	return out, nil
 }
 
 // chatTasks finds the tasks that messages came from and asked for, by ID: none for a visitor, who reads no agent's
@@ -332,14 +373,14 @@ func chatMessages(ctx context.Context, q *queries.Queries, subj chats.Subject, i
 	if err != nil {
 		return nil, err
 	}
-	tasks, err := chatTasks(ctx, q, messages)
+	around, err := chatNames(ctx, q, messages)
 	if err != nil {
 		return nil, err
 	}
 	out := make(map[uuid.UUID]chats.Message, len(rows))
 	for _, r := range rows {
 		if t, ours := threads[r.ChatMessage.ThreadID]; ours {
-			out[r.ChatMessage.ID] = chatMessageOf(r, tasks, t.Anchor != nil)
+			out[r.ChatMessage.ID] = chatMessageOf(r, around, t.Anchor != nil)
 		}
 	}
 	return out, nil
@@ -428,7 +469,8 @@ func holdConversation(ctx context.Context, q *queries.Queries, subj chats.Subjec
 }
 
 // chatChanged appends the event of a change of kind to the subject's chat, which holdChat holds, about the thread and
-// the message, if any, and notifies the servers that listen once the transaction commits.
+// the message, if any, for the message's or the thread's readers alone when they are for some, and notifies the servers
+// that listen once the transaction commits.
 func chatChanged(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj chats.Subject, kind chats.UpdateKind, e chatEvent) error {
 	details := map[string]any{"repo": subj.RepoID, "thread": e.Thread}
 	switch {
@@ -442,7 +484,7 @@ func chatChanged(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj 
 	if e.Message != nil {
 		details["message"] = *e.Message
 	}
-	if err := orgEvent(ctx, q, &subj.OrgID, actor, "chat."+string(kind), subj.ID(), details); err != nil {
+	if err := readersEvent(ctx, q, &subj.OrgID, actor, "chat."+string(kind), subj.ID(), e.ReadersMessageID, details); err != nil {
 		return err
 	}
 	if err := q.NotifyChat(ctx, subj.ID().String()); err != nil {
@@ -451,10 +493,11 @@ func chatChanged(ctx context.Context, q *queries.Queries, actor uuid.UUID, subj 
 	return nil
 }
 
-// touchThread bumps the version of a thread whose messages changed, so its ETag covers them.
-func touchThread(ctx context.Context, q *queries.Queries, id uuid.UUID) error {
-	if err := q.TouchChatThread(ctx, id); err != nil {
-		return fmt.Errorf("bumping thread %s's version: %w", id, err)
+// touchThread bumps the version of the thread whose message messageID was posted or changed, so its ETag covers it. A
+// message for fewer readers than the thread's leaves the version, which counts it for them alone.
+func touchThread(ctx context.Context, q *queries.Queries, messageID uuid.UUID) error {
+	if err := q.TouchChatThread(ctx, messageID); err != nil {
+		return fmt.Errorf("bumping the version of message %s's thread: %w", messageID, err)
 	}
 	return nil
 }
@@ -467,15 +510,11 @@ func (s *ChatStore) StartThread(ctx context.Context, by chats.Poster, subj chats
 	var out chats.Thread
 	created := false
 	err := s.changeChat(ctx, by.ID, subj, "starting the thread", func(ctx context.Context, q *queries.Queries) (chats.UpdateKind, chatEvent, error) {
-		inserted, err := insertThread(ctx, q, by, subj, id, messageID, anchor, nil, content)
-		if err != nil {
+		var err error
+		if out, err = chatThread(ctx, q, subj, id); !errors.Is(err, repos.ErrNotFound) { // one of its ID is there
 			return "", chatEvent{}, err
 		}
-		if !inserted { // one of its ID is there
-			out, err = chatThread(ctx, q, subj, id)
-			if errors.Is(err, repos.ErrNotFound) {
-				err = chats.ErrIDTaken
-			}
+		if err := insertThread(ctx, q, by, subj, id, messageID, anchor, nil, content); err != nil {
 			return "", chatEvent{}, err
 		}
 		if by.TaskID != uuid.Nil {
@@ -485,15 +524,21 @@ func (s *ChatStore) StartThread(ctx context.Context, by chats.Poster, subj chats
 		}
 		created = true
 		out, err = chatThread(ctx, q, subj, id)
-		return chats.ThreadStarted, chatEvent{Thread: id, Message: &messageID}, err
+		return chats.ThreadStarted, chatEvent{Thread: id, Message: &messageID, ReadersMessageID: idOrNil(out.ReadersMessageID)}, err
 	})
 	return out, created, err
 }
 
 // insertThread inserts the subject's thread id for by, anchored when anchor is set and a comment of the review
-// reviewID names when it is set, with its first message, and reports whether it did: not when a thread of id is there.
-func insertThread(ctx context.Context, q *queries.Queries, by chats.Poster, subj chats.Subject, id, messageID uuid.UUID, anchor *chats.Anchor, reviewID *uuid.UUID, content chats.MessageContent) (bool, error) {
-	p := queries.InsertChatThreadParams{ID: id, OrgID: subj.OrgID, RepoID: &subj.RepoID, BranchID: &subj.BranchID, CreatedBy: &by.ID, ReviewID: reviewID}
+// reviewID names when it is set, with its first message, whose readers are the thread's; chats.ErrIDTaken when a thread or
+// a message of its ID is there, and chats.ErrNotReader for a reader who isn't.
+func insertThread(ctx context.Context, q *queries.Queries, by chats.Poster, subj chats.Subject, id, messageID uuid.UUID, anchor *chats.Anchor, reviewID *uuid.UUID, content chats.MessageContent) error {
+	readersMessageID, err := nameReaders(ctx, q, subj.OrgID, messageID, content.ReaderIDs)
+	if err != nil {
+		return err
+	}
+	p := queries.InsertChatThreadParams{ID: id, OrgID: subj.OrgID, RepoID: &subj.RepoID, BranchID: &subj.BranchID, CreatedBy: &by.ID, ReviewID: reviewID,
+		ReadersMessageID: readersMessageID}
 	switch {
 	case subj.Private():
 		p.RepoID, p.BranchID, p.ConversationID = nil, nil, &subj.ConversationID
@@ -507,15 +552,55 @@ func insertThread(ctx context.Context, q *queries.Queries, by chats.Poster, subj
 		p.Sha, p.Path, p.StartLine, p.EndLine = &anchor.SHA, &anchor.Path, &start, &end
 	}
 	if _, err := q.InsertChatThread(ctx, p); errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+		return chats.ErrIDTaken
 	} else if err != nil {
-		return false, fmt.Errorf("inserting thread %s: %w", id, err)
+		return fmt.Errorf("inserting thread %s: %w", id, err)
 	}
 	if _, err := q.InsertChatMessage(ctx, queries.InsertChatMessageParams{ID: messageID, ThreadID: id, OrgID: subj.OrgID, AuthorID: &by.ID,
-		Body: content.Body, TaskID: taskOf(by), AskedTaskID: idOrNil(by.AskedTaskID), ArtifactID: idOrNil(content.ArtifactID)}); err != nil {
-		return false, fmt.Errorf("inserting message %s: %w", messageID, err)
+		Body: content.Body, TaskID: taskOf(by), AskedTaskID: idOrNil(by.AskedTaskID), ArtifactID: idOrNil(content.ArtifactID),
+		ReadersMessageID: readersMessageID}); errors.Is(err, pgx.ErrNoRows) {
+		return chats.ErrIDTaken
+	} else if err != nil {
+		return fmt.Errorf("inserting message %s: %w", messageID, err)
 	}
-	return true, nil
+	return nil
+}
+
+// nameReaders names readerIDs as the readers of a message about to be posted, and answers its own ID, or nil for a
+// message for everyone, without readers. They are named first, since the policies let its poster write a message for
+// some only as one of its readers. Readers of a message that is there are chats.ErrIDTaken, since they are fixed, and
+// one who isn't there is chats.ErrNotReader.
+func nameReaders(ctx context.Context, q *queries.Queries, orgID, messageID uuid.UUID, readerIDs []uuid.UUID) (*uuid.UUID, error) {
+	if len(readerIDs) == 0 {
+		return nil, nil
+	}
+	n, err := q.InsertMessageReaders(ctx, messageID, orgID, readerIDs)
+	var pgErr *pgconn.PgError
+	switch {
+	case errors.As(err, &pgErr) && (pgErr.ConstraintName == "chat_message_readers_fixed" || pgErr.ConstraintName == "chat_message_readers_pkey"):
+		return nil, chats.ErrIDTaken
+	case err != nil:
+		return nil, fmt.Errorf("naming the readers of message %s: %w", messageID, err)
+	case n != int64(len(readerIDs)):
+		return nil, chats.ErrNotReader
+	}
+	return &messageID, nil
+}
+
+// replyReaders answers the message whose readers readerIDs are, for a message about to be posted to the thread: the one
+// of the thread's that names them already, or the new one, which then names them; nil for a message for everyone.
+func replyReaders(ctx context.Context, q *queries.Queries, orgID, threadID, messageID uuid.UUID, readerIDs []uuid.UUID) (*uuid.UUID, error) {
+	if len(readerIDs) == 0 {
+		return nil, nil
+	}
+	id, err := q.MessageOfReaders(ctx, threadID, readerIDs)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nameReaders(ctx, q, orgID, messageID, readerIDs)
+	case err != nil:
+		return nil, fmt.Errorf("finding who reads the thread's messages: %w", err)
+	}
+	return &id, nil
 }
 
 // Post posts message id to one of the subject's threads for by, and answers it and true; or answers the message of id
@@ -532,27 +617,34 @@ func (s *ChatStore) Post(ctx context.Context, by chats.Poster, subj chats.Subjec
 		if _, found := threads[threadID]; !found {
 			return "", chatEvent{}, repos.ErrNotFound
 		}
-		if err := answerable(ctx, q, subj, threadID, content.AnsweredMessageID); err != nil {
-			return "", chatEvent{}, err
-		}
-		_, err = q.InsertChatMessage(ctx, queries.InsertChatMessageParams{ID: id, ThreadID: threadID, OrgID: subj.OrgID, AuthorID: &by.ID, Body: content.Body,
-			TaskID: taskOf(by), AskedTaskID: idOrNil(by.AskedTaskID), ArtifactID: idOrNil(content.ArtifactID), AnsweredMessageID: idOrNil(content.AnsweredMessageID)})
-		if errors.Is(err, pgx.ErrNoRows) { // one of its ID is there
-			out, err = chatMessage(ctx, q, subj, id)
-			if errors.Is(err, repos.ErrNotFound) || err == nil && out.ThreadID != threadID {
+		if out, err = chatMessage(ctx, q, subj, id); !errors.Is(err, repos.ErrNotFound) { // one of its ID is there
+			if err == nil && out.ThreadID != threadID {
 				err = chats.ErrIDTaken
 			}
 			return "", chatEvent{}, err
 		}
+		if err := answerable(ctx, q, subj, threadID, content.AnsweredMessageID); err != nil {
+			return "", chatEvent{}, err
+		}
+		readersMessageID, err := replyReaders(ctx, q, subj.OrgID, threadID, id, content.ReaderIDs)
+		if err != nil {
+			return "", chatEvent{}, err
+		}
+		_, err = q.InsertChatMessage(ctx, queries.InsertChatMessageParams{ID: id, ThreadID: threadID, OrgID: subj.OrgID, AuthorID: &by.ID, Body: content.Body,
+			TaskID: taskOf(by), AskedTaskID: idOrNil(by.AskedTaskID), ArtifactID: idOrNil(content.ArtifactID), AnsweredMessageID: idOrNil(content.AnsweredMessageID),
+			ReadersMessageID: readersMessageID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", chatEvent{}, chats.ErrIDTaken
+		}
 		if err != nil {
 			return "", chatEvent{}, fmt.Errorf("inserting message %s: %w", id, err)
 		}
-		if err := touchThread(ctx, q, threadID); err != nil {
+		if err := touchThread(ctx, q, id); err != nil {
 			return "", chatEvent{}, err
 		}
 		created = true
 		out, err = chatMessage(ctx, q, subj, id)
-		return chats.MessagePosted, chatEvent{Thread: threadID, Message: &id}, err
+		return chats.MessagePosted, chatEvent{Thread: threadID, Message: &id, ReadersMessageID: readersMessageID}, err
 	})
 	return out, created, err
 }
@@ -594,11 +686,11 @@ func (s *ChatStore) Edit(ctx context.Context, actor uuid.UUID, subj chats.Subjec
 		if err != nil {
 			return "", chatEvent{}, fmt.Errorf("editing message %s: %w", id, err)
 		}
-		if err := touchThread(ctx, q, row.ThreadID); err != nil {
+		if err := touchThread(ctx, q, id); err != nil {
 			return "", chatEvent{}, err
 		}
 		out, err = chatMessage(ctx, q, subj, id)
-		return chats.MessageEdited, chatEvent{Thread: row.ThreadID, Message: &id}, err
+		return chats.MessageEdited, chatEvent{Thread: row.ThreadID, Message: &id, ReadersMessageID: row.ReadersMessageID}, err
 	})
 	return out, err
 }
@@ -632,10 +724,10 @@ func (s *ChatStore) Delete(ctx context.Context, actor uuid.UUID, subj chats.Subj
 		if err != nil {
 			return "", chatEvent{}, fmt.Errorf("deleting message %s: %w", id, err)
 		}
-		if err := touchThread(ctx, q, row.ThreadID); err != nil {
+		if err := touchThread(ctx, q, id); err != nil {
 			return "", chatEvent{}, err
 		}
-		return chats.MessageDeleted, chatEvent{Thread: row.ThreadID, Message: &id}, nil
+		return chats.MessageDeleted, chatEvent{Thread: row.ThreadID, Message: &id, ReadersMessageID: row.ReadersMessageID}, nil
 	})
 }
 
@@ -664,7 +756,7 @@ func (s *ChatStore) Resolve(ctx context.Context, actor uuid.UUID, subj chats.Sub
 		}
 		var err error
 		out, err = chatThread(ctx, q, subj, id)
-		return kind, chatEvent{Thread: id}, err
+		return kind, chatEvent{Thread: id, ReadersMessageID: idOrNil(out.ReadersMessageID)}, err
 	})
 	return out, err
 }
@@ -709,11 +801,12 @@ func (s *ChatStore) Updates(ctx context.Context, subj chats.Subject, after int64
 	return out, nil
 }
 
-// chatThreadOf is the domain's view of a chat_threads row, with the display names and usernames of its starter and
-// resolver, and the commit its review reviewed, if any.
-func chatThreadOf(t queries.ChatThread, starter, starterUsername, resolver, resolverUsername, reviewedSHA *string) chats.Thread {
+// chatThreadOf is the domain's view of a chat_threads row, at version as its reader sees it, with the display names and
+// usernames of its starter and resolver, and the commit its review reviewed, if any.
+func chatThreadOf(t queries.ChatThread, version int64, starter, starterUsername, resolver, resolverUsername, reviewedSHA *string) chats.Thread {
 	out := chats.Thread{ID: t.ID, StartedBy: principalOf(t.CreatedBy, starter, starterUsername), CreatedAt: t.CreatedAt, ResolvedAt: t.ResolvedAt,
-		ResolvedBy: principalOf(t.ResolvedBy, resolver, resolverUsername), Version: t.Version, ReviewID: t.ReviewID}
+		ResolvedBy: principalOf(t.ResolvedBy, resolver, resolverUsername), Version: version, ReviewID: t.ReviewID,
+		ReadersMessageID: orNil(t.ReadersMessageID)}
 	if reviewedSHA != nil {
 		out.ReviewedSHA = *reviewedSHA
 	}
@@ -724,20 +817,22 @@ func chatThreadOf(t queries.ChatThread, starter, starterUsername, resolver, reso
 }
 
 // chatMessageOf is the domain's view of a chat_messages row, with the display names of its author and deleter, the
-// artifact it names, and of tasks, the tasks of its messages by ID, the number of the task it came from and the number
-// and agent of the task it asked for; threadAnchored says whether its thread is on lines of a file.
-func chatMessageOf(r queries.ChatMessagesByIDRow, tasks map[uuid.UUID]queries.ChatTasksRow, threadAnchored bool) chats.Message {
+// artifact it names, and from around, its readers, the number of the task it came from and the number and agent of the
+// task it asked for; threadAnchored says whether its thread is on lines of a file.
+func chatMessageOf(r queries.ChatMessagesByIDRow, around messageNames, threadAnchored bool) chats.Message {
 	m := r.ChatMessage
 	out := chats.Message{ID: m.ID, ThreadID: m.ThreadID, ThreadAnchored: threadAnchored, Body: m.Body, Author: principalOf(m.AuthorID, r.AuthorName, r.AuthorUsername), CreatedAt: m.CreatedAt,
 		EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: principalOf(m.DeletedBy, r.DeleterName, r.DeleterUsername),
-		Artifact: cardOf(m, r.ArtifactTitle, r.ArtifactKind), ReviewID: m.ReviewID, AnsweredMessageID: m.AnsweredMessageID, Version: m.Version}
+		Artifact: cardOf(m, r.ArtifactTitle, r.ArtifactKind), ReviewID: m.ReviewID, AnsweredMessageID: m.AnsweredMessageID,
+		ReadersMessageID: orNil(m.ReadersMessageID), Version: m.Version}
+	out.Readers = around.readers[out.ReadersMessageID]
 	if m.TaskID != nil {
-		if t, found := tasks[*m.TaskID]; found {
+		if t, found := around.tasks[*m.TaskID]; found {
 			out.Task = &chats.TaskRef{ID: t.ID, Number: t.Number}
 		}
 	}
 	if m.AskedTaskID != nil {
-		if t, found := tasks[*m.AskedTaskID]; found {
+		if t, found := around.tasks[*m.AskedTaskID]; found {
 			out.Asked = &chats.AskedTask{TaskRef: chats.TaskRef{ID: t.ID, Number: t.Number}, Agent: chats.Principal{ID: t.AgentID, DisplayName: orEmpty(t.AgentName), Username: orEmpty(t.AgentUsername)}}
 		}
 	}

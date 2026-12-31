@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -39,7 +41,9 @@ func (e *ConflictError) Unwrap() error { return e.Err }
 // A request that reads as a visitor (auth.AsVisitor) works in an organization as a visitor whatever scope names it,
 // reading its public rows alone and writing nothing
 // (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/public-access.mdx); one that previews a scope
-// as a visitor (auth.Previewing) reads that scope as public too, and so do the authorizer's reads for it.
+// as a visitor (auth.Previewing) reads that scope as public too, and so do the authorizer's reads for it. Work in an
+// organization finds a message for some people alone only for a request whose readers are all among them
+// (auth.ReaderIDs), whatever it asks for.
 type DB struct {
 	pool *pgxpool.Pool
 }
@@ -122,6 +126,10 @@ type Scope struct {
 	// preview is the scope its work reads as public besides what is, which a preview's context says: none for a zero
 	// OrgID.
 	preview auth.Preview
+	// readers are the principals that will see what its work in an organization reads, which its context says
+	// (auth.ReaderIDs), as a PostgreSQL array: the work finds the messages for some that they all read. "" for a scope
+	// that finds messages for everyone alone.
+	readers string
 }
 
 // In is the scope of one organization: its queries run as role cobranch_tenant with the organization pinned, so they
@@ -185,7 +193,20 @@ func (s Scope) visiting(ctx context.Context) Scope {
 	if p, ok := auth.PreviewOf(ctx); ok && !s.everywhere {
 		s.preview = p
 	}
+	if ids := auth.ReaderIDs(ctx); len(ids) > 0 && !s.everywhere {
+		s.readers = uuidArray(ids)
+	}
 	return s
+}
+
+// uuidArray is ids as PostgreSQL writes an array, in one order whatever theirs, so that equal sets are equal.
+func uuidArray(ids []uuid.UUID) string {
+	texts := make([]string, len(ids))
+	for i, id := range ids {
+		texts[i] = id.String()
+	}
+	slices.Sort(texts)
+	return "{" + strings.Join(texts, ",") + "}"
 }
 
 // String names the scope, for errors.
@@ -204,6 +225,9 @@ func (s Scope) String() string {
 	}
 	if s.preview.OrgID != uuid.Nil {
 		name += ", previewing " + s.preview.String()
+	}
+	if s.readers != "" {
+		name += ", for readers " + s.readers
 	}
 	return name
 }
@@ -226,6 +250,10 @@ func (s Scope) pin() (string, []any) {
 		n := len(args)
 		sql += fmt.Sprintf(", pin_preview($%d, $%d)", n+1, n+2)
 		args = append(args, s.preview.OrgID, nullable(s.preview.RepoID))
+	}
+	if s.readers != "" {
+		args = append(args, s.readers)
+		sql += fmt.Sprintf(", pin_readers($%d::text::uuid[])", len(args))
 	}
 	return sql, args
 }
@@ -253,6 +281,9 @@ func (s Scope) begin() string {
 		}
 		sql += fmt.Sprintf("; SELECT pin_preview('%s', %s)", s.preview.OrgID, repo)
 	}
+	if s.readers != "" {
+		sql += fmt.Sprintf("; SELECT pin_readers('%s')", s.readers)
+	}
 	return sql
 }
 
@@ -272,11 +303,13 @@ type txKey struct{}
 // Deferred one is pinned by the first work that names an organization; one pinned to an organization admits work in
 // that organization or in a row's, which its policies then hold to it; one pinned by a row first learns which
 // organization that was. Anything else would silently find less than it asked for, so it is refused. A visitor's work
-// and a member's never share a transaction, which would read as the one that began it, nor a preview's and any other.
+// and a member's never share a transaction, which would read as the one that began it, nor a preview's and any other,
+// nor those of two readers.
 func (r running) join(ctx context.Context, s Scope) error {
 	outer := *r.scope
 	switch {
-	case (s.visitor != outer.visitor || s.preview != outer.preview) && !s.everywhere:
+	case (s.visitor != outer.visitor || s.preview != outer.preview) && !s.everywhere,
+		s.readers != outer.readers && !s.everywhere && !outer.everywhere:
 		return fmt.Errorf("a transaction in %s can't run work in %s", outer, s)
 	case outer.deferred && (s.deferred || s.everywhere):
 		return nil

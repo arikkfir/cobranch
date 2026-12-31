@@ -87,6 +87,10 @@ func chatMessage(m chats.Message) chatsapi.ChatMessage {
 		out.Artifact = &chatsapi.ChatArtifact{Id: a.ID, Title: a.Title, Kind: commonapi.ArtifactKind(a.Kind)}
 	}
 	out.ReviewID, out.AnsweredMessageID = m.ReviewID, m.AnsweredMessageID
+	if m.ReadersMessageID != uuid.Nil {
+		readers := mapAll(m.Readers, func(p chats.Principal) commonapi.Principal { return *principal(&p) })
+		out.Readers = &readers
+	}
 	return out
 }
 
@@ -233,6 +237,9 @@ func (a api) startThread(ctx context.Context, v chats.Viewer, subj chats.Subject
 	if req.ArtifactID != nil {
 		in.ArtifactID = *req.ArtifactID
 	}
+	if req.ReaderIDs != nil {
+		in.ReaderIDs = *req.ReaderIDs
+	}
 	if an := req.Anchor; an != nil {
 		in.Anchor = &chats.Anchor{SHA: an.Sha, Path: an.Path, StartLine: an.StartLine, EndLine: an.EndLine}
 	}
@@ -278,6 +285,9 @@ func (a api) postMessage(ctx context.Context, v chats.Viewer, subj chats.Subject
 	}
 	if req.ArtifactID != nil {
 		in.ArtifactID = *req.ArtifactID
+	}
+	if req.ReaderIDs != nil {
+		in.ReaderIDs = *req.ReaderIDs
 	}
 	if req.AnsweredMessageID != nil {
 		in.AnsweredMessageID = *req.AnsweredMessageID

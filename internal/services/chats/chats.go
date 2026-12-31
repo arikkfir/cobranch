@@ -227,7 +227,11 @@ type Thread struct {
 	ResolvedAt *time.Time
 	// ResolvedBy is who resolved it; nil while it is open, and once they are gone.
 	ResolvedBy *Principal
-	// Version counts its changes and its messages' from 1: it is its ETag, which resolving or opening it again names.
+	// ReadersMessageID is its first message when that names who alone reads it, and so the thread; uuid.Nil for a thread
+	// for everyone who reads what the chat belongs to.
+	ReadersMessageID uuid.UUID
+	// Version counts its changes and those of the messages its reader reads from 1: it is its ETag, which resolving or
+	// opening it again names.
 	Version int64
 	// Messages are its messages; an update's thread comes without them.
 	Messages []Message
@@ -268,6 +272,12 @@ type Message struct {
 	ReviewID *uuid.UUID
 	// AnsweredMessageID is the message of its thread it answers; nil for the thread's first message, which answers none.
 	AnsweredMessageID *uuid.UUID
+	// Readers are who alone reads it, by name, its author among them; nil for a message for everyone who reads what the
+	// chat belongs to. They stay as they were when it was posted, but for those who are gone.
+	Readers []Principal
+	// ReadersMessageID is the message of its thread that names those readers, which messages for the same people share;
+	// uuid.Nil for a message for everyone.
+	ReadersMessageID uuid.UUID
 	// Version counts its changes from 1: it is its ETag, which an edit or a deletion names.
 	Version int64
 }
@@ -281,12 +291,14 @@ type ArtifactRef struct {
 	Kind  string
 }
 
-// MessageContent is what a new message says: its Markdown, the artifact it names, uuid.Nil for none, and the message of
-// its thread it answers, uuid.Nil for the thread's first.
+// MessageContent is what a new message says and to whom: its Markdown, the artifact it names, uuid.Nil for none, the
+// message of its thread it answers, uuid.Nil for the thread's first, and who alone reads it, its author among them, nil
+// for everyone who reads what its chat belongs to.
 type MessageContent struct {
 	Body              string
 	ArtifactID        uuid.UUID
 	AnsweredMessageID uuid.UUID
+	ReaderIDs         []uuid.UUID
 }
 
 // TaskRef names an agent's task: its ID, and its number in its organization.
@@ -359,6 +371,9 @@ type ThreadInput struct {
 	// ArtifactID names an artifact of the organization, which the poster reads, as its first message's card; uuid.Nil
 	// for none.
 	ArtifactID uuid.UUID
+	// ReaderIDs names the people and agents who alone read the thread besides its poster; nil for everyone who reads
+	// what the chat belongs to.
+	ReaderIDs []uuid.UUID
 }
 
 // MessageInput posts a message to a thread.
@@ -376,6 +391,9 @@ type MessageInput struct {
 	// AnsweredMessageID names the message of the thread it answers, a deleted one too; uuid.Nil answers the thread's
 	// first message.
 	AnsweredMessageID uuid.UUID
+	// ReaderIDs names the people and agents who alone read it besides its poster, among the readers of the message it
+	// answers; nil for all of those.
+	ReaderIDs []uuid.UUID
 }
 
 // The versions an edit, a deletion or a resolution names that are no message's or thread's own.

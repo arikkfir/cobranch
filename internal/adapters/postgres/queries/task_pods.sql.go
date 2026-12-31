@@ -20,7 +20,7 @@ SELECT t.id, t.org_id, t.number, t.state, coalesce(t.started_at, t.created_at)::
     EXISTS (
         SELECT 1 FROM chat_messages m
         WHERE m.thread_id = t.thread_id AND m.created_at > s.state_at AND m.deleted_at IS NULL
-            AND m.task_id IS DISTINCT FROM t.id
+            AND m.task_id IS DISTINCT FROM t.id AND m.readers_message_id IS NOT DISTINCT FROM t.readers_message_id
     ) AS answered
 FROM agent_tasks t JOIN agent_task_pods p ON p.task_id = t.id
 CROSS JOIN LATERAL (
@@ -50,7 +50,8 @@ type ActiveTasksRow struct {
 
 // ActiveTasks lists the tasks that run or wait in the pods the controller started, with their newest pod, when their
 // newest token was issued, when they last changed state, whether their pod stopped while they wait, what is kept of
-// their pod waiting for the cluster, and whether someone posted in their thread since they last changed state.
+// their pod waiting for the cluster, and whether someone posted in their thread, for the readers each task talks to,
+// since they last changed state.
 func (q *Queries) ActiveTasks(ctx context.Context) ([]ActiveTasksRow, error) {
 	rows, err := q.db.Query(ctx, activeTasks)
 	if err != nil {

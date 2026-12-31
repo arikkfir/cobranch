@@ -20,7 +20,7 @@ import (
 
 // Store is a chats.Store in memory: each repository's branches by name, those archived, the commits it holds, each organization's
 // issues by number, each repository's deliveries by number, the organizations, repositories and agents conversations are about, and the chats' threads,
-// messages and updates. Names names the principals by ID, Tasks numbers
+// messages and updates. It answers messages for some people to everyone, as PostgreSQL's policies don't. Names names the principals by ID, Tasks numbers
 // the agents' tasks by ID, and TaskAgents names their agents; Now is the time it records changes at. Transact undoes
 // what its function changed when it fails. It is safe for concurrent use, so a test may change it while a follower
 // reads.
@@ -459,12 +459,35 @@ func (s *Store) StartThread(_ context.Context, by chats.Poster, subj chats.Subje
 		}
 		return s.withMessages(t.Thread), false, nil
 	}
-	s.threads[id] = &thread{subject: subj.ID(), Thread: chats.Thread{ID: id, Anchor: anchor, StartedBy: s.principal(by.ID), CreatedAt: s.Now, Version: 1}}
+	readers, readersMessageID := s.readers(id, messageID, content.ReaderIDs)
+	s.threads[id] = &thread{subject: subj.ID(), Thread: chats.Thread{ID: id, Anchor: anchor, StartedBy: s.principal(by.ID), CreatedAt: s.Now, Version: 1,
+		ReadersMessageID: readersMessageID}}
 	s.messages[messageID] = &chats.Message{ID: messageID, ThreadID: id, Body: content.Body, Author: s.principal(by.ID), Task: s.task(by.TaskID),
-		Artifact: s.card(content.ArtifactID), CreatedAt: s.Now, Version: 1}
+		Artifact: s.card(content.ArtifactID), Readers: readers, ReadersMessageID: readersMessageID, CreatedAt: s.Now, Version: 1}
 	s.ask(messageID, by)
 	s.record(subj, chats.ThreadStarted, id, &messageID)
 	return s.withMessages(s.threads[id].Thread), true, nil
+}
+
+// readers are who alone reads a message about to be posted to the thread, and the message of the thread that names them:
+// the first for the same ones, or the new one.
+func (s *Store) readers(threadID, messageID uuid.UUID, ids []uuid.UUID) ([]chats.Principal, uuid.UUID) {
+	if len(ids) == 0 {
+		return nil, uuid.Nil
+	}
+	readers := make([]chats.Principal, len(ids))
+	for i, id := range ids {
+		readers[i] = *s.principal(id)
+	}
+	slices.SortFunc(readers, func(a, b chats.Principal) int {
+		return cmp.Or(cmp.Compare(a.DisplayName, b.DisplayName), cmp.Compare(a.ID.String(), b.ID.String()))
+	})
+	for _, m := range s.messages {
+		if m.ThreadID == threadID && m.ReadersMessageID == m.ID && slices.Equal(m.Readers, readers) {
+			return readers, m.ID
+		}
+	}
+	return readers, messageID
 }
 
 // card is the artifact id names as a message's card; nil for uuid.Nil.
@@ -507,8 +530,10 @@ func (s *Store) Post(_ context.Context, by chats.Poster, subj chats.Subject, thr
 			return chats.Message{}, false, chats.ErrNoAnswered
 		}
 	}
+	readers, readersMessageID := s.readers(threadID, id, content.ReaderIDs)
 	s.messages[id] = &chats.Message{ID: id, ThreadID: threadID, Body: content.Body, Author: s.principal(by.ID), Task: s.task(by.TaskID),
-		Artifact: s.card(content.ArtifactID), AnsweredMessageID: &answered, CreatedAt: s.Now, Version: 1}
+		Artifact: s.card(content.ArtifactID), AnsweredMessageID: &answered, Readers: readers, ReadersMessageID: readersMessageID,
+		CreatedAt: s.Now, Version: 1}
 	s.ask(id, by)
 	s.threads[threadID].Version++
 	s.record(subj, chats.MessagePosted, threadID, &id)
