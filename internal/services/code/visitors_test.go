@@ -95,6 +95,80 @@ func TestVisitorsReadReachedCommits(t *testing.T) {
 	}
 }
 
+// reviewIDs submits an approval of each of commits, by their numbers in f, and answers the reviews' IDs.
+func reviewIDs(t *testing.T, f *fixture, commits []int) []uuid.UUID {
+	t.Helper()
+	ids := make([]uuid.UUID, 0, len(commits))
+	for _, n := range commits {
+		r, err := f.store.SubmitReview(t.Context(), f.max.ID, f.repo, sha(n), code.ReviewInput{State: code.ReviewApproved})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, r.ID)
+	}
+	return ids
+}
+
+// TestVisitorsReadReachedReviews holds a page of reviews, of commits 3, 3, 6 and 7, to one call to the Git server for a
+// visitor, who reads those of the commits that a live ref reaches, and to none for a reader, who reads them all.
+// reviewedSHAs is the commits of reviews, sorted.
+func reviewedSHAs(reviews map[uuid.UUID]code.Review) []string {
+	shas := make([]string, 0, len(reviews))
+	for _, r := range reviews {
+		shas = append(shas, r.SHA)
+	}
+	slices.Sort(shas)
+	return shas
+}
+
+// sortedSHAs is the names of commits, given by their numbers in a fixture, sorted.
+func sortedSHAs(commits []int) []string {
+	shas := make([]string, 0, len(commits))
+	for _, n := range commits {
+		shas = append(shas, sha(n))
+	}
+	slices.Sort(shas)
+	return shas
+}
+
+func TestVisitorsReadReachedReviews(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		viewer     func(*fixture) code.Viewer
+		commits    []int
+		down       bool // the Git server fails every read
+		want       []int
+		reachCount int
+		wantErr    error
+	}{
+		{name: "a reader", viewer: func(f *fixture) code.Viewer { return f.max }, commits: []int{3, 3, 6, 7}, down: true, want: []int{3, 3, 6, 7}},
+		{name: "a visitor", viewer: func(f *fixture) code.Viewer { return f.nia }, commits: []int{3, 3, 6, 7}, want: []int{3, 3, 6}, reachCount: 1},
+		{name: "a visitor, of none", viewer: func(f *fixture) code.Viewer { return f.nia }, down: true},
+		{name: "a visitor while the Git server is down", viewer: func(f *fixture) code.Viewer { return f.nia }, commits: []int{3}, down: true, wantErr: errors.New("down")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := publicFixture()
+			ids := reviewIDs(t, f, tt.commits)
+			if tt.down {
+				f.objects.Fail = errors.New("down")
+			}
+			reviews, err := f.service.ReviewsByID(t.Context(), tt.viewer(f), f.repo, ids)
+			if !sameError(err, tt.wantErr) {
+				t.Fatalf("got error %v, want %v", err, tt.wantErr)
+			}
+			if err != nil {
+				return
+			}
+			if got, want := reviewedSHAs(reviews), sortedSHAs(tt.want); !slices.Equal(got, want) {
+				t.Errorf("read the reviews of %v, want those of %v", got, want)
+			}
+			if f.objects.ReachCount != tt.reachCount {
+				t.Errorf("asked the Git server %d times, want %d", f.objects.ReachCount, tt.reachCount)
+			}
+		})
+	}
+}
+
 func TestVisitorsWalkFromReachedCommits(t *testing.T) {
 	tests := []struct {
 		name    string

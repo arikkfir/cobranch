@@ -7,7 +7,7 @@
 // STACK_PORT is the stack's port, as for dev/stack.sh.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { budgetOf, conversationBudget, exceptions, pathsBesides, shellLimit } from "./budget.js";
+import { budgetOf, conversationBudget, exceptions, pathsBesides, shellLimit, splitActivity } from "./budget.js";
 import { certificateKeyHash, chromium, consoleURL, idPattern, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
 
 const openPagesCount = 4;
@@ -169,7 +169,7 @@ const holdingText = ({ paths, budget }) => (budget === conversationBudget ? "its
 // didn't draw, its problems and its styles' variables. The pages opened in context before it leave it the files the
 // browser keeps, and nothing they stored. A holding is the API's paths of the requests the
 // page holds open besides those at shellPaths, with the budget they come out of: one of the page, and one of its
-// conversation, when it has one that opens and closes.
+// conversation, when it has one that opens and closes, or of the activity in its place.
 async function check(context, { user, path, shellPaths }) {
   const page = await context.newPage();
   const holdings = [], problems = [], notWaitingPaths = new Set();
@@ -220,6 +220,8 @@ async function check(context, { user, path, shellPaths }) {
       const [alone, together] = asOpened.conversationShown ? [afterKeys, asOpened] : [asOpened, afterKeys];
       holdings.splice(0, 1, alone, { paths: pathsBesides(together.paths, alone.paths), budget: conversationBudget });
     }
+    const { activityPaths, pagePaths } = splitActivity(holdings[0].paths);
+    if (activityPaths.length) holdings.splice(0, 1, { ...holdings[0], paths: pagePaths }, { paths: activityPaths, budget: conversationBudget });
     // What follows is of the page with its conversation, if it has one.
     if (asOpened.conversationShown) await page.keyboard.press(conversationKeys);
     for (const width of windowWidths) {

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -321,6 +322,48 @@ func TestPublicRepositoryReads(t *testing.T) {
 				t.Errorf("the answer is %d %s, want %d, and a ref that isn't there for a 404", resp.StatusCode, body, tt.want)
 			}
 		})
+	}
+}
+
+// TestReachedCommits holds the one call that asks which commits the refs reach to answering for each: those main names
+// or reaches, in the order asked, and neither one that only a deleted branch reached, nor its child, a file, or a
+// commit that isn't there.
+func TestReachedCommits(t *testing.T) {
+	t.Parallel()
+	s := newPublicSite(t)
+	dir := clone(t, s.websiteURL(s.base, olivia))
+	mustGit(t, dir, "fetch", "-q", "origin", s.gone)
+	mustGit(t, dir, "checkout", "-q", s.gone)
+	child := commit(t, dir, "more.md", "# More of it\n")
+	mustGit(t, dir, "push", "-q", "origin", "HEAD:refs/heads/more")
+	mustGit(t, dir, "push", "-q", "origin", "--delete", "more")
+	internal := httptest.NewServer(s.server(t.TempDir()).InternalHandler())
+	t.Cleanup(internal.Close)
+	base, err := url.Parse(internal.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, missing := gitinternal.NewClient(base), strings.Repeat("a", 40)
+	for _, tt := range []struct {
+		name       string
+		shas, want []string
+	}{
+		{name: "some of them", shas: []string{child, s.head, s.gone, s.readme, missing, s.first}, want: []string{s.head, s.first}},
+		{name: "all of them", shas: []string{s.first, s.head}, want: []string{s.first, s.head}},
+		{name: "none of them", shas: []string{s.gone}, want: []string{}},
+		{name: "no commit at all", shas: []string{missing}, want: []string{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := client.Reached(t.Context(), website, tt.shas)
+			if err != nil || !slices.Equal(got, tt.want) {
+				t.Errorf("got %v, %v, want %v", got, err, tt.want)
+			}
+		})
+	}
+	for _, query := range []string{"", "?sha=main", "?sha=" + strings.Repeat("&sha="+s.first, 1001)} {
+		if status, body := internalRead(t, "", internal.URL+gitinternal.ReposPath+website.String()+"/reached"+query, "", ""); status != http.StatusBadRequest {
+			t.Errorf("a query of %d bytes answered %d %s, want 400", len(query), status, body)
+		}
 	}
 }
 

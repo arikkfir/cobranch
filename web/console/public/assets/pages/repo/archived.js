@@ -1,5 +1,6 @@
 import { api } from "../../lib/api.js";
 import { restoreButton } from "../../lib/archived.js";
+import { branchActivity } from "../../lib/branchactivity.js";
 import { branchTop, partsOfStops, stopInAddress, wayOver } from "../../lib/branch.js";
 import { branchReads } from "../../lib/branchparts.js";
 import { changePage } from "../../lib/change.js";
@@ -31,21 +32,22 @@ export const accepts = (rest) => rest.length === 1;
 export const crumbs = () => [{ label: "Archived branch", isTitled: true }];
 // list is the archived branches, and the branch for its change.
 export const list = ({ root, at, rest }) => showsChange() ? at.archived(rest[0]) : root + "/branches?state=archived";
-// Beside the page is the conversation the branch had, or over it the repository's when the branch can't be read, and over the
-// change, which takes the page's whole width.
-export const placement = () => showsChange() ? "over" : "beside";
-// visitorsSeeSubject says that a visitor reads an archived branch's chat on its page, as on a live branch's.
+// The page has the branch's activity beside it, and its change, which takes the whole width, the branch's conversation over it, or
+// the repository's when the branch can't be read. A visitor reads it, as a live branch's.
+export const hasActivity = () => !showsChange();
+export const placement = "over";
 export const visitorsSeeSubject = true;
 export const subject = ({ org, repo, path, at, rest, can }) => readArchived(path, rest[0])
   .then(({ data }) => archivedSubject(org, repo, path, linksOf(at, data), data, can), () => null);
 export default (ctx) => archivedBranch(ctx, ctx.rest[0]);
 
-// readArchived reads the archived branch of id of the repository at path, and its ETag, once for a page and its
-// conversation: the one that reads second within two seconds takes what the first read, and leaves nothing to take after
+// readArchived reads the archived branch of id of the repository at path, and its ETag, once for the page of its change and
+// its conversation: the one that reads second within two seconds takes what the first read, and leaves nothing to take after
 // it, so that a page drawn again reads it afresh.
 let cachedBranch = null;
 function readArchived(path, id) {
   const url = path + "/archived-branches/" + encodeURIComponent(id);
+  if (!showsChange()) return readTagged(url);
   const cachedRead = cachedBranch && cachedBranch.url === url && Date.now() - cachedBranch.at <= 2000 ? cachedBranch.read : null;
   cachedBranch = cachedRead ? null : { url, at: Date.now(), read: readTagged(url) };
   return cachedRead || cachedBranch.read;
@@ -81,10 +83,12 @@ async function archivedBranch(ctx, id) {
   ctx.nameCrumb({ label: b.name, code: true, isTitled: true });
   // A branch archived unmerged while the repository had no main has no change to show.
   if (showsChange() && isReadable(b) && b.status !== "empty") return changePage({ ...ctx, at }, b);
-  const past = { ...ctx, at, can: () => false }, stop = stopInAddress(b) ?? b.stops?.at;
+  const past = { ...ctx, at, can: () => false, activity: { show: (filter) => activity.show(filter) } }, stop = stopInAddress(b) ?? b.stops?.at;
   const partsOf = (names) => Promise.all(names.map((name) => partsOfStops[name](past, b, branchReads(ctx, b))));
   const parts = b.stops ? await partsOf([stop]) : isReadable(b) ? await partsOf(["push", "checks", "preview"]) : [codeNotPublic(), ...await partsOf(["checks", "preview"])];
-  return [h("div", { class: "branch-page" }, branchTop(past, b, pill("Archived", { glyph: "archive" }), archivedTools(ctx, b)), wayOver(past, b, endedOf(b), stop), parts)];
+  // The page of its change that has none to show keeps the conversation over it, as the address says.
+  const activity = showsChange() ? null : branchActivity({ ...ctx, at }, b);
+  return [h("div", { class: "branch-page" }, branchTop(past, b, pill("Archived", { glyph: "archive" }), archivedTools(ctx, b), activity?.tabs), wayOver(past, b, endedOf(b), stop), parts), activity?.box];
 }
 
 // codeNotPublic stands for the change of an archived branch that a visitor can't read.

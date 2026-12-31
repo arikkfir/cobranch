@@ -5,7 +5,9 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { ghostButton, iconButton } from "./actions.js";
+import { agentMark, messageBody } from "./conversation.js";
 import { menu, menuDivider } from "./overlay.js";
+import { pill } from "./status.js";
 
 // activityColumn is an Activity: its heading (activityHeading), the chips of its filter (activityChips), what writes in it,
 // and list, which scrolls (activityList).
@@ -46,6 +48,20 @@ export const activityLine = ({ glyph, tone = null, words, when }) => h("div", { 
 // activityFold is the line that others of a kind fold into, words, which open says are open or not, and toggle opens or folds.
 export const activityFold = (words, open, toggle) => h("button", { class: "activity-fold", type: "button", "aria-expanded": String(open), onclick: toggle }, h("span", { class: "activity-line-mark" }, icon(open ? "chevron-down" : "chevron-right")), h("span", {}, words));
 
+// activityReview is an Activity review result: who reviewed, an avatar and a name, which label says too, agent, whether that
+// is one, when, a time, and on, the commit they read; verdict, how it ended, a pill's { word, tone, glyph }; content, the
+// elements that say it, or those of note, in Cobranch's own words; and the comments they left, each an activityComment, under
+// commentsNote.
+export const activityReview = ({ avatar, name, label, agent, when, on, verdict: { word, ...look } }, { content = null, note = null, commentsNote, comments = [] } = {}) => h("article", { class: "activity-review", "aria-label": label },
+  h("header", { class: "activity-review-head" }, avatar, h("div", { class: "activity-review-who" }, h("div", { class: "message-header" }, h("span", { class: "message-author" }, name), agent ? agentMark({}) : null, when), h("p", { class: "activity-review-on" }, "Reviewed ", on)), pill(word, look)),
+  note ? h("p", { class: "activity-review-note" }, note) : null, content ? messageBody(content) : null,
+  comments.length ? h("div", { class: "activity-review-comments" }, h("p", { class: "activity-review-count" }, commentsNote), comments) : null);
+
+// activityComment is a row of it, a comment: the lines it is on, place, note, what became of it, and the first of its words;
+// isResolved whether it is. A press shows it whole.
+export const activityComment = ({ place, note, words, isResolved, onclick }) => h("button", { class: "activity-comment" + (isResolved ? " activity-comment-resolved" : ""), type: "button", onclick }, icon(isResolved ? "circle-check" : "circle-dot"),
+  h("span", { class: "activity-comment-words" }, h("span", { class: "activity-comment-place" }, h("code", {}, place), h("span", {}, note)), h("span", { class: "activity-comment-text" }, words)), icon("chevron-right"));
+
 // activityEmpty is what it says while its filter keeps nothing.
 export const activityEmpty = (title, words) => h("div", { class: "activity-empty" }, h("p", { class: "activity-empty-title" }, title), h("p", {}, words));
 
@@ -56,7 +72,7 @@ export const filterMenu = (types, authors, { clear = null, note = null } = {}) =
   types, menuDivider(), h("div", { class: "filter-menu-title", role: "presentation" }, "Written by"), authors, note ? h("p", { class: "filter-menu-note" }, note) : null], { class: "filter-menu" });
 
 // filterRow is a row of it, checked or not: words, after face, an avatar, if any, and count, how many there are, if known.
-// One that isLocked stays as it is.
-export const filterRow = (words, { face = null, count, isChecked, isLocked = false, onclick }) => h("button", { class: "filter-row", type: "button", role: "menuitemcheckbox", "aria-checked": String(isChecked),
+// One that isLocked stays as it is, and one that isUnder narrows the row over it.
+export const filterRow = (words, { face = null, count, isChecked, isLocked = false, isUnder = false, onclick }) => h("button", { class: "filter-row" + (isUnder ? " filter-row-under" : ""), type: "button", role: "menuitemcheckbox", "aria-checked": String(isChecked),
   "aria-label": words, "aria-disabled": isLocked ? "true" : null, onclick }, h("span", { class: "filter-row-box" }, isChecked ? icon("check") : null), face, h("span", { class: "filter-row-words" }, words),
 count === undefined ? null : h("span", { class: "filter-row-count" }, count.toLocaleString()));

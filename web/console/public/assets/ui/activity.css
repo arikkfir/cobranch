@@ -51,6 +51,32 @@
 .activity-fold:hover { color: var(--color-fg-default); }
 .activity-fold:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
 
+/* Activity review result: who reviewed, what they read and how it ended, over what they say and a row for each comment. */
+.activity-review { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; padding: var(--space-16) var(--space-16) var(--space-12); border-radius: var(--radius-3xl); background: var(--color-bg-surface); --fill-bg: initial; box-shadow: var(--shadow-raised); }
+.activity-review-head { display: flex; align-items: center; gap: var(--space-12); }
+.activity-review-head > .pill { flex: none; }
+.activity-review-who { flex: 1; min-width: 0; }
+.activity-review-on { max-width: none; margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.activity-review-on code { font: var(--text-code-small-regular); }
+.activity-review > :is(.message-body, .activity-review-note) { min-width: 0; padding: 0 0 var(--space-4) var(--space-40); }
+.activity-review-note { max-width: none; margin: 0; color: var(--color-fg-muted); font: var(--text-body-regular); }
+.activity-review-note code { font: var(--text-code-small-regular); }
+.activity-review-note + .message-body { margin-top: calc(-1 * var(--space-8)); }
+.activity-review-comments { display: flex; flex-direction: column; gap: var(--space-6); padding-bottom: var(--space-4); }
+.activity-review-count { max-width: none; margin: 0; padding-left: var(--space-40); color: var(--color-fg-muted); font: var(--text-caption-semibold); }
+.activity-comment { display: flex; align-items: center; gap: var(--space-10); box-sizing: border-box; width: 100%; min-width: 0; padding: var(--space-8) var(--space-12); border: 0; border-radius: var(--radius-xl); background: var(--color-bg-canvas); color: var(--color-fg-muted); font: var(--text-small-regular); text-align: left; cursor: pointer; }
+.activity-comment:hover { background: var(--color-bg-sunken); }
+.activity-comment:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.activity-comment > .icon { flex: none; color: var(--color-status-warning-fg); }
+.activity-comment > .icon svg { width: var(--space-14); height: var(--space-14); }
+.activity-comment-resolved > .icon { color: var(--color-status-success-fg); }
+.activity-comment-words + .icon { color: var(--color-fg-subtle); }
+.activity-comment-words { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.activity-comment-place { display: flex; align-items: baseline; gap: var(--space-10); min-width: 0; font: var(--text-caption-regular); }
+.activity-comment-place > code { overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-medium); text-overflow: ellipsis; white-space: nowrap; }
+.activity-comment-place > span { flex: none; }
+.activity-comment-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .activity-empty { padding: var(--space-40) var(--space-48); color: var(--color-fg-muted); font: var(--text-body-regular); text-align: center; }
 .activity-empty > p { max-width: none; margin: 0; overflow-wrap: anywhere; }
 .activity-empty > .activity-empty-title { margin-bottom: var(--space-6); color: var(--color-fg-default); font: var(--text-body-large-semibold); }
@@ -64,6 +90,7 @@
 .filter-menu-note { width: 0; min-width: 100%; box-sizing: border-box; margin: 0; padding: var(--space-8) var(--space-8) 0; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .filter-row { display: flex; align-items: center; gap: var(--space-10); box-sizing: border-box; width: 100%; min-height: var(--size-control-sm); padding: 0 var(--space-8); border: 0; border-radius: var(--radius-lg); background: none; color: var(--color-fg-default); font: var(--text-small-medium); text-align: left; cursor: pointer; }
 .filter-row:hover:not([aria-disabled="true"]) { background: var(--color-bg-sunken); }
+.filter-row-under { padding-left: calc(var(--space-28) + var(--space-8)); font: var(--text-small-regular); }
 .filter-row-box { display: inline-flex; flex: none; align-items: center; justify-content: center; box-sizing: border-box; width: 18px; height: 18px; border: 1px solid var(--color-border-control); border-radius: var(--radius-sm); }
 .filter-row[aria-checked="true"] > .filter-row-box { border-color: transparent; background: var(--color-action-primary-bg); color: var(--color-action-primary-fg); }
 .filter-row-box > .icon { color: inherit; }

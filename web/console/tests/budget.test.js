@@ -2,7 +2,7 @@
 // request is (tools/shots/budget.js). Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { budgetOf, exceptions, pathsBesides, patternOf } from "../tools/shots/budget.js";
+import { budgetOf, exceptions, pathsBesides, patternOf, splitActivity } from "../tools/shots/budget.js";
 
 test("patternOf matches the pages at an address of the table, letter for letter outside its parts", () => {
   const cases = [
@@ -38,6 +38,12 @@ test("every budget of the table is over three, and its address is one that a pag
     assert.ok(Number.isInteger(limit) && limit > 3, `${address} holds ${limit}`);
     assert.ok(pattern instanceof RegExp, address);
   }
+});
+
+test("splitActivity takes what is new in a page's activity out of what the page holds", () => {
+  const branch = "/orgs/orchard/repos/storefront/branches/x", updates = branch + "/timeline/updates?updatesCursor=0";
+  assert.deepEqual(splitActivity([branch, updates]), { activityPaths: [updates], pagePaths: [branch] });
+  assert.deepEqual(splitActivity([branch]), { activityPaths: [], pagePaths: [branch] });
 });
 
 test("pathsBesides leaves what a page doesn't hold by itself, whichever groups of a list it follows by now", async (t) => {

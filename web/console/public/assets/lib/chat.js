@@ -20,10 +20,11 @@ import { revealInPart } from "./scroll.js";
 import { sendKeyGlyphs, sendKeyName } from "./shortcuts.js";
 import { agents, base, isConsolePage, me } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
+import { codeLines } from "./ui/code.js";
 import { emptyState, failure, notice } from "./ui/containers.js";
 import { answering, artifactCard, askedState as askedStateLink, askMenu, askMenuNobody, askMenuNote, askMenuRow, cardComposer, composer, composerAsk, composerNote, composerReaders, composerSend, composerText, conversationEmpty,
   conversationFrame, conversationMessages, conversationThreads, fitText, markLinked, message, messageAsked, messageAsks, messageBody, messageDeleted, messageForm, messageQuote, messageReply, showAsked, showAskedState,
-  statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages, threadReplies, threadReply } from "./ui/conversation.js";
+  statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages, threadPlace, threadPlaceGone, threadPlaceLines, threadReplies, threadReply, threadResolved } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
 import { menuDivider, menuHeading, menuItem, moreButton } from "./ui/overlay.js";
 import { agentAvatar, unclaimedAvatar } from "./ui/people.js";
@@ -217,6 +218,9 @@ export const agentSubject = (org, agent, can) => ({
   none: can("agents.assign") ? "Ask " + agent.name + " for work, or about its tasks and queue." : "Asking " + agent.name + " takes the Assign tasks permission.",
 });
 
+// shownLineCount is how many of the lines that a review comment is on an activity shows.
+const shownLineCount = 10;
+
 // writers are the forms that write what a Map of drafts keeps, by the Map and then by its keys (composerBox): the last drawn
 // for each.
 const writers = new WeakMap();
@@ -237,8 +241,9 @@ const together = (...drafts) => ({ words: joined(...drafts.map((draft) => draft?
 // reopens it, and replyBox(v) the composer that answers it. o.drawn(v) then hears of each message drawn too, which its
 // row in the list of threads tells of.
 // With o.nested, an activity's (lib/activity.js), each reply stands under the message it answers (lib/replytree.js), and any
-// can be answered; a thread is a card of its own, which is never resolved, and o.isNew(m) says of a reply that it came while
-// the viewer read.
+// can be answered; a thread is a card of its own, and o.isNew(m) says of a reply that it came while the viewer read. One on
+// lines of a file, a review comment, says over its messages which they are, with the lines themselves once showLines(id) asks
+// for them, which s.linesAt(anchor, startLine, endLine) reads; it can be resolved, and folds into a line then. No other is.
 // o.drafts is a Map that keeps what the viewer wrote and hasn't sent once signal stops the board, for the next that draws
 // the conversation: { words, agent }, agent the one it asks, by the ID of the thread it replies to, "" for one it starts.
 export function threadBoard(s, o) {
@@ -581,7 +586,7 @@ export function threadBoard(s, o) {
     // The lines a thread is on stand under the message that started it.
     const el = message({ ...who, nested: !!o.nested, isNew: !isFirst && !m.deletedAt && !!o.isNew?.(m), label: m.author ? shownPrincipal(m.author).name : gone, when: timeOf(m.createdAt), edited: m.editedAt ? "Edited " + whenExactly(m.editedAt) : null, actions, onLine, id: idOf("message-" + m.id),
       agent: !agent ? null : m.taskNumber ? { href: taskAt(m.author, m.taskNumber), "data-nav": "", title: "An agent posted it, working task #" + m.taskNumber + "." } : {} },
-    content, m.artifact && !m.deletedAt ? artifactOf(m.artifact) : null, isFirst ? v.anchor : null, m.taskNumber ? plans?.under(m, v) : null,
+    content, m.artifact && !m.deletedAt ? artifactOf(m.artifact) : null, isFirst && !o.nested ? v.anchor : null, m.taskNumber ? plans?.under(m, v) : null,
     !m.askedTaskNumber || (o.nested && m.deletedAt) ? null : o.nested ? messageAsks(askedAgent, askedState) : messageAsked(askedAgent, link("#" + m.askedTaskNumber, taskHref, { "data-nav": "" }), askedState));
     // The message a link names is marked, wherever it shows.
     markLinked(el, m.id === linkedMessage());
@@ -596,15 +601,47 @@ export function threadBoard(s, o) {
   // now, or one at the lines that took their place), which a line under it explains.
   const anchorOf = (t) => {
     const a = t.anchor, outdated = !!t.outdated && (!t.position || !!t.position.changed);
+    if (o.nested) return a ? placeOf(t, outdated) : h("span", { hidden: true });
     if (onLine || t.resolvedAt || (!a && !t.reviewID && !outdated)) return h("span", { hidden: true });
     return threadAnchor({ lines: linesOf(t), inReview: !!t.reviewID, outdated,
       note: outdated && a ? ["The lines changed after ", commitLink(s.at, a.sha), "; this thread is about that version."] : null });
+  };
+  // placeOf says over thread t, nested, which lines it is on, at the commit it was written at, and shows them, or, where the
+  // branch changed them since, leads to them (outdated). A viewer who can't read that commit gets their numbers alone.
+  const placeOf = (t, outdated) => {
+    const { sha, path, startLine, endLine } = t.anchor, isReadable = !!s.at.commit, attrs = isReadable ? { href: s.at.blob(sha, path) + linesAnchor(startLine, endLine), "data-nav": "" } : null;
+    const lines = endLine > startLine ? "Lines " + startLine + " to " + endLine : "Line " + startLine;
+    return threadPlace({ name: path, attrs: attrs && { ...attrs, title: path }, note: [lines + (t.reviewID ? ", reviewed at " : ", at "), h("code", {}, commitLink(s.at, sha, { inSentence: false }))], isOpen: !t.resolvedAt },
+      outdated ? threadPlaceGone(attrs ? link("See them as they were", attrs.href, { "data-nav": "" }) : null) : isReadable && s.linesAt ? threadPlaceLines(numbered(t.anchor, [])) : null);
+  };
+  // numbered are the lines that anchor names, after the one before them, by their numbers, with texts, once they were read. A
+  // comment on many shows the first of them, up to shownLineCount.
+  const numbered = (anchor, texts) => {
+    const [first, last] = linesShown(anchor);
+    return codeLines(Array.from({ length: last - first + 1 }, (_, n) => texts[n] ?? ""), null, { firstNumber: first, commented: [anchor.startLine, anchor.endLine] }).el;
+  };
+  const linesShown = ({ startLine, endLine }) => [Math.max(1, startLine - 1), Math.min(endLine, startLine + shownLineCount - 1)];
+  // showLines reads the lines that the thread of id, nested, is on, once: as it shows them first.
+  const showLines = (id) => {
+    const v = threadViews.get(id), { anchor } = v.t;
+    v.isShown = true;
+    const box = v.list.hidden ? null : v.anchor.querySelector(".thread-place-lines");
+    if (!box || box === v.linesBox) return;
+    v.linesBox = box;
+    if (v.texts) return box.replaceChildren(numbered(anchor, v.texts));
+    s.linesAt(anchor, ...linesShown(anchor)).then((texts) => {
+      if (!texts) return v.linesBox.remove();
+      v.texts = texts;
+      v.linesBox.replaceChildren(numbered(anchor, texts));
+    }, () => v.linesBox.remove());
   };
   // foldedRow stands for a folded thread's messages, which Show opens: who resolved it and when, or why else it is
   // folded (o.folded), and how many it has, over the lines it is on and whether a review opened it; a diff's also says who
   // started it and how it starts.
   const foldedRow = (v) => {
     const t = v.t, first = [...v.messages.values()][0];
+    if (o.nested) return threadResolved({ by: t.resolvedBy && principalParts(t.resolvedBy).name, place: lineLabel({ ...t.anchor, path: t.anchor.path.split("/").pop(), endLine: t.anchor.startLine }), when: timeOf(t.resolvedAt),
+      open: !!v.open, toggle: () => { v.open = !v.open; fold(v); } });
     const why = [...(t.resolvedAt ? [["Resolved", t.resolvedBy ? [" by ", principal(t.resolvedBy)] : null], ago(t.resolvedAt)] : []), o.folded && o.folded(t)];
     const starts = onLine && first && !first.m.deletedAt ? [first.m.author ? first.m.author.displayName + ": " : null, first.m.body.split("\n")[0]] : null;
     return threadFold({ resolved: !!t.resolvedAt, words: separated([...why, v.messages.size === 1 ? "1 message" : v.messages.size + " messages", starts].filter(Boolean)),
@@ -613,13 +650,15 @@ export function threadBoard(s, o) {
   };
   // fold shows a resolved thread, and one o.folded names, as its row until the viewer opens it, and any other whole.
   const fold = (v) => {
-    const folds = !o.single && !o.nested && (!!v.t.resolvedAt || !!(o.folded && o.folded(v.t))), folded = folds && !v.open;
+    const folds = o.nested ? !!v.t.anchor && !!v.t.resolvedAt : !o.single && (!!v.t.resolvedAt || !!(o.folded && o.folded(v.t))), folded = folds && !v.open;
     const row = folds ? foldedRow(v) : h("span", { hidden: true });
     put(v.row, row);
     v.row = row;
     v.list.hidden = folded;
     v.status.hidden = folded;
-    v.foot.hidden = folded;
+    v.foot.hidden = folded || (o.nested && !!v.reply);
+    if (o.nested) v.anchor.hidden = folded || !v.t.anchor;
+    if (v.isShown) showLines(v.t.id);
     if (!v.reply) return;
     v.reply.form.hidden = folded;
     if (!folded) fitText(v.reply.text); // one kept (drafts) had no height while it was folded away
@@ -641,7 +680,7 @@ export function threadBoard(s, o) {
   };
   // foot is a thread's actions: replying, for a viewer who may post, and resolving or reopening it.
   const foot = (v) => {
-    const resolve = o.single || o.nested ? null : resolveButton(v), more = o.actions ? o.actions(v) : null;
+    const resolve = o.single || (o.nested && !v.t.anchor) ? null : resolveButton(v), more = o.actions ? o.actions(v) : null;
     v.replyButton = post && !o.single ? ghostButton("Reply", { size: "xs", onclick: () => replying(v) }) : null;
     return v.replyButton || resolve || more ? threadFoot(v.replyButton, resolve, more) : null;
   };
@@ -776,7 +815,7 @@ export function threadBoard(s, o) {
     if (!v) {
       v = { t, list: threadMessages(), under: threadReplies(), status: threadEnd(), messages: new Map(), stands: new Map(), hiddenIDs: null, reply: null, open: false, row: h("span", { hidden: true }), anchor: anchorOf(t) };
       v.foot = foot(v) || h("span", { hidden: true });
-      v.el = thread({ label: t.anchor ? "Thread on " + lineLabel(t.anchor) : "Thread", onLine, nested: !!o.nested, id: idOf("thread-" + t.id) }, v.row, v.list, v.status, v.foot);
+      v.el = thread({ label: t.anchor ? "Thread on " + lineLabel(t.anchor) : "Thread", onLine, nested: !!o.nested, id: idOf("thread-" + t.id) }, v.row, o.nested ? v.anchor : null, v.list, v.status, v.foot);
       threadViews.set(t.id, v);
       if (post && !o.single && drafts.has(t.id)) openReply(v);
       o.attach(v, older);
@@ -825,7 +864,7 @@ export function threadBoard(s, o) {
     if (o.nested && named) showEarlier(named, [messageID]);
     return named ?? null;
   };
-  return { views: threadViews, place, apply, fold, composerBox, newThreadBox, replyBox, resolveButton, linked };
+  return { views: threadViews, place, showLines, apply, fold, composerBox, newThreadBox, replyBox, resolveButton, linked };
 }
 
 // threadPages is a conversation's threads as the API answers them, a page at a time, the newest first: first is the page

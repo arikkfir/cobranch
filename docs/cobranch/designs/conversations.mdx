@@ -1,6 +1,6 @@
 ---
 title: Conversations
-description: "Every page of the Console has a conversation beside it, and its subject changes with the page."
+description: "Every page of the Console has a conversation, and its subject changes with the page."
 ---
 
 import { Badge } from '@astrojs/starlight/components';
@@ -8,11 +8,11 @@ import { Flow, Sequence } from './components/index.js';
 
 <Badge text="Proposed 2026-11-05" variant="caution" /> · [ENG-234](https://linear.app/arikkfir/issue/ENG-234) · Extends [branch chats](./agents.mdx#branch-chats) and [issues’ comments](./issues.mdx) · Agents take part through [their tasks](./agents.mdx) · Built by [ENG-234](https://linear.app/arikkfir/issue/ENG-234), in three pull requests
 
-An issue’s page shows its chat in [its activity](./flow.mdx#the-activity) since [KFIRS-1073](https://cobranch.app/kfirs/issues/KFIRS-1073), and a delivery’s page since [KFIRS-1075](https://cobranch.app/kfirs/issues/KFIRS-1075). Every other page of the Console has a conversation beside it, and its subject changes with the page. A branch’s and an issue’s are the chats everyone who reads them shares; an organization’s, a repository’s and an agent’s are each person’s own, which only they read. People ask the organization’s agents in any of them, and an agent’s conversation knows its tasks and its queue.
+The page of an issue, a branch or a delivery shows its chat in [its activity](./flow.mdx#the-activity) since [KFIRS-1073](https://cobranch.app/kfirs/issues/KFIRS-1073), [KFIRS-1074](https://cobranch.app/kfirs/issues/KFIRS-1074) and [KFIRS-1075](https://cobranch.app/kfirs/issues/KFIRS-1075). Every other page of the Console has a conversation over it, and its subject changes with the page. A branch’s and an issue’s are the chats everyone who reads them shares; an organization’s, a repository’s and an agent’s are each person’s own, which only they read. People ask the organization’s agents in any of them, and an agent’s conversation knows its tasks and its queue.
 
 ## Scope
 
-The Console shows a conversation with every page, beside it, over it or as [a page of its own](./flow.mdx#the-conversation-pages) ([where](./flow.mdx#the-conversation-host)), and what it talks about changes with the page ([ENG-234](https://linear.app/arikkfir/issue/ENG-234)). Branches have had a chat since [ENG-215](https://linear.app/arikkfir/issue/ENG-215) ([branch chats](./agents.mdx#branch-chats)) and issues since [ENG-217](https://linear.app/arikkfir/issue/ENG-217) ([comments](./issues.mdx#comments)), each shared by everyone who reads its subject. This design adds the rest: each person's own conversation about their organization, about each of its repositories and with each of its agents, which only they read; agents asked into any of them; and an agent's conversation that knows its tasks and its queue.
+The Console shows a conversation with every page, in its activity, over it or as [a page of its own](./flow.mdx#the-conversation-pages) ([where](./flow.mdx#the-conversation-host)), and what it talks about changes with the page ([ENG-234](https://linear.app/arikkfir/issue/ENG-234)). Branches have had a chat since [ENG-215](https://linear.app/arikkfir/issue/ENG-215) ([branch chats](./agents.mdx#branch-chats)) and issues since [ENG-217](https://linear.app/arikkfir/issue/ENG-217) ([comments](./issues.mdx#comments)), each shared by everyone who reads its subject. This design adds the rest: each person's own conversation about their organization, about each of its repositories and with each of its agents, which only they read; agents asked into any of them; and an agent's conversation that knows its tasks and its queue.
 
 <Flow
   id="fig-subjects"

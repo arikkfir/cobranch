@@ -19,7 +19,7 @@ test("how it ended stands over the stops as they were, each at the branch's own 
     assert.match(page.says(), says);
     assert.deepEqual([page.title(), page.failures, page.texts(".branch-status"), page.named.last], [title, [], ["Archived"], { label: "feature/x", code: true, isTitled: true }]);
     assert.deepEqual(page.page.querySelector(".branch-way").querySelectorAll("a").map((a) => a.getAttribute("href")), ["push", "checks", "preview", "review", "queue", "live"].map((stop) => "/acme/web/archived/b7?tab=" + stop));
-    assert.equal(page.subject.chat, "/orgs/acme/repos/web" + chat);
+    assert.ok(api.reads.includes("/v1/orgs/acme/repos/web/archived-branches/b7/timeline?counts=true"));
     assert.equal(page.followed[0], "/orgs/acme/repos/web/archived-branches/b7");
   });
 });

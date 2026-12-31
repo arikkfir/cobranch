@@ -18,7 +18,7 @@ import (
 
 // ReposPath is the prefix of the internal call's paths, under a repository's ID: GET <ReposPath>{id}/tree, /blob,
 // /raw, /last-commits and /blame, each with the query parameters ref and path, and blob with limit; /paths, with ref;
-// /log, with ref, path, skip and limit; /diff, with
+// /log, with ref, path, skip and limit; /reached, with a sha for each commit it asks about; /diff, with
 // ref, the head, and base and mergeBase; POST <ReposPath>{id}/merge, with a MergeRequest; and POST
 // <ReposPath>{id}/delete, with a ArchiveRequest, which answers 204, and <ReposPath>{id}/restore, with a RestoreRequest,
 // which answers 204.
@@ -106,6 +106,11 @@ type Log struct {
 	Commit  string     `json:"commit"`
 	Entries []LogEntry `json:"entries"`
 	Total   *int       `json:"total,omitempty"`
+}
+
+// Reached is which of the commits asked about a live branch or tag reaches, as the internal call carries it.
+type Reached struct {
+	SHAs []string `json:"shas"`
 }
 
 // LastCommits is what last changed a directory at a commit, as the internal call carries it: code.LastCommits.

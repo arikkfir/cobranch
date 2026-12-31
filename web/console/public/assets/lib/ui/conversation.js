@@ -5,7 +5,7 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { aiButton, ghostButton, iconButton, secondaryButton } from "./actions.js";
-import { statusWord } from "./status.js";
+import { pill, statusWord } from "./status.js";
 
 // asMention draws el, who a text names, as a Mention: an agent's name in violet, a person's in the text's own colour. el
 // comes from lib/principal.js, whose card it opens, on the page or in a rendered document's frame.
@@ -20,7 +20,7 @@ export const messageBody = (content, { plain = false, small = false, class: layo
   h(plain ? "p" : "div", { class: ["message-body", plain && "message-body-plain", small && "message-body-small", layoutClass].filter(Boolean).join(" "), ...attrs }, content);
 
 // agentMark says beside a name that an agent said it: as a link to the task it said it from, given its href.
-const agentMark = (attrs) => h(attrs.href ? "a" : "span", { class: "message-agent", ...attrs }, icon("sparkles"), "Agent");
+export const agentMark = (attrs) => h(attrs.href ? "a" : "span", { class: "message-agent", ...attrs }, icon("sparkles"), "Agent");
 
 // message is a Message. Its author comes as lib/principal.js's principalParts answers one, an avatar and a name, with
 // label, what assistive technology calls the message; when is the time it was said, and edited the words that say when
@@ -108,6 +108,20 @@ export const threadAnchor = ({ lines, inReview, outdated, note }) => h("div", { 
 // why, in words, over its anchor (threadAnchor), and Show, which calls toggle, as Hide does once they are open.
 export const threadFold = ({ resolved, words, anchor = null, open, toggle }) => h("div", { class: "thread-fold" + (resolved ? " thread-fold-resolved" : "") }, icon(resolved ? "circle-check" : "clock"),
   h("div", { class: "thread-fold-words" }, h("span", {}, words), anchor), ghostButton(open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(open), onclick: toggle }));
+
+// threadPlace stands over a review comment of an activity: the file it is on, name, whose link attrs has, if any, and note, the
+// lines and the commit; isOpen says that it holds the merge. beneath are the lines, or why they don't show.
+export const threadPlace = ({ name, attrs = null, note, isOpen }, beneath) => h("div", { class: "thread-place" }, h("div", { class: "thread-place-head" }, icon("file"),
+  h("div", { class: "thread-place-words" }, h(attrs ? "a" : "span", { class: "thread-place-name", ...attrs }, h("code", {}, name)), h("p", { class: "thread-place-note" }, note)), isOpen ? pill("Open", { tone: "warning", glyph: "circle-dot" }) : null), beneath);
+// threadPlaceLines are those lines (lib/ui/code.js codeLines), and threadPlaceGone says that they changed since, with see, a
+// link to them as they were.
+export const threadPlaceLines = (lines) => h("div", { class: "thread-place-lines" }, lines);
+export const threadPlaceGone = (see) => h("p", { class: "thread-place-gone" }, "These lines changed since. ", see);
+
+// threadResolved is the line that a resolved review comment of an activity folds into: by whom, the lines it is on, place, and
+// when, a time; Show calls toggle, as Hide does once it is open.
+export const threadResolved = ({ by, place, when, open, toggle }) => h("div", { class: "thread-resolved" }, icon("circle-check"), h("p", { class: "thread-resolved-words" }, h("b", {}, "Resolved"), by ? [" by ", by] : null, " · ", h("code", {}, place)), when,
+  ghostButton(open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(open), onclick: toggle }));
 
 // composerText is the text of a Composer, a box that label names and that grows with what is written, up to ten lines
 // (fitText, for text that code sets). One that isn't drawn has no height: whoever shows it fits it again.

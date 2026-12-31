@@ -14,7 +14,7 @@ const branchesPage = await import("../../public/assets/pages/repo/branches.js");
 const archivedPage = await import("../../public/assets/pages/repo/archived.js");
 const { h } = await import("../../public/assets/lib/dom.js");
 const { arrive } = await import("../../public/assets/lib/place.js");
-const { setMe } = await import("../../public/assets/lib/state.js");
+const { setMe, unfollow } = await import("../../public/assets/lib/state.js");
 
 export const head = "9f3c2e1".padEnd(40, "0"), merge = "050b646".padEnd(40, "0"), since = "2026-12-28T10:00:00Z";
 const stops = {
@@ -61,15 +61,20 @@ export const archivedPageOf = (b, { answers, ...options } = {}) => pageOf(archiv
 
 async function pageOf(page, place, rest, { search = "", hash = "", viewer = member, answers, again = false }) {
   setMe(viewer.viewer);
-  if (!again) arrive();
+  if (!again) {
+    document.body.replaceChildren();
+    unfollow();
+    arrive();
+  }
   Object.assign(location, { pathname: "/acme/web" + place + rest.join("/"), hash, search });
   Object.assign(api, { sent: [], reads: [], address: "", answers: { "/runs": { runs: [] }, "/environments": { environments: [] }, "/commits": { commits: [] }, "/diff-counts": { fileCount: 3, additions: 40, deletions: 2 }, "/diff": { files: [] },
-    "/chat": { threads: [], updatesCursor: "c" }, "/archived-branches": { branches: [] }, ["/commits/" + head]: { sha: head, push: { pusher: omer } }, ...answers } });
+    "/chat": { threads: [], updatesCursor: "c" }, "/timeline": { entries: [], updatesCursor: "c", counts: { types: [], authors: [], keptCount: 0, openCommentCount: 0 } }, "/archived-branches": { branches: [] }, ["/commits/" + head]: { sha: head, push: { pusher: omer } }, ...answers } });
   const followed = new Set(), failures = [], named = { crumbs: null, last: null };
   const org = { id: "o1", slug: "acme", name: "Acme", issueKey: "ACME", viewerPermissions: viewer.permissions, viewerIssuePermissions: viewer.issuePermissions };
-  const ctx = { org, repo: { slug: "web", name: "Web" }, path: "/orgs/acme/repos/web", at, root: "/acme/web", rest, can: (p) => viewer.allowed.includes(p), follow: (path) => followed.add(path), fail: (err) => failures.push(err.message), recrumb: (crumbs) => { named.crumbs = crumbs; }, nameCrumb: (last) => { named.last = last; } };
-  const subject = await page.subject(ctx); // the page and its conversation read what they are about once, together
-  const drawn = h("main", {}, await page.default(ctx));
+  const main = h("main", { class: "page" }), ctx = { org, main, repo: { slug: "web", name: "Web" }, path: "/orgs/acme/repos/web", at, root: "/acme/web", rest, can: (p) => viewer.allowed.includes(p), orgCan: (p) => viewer.permissions.includes(p), follow: (path) => followed.add(path), fail: (err) => failures.push(err.message), recrumb: (crumbs) => { named.crumbs = crumbs; }, nameCrumb: (last) => { named.last = last; } };
+  const subject = page.hasActivity(ctx) ? null : await page.subject(ctx); // the page and its conversation read what they are about once, together
+  main.append(...(await page.default(ctx)).filter(Boolean));
+  const drawn = main;
   document.body.replaceChildren(drawn);
   await settled();
   const reading = readingOf(drawn), texts = (selector) => drawn.querySelectorAll(selector).map((el) => el.textContent);

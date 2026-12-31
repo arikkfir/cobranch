@@ -167,6 +167,36 @@ a.message-agent:hover { text-decoration: underline; }
 .thread-nested > .thread-end > * { padding: 0; }
 .thread-nested > .thread-foot { padding-left: calc(var(--space-28) + var(--space-2)); }
 .thread-replies { display: flex; flex-direction: column; gap: var(--space-14); min-width: 0; padding-left: var(--space-28); }
+/* A review comment: which lines it is on, and the lines, over its messages. Resolved, it is one line until it is opened. */
+.thread-place { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
+.thread-place[hidden] { display: none; }
+.thread-place-head { display: flex; align-items: flex-start; gap: var(--space-8); }
+.thread-place-head > .icon { flex: none; align-items: center; height: 22px; color: var(--color-fg-muted); }
+.thread-place-head > .icon svg { width: var(--space-14); height: var(--space-14); }
+.thread-place-head > .pill { flex: none; }
+.thread-place-words { flex: 1; min-width: 0; }
+.thread-place-name { display: block; overflow: hidden; color: var(--color-fg-default); font: var(--text-code-small-medium); line-height: 22px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.thread-place-name > code { font: inherit; }
+a.thread-place-name:hover { text-decoration: underline; }
+.thread-place-note { max-width: none; margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.thread-place-note code { font: var(--text-code-small-regular); }
+.thread-place-lines { overflow: hidden; border-radius: var(--radius-xl); background: var(--color-bg-canvas); }
+.thread-place-lines > .code-lines { padding: var(--space-8) 0; overflow: hidden; }
+.thread-place-lines .code-lines-rows { width: auto; }
+.thread-place-lines .code-line { gap: var(--space-12); height: 18px; padding: 0 var(--space-12); font: var(--text-code-small-regular); }
+.thread-place-lines .code-line-number { min-width: 22px; padding: 0; }
+.thread-place-lines .code-line-text { flex: 1; min-width: 0; overflow: hidden; padding: 0; text-overflow: ellipsis; }
+.thread-place-gone { max-width: none; margin: 0; color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.thread-place-gone > a { font: var(--text-caption-medium); }
+.thread-resolved { display: flex; align-items: center; gap: var(--space-10); min-width: 0; margin-right: calc(-1 * var(--space-6)); color: var(--color-fg-default); font: var(--text-small-regular); }
+.thread-nested:has(> .thread-resolved) { padding-top: var(--space-10); }
+.thread-nested:has(> .thread-resolved):has(> .thread-messages[hidden]) { padding-bottom: var(--space-10); }
+.thread-resolved > .icon { flex: none; color: var(--color-status-success-fg); }
+.thread-resolved-words { flex: 1; min-width: 0; max-width: none; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-resolved-words > b { color: var(--color-status-success-fg); font: var(--text-small-semibold); }
+.thread-resolved-words > .principal { font: var(--text-small-semibold); }
+.thread-resolved-words > code { font: var(--text-code-small-medium); }
+.thread-resolved > time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .thread-messages > .thread-replies { padding-left: var(--space-40); }
 .thread-reply { position: relative; display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
 .thread-reply:has(> .thread-replies)::before { content: ""; position: absolute; top: 30px; bottom: 0; left: var(--space-12); border-left: 1px solid var(--color-border-default); }
