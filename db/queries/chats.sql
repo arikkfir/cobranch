@@ -64,6 +64,28 @@ ON CONFLICT DO NOTHING;
 -- name: HoldConversation :one
 SELECT id FROM conversations WHERE id = $1 FOR KEY SHARE;
 
+-- AskedThreads lists, in every organization, the threads of people's conversations about an organization or a repository
+-- that asked an agent and whose tasks have all ended, each with its conversation and the agent asked first of those the
+-- organization still has.
+-- name: AskedThreads :many
+SELECT DISTINCT ON (th.id) th.id AS thread_id, c.id AS conversation_id, c.org_id, c.owner_id, c.repo_id, a.principal_id AS agent_id
+FROM conversations c JOIN chat_threads th ON th.conversation_id = c.id JOIN chat_messages m ON m.thread_id = th.id
+    JOIN agent_tasks t ON t.id = m.asked_task_id JOIN agents a ON a.principal_id = t.agent_id AND a.org_id = c.org_id
+WHERE c.agent_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM agent_tasks active WHERE active.thread_id = th.id AND active.state IN ('queued', 'running', 'waiting'))
+ORDER BY th.id, m.created_at, m.id;
+
+-- MoveAskedThread moves a thread from one conversation to another, unless it left the first, or a task works in it.
+-- name: MoveAskedThread :execrows
+UPDATE chat_threads th SET conversation_id = @to_conversation_id
+WHERE th.id = @id AND th.conversation_id = @from_conversation_id
+    AND NOT EXISTS (SELECT 1 FROM agent_tasks active WHERE active.thread_id = th.id AND active.state IN ('queued', 'running', 'waiting'));
+
+-- MoveChatEvents has the events of a thread name the conversation the thread moved to.
+-- name: MoveChatEvents :exec
+UPDATE events SET subject_id = @to_conversation_id::uuid, details = jsonb_set(details, '{conversation}', to_jsonb(@to_conversation_id::uuid))
+WHERE subject_id = @from_conversation_id::uuid AND kind LIKE 'chat.%' AND details ->> 'thread' = @thread_id::text;
+
 -- HasCommit reports whether a repository holds a commit.
 -- name: HasCommit :one
 SELECT EXISTS (SELECT 1 FROM commits WHERE repo_id = $1 AND sha = $2);

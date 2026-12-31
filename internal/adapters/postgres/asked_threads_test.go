@@ -2,24 +2,27 @@ package postgres
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"cobranch.dev/db/migrations"
 	"cobranch.dev/internal/services/chats"
 )
 
-// askedThreadsData is an organization before migration 00205, with a repository, its agents and people who talk to them.
+// askedThreadsData is an organization with a repository, its agents and people who talk to them.
 type askedThreadsData struct {
 	pool           *pgxpool.Pool
+	store          *ChatStore
 	orgID, repoID  uuid.UUID
 	agents, owners map[string]uuid.UUID
 	taskCount      int
 }
 
-// askedThreadCase is a thread before the migration: asked are the agents its messages asked, in order, each empty for a
+// askedThreadCase is a thread of a conversation: asked are the agents its messages asked, in order, each empty for a
 // message that asked none, state is that of the task of the last one, and want is the conversation that it ends up in.
 type askedThreadCase struct {
 	name  string
@@ -30,17 +33,13 @@ type askedThreadCase struct {
 	want  uuid.UUID
 }
 
-// TestAskedThreadsMigration checks that migration 00205 moves each thread of a person's conversations about their
-// organization and its repositories in which they asked an agent into their conversation with the agent they asked first,
-// with its events, and leaves where it is one that asked none, or whose task has yet to end.
-func TestAskedThreadsMigration(t *testing.T) {
+// TestChatStoreAskedThreads checks that the store finds and moves each thread of a person's conversations about their
+// organization and its repositories in which they asked an agent, with its events, and neither one that asked none, nor
+// one whose task has yet to end until it has.
+func TestChatStoreAskedThreads(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	pool := testDatabase(t)
-	if err := newSchema(t, pool, migrationsBefore(t, "00205")).Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
-	d := insertAskedThreadsData(ctx, t, pool)
+	d := insertAskedThreadsData(ctx, t, schemaDatabase(t))
 	// Olivia talked to Critic before, and to Builder never.
 	d.insertConversation(ctx, t, "Olivia", uuid.Nil, "")
 	d.insertConversation(ctx, t, "Olivia", d.repoID, "")
@@ -58,17 +57,119 @@ func TestAskedThreadsMigration(t *testing.T) {
 	for i, tt := range tests {
 		threadIDs[i] = d.insertThread(ctx, t, tt)
 	}
-	if err := newSchema(t, pool, migrations.FS, migrations.Go...).Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	d.move(ctx, t, 4)
 	for i, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) { d.checkThread(ctx, t, threadIDs[i], tt) })
+	}
+	exec(ctx, t, d.pool, "UPDATE agent_tasks SET state = 'succeeded', ended_at = now() WHERE state = 'running'")
+	d.move(ctx, t, 1)
+	worked := tests[len(tests)-1]
+	worked.want = d.conversationID("Olivia", uuid.Nil, "Builder")
+	d.checkThread(ctx, t, threadIDs[len(tests)-1], worked)
+	d.move(ctx, t, 0)
+}
+
+// TestChatStoreMoveAskedThreadChanged checks that a thread that changed after it was listed stays: a task works in it
+// again, or its agent is gone.
+func TestChatStoreMoveAskedThreadChanged(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(context.Context, *testing.T, *askedThreadsData, uuid.UUID){
+		"another task": func(ctx context.Context, t *testing.T, d *askedThreadsData, threadID uuid.UUID) {
+			t.Helper()
+			d.insertTask(ctx, t, threadID, "Critic", d.owners["Olivia"], "running")
+		},
+		"its agent gone": func(ctx context.Context, t *testing.T, d *askedThreadsData, _ uuid.UUID) {
+			t.Helper()
+			exec(ctx, t, d.pool, "DELETE FROM principals WHERE id = $1", d.agents["Builder"])
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			d := insertAskedThreadsData(ctx, t, schemaDatabase(t))
+			d.insertConversation(ctx, t, "Olivia", uuid.Nil, "")
+			tt := askedThreadCase{asked: []string{"Builder"}, state: "succeeded", owner: "Olivia", want: d.conversationID("Olivia", uuid.Nil, "")}
+			threadID := d.insertThread(ctx, t, tt)
+			listed := d.list(ctx, t, 1)
+			change(ctx, t, d, threadID)
+			if moved, err := d.store.MoveAskedThread(ctx, listed[0]); moved || err != nil {
+				t.Errorf("MoveAskedThread() = %t, %v; want it to stay", moved, err)
+			}
+			d.checkThread(ctx, t, threadID, tt)
+		})
+	}
+}
+
+// TestChatStoreMoveAskedThreadWaits checks that a move waits for a change to the thread's conversation that has yet to
+// commit, whose event then moves with the others.
+func TestChatStoreMoveAskedThreadWaits(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := insertAskedThreadsData(ctx, t, schemaDatabase(t))
+	d.insertConversation(ctx, t, "Olivia", uuid.Nil, "")
+	threadID := d.insertThread(ctx, t, askedThreadCase{asked: []string{"Builder"}, state: "succeeded", owner: "Olivia"})
+	listed := d.list(ctx, t, 1)
+	moveErr := make(chan error, 1)
+	err := d.store.Transact(ctx, d.owners["Olivia"], func(txCtx context.Context) error {
+		if _, _, err := d.store.Post(txCtx, chats.Poster{ID: d.owners["Olivia"]}, listed[0].Conversation, threadID, v7(), chats.MessageContent{Body: "And then?"}); err != nil {
+			return fmt.Errorf("posting: %w", err)
+		}
+		go func() {
+			moved, err := d.store.MoveAskedThread(ctx, listed[0])
+			if err == nil && !moved {
+				err = errors.New("it stayed")
+			}
+			moveErr <- err
+		}()
+		return d.waitForLock(ctx)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-moveErr; err != nil {
+		t.Fatalf("MoveAskedThread() = %v", err)
+	}
+	d.checkThread(ctx, t, threadID, askedThreadCase{asked: []string{"Builder", ""}, owner: "Olivia", want: d.conversationID("Olivia", uuid.Nil, "Builder")})
+}
+
+// waitForLock waits until a session of the database waits for an advisory lock.
+func (d *askedThreadsData) waitForLock(ctx context.Context) error {
+	for range 200 {
+		var isWaiting bool
+		if err := d.pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database()))").Scan(&isWaiting); err != nil {
+			return fmt.Errorf("reading the locks: %w", err)
+		}
+		if isWaiting {
+			return nil
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	return errors.New("nothing waits for a lock")
+}
+
+// list lists the threads that asked an agent, which are count.
+func (d *askedThreadsData) list(ctx context.Context, t *testing.T, count int) []chats.AskedThread {
+	t.Helper()
+	threads, err := d.store.AskedThreads(ctx)
+	if err != nil || len(threads) != count {
+		t.Fatalf("AskedThreads() = %+v, %v; want %d", threads, err, count)
+	}
+	return threads
+}
+
+// move moves the threads that asked an agent, which are count.
+func (d *askedThreadsData) move(ctx context.Context, t *testing.T, count int) {
+	t.Helper()
+	for _, thread := range d.list(ctx, t, count) {
+		if moved, err := d.store.MoveAskedThread(ctx, thread); err != nil || !moved {
+			t.Fatalf("MoveAskedThread(%s) = %t, %v", thread.ID, moved, err)
+		}
 	}
 }
 
 func insertAskedThreadsData(ctx context.Context, t *testing.T, pool *pgxpool.Pool) *askedThreadsData {
 	t.Helper()
-	d := &askedThreadsData{pool: pool, agents: map[string]uuid.UUID{}, owners: map[string]uuid.UUID{"Olivia": uuid.New(), "Max": uuid.New()}}
+	d := &askedThreadsData{pool: pool, store: NewChatStore(pool), agents: map[string]uuid.UUID{}, owners: map[string]uuid.UUID{"Olivia": uuid.New(), "Max": uuid.New()}}
 	d.orgID = insertOrganizationWithAgents(ctx, t, pool, []string{"Builder", "Critic"})
 	d.repoID = insertRepository(ctx, t, pool, d.orgID)
 	for _, name := range []string{"Builder", "Critic"} {

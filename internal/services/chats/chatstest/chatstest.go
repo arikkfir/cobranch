@@ -39,9 +39,11 @@ type Store struct {
 	messages   map[uuid.UUID]*chats.Message
 	asks       map[uuid.UUID]uuid.UUID
 	updates    []update
-	Names      map[uuid.UUID]string
-	Tasks      map[uuid.UUID]int64
-	TaskAgents map[uuid.UUID]chats.Principal
+	// conversations are the conversations that hold threads, by ID.
+	conversations map[uuid.UUID]chats.Subject
+	Names         map[uuid.UUID]string
+	Tasks         map[uuid.UUID]int64
+	TaskAgents    map[uuid.UUID]chats.Principal
 	// Artifacts are the artifacts a message may name as its card, by ID.
 	Artifacts map[uuid.UUID]chats.ArtifactRef
 	// IsPlan reports whether the message of an ID is an agent's plan, which nobody edits; nil for none.
@@ -71,7 +73,7 @@ var _ chats.Store = (*Store)(nil)
 func NewStore() *Store {
 	return &Store{branches: map[uuid.UUID]map[string]chats.Subject{}, issues: map[uuid.UUID]map[int]chats.Subject{}, deliveries: map[uuid.UUID]map[int]chats.Subject{}, orgs: map[uuid.UUID]string{},
 		repos: map[uuid.UUID]map[uuid.UUID]chats.Subject{}, agents: map[uuid.UUID]map[uuid.UUID]string{}, heads: map[uuid.UUID]string{}, archived: map[uuid.UUID]bool{}, commits: map[uuid.UUID]map[string]bool{},
-		threads: map[uuid.UUID]*thread{}, messages: map[uuid.UUID]*chats.Message{}, asks: map[uuid.UUID]uuid.UUID{}, Names: map[uuid.UUID]string{},
+		threads: map[uuid.UUID]*thread{}, messages: map[uuid.UUID]*chats.Message{}, asks: map[uuid.UUID]uuid.UUID{}, conversations: map[uuid.UUID]chats.Subject{}, Names: map[uuid.UUID]string{},
 		Tasks: map[uuid.UUID]int64{}, TaskAgents: map[uuid.UUID]chats.Principal{}, Artifacts: map[uuid.UUID]chats.ArtifactRef{}}
 }
 
@@ -459,6 +461,9 @@ func (s *Store) StartThread(_ context.Context, by chats.Poster, subj chats.Subje
 		}
 		return s.withMessages(t.Thread), false, nil
 	}
+	if subj.Private() {
+		s.conversations[subj.ID()] = subj
+	}
 	s.threads[id] = &thread{subject: subj.ID(), Thread: chats.Thread{ID: id, Anchor: anchor, StartedBy: s.principal(by.ID), CreatedAt: s.Now, Version: 1}}
 	s.messages[messageID] = &chats.Message{ID: messageID, ThreadID: id, Body: content.Body, Author: s.principal(by.ID), Task: s.task(by.TaskID),
 		Artifact: s.card(content.ArtifactID), CreatedAt: s.Now, Version: 1}
@@ -654,4 +659,42 @@ func (n *Notifier) Watching(subjectID uuid.UUID) int {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return len(n.watchers[subjectID])
+}
+
+// AskedThreads lists the threads of the conversations about organizations and repositories that asked an agent. The fake
+// keeps no task's state, so each one's tasks have ended.
+func (s *Store) AskedThreads(context.Context) ([]chats.AskedThread, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []chats.AskedThread
+	for id, t := range s.threads {
+		subj, ok := s.conversations[t.subject]
+		if !ok || subj.Kind() == chats.KindAgent {
+			continue
+		}
+		for _, m := range s.withMessages(t.Thread).Messages {
+			if m.Asked != nil {
+				out = append(out, chats.AskedThread{ID: id, Conversation: subj, AgentID: m.Asked.Agent.ID})
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// MoveAskedThread moves a thread with its updates to its owner's conversation with its agent, unless it left its own.
+func (s *Store) MoveAskedThread(_ context.Context, t chats.AskedThread) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	from, to := t.Conversation.ID(), t.AgentConversation().ID()
+	if moving, ok := s.threads[t.ID]; !ok || moving.subject != from {
+		return false, nil
+	}
+	s.threads[t.ID].subject = to
+	for i, u := range s.updates {
+		if u.thread == t.ID {
+			s.updates[i].subject = to
+		}
+	}
+	return true, nil
 }
