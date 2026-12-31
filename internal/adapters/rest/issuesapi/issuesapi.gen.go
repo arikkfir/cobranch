@@ -1389,8 +1389,10 @@ type ServerInterface interface {
 	// UnshareIssue Takes the role a principal holds on the issue itself; takes issues.manage on the issue, and every permission that role gives. What the principal holds on the issue's repository or at the organization still reaches it.
 	// (DELETE /orgs/{org}/issues/{number}/access/{principal})
 	UnshareIssue(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, principalID externalRef0.PrincipalID)
-	// ListIssueActivity What happened to one of the organization's issues, oldest first; takes issues.read, on the issue, its repository or the organization. A move between repositories names only those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for more to happen before it answers 304, so a client follows the activity by asking again with the answer's ETag.
+	// ListIssueActivity What happened to one of the organization's issues, oldest first; takes issues.read, on the issue, its repository or the organization. A move between repositories names only those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for more to happen before it answers 304, so a client follows the activity by asking again with the answer's ETag. Deprecated, since the issue's activity holds what happened to it, beside its messages, and listIssueTimeline reads it.
 	// (GET /orgs/{org}/issues/{number}/activity)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListIssueActivity(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, params ListIssueActivityParams)
 	// ListIssueArtifacts The artifacts on one of the organization's issues, the first attached first, each with whether the issue's readers may open it and what the viewer may do with it. Takes issues.read, on the issue, its repository or the organization. A visitor gets only those they may open. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/issues/{number}/artifacts)
@@ -6325,7 +6327,9 @@ type ListIssueActivityResponseObject interface {
 }
 
 type ListIssueActivity200ResponseHeaders struct {
-	ETag string
+	Deprecation *string
+	ETag        string
+	Sunset      *string
 }
 
 type ListIssueActivity200JSONResponse struct {
@@ -6342,14 +6346,22 @@ func (response ListIssueActivity200JSONResponse) VisitListIssueActivityResponse(
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Deprecation != nil {
+		w.Header().Set("Deprecation", fmt.Sprint(*response.Headers.Deprecation))
+	}
 	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	if response.Headers.Sunset != nil {
+		w.Header().Set("Sunset", fmt.Sprint(*response.Headers.Sunset))
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
 type ListIssueActivity304ResponseHeaders struct {
-	ETag string
+	Deprecation *string
+	ETag        string
+	Sunset      *string
 }
 
 type ListIssueActivity304Response struct {
@@ -6357,7 +6369,13 @@ type ListIssueActivity304Response struct {
 }
 
 func (response ListIssueActivity304Response) VisitListIssueActivityResponse(w http.ResponseWriter) error {
+	if response.Headers.Deprecation != nil {
+		w.Header().Set("Deprecation", fmt.Sprint(*response.Headers.Deprecation))
+	}
 	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
+	if response.Headers.Sunset != nil {
+		w.Header().Set("Sunset", fmt.Sprint(*response.Headers.Sunset))
+	}
 	w.WriteHeader(304)
 	return nil
 }
@@ -9437,8 +9455,10 @@ type StrictServerInterface interface {
 	// UnshareIssue Takes the role a principal holds on the issue itself; takes issues.manage on the issue, and every permission that role gives. What the principal holds on the issue's repository or at the organization still reaches it.
 	// (DELETE /orgs/{org}/issues/{number}/access/{principal})
 	UnshareIssue(ctx context.Context, request UnshareIssueRequestObject) (UnshareIssueResponseObject, error)
-	// ListIssueActivity What happened to one of the organization's issues, oldest first; takes issues.read, on the issue, its repository or the organization. A move between repositories names only those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for more to happen before it answers 304, so a client follows the activity by asking again with the answer's ETag.
+	// ListIssueActivity What happened to one of the organization's issues, oldest first; takes issues.read, on the issue, its repository or the organization. A move between repositories names only those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for more to happen before it answers 304, so a client follows the activity by asking again with the answer's ETag. Deprecated, since the issue's activity holds what happened to it, beside its messages, and listIssueTimeline reads it.
 	// (GET /orgs/{org}/issues/{number}/activity)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListIssueActivity(ctx context.Context, request ListIssueActivityRequestObject) (ListIssueActivityResponseObject, error)
 	// ListIssueArtifacts The artifacts on one of the organization's issues, the first attached first, each with whether the issue's readers may open it and what the viewer may do with it. Takes issues.read, on the issue, its repository or the organization. A visitor gets only those they may open. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/issues/{number}/artifacts)
