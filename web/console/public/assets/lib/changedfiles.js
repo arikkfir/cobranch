@@ -16,7 +16,6 @@ import { iconButton, segmentedControl } from "./ui/actions.js";
 import { changedFile, changedFiles, changedFilesHeading } from "./ui/code.js";
 import { failure } from "./ui/containers.js";
 import { shareMeter } from "./ui/data.js";
-import { menuButton, menuDivider, menuItem } from "./ui/overlay.js";
 
 // shownFilesKey is where this browser keeps which files of a branch's change its viewer lists, on every branch, and
 // filesFoldKey whether they hid the list.
@@ -31,9 +30,9 @@ const commitLimit = 100, readsAtOnce = 4;
 // filesShown are the files that the list may be narrowed to, by the word its viewer's choice is kept as: the words that say
 // so, and what stands in the place of a list that leaves out every file.
 const filesShown = {
-  all: { words: "All files" },
-  "not-viewed": { words: "Not read", none: "You read every file. All files shows them again." },
-  "with-comments": { words: "With comments", none: "No file has a comment that waits. All files shows them again." },
+  all: { words: "All" },
+  "not-viewed": { words: "Unread", none: "You read every file. All shows them again." },
+  "with-comments": { words: "With comments", none: "No file has a comment that waits. All shows them again." },
 };
 
 // order is how the viewer has the files of any branch in order, "folder" or "commit", while the Console is open, and
@@ -77,10 +76,9 @@ async function commitsRead(path, b) {
 // changedFilesList lists the files of diff d of branch b, of the repository at path, whose addresses hrefOf(place) gives,
 // place being a file's place in d; open(place) shows one. threads, marks and drafting are its chat's threads
 // (lib/diffthreads.js), what its viewer read (lib/viewed.js) and what they draft (lib/drafts.js), each null where there is
-// none, and whitespace, { ignored, set(on) }, is whether the change hides changes of whitespace alone. It answers the
-// element, choose(place), which shows the file there as the one that shows, or none, and places(), those of the files
-// listed, in the list's order.
-export function changedFilesList({ path, b, d, threads, marks, drafting, whitespace, hrefOf, open }) {
+// none. It answers the element, choose(place), which shows the file there as the one that shows, or none, and places(),
+// those of the files listed, in the list's order.
+export function changedFilesList({ path, b, d, threads, marks, drafting, hrefOf, open }) {
   const kept = keptText(shownFilesKey), folded = keptChoice(filesFoldKey, "collapsed", "expanded"), problem = failure();
   const folders = byFolder(d.files);
   const shown = () => (kept.value() === "not-viewed" && marks) || (kept.value() === "with-comments" && threads) ? kept.value() : "all";
@@ -125,13 +123,8 @@ export function changedFilesList({ path, b, d, threads, marks, drafting, whitesp
     if (marks) meter.replaceChildren(shareMeter("Files read", readCount / total, null, { tone: "success", fill: true }));
   };
 
-  const title = h("button", { class: "change-files-title", type: "button" });
-  const paintTitle = () => title.replaceChildren(filesShown[shown()].words, icon("chevron-down"));
-  menuButton(title, () => {
-    const choice = (value, tail) => menuItem(filesShown[value].words, { checked: shown() === value, tail: String(tail), onclick: () => { kept.set(value); paintTitle(); paintList(); } });
-    return [choice("all", d.files.length), marks ? choice("not-viewed", d.files.filter((f) => !marks.has(f)).length) : null, threads ? choice("with-comments", d.files.filter((_, i) => isOpen(i)).length) : null,
-      menuDivider(), menuItem("Hide whitespace", { checked: whitespace.ignored, several: true, onclick: () => whitespace.set(!whitespace.ignored) })];
-  }, { name: "Files shown" });
+  const choices = ["all", marks ? "not-viewed" : null, threads ? "with-comments" : null].filter(Boolean).map((value) => ({ value, words: filesShown[value].words }));
+  const switcher = choices.length > 1 ? segmentedControl("Files shown", choices, shown(), (value) => { kept.set(value); paintList(); }, { size: "s", class: "change-files-shown" }) : null;
 
   const orders = segmentedControl("Order", [{ value: "folder", words: "By folder" }, { value: "commit", words: "By commit" }], order, async (value) => {
     order = value;
@@ -151,7 +144,7 @@ export function changedFilesList({ path, b, d, threads, marks, drafting, whitesp
 
   const hide = iconButton("panel-left-close", "Hide the files", { class: "change-files-hide", onclick: () => fold(true) }), bring = iconButton("panel-left-open", "Show the files", { class: "change-files-bring", onclick: () => fold(false) });
   const toggle = h("button", { class: "change-files-toggle", type: "button", onclick: () => { isOpened = !isOpened; paintFold(); } }, "Files");
-  const body = h("div", { class: "change-files-body" }, h("div", { class: "change-files-orders" }, title, hide, orders), list);
+  const body = h("div", { class: "change-files-body" }, h("div", { class: "change-files-orders" }, h("span", { class: "change-files-title" }, "Files"), hide, switcher, orders), list);
   const el = h("nav", { class: "change-files", "aria-label": "Files" }, h("div", { class: "change-files-head" }, toggle, count, meter, icon("chevron-down")), body, bring);
   el.append(filesWidthHandle(el, { maxWidth: () => el.parentElement.clientWidth * maxShare, show: (width) => el.style.setProperty("--change-files-width", width ? width + "px" : "") }));
   const paintFold = () => {
@@ -165,7 +158,6 @@ export function changedFilesList({ path, b, d, threads, marks, drafting, whitesp
     (on ? bring : hide).focus({ preventScroll: true });
   };
 
-  paintTitle();
   paintCount();
   paintFold();
   paintList();

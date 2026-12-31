@@ -87,11 +87,11 @@ export function fileChanges({ repo, at, d, threads, drafting }) {
 // changedFileCard is the i-th file of a change, { at, d, threads, drafting } as fileChanges has them (Diff card): its
 // path, a link to the file, Copy path, its threads, what it adds and removes, its tools and a menu, over its hunks, laid
 // out as layout says, or why it shows none. Its tools are Source and Preview for a document, which preview reads
-// (lib/documentchange.js); then layoutTool, the page's own; then Whole file, while some of the file doesn't show, or for
+// (lib/documentchange.js); then layoutTools, the page's own; then Whole file, while some of the file doesn't show, or for
 // a document while it folds blocks. lead goes before the path, and actions after the menu, and with inTwoLines the tools
 // have a line of their own. ex is the file's expansion. It answers the card's element, its header, and showLines, which
 // shows a document's lines in place of its Preview.
-function changedFileCard({ at, d, threads, drafting }, i, { layout, lead, layoutTool, actions = [], inTwoLines = false }, { ex, preview }) {
+function changedFileCard({ at, d, threads, drafting }, i, { layout, lead, layoutTools = [], actions = [], inTwoLines = false }, { ex, preview }) {
   const f = d.files[i], file = f.status === "deleted" ? (d.base ? at.blob(d.base, f.path) : null) : at.blob(d.head, f.path);
   const drafter = drafting ? lineDrafter(f, d, drafting, at) : null;
   // What shows under a line: the threads on it, then the comments drafted on it.
@@ -103,7 +103,7 @@ function changedFileCard({ at, d, threads, drafting }, i, { layout, lead, layout
   // A file with a Preview keeps its lines apart, so that Preview hides them whole.
   const lines = preview ? h("div", { class: "diff-source" }, problem, body) : null;
   const views = preview ? documentView(f, d, preview, [lines, whole], { threads, drafting }, layout) : null;
-  const tools = [views?.switcher, f.hunks.length ? layoutTool : null, whole, views?.whole].filter(Boolean);
+  const tools = [views?.switcher, ...(f.hunks.length ? layoutTools : []), whole, views?.whole].filter(Boolean);
   const { el, header } = diffCard({ id: "file-" + (i + 1), path: f.path, glyph: glyphOf(f), href: file, lead, copy: copyIcon(f.path, "Copy path " + f.path), threads: threads ? countOf(f, threads, "card") : null,
     stat: f.binary || !(f.additions + f.deletions) ? null : diffStat(f.additions, f.deletions), tools, actions: [moreButton("More for " + f.path, () => fileItems(f, file)), ...actions], inTwoLines: inTwoLines && tools.length > 0 });
   el.append(...changeNotes(f, file).map(([words, action]) => diffNote(words, action)), ...[loose, lines || [problem, body], views?.panes].flat(2).filter(Boolean));

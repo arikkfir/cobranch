@@ -30,8 +30,7 @@
 .change-files-body, .change-files-hide, .change-files-bring, .change-files > .resize-handle { display: none; }
 .change-files-opened > .change-files-body { display: grid; }
 .change-files-orders { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8); padding: 0 var(--space-8); }
-.change-files-title { display: flex; align-items: center; gap: var(--space-4); margin: 0; padding: 0; border: 0; background: none; color: var(--color-fg-default); font: var(--text-body-semibold); cursor: pointer; }
-.change-files-title > .icon { color: var(--color-fg-subtle); }
+.change-files-title { display: none; color: var(--color-fg-default); font: var(--text-body-semibold); } /* in one column, the line that folds the list says it */
 .change-files-list { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-10); min-width: 0; }
 .change-files-none { margin: 0; padding: var(--space-10); color: var(--color-fg-muted); font: var(--text-small-regular); }
 
@@ -41,16 +40,17 @@
   .change-columns-without-files:not(.change-columns-without-review) { grid-template-columns: minmax(0, 1fr) 264px; }
   .change-columns-without-files.change-columns-without-review { grid-template-columns: minmax(0, 1fr); }
   .change-files {
-    position: sticky; top: calc(var(--inset-top) + var(--app-content-padding)); box-sizing: border-box; width: clamp(200px, var(--change-files-width, 272px), 40cqi); max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 2 * var(--app-content-padding));
-    grid: "title count hide" auto "meter meter meter" auto "order order order" auto "list list list" minmax(0, 1fr) / minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--space-4); border-radius: 0; background: none; box-shadow: none;
+    position: sticky; top: calc(var(--inset-top) + var(--app-content-padding)); box-sizing: border-box; width: clamp(240px, var(--change-files-width, 272px), 40cqi); max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 2 * var(--app-content-padding));
+    grid: "title count hide" auto "meter meter meter" auto "shown shown shown" auto "order order order" auto "list list list" minmax(0, 1fr) / minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--space-4); border-radius: 0; background: none; box-shadow: none;
   }
   .change-files > :is(.change-files-head, .change-files-body), .change-files-orders { display: contents; }
   .change-files-toggle, .change-files-head > .icon { display: none; }
-  .change-files-title { grid-area: title; justify-self: start; margin-left: var(--space-10); }
+  .change-files-title { display: block; grid-area: title; margin-left: var(--space-10); }
   .change-files-count { grid-area: count; }
   .change-files-hide { display: inline-flex; grid-area: hide; }
   .change-files-meter { grid-area: meter; margin: var(--space-10) var(--space-10) 0; }
-  .change-files-order { grid-area: order; justify-self: start; margin: var(--space-12) var(--space-8) var(--space-10); }
+  .change-files-shown { grid-area: shown; margin: var(--space-12) var(--space-8) 0; }
+  .change-files-order { grid-area: order; margin: var(--space-8) var(--space-8) var(--space-10); }
   /* What the chosen file's shadow and a row's ring need stays inside what scrolls. */
   .change-files-list { grid-area: list; align-self: stretch; margin: calc(-1 * var(--space-4)); padding: var(--space-4) var(--space-4) var(--space-16); overflow-y: auto; }
   .change-files > .resize-handle { display: block; position: absolute; inset: 0 calc(-1 * var(--space-24)) 0 auto; }
