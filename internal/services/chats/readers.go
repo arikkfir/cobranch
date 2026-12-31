@@ -73,7 +73,7 @@ func (s *Service) readers(ctx context.Context, v Viewer, subj Subject, namedIDs 
 	}
 	readerIDs := uniqueIDs(append(slices.Clone(namedIDs), v.ID))
 	switch {
-	case len(namedIDs) > MaxReaders:
+	case len(readerIDs) > MaxReaders+1: // its poster is one
 		return nil, refusedReaders("readers.too_many", fmt.Sprintf("a message names at most %d readers", MaxReaders))
 	case len(readerIDs) == 1:
 		return nil, refusedReaders("readers.alone", "name someone else to read the message, or leave its readers out")
@@ -156,13 +156,12 @@ func (m *Message) readerIDs() []uuid.UUID {
 
 // uniqueIDs is ids without those named twice, in their order.
 func uniqueIDs(ids []uuid.UUID) []uuid.UUID {
-	var out []uuid.UUID
-	for _, id := range ids {
-		if !slices.Contains(out, id) {
-			out = append(out, id)
-		}
-	}
-	return out
+	seen := make(map[uuid.UUID]bool, len(ids))
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool {
+		isRepeated := seen[id]
+		seen[id] = true
+		return isRepeated
+	})
 }
 
 // within reports whether every one of ids is among others.
