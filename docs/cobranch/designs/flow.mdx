@@ -505,7 +505,7 @@ flowchart TB
   I --> H["Conversation host"]
   H --> C["Conversation pages"]
   C --> P["Pane removed"]
-  H --> B["Ask bar"] --> K["Palette"]
+  H --> K["Palette"]
   P --> A
   F --> Areas
   H --> Areas
@@ -541,7 +541,7 @@ flowchart TB
 
 ### The new shell
 
-Each merge keeps every link into a conversation working. [KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076) then took the conversation host, the pages about a repository and an organization, and the ask bar away again: [the chat with an agent](#the-chat-with-an-agent) takes their place.
+Each merge keeps every link into a conversation working. A slice between the conversation's and the palette's, Ask bar, put the composer of a page's subject at the foot of the page. [KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076) then took it away again, with the conversation host and the pages about a repository and an organization: [the chat with an agent](#the-chat-with-an-agent) takes their place.
 
 | Slice              | Brings                                                                                                                              | Needs                                           |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
@@ -550,8 +550,7 @@ Each merge keeps every link into a conversation working. [KFIRS-1076](https://co
 | Conversation host  | One owner of the message IDs, and the placement over the page                                                                       | Island                                          |
 | Conversation pages | The pages of a repository, an agent and an organization, and the slug `conversation`                                                | Conversation host                               |
 | Pane removed       | `lib/pane.js` gone, with its pin. A conversation that names no place is over its page, and has a budget of held requests of its own | Every subject has its place                     |
-| Ask bar            | The composer of a page's subject, at the foot of the page                                                                           | Conversation host                               |
-| Palette            | Jump to, and Give work                                                                                                              | Ask bar                                         |
+| Palette            | Jump to, and Give work                                                                                                              | Conversation host                               |
 | Agent chat         | The chat with an agent, over any page and on a page of its own                                                                      | Palette                                         |
 
 ### The areas, in lanes
