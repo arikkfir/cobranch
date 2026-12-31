@@ -296,7 +296,7 @@ type Task {
   transcript(after: Int, first: Int): [TranscriptEntry!]!
 }
 
-"The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing instructions, which the task starts from, and email, which its commits carry, and the issue or the private conversation whose chat it talks in."
+"The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing instructions, which the task starts from, and email, which its commits carry, and the issue, the delivery or the private conversation whose chat it talks in."
 type MyTask {
   organizationSlug: String!
   task: Task!
@@ -308,6 +308,8 @@ type MyTask {
   issueNumber: Int
   "The key of the organization's issues, which with issueNumber names the issue the task works on, such as ACME in ACME-42; null for none."
   issueKey: String
+  "The number, in the task's repository, of the delivery whose chat the task talks in; null for none."
+  deliveryNumber: Int
   "The private conversation the task talks in, its assigner's; null for none."
   conversation: MyTaskConversation
 }

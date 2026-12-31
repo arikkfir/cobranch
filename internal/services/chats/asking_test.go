@@ -79,6 +79,7 @@ func TestAskInEveryChat(t *testing.T) {
 		{kind: chats.KindBranch, want: func(f *askFixture) agents.Task {
 			return agents.Task{Kind: chats.KindTask, RepoID: f.repo, BranchID: f.feature.BranchID}
 		}},
+		{kind: chats.KindDelivery, want: func(f *askFixture) agents.Task { return agents.Task{Kind: chats.KindTask, RepoID: f.repo} }},
 		{kind: chats.KindIssue, want: func(*askFixture) agents.Task { return agents.Task{Kind: chats.KindIssueTask} }},
 		{kind: chats.KindOrganization, want: func(*askFixture) agents.Task { return agents.Task{Kind: chats.KindTask, Private: true} }},
 		{kind: chats.KindRepository, want: func(f *askFixture) agents.Task {
@@ -149,8 +150,8 @@ func TestAskRefused(t *testing.T) {
 			agent: func(f *askFixture) uuid.UUID { return f.reader }, wantErr: invalid("ask.readonly")},
 		{name: "an agent that reads the branch's chat but can't post there", kind: chats.KindBranch, viewer: func(f *askFixture) chats.Viewer { return f.mem },
 			agent: func(f *askFixture) uuid.UUID { return f.reader }, wantErr: invalid("ask.readonly")},
-		{name: "an agent on a delivery", kind: chats.KindDelivery, viewer: func(f *askFixture) chats.Viewer { return f.mem },
-			agent: func(f *askFixture) uuid.UUID { return f.agent }, wantErr: invalid("ask.unavailable")},
+		{name: "an agent that can't read the delivery's repository", kind: chats.KindDelivery, viewer: func(f *askFixture) chats.Viewer { return f.mem },
+			agent: func(f *askFixture) uuid.UUID { return f.scout }, wantErr: invalid("ask.unreadable")},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

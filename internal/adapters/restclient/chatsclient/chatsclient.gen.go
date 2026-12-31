@@ -67,6 +67,60 @@ func (e ChatUpdateKind) Valid() bool {
 	}
 }
 
+// Defines values for TimelineAutoMergeAction.
+const (
+	TimelineAutoMergeActionOff       TimelineAutoMergeAction = "off"
+	TimelineAutoMergeActionOn        TimelineAutoMergeAction = "on"
+	TimelineAutoMergeActionQueued    TimelineAutoMergeAction = "queued"
+	TimelineAutoMergeActionTakenOver TimelineAutoMergeAction = "taken_over"
+	TimelineAutoMergeActionUnqueued  TimelineAutoMergeAction = "unqueued"
+)
+
+// Valid indicates whether the value is a known member of the TimelineAutoMergeAction enum.
+func (e TimelineAutoMergeAction) Valid() bool {
+	switch e {
+	case TimelineAutoMergeActionOff:
+		return true
+	case TimelineAutoMergeActionOn:
+		return true
+	case TimelineAutoMergeActionQueued:
+		return true
+	case TimelineAutoMergeActionTakenOver:
+		return true
+	case TimelineAutoMergeActionUnqueued:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimelineEntryType.
+const (
+	TimelineEntryTypeAction        TimelineEntryType = "action"
+	TimelineEntryTypeChange        TimelineEntryType = "change"
+	TimelineEntryTypeMessage       TimelineEntryType = "message"
+	TimelineEntryTypeReview        TimelineEntryType = "review"
+	TimelineEntryTypeReviewComment TimelineEntryType = "review_comment"
+)
+
+// Valid indicates whether the value is a known member of the TimelineEntryType enum.
+func (e TimelineEntryType) Valid() bool {
+	switch e {
+	case TimelineEntryTypeAction:
+		return true
+	case TimelineEntryTypeChange:
+		return true
+	case TimelineEntryTypeMessage:
+		return true
+	case TimelineEntryTypeReview:
+		return true
+	case TimelineEntryTypeReviewComment:
+		return true
+	default:
+		return false
+	}
+}
+
 // ChatArtifact The artifact a message names, which the conversation draws as a card that opens it; absent for none, and once the artifact is deleted. The card shows to whoever reads the thread, and the artifact opens only for those whose grants reach it.
 type ChatArtifact struct {
 	Id openapi_types.UUID `json:"id"`
@@ -242,11 +296,239 @@ type ChatUpdate struct {
 // ChatUpdateKind defines model for ChatUpdate.Kind.
 type ChatUpdateKind string
 
+// TimelineAuthorCount How many entries of an activity an author wrote in: the threads that hold a message of theirs, and their reviews.
+type TimelineAuthorCount struct {
+	// Author Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
+	Author     externalRef0.Principal `json:"author"`
+	EntryCount int64                  `json:"entryCount"`
+}
+
+// TimelineAutoMerge What an auto_merge.changed did to the branch's auto-merge. The entry is left out for a visitor, who reads no auto-merge.
+type TimelineAutoMerge struct {
+	Action TimelineAutoMergeAction `json:"action"`
+
+	// Message What refused the merge, or why the merge queue ejected the branch; absent otherwise.
+	Message *string `json:"message,omitempty"`
+
+	// Method How a merge moves its base: with a merge commit, Merge branch '<name>', authored and committed by the requester, or by a fast-forward, which writes nothing, and which only a merge past the merge queue makes. Left out, a merge commit.
+	Method *externalRef0.MergeMethod `json:"method,omitempty"`
+
+	// Reason Why it went off, as AutoMergeEnded's reason says it.
+	Reason *string `json:"reason,omitempty"`
+}
+
+// TimelineAutoMergeAction defines model for TimelineAutoMerge.Action.
+type TimelineAutoMergeAction string
+
+// TimelineCheck The annotation a check.ended is of, which a person, an agent or an API key set.
+type TimelineCheck struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// Name Its name; absent once it is gone.
+	Name *string `json:"name,omitempty"`
+
+	// Status Where an annotation stands, in any order its principal sets them.
+	Status externalRef0.AnnotationStatus `json:"status"`
+}
+
+// TimelineCounts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+type TimelineCounts struct {
+	// Authors Who wrote its messages, review comments and reviews, by name.
+	Authors []TimelineAuthorCount `json:"authors"`
+
+	// KeptCount How many entries types, authors and open keep together.
+	KeptCount int64 `json:"keptCount"`
+
+	// OpenCommentCount How many of its review comments are open.
+	OpenCommentCount int64 `json:"openCommentCount"`
+
+	// Types How many it has of each type that it has any of.
+	Types []TimelineTypeCount `json:"types"`
+}
+
+// TimelineDelivery The delivery that was queued, started or ended. The entry's actor is its target, or who asked for it.
+type TimelineDelivery struct {
+	// Branch The branch its environment delivers; absent for one that delivers tags.
+	Branch        *string            `json:"branch,omitempty"`
+	DryRun        bool               `json:"dryRun"`
+	EnvironmentID openapi_types.UUID `json:"environmentID"`
+	Id            openapi_types.UUID `json:"id"`
+
+	// Kind What a delivery does. deliver renders a commit and applies it; resync applies the last render again, once the cluster drifted from it; teardown deletes what the environment holds.
+	Kind   externalRef0.DeliveryKind `json:"kind"`
+	Number int64                     `json:"number"`
+
+	// State How it ended; absent before.
+	State *externalRef0.DeliveryState `json:"state,omitempty"`
+
+	// Trigger What queued it, as Delivery's trigger says it.
+	Trigger string `json:"trigger"`
+}
+
+// TimelineEntry One entry of the activity of an issue, a branch or a delivery. An action and a change carry event, a message and a review_comment thread, and a review its review. A review's comments are entries of their own, whose thread names the review as reviewID.
+type TimelineEntry struct {
+	// Actor Who did it, or who started the thread; absent once they are gone, and when nobody did.
+	Actor *externalRef0.Principal `json:"actor,omitempty"`
+
+	// App An app a person let act as them through OAuth, as its client document names it.
+	App *externalRef0.App `json:"app,omitempty"`
+
+	// At When it happened, or when a thread's latest message was posted, by which the entries are sorted.
+	At time.Time `json:"at"`
+
+	// Event What an action or a change was. kind names it, and says which of the other fields it has. An issue's events have those of IssueEvent. Clients show a kind they don't know by its name.
+	Event *TimelineEvent     `json:"event,omitempty"`
+	Id    openapi_types.UUID `json:"id"`
+
+	// Review A principal's verdict on a commit, with what they wrote. It belongs to the commit, so every branch at that commit shows it, and it is never changed.
+	Review *externalRef0.Review `json:"review,omitempty"`
+
+	// Thread One of a branch's chat threads.
+	Thread *ChatThread `json:"thread,omitempty"`
+
+	// Type What an entry is: an action, something done to the issue, the branch or the delivery; a change of its fields or its links; a message, which is a thread of the chat; a review_comment, which is a thread on lines of a file; or a review.
+	Type TimelineEntryType `json:"type"`
+}
+
+// TimelineEntryType What an entry is: an action, something done to the issue, the branch or the delivery; a change of its fields or its links; a message, which is a thread of the chat; a review_comment, which is a thread on lines of a file; or a review.
+type TimelineEntryType string
+
+// TimelineEvent What an action or a change was. kind names it, and says which of the other fields it has. An issue's events have those of IssueEvent. Clients show a kind they don't know by its name.
+type TimelineEvent struct {
+	// ArchiveCause Why a branch was archived: someone asked Cobranch to (request), a client's push deleted its ref (push), or Cobranch archived it by the policy of main's /cobranch.yaml, for having merged at its head (merged) or for nobody having pushed to it, written in its conversation or reviewed its head for long enough (inactive).
+	ArchiveCause *externalRef0.ArchiveCause `json:"archiveCause,omitempty"`
+
+	// ArchivedName The name a branch.restored had when it was archived.
+	ArchivedName *string `json:"archivedName,omitempty"`
+
+	// Artifact The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names. The event is left out for a visitor who may not open the artifact through the issue now.
+	Artifact *externalRef0.IssueEventArtifact `json:"artifact,omitempty"`
+
+	// AutoMerge What an auto_merge.changed did to the branch's auto-merge. The entry is left out for a visitor, who reads no auto-merge.
+	AutoMerge *TimelineAutoMerge `json:"autoMerge,omitempty"`
+
+	// Branch The branch an issue.branch_linked or issue.branch_unlinked names, and how. An issue.branch_linked records a new link, or a change of a link's verb, which previousVerb then names. Its repository and name are left out for a viewer who doesn't read the repository.
+	Branch *externalRef0.IssueEventBranch `json:"branch,omitempty"`
+
+	// BrokenRequirements What main requires that a branch.bypassed went past, in words.
+	BrokenRequirements *[]string `json:"brokenRequirements,omitempty"`
+
+	// Cause What is behind an issue.changed that the branches made, or that an epic's issues made, and what happened to it; absent on other events. A branch's repository and name are left out for a viewer who doesn't read the repository, and an issue for a viewer who doesn't read the issue.
+	Cause *externalRef0.IssueEventCause `json:"cause,omitempty"`
+
+	// Changes The fields an issue.changed changed.
+	Changes *[]externalRef0.IssueChange `json:"changes,omitempty"`
+
+	// Check The annotation a check.ended is of, which a person, an agent or an API key set.
+	Check *TimelineCheck `json:"check,omitempty"`
+
+	// Delivery The delivery that was queued, started or ended. The entry's actor is its target, or who asked for it.
+	Delivery *TimelineDelivery `json:"delivery,omitempty"`
+
+	// Drive What an issue.drive_* names of the drive it is about. The event is left out for a visitor, who reads no agent's work.
+	Drive *externalRef0.IssueEventDrive `json:"drive,omitempty"`
+
+	// IssueLink The issue that a branch was linked to or unlinked from, as it is now, and how, as IssueEventBranch says it on the issue. The entry is left out for a viewer who doesn't read the issue.
+	IssueLink *TimelineIssueLink `json:"issueLink,omitempty"`
+
+	// Kind On an issue, a kind of IssueEvent. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due.
+	Kind string `json:"kind"`
+
+	// Push What a branch.pushed did to the branch.
+	Push *TimelinePush `json:"push,omitempty"`
+
+	// Relation The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue. The event is left out for a viewer who doesn't read the other issue. An issue deleted since shows only to viewers who read every issue of the organization.
+	Relation *externalRef0.IssueEventRelation `json:"relation,omitempty"`
+
+	// RetryAt When a delivery.retry_due tries the delivery again.
+	RetryAt *time.Time `json:"retryAt,omitempty"`
+
+	// Root The delivery's root a delivery.root_ended is of. The entry is left out for a visitor, who reads no roots.
+	Root *TimelineRoot `json:"root,omitempty"`
+
+	// Run The job's run a run.ended is of. The entry's actor is the job.
+	Run *TimelineRun `json:"run,omitempty"`
+
+	// Sha The commit it is about: the one a push brought the branch to; the branch's head as it was merged, delivered, in conflict, archived or restored; or the one a run, a check or a delivery was of.
+	Sha *string `json:"sha,omitempty"`
+
+	// StatusOrigin Who set an issue's status last: a person by hand, its branches, or an epic's issues. Only Cobranch sets it: a change that sends status sets it to hand, and a change that sends statusOrigin is refused with 400 statusOrigin.read_only. A status set by hand holds until a branch linked to the issue changes stage, or a link changes. An epic's holds until one of its issues changes status, joins it or leaves it. Canceled set by hand holds for good.
+	StatusOrigin *externalRef0.IssueStatusOrigin `json:"statusOrigin,omitempty"`
+
+	// Task The task an issue.task_started names, which its agent assignee started on it; the event is left out for a viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work.
+	Task *externalRef0.IssueEventTask `json:"task,omitempty"`
+}
+
+// TimelineIssueLink The issue that a branch was linked to or unlinked from, as it is now, and how, as IssueEventBranch says it on the issue. The entry is left out for a viewer who doesn't read the issue.
+type TimelineIssueLink struct {
+	// Issue An issue that something else names, the other issue of a relation, or one that the branch behind a commit works on.
+	Issue externalRef0.RelatedIssue `json:"issue"`
+
+	// Origin What made a branch's link to an issue: its name, its description, or a person by hand. A link by the description goes when the description stops naming the issue. A link by hand stands.
+	Origin externalRef0.LinkOrigin `json:"origin"`
+
+	// PreviousVerb What a branch does for an issue it works on: it fixes the issue, or it is part of the work on it, which more branches finish. Only a branch that fixes an issue takes it to merged and delivered.
+	PreviousVerb *externalRef0.LinkVerb `json:"previousVerb,omitempty"`
+
+	// Verb What a branch does for an issue it works on: it fixes the issue, or it is part of the work on it, which more branches finish. Only a branch that fixes an issue takes it to merged and delivered.
+	Verb *externalRef0.LinkVerb `json:"verb,omitempty"`
+}
+
+// TimelinePush What a branch.pushed did to the branch.
+type TimelinePush struct {
+	// CommitCount How many commits the push was the first to bring to the repository.
+	CommitCount int64 `json:"commitCount"`
+
+	// PreviousSHA The commit the branch was at before; absent for a new branch.
+	PreviousSHA *string `json:"previousSHA,omitempty"`
+}
+
+// TimelineRoot The delivery's root a delivery.root_ended is of. The entry is left out for a visitor, who reads no roots.
+type TimelineRoot struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+
+	// StartedAt When it started; absent when it ended without starting.
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
+	// State How it ended, as DeliveryRoot's state says it.
+	State string `json:"state"`
+}
+
+// TimelineRun The job's run a run.ended is of. The entry's actor is the job.
+type TimelineRun struct {
+	Id     openapi_types.UUID `json:"id"`
+	Number int64              `json:"number"`
+
+	// State Where a run stands. Waiting runs wait for a member to start them; queued ones for the controller.
+	State externalRef0.RunState `json:"state"`
+}
+
+// TimelineTypeCount defines model for TimelineTypeCount.
+type TimelineTypeCount struct {
+	EntryCount int64 `json:"entryCount"`
+
+	// Type What an entry is: an action, something done to the issue, the branch or the delivery; a change of its fields or its links; a message, which is a thread of the chat; a review_comment, which is a thread on lines of a file; or a review.
+	Type TimelineEntryType `json:"type"`
+}
+
+// Authors defines model for authors.
+type Authors = []openapi_types.UUID
+
+// Counts defines model for counts.
+type Counts = bool
+
 // IfMatchChat defines model for ifMatchChat.
 type IfMatchChat = string
 
+// Open defines model for open.
+type Open = bool
+
 // ThreadID defines model for thread.
 type ThreadID = openapi_types.UUID
+
+// Types defines model for types.
+type Types = []TimelineEntryType
 
 // ListAgentConversationThreadsParams defines parameters for ListAgentConversationThreads.
 type ListAgentConversationThreadsParams struct {
@@ -398,6 +680,42 @@ type ListRepositoryConversationUpdatesParams struct {
 	WaitSeconds *int `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
 }
 
+// GetDeliveryChatThreadParams defines parameters for GetDeliveryChatThread.
+type GetDeliveryChatThreadParams struct {
+	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
+	IfNoneMatch *externalRef0.IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// ListDeliveryTimelineParams defines parameters for ListDeliveryTimeline.
+type ListDeliveryTimelineParams struct {
+	// Types Only the entries of these types; repeat it for each. Left out, all of them.
+	Types *Types `form:"types,omitempty" json:"types,omitempty"`
+
+	// Authors Only what one of these principals wrote, by ID; repeat it for each. That is the messages and review comments whose thread holds a message of theirs, and their reviews, so no action and no change.
+	Authors *Authors `form:"authors,omitempty" json:"authors,omitempty"`
+
+	// Open Whether to leave out the review comments that are resolved. The other entries stay, unless types leaves them out.
+	Open *Open `form:"open,omitempty" json:"open,omitempty"`
+
+	// Counts Whether to count the activity's entries too, in counts. The next page's Link doesn't ask again.
+	Counts *Counts `form:"counts,omitempty" json:"counts,omitempty"`
+
+	// Cursor Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit How many entries the page holds at most. It leaves out those the viewer may not see, so it may hold fewer though another page follows.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListDeliveryTimelineUpdatesParams defines parameters for ListDeliveryTimelineUpdates.
+type ListDeliveryTimelineUpdatesParams struct {
+	// UpdatesCursor Where the updates start, as listDeliveryTimeline's updatesCursor or a previous answer's names it. Opaque.
+	UpdatesCursor string `form:"updatesCursor" json:"updatesCursor"`
+
+	// WaitSeconds How many seconds to wait for an update when there is none yet; at most 15, so a server that stops lets every wait end first.
+	WaitSeconds *int `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
+}
+
 // StartAgentConversationThreadJSONRequestBody defines body for StartAgentConversationThread for application/json ContentType.
 type StartAgentConversationThreadJSONRequestBody = ChatThreadInput
 
@@ -436,6 +754,12 @@ type StartRepositoryConversationThreadJSONRequestBody = ChatThreadInput
 
 // PostRepositoryConversationMessageJSONRequestBody defines body for PostRepositoryConversationMessage for application/json ContentType.
 type PostRepositoryConversationMessageJSONRequestBody = ChatMessageInput
+
+// StartDeliveryChatThreadJSONRequestBody defines body for StartDeliveryChatThread for application/json ContentType.
+type StartDeliveryChatThreadJSONRequestBody = ChatThreadInput
+
+// PostDeliveryChatMessageJSONRequestBody defines body for PostDeliveryChatMessage for application/json ContentType.
+type PostDeliveryChatMessageJSONRequestBody = ChatMessageInput
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -782,6 +1106,49 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/repos/{repo}/conversation/updates (the `ListRepositoryConversationUpdates` operationId).
 	ListRepositoryConversationUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartDeliveryChatThreadWithBody Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads (the `StartDeliveryChatThread` operationId).
+	StartDeliveryChatThreadWithBody(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartDeliveryChatThread Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads (the `StartDeliveryChatThread` operationId).
+	StartDeliveryChatThread(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, body StartDeliveryChatThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDeliveryChatThread One of the delivery's chat threads, with its messages in the order they were posted; takes repo.read.
+	//
+	// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread} (the `GetDeliveryChatThread` operationId).
+	GetDeliveryChatThread(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, params *GetDeliveryChatThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostDeliveryChatMessageWithBody Posts a message to one of the delivery's chat threads for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages (the `PostDeliveryChatMessage` operationId).
+	PostDeliveryChatMessageWithBody(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostDeliveryChatMessage Posts a message to one of the delivery's chat threads for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages (the `PostDeliveryChatMessage` operationId).
+	PostDeliveryChatMessage(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, body PostDeliveryChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDeliveryTimeline A page of the delivery's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listDeliveryTimelineUpdates after it answers every change the page may lack.
+	//
+	// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/timeline (the `ListDeliveryTimeline` operationId).
+	ListDeliveryTimeline(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params *ListDeliveryTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDeliveryTimelineUpdates The entries of the delivery's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
+	//
+	// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/timeline/updates (the `ListDeliveryTimelineUpdates` operationId).
+	ListDeliveryTimelineUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params *ListDeliveryTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // ListAgentConversationThreads A page of the viewer's own conversation with the agent, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listAgentConversationUpdates after it answers every change the page may lack.
@@ -1486,6 +1853,119 @@ func (c *Client) PostRepositoryConversationMessage(ctx context.Context, org exte
 // Corresponds with GET /orgs/{org}/repos/{repo}/conversation/updates (the `ListRepositoryConversationUpdates` operationId).
 func (c *Client) ListRepositoryConversationUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListRepositoryConversationUpdatesRequest(c.Server, org, repo, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartDeliveryChatThreadWithBody Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads (the `StartDeliveryChatThread` operationId).
+func (c *Client) StartDeliveryChatThreadWithBody(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartDeliveryChatThreadRequestWithBody(c.Server, org, repo, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartDeliveryChatThread Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads (the `StartDeliveryChatThread` operationId).
+func (c *Client) StartDeliveryChatThread(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, body StartDeliveryChatThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartDeliveryChatThreadRequest(c.Server, org, repo, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDeliveryChatThread One of the delivery's chat threads, with its messages in the order they were posted; takes repo.read.
+//
+// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread} (the `GetDeliveryChatThread` operationId).
+func (c *Client) GetDeliveryChatThread(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, params *GetDeliveryChatThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDeliveryChatThreadRequest(c.Server, org, repo, number, threadID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostDeliveryChatMessageWithBody Posts a message to one of the delivery's chat threads for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages (the `PostDeliveryChatMessage` operationId).
+func (c *Client) PostDeliveryChatMessageWithBody(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDeliveryChatMessageRequestWithBody(c.Server, org, repo, number, threadID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostDeliveryChatMessage Posts a message to one of the delivery's chat threads for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages (the `PostDeliveryChatMessage` operationId).
+func (c *Client) PostDeliveryChatMessage(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, body PostDeliveryChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDeliveryChatMessageRequest(c.Server, org, repo, number, threadID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDeliveryTimeline A page of the delivery's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listDeliveryTimelineUpdates after it answers every change the page may lack.
+//
+// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/timeline (the `ListDeliveryTimeline` operationId).
+func (c *Client) ListDeliveryTimeline(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params *ListDeliveryTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDeliveryTimelineRequest(c.Server, org, repo, number, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDeliveryTimelineUpdates The entries of the delivery's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
+//
+// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/timeline/updates (the `ListDeliveryTimelineUpdates` operationId).
+func (c *Client) ListDeliveryTimelineUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params *ListDeliveryTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDeliveryTimelineUpdatesRequest(c.Server, org, repo, number, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3618,6 +4098,423 @@ func NewListRepositoryConversationUpdatesRequest(server string, org externalRef0
 	return req, nil
 }
 
+// NewStartDeliveryChatThreadRequest calls the generic StartDeliveryChatThread builder with application/json body
+func NewStartDeliveryChatThreadRequest(server string, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, body StartDeliveryChatThreadJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartDeliveryChatThreadRequestWithBody(server, org, repo, number, "application/json", bodyReader)
+}
+
+// NewStartDeliveryChatThreadRequestWithBody constructs an http.Request for the StartDeliveryChatThread method, with any body, and a specified content type
+func NewStartDeliveryChatThreadRequestWithBody(server string, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/deliveries/%s/chat/threads", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetDeliveryChatThreadRequest constructs an http.Request for the GetDeliveryChatThread method
+func NewGetDeliveryChatThreadRequest(server string, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, params *GetDeliveryChatThreadParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "thread", threadID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/deliveries/%s/chat/threads/%s", pathParam0, pathParam1, pathParam2, pathParam3)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfNoneMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewPostDeliveryChatMessageRequest calls the generic PostDeliveryChatMessage builder with application/json body
+func NewPostDeliveryChatMessageRequest(server string, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, body PostDeliveryChatMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostDeliveryChatMessageRequestWithBody(server, org, repo, number, threadID, "application/json", bodyReader)
+}
+
+// NewPostDeliveryChatMessageRequestWithBody constructs an http.Request for the PostDeliveryChatMessage method, with any body, and a specified content type
+func NewPostDeliveryChatMessageRequestWithBody(server string, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "thread", threadID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/deliveries/%s/chat/threads/%s/messages", pathParam0, pathParam1, pathParam2, pathParam3)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListDeliveryTimelineRequest constructs an http.Request for the ListDeliveryTimeline method
+func NewListDeliveryTimelineRequest(server string, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params *ListDeliveryTimelineParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/deliveries/%s/timeline", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Types != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "types", *params.Types, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Authors != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "authors", *params.Authors, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Open != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "open", *params.Open, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Counts != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "counts", *params.Counts, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListDeliveryTimelineUpdatesRequest constructs an http.Request for the ListDeliveryTimelineUpdates method
+func NewListDeliveryTimelineUpdatesRequest(server string, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params *ListDeliveryTimelineUpdatesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/deliveries/%s/timeline/updates", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "updatesCursor", params.UpdatesCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.WaitSeconds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "waitSeconds", *params.WaitSeconds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -3969,6 +4866,55 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /orgs/{org}/repos/{repo}/conversation/updates (the `ListRepositoryConversationUpdates` operationId).
 	ListRepositoryConversationUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationUpdatesParams, reqEditors ...RequestEditorFn) (*ListRepositoryConversationUpdatesResponse, error)
+
+	// StartDeliveryChatThreadWithBodyWithResponse Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads (the `StartDeliveryChatThread` operationId).
+	StartDeliveryChatThreadWithBodyWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartDeliveryChatThreadResponse, error)
+
+	// StartDeliveryChatThreadWithResponse Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads (the `StartDeliveryChatThread` operationId).
+	StartDeliveryChatThreadWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, body StartDeliveryChatThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*StartDeliveryChatThreadResponse, error)
+
+	// GetDeliveryChatThreadWithResponse One of the delivery's chat threads, with its messages in the order they were posted; takes repo.read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread} (the `GetDeliveryChatThread` operationId).
+	GetDeliveryChatThreadWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, params *GetDeliveryChatThreadParams, reqEditors ...RequestEditorFn) (*GetDeliveryChatThreadResponse, error)
+
+	// PostDeliveryChatMessageWithBodyWithResponse Posts a message to one of the delivery's chat threads for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages (the `PostDeliveryChatMessage` operationId).
+	PostDeliveryChatMessageWithBodyWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostDeliveryChatMessageResponse, error)
+
+	// PostDeliveryChatMessageWithResponse Posts a message to one of the delivery's chat threads for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages (the `PostDeliveryChatMessage` operationId).
+	PostDeliveryChatMessageWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, body PostDeliveryChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostDeliveryChatMessageResponse, error)
+
+	// ListDeliveryTimelineWithResponse A page of the delivery's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listDeliveryTimelineUpdates after it answers every change the page may lack.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/timeline (the `ListDeliveryTimeline` operationId).
+	ListDeliveryTimelineWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params *ListDeliveryTimelineParams, reqEditors ...RequestEditorFn) (*ListDeliveryTimelineResponse, error)
+
+	// ListDeliveryTimelineUpdatesWithResponse The entries of the delivery's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/timeline/updates (the `ListDeliveryTimelineUpdates` operationId).
+	ListDeliveryTimelineUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params *ListDeliveryTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*ListDeliveryTimelineUpdatesResponse, error)
 }
 
 // ListAgentConversationThreadsResponse200Headers the declared response headers of an HTTP 200 response for ListAgentConversationThreads
@@ -6690,6 +7636,440 @@ func (r ListRepositoryConversationUpdatesResponse) ContentType() string {
 	return ""
 }
 
+// StartDeliveryChatThreadResponse201Headers the declared response headers of an HTTP 201 response for StartDeliveryChatThread
+type StartDeliveryChatThreadResponse201Headers struct {
+	ETag     string
+	Location string
+}
+
+type StartDeliveryChatThreadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ChatThread
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *externalRef0.Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *externalRef0.Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *externalRef0.Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *externalRef0.Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *externalRef0.Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *externalRef0.Problem
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *StartDeliveryChatThreadResponse201Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r StartDeliveryChatThreadResponse) GetJSON201() *ChatThread {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r StartDeliveryChatThreadResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r StartDeliveryChatThreadResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r StartDeliveryChatThreadResponse) GetApplicationproblemJSON403() *externalRef0.Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r StartDeliveryChatThreadResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r StartDeliveryChatThreadResponse) GetApplicationproblemJSON409() *externalRef0.Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r StartDeliveryChatThreadResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartDeliveryChatThreadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartDeliveryChatThreadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartDeliveryChatThreadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartDeliveryChatThreadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetDeliveryChatThreadResponse200Headers the declared response headers of an HTTP 200 response for GetDeliveryChatThread
+type GetDeliveryChatThreadResponse200Headers struct {
+	ETag string
+}
+
+// GetDeliveryChatThreadResponse304Headers the declared response headers of an HTTP 304 response for GetDeliveryChatThread
+type GetDeliveryChatThreadResponse304Headers struct {
+	ETag string
+}
+
+type GetDeliveryChatThreadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChatThread
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *externalRef0.Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *externalRef0.Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *externalRef0.Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *externalRef0.Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetDeliveryChatThreadResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetDeliveryChatThreadResponse304Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDeliveryChatThreadResponse) GetJSON200() *ChatThread {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetDeliveryChatThreadResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetDeliveryChatThreadResponse) GetApplicationproblemJSON403() *externalRef0.Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetDeliveryChatThreadResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetDeliveryChatThreadResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDeliveryChatThreadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDeliveryChatThreadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDeliveryChatThreadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDeliveryChatThreadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// PostDeliveryChatMessageResponse201Headers the declared response headers of an HTTP 201 response for PostDeliveryChatMessage
+type PostDeliveryChatMessageResponse201Headers struct {
+	ETag     string
+	Location string
+}
+
+type PostDeliveryChatMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ChatMessage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *externalRef0.Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *externalRef0.Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *externalRef0.Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *externalRef0.Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *externalRef0.Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *externalRef0.Problem
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *PostDeliveryChatMessageResponse201Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r PostDeliveryChatMessageResponse) GetJSON201() *ChatMessage {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PostDeliveryChatMessageResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PostDeliveryChatMessageResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PostDeliveryChatMessageResponse) GetApplicationproblemJSON403() *externalRef0.Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PostDeliveryChatMessageResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PostDeliveryChatMessageResponse) GetApplicationproblemJSON409() *externalRef0.Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r PostDeliveryChatMessageResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PostDeliveryChatMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostDeliveryChatMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostDeliveryChatMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostDeliveryChatMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ListDeliveryTimelineResponse200Headers the declared response headers of an HTTP 200 response for ListDeliveryTimeline
+type ListDeliveryTimelineResponse200Headers struct {
+	Link *string
+}
+
+type ListDeliveryTimelineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+		Counts  *TimelineCounts `json:"counts,omitempty"`
+		Entries []TimelineEntry `json:"entries"`
+
+		// UpdatesCursor Where the activity's updates stood when the page was read, as listDeliveryTimelineUpdates takes it. Opaque.
+		UpdatesCursor string `json:"updatesCursor"`
+	}
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *externalRef0.Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *externalRef0.Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *externalRef0.Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *externalRef0.Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListDeliveryTimelineResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDeliveryTimelineResponse) GetJSON200() *struct {
+	// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+	Counts  *TimelineCounts `json:"counts,omitempty"`
+	Entries []TimelineEntry `json:"entries"`
+
+	// UpdatesCursor Where the activity's updates stood when the page was read, as listDeliveryTimelineUpdates takes it. Opaque.
+	UpdatesCursor string `json:"updatesCursor"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListDeliveryTimelineResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListDeliveryTimelineResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListDeliveryTimelineResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListDeliveryTimelineResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDeliveryTimelineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDeliveryTimelineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDeliveryTimelineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDeliveryTimelineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDeliveryTimelineUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Entries []TimelineEntry `json:"entries"`
+
+		// UpdatesCursor Where the next read starts. Opaque.
+		UpdatesCursor string `json:"updatesCursor"`
+	}
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *externalRef0.Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *externalRef0.Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *externalRef0.Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *externalRef0.Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDeliveryTimelineUpdatesResponse) GetJSON200() *struct {
+	Entries []TimelineEntry `json:"entries"`
+
+	// UpdatesCursor Where the next read starts. Opaque.
+	UpdatesCursor string `json:"updatesCursor"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListDeliveryTimelineUpdatesResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListDeliveryTimelineUpdatesResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListDeliveryTimelineUpdatesResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListDeliveryTimelineUpdatesResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDeliveryTimelineUpdatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDeliveryTimelineUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDeliveryTimelineUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDeliveryTimelineUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListAgentConversationThreadsWithResponse A page of the viewer's own conversation with the agent, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listAgentConversationUpdates after it answers every change the page may lack.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -7260,6 +8640,97 @@ func (c *ClientWithResponses) ListRepositoryConversationUpdatesWithResponse(ctx 
 		return nil, err
 	}
 	return ParseListRepositoryConversationUpdatesResponse(rsp)
+}
+
+// StartDeliveryChatThreadWithBodyWithResponse Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads (the `StartDeliveryChatThread` operationId).
+func (c *ClientWithResponses) StartDeliveryChatThreadWithBodyWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartDeliveryChatThreadResponse, error) {
+	rsp, err := c.StartDeliveryChatThreadWithBody(ctx, org, repo, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartDeliveryChatThreadResponse(rsp)
+}
+
+// StartDeliveryChatThreadWithResponse Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads (the `StartDeliveryChatThread` operationId).
+func (c *ClientWithResponses) StartDeliveryChatThreadWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, body StartDeliveryChatThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*StartDeliveryChatThreadResponse, error) {
+	rsp, err := c.StartDeliveryChatThread(ctx, org, repo, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartDeliveryChatThreadResponse(rsp)
+}
+
+// GetDeliveryChatThreadWithResponse One of the delivery's chat threads, with its messages in the order they were posted; takes repo.read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread} (the `GetDeliveryChatThread` operationId).
+func (c *ClientWithResponses) GetDeliveryChatThreadWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, params *GetDeliveryChatThreadParams, reqEditors ...RequestEditorFn) (*GetDeliveryChatThreadResponse, error) {
+	rsp, err := c.GetDeliveryChatThread(ctx, org, repo, number, threadID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDeliveryChatThreadResponse(rsp)
+}
+
+// PostDeliveryChatMessageWithBodyWithResponse Posts a message to one of the delivery's chat threads for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages (the `PostDeliveryChatMessage` operationId).
+func (c *ClientWithResponses) PostDeliveryChatMessageWithBodyWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostDeliveryChatMessageResponse, error) {
+	rsp, err := c.PostDeliveryChatMessageWithBody(ctx, org, repo, number, threadID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDeliveryChatMessageResponse(rsp)
+}
+
+// PostDeliveryChatMessageWithResponse Posts a message to one of the delivery's chat threads for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads/{thread}/messages (the `PostDeliveryChatMessage` operationId).
+func (c *ClientWithResponses) PostDeliveryChatMessageWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, threadID ThreadID, body PostDeliveryChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostDeliveryChatMessageResponse, error) {
+	rsp, err := c.PostDeliveryChatMessage(ctx, org, repo, number, threadID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDeliveryChatMessageResponse(rsp)
+}
+
+// ListDeliveryTimelineWithResponse A page of the delivery's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listDeliveryTimelineUpdates after it answers every change the page may lack.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/timeline (the `ListDeliveryTimeline` operationId).
+func (c *ClientWithResponses) ListDeliveryTimelineWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params *ListDeliveryTimelineParams, reqEditors ...RequestEditorFn) (*ListDeliveryTimelineResponse, error) {
+	rsp, err := c.ListDeliveryTimeline(ctx, org, repo, number, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDeliveryTimelineResponse(rsp)
+}
+
+// ListDeliveryTimelineUpdatesWithResponse The entries of the delivery's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/repos/{repo}/deliveries/{number}/timeline/updates (the `ListDeliveryTimelineUpdates` operationId).
+func (c *ClientWithResponses) ListDeliveryTimelineUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber, params *ListDeliveryTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*ListDeliveryTimelineUpdatesResponse, error) {
+	rsp, err := c.ListDeliveryTimelineUpdates(ctx, org, repo, number, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDeliveryTimelineUpdatesResponse(rsp)
 }
 
 // ParseListAgentConversationThreadsResponse parses an HTTP response from a ListAgentConversationThreadsWithResponse call
@@ -9694,6 +11165,395 @@ func ParseListRepositoryConversationUpdatesResponse(rsp *http.Response) (*ListRe
 			return nil, err
 		}
 		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartDeliveryChatThreadResponse parses an HTTP response from a StartDeliveryChatThreadWithResponse call
+func ParseStartDeliveryChatThreadResponse(rsp *http.Response) (*StartDeliveryChatThreadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartDeliveryChatThreadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ChatThread
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers StartDeliveryChatThreadResponse201Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetDeliveryChatThreadResponse parses an HTTP response from a GetDeliveryChatThreadWithResponse call
+func ParseGetDeliveryChatThreadResponse(rsp *http.Response) (*GetDeliveryChatThreadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDeliveryChatThreadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChatThread
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetDeliveryChatThreadResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetDeliveryChatThreadResponse304Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = value
+		}
+		response.Headers304 = &headers
+	}
+
+	return response, nil
+}
+
+// ParsePostDeliveryChatMessageResponse parses an HTTP response from a PostDeliveryChatMessageWithResponse call
+func ParsePostDeliveryChatMessageResponse(rsp *http.Response) (*PostDeliveryChatMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostDeliveryChatMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ChatMessage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers PostDeliveryChatMessageResponse201Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListDeliveryTimelineResponse parses an HTTP response from a ListDeliveryTimelineWithResponse call
+func ParseListDeliveryTimelineResponse(rsp *http.Response) (*ListDeliveryTimelineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDeliveryTimelineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+			Counts  *TimelineCounts `json:"counts,omitempty"`
+			Entries []TimelineEntry `json:"entries"`
+
+			// UpdatesCursor Where the activity's updates stood when the page was read, as listDeliveryTimelineUpdates takes it. Opaque.
+			UpdatesCursor string `json:"updatesCursor"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListDeliveryTimelineResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListDeliveryTimelineUpdatesResponse parses an HTTP response from a ListDeliveryTimelineUpdatesWithResponse call
+func ParseListDeliveryTimelineUpdatesResponse(rsp *http.Response) (*ListDeliveryTimelineUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDeliveryTimelineUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Entries []TimelineEntry `json:"entries"`
+
+			// UpdatesCursor Where the next read starts. Opaque.
+			UpdatesCursor string `json:"updatesCursor"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest externalRef0.Problem

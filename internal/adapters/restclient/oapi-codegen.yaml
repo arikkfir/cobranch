@@ -18,7 +18,8 @@ output-options:
     listRepositoryConversationThreads, listRepositoryConversationUpdates, getAgentConversationThread,
     startAgentConversationThread, postAgentConversationMessage, listAgentConversationThreads,
     listAgentConversationUpdates, getArchivedChatThread, startArchivedChatThread, postArchivedChatMessage,
-    listArchivedChatThreads, listArchivedChatUpdates, listTasks, getBranchDiff, getBlob, getTree, listReviews, submitReview, recordMyTaskSpend, createArtifact,
+    listArchivedChatThreads, listArchivedChatUpdates, getDeliveryChatThread, startDeliveryChatThread, postDeliveryChatMessage,
+    listDeliveryTimeline, listDeliveryTimelineUpdates, listTasks, getBranchDiff, getBlob, getTree, listReviews, submitReview, recordMyTaskSpend, createArtifact,
     createOrganizationArtifact, getArtifact, getArtifactVersion, getArtifactVersionRaw, addArtifactVersion, addIssueFile, listBranches, getBranch,
     getNumberedBranch, listArchivedBranches, getArchivedBranch, describeBranch, getCommit, listIssueBranches, getIssueDrive, listMembers, listRepositoryReviewers, getRepository]
   nullable-type: true

@@ -2543,8 +2543,8 @@ paths:
       operationId: startDeliveryChatThread
       summary: >-
         Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's
-        threads point at no file and ask no agents, so an anchor or an asked agent answers 400. Starting the viewer's
-        thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+        threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting
+        the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
       parameters:
         - $ref: "common.yaml#/components/parameters/org"
         - $ref: "common.yaml#/components/parameters/repo"

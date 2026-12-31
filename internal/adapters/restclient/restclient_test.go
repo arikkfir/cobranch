@@ -38,6 +38,8 @@ type api struct {
 	chats []string
 	// conversation is the private conversation the token's task talks in; nil for none.
 	conversation *agentsclient.MyTaskConversation
+	// deliveryNumber is the number of the delivery whose chat the token's task talks in; nil for none.
+	deliveryNumber *int64
 	// branchArchived is whether the branch the token's task works on is archived.
 	branchArchived bool
 	// drive is the drive the token's task is of; nil for none.
@@ -63,8 +65,8 @@ func (a *api) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Task: agentsclient.Task{Number: 7, Title: "Sweep", State: "running", Agent: commonapi.Principal{Id: agentID, DisplayName: "Scout"},
 				AssignedBy: &commonapi.Principal{Id: assignerID, DisplayName: "Olivia"}, RepositorySlug: ptr("website"), Branch: ptr("tidy"),
 				Sha: ptr("0123456789abcdef0123456789abcdef01234567"), CreatedAt: time.Unix(10, 0).UTC(), StartedAt: ptr(time.Unix(20, 0).UTC())},
-			Conversation: a.conversation, BranchArchived: ptr(a.branchArchived), Drive: a.drive})
-	case strings.Contains(r.URL.Path, "/chat") || strings.Contains(r.URL.Path, "/conversation"):
+			DeliveryNumber: a.deliveryNumber, Conversation: a.conversation, BranchArchived: ptr(a.branchArchived), Drive: a.drive})
+	case strings.Contains(r.URL.Path, "/chat") || strings.Contains(r.URL.Path, "/conversation") || strings.Contains(r.URL.Path, "/timeline"):
 		a.chat(w, r)
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/orgs/acme/issues/12/drive":
 		answer(w, http.StatusOK, issuesclient.Drive{State: "working", Notes: a.notes})
@@ -268,6 +270,13 @@ func (a *api) chat(w http.ResponseWriter, r *http.Request) {
 		problem(w, http.StatusForbidden, "auth.forbidden", "You may not post here.")
 	case strings.HasSuffix(r.URL.Path, "/chat") || strings.HasSuffix(r.URL.Path, "/conversation"):
 		answer(w, http.StatusOK, map[string]any{"updatesCursor": "c1", "threads": []any{}})
+	case strings.HasSuffix(r.URL.Path, "/timeline"):
+		answer(w, http.StatusOK, map[string]any{"updatesCursor": "c1", "entries": []any{}})
+	case strings.HasSuffix(r.URL.Path, "/timeline/updates"):
+		answer(w, http.StatusOK, map[string]any{"updatesCursor": "c2", "entries": []map[string]any{
+			{"type": "message", "thread": map[string]any{"id": threadID}},
+			{"type": "action", "event": map[string]any{"kind": "delivery.started"}},
+			{"type": "message", "thread": map[string]any{"id": forbiddenID}}}})
 	case strings.HasSuffix(r.URL.Path, "/updates") && r.URL.Query().Get("updatesCursor") == "gone":
 		problem(w, http.StatusBadRequest, "chat.cursor_invalid", "That cursor isn't one.")
 	case strings.HasSuffix(r.URL.Path, "/updates"):
