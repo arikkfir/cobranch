@@ -61,7 +61,7 @@ Why not real push:
 
 | Way                                                                                                                     | Why not                                                                                                                                                                 |
 | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MCP events (built in [ENG-436](https://linear.app/arikkfir/issue/ENG-436)) | Claude Code takes them only in a terminal session started with a flag, from a server added by hand, not a connector. Its client also polls underneath, every 10 seconds |
+| MCP events (built in [KFIRS-436](https://cobranch.app/kfirs/issues/KFIRS-436)) | Claude Code takes them only in a terminal session started with a flag, from a server added by hand, not a connector. Its client also polls underneath, every 10 seconds |
 | Channels                                                                                                                | A session must start with the `--channels` flag. The Mac app can't start a session with flags. Channels are also a research preview, for allowlisted plugins only       |
 | Webhooks to the Mac                                                                                                     | cobranch.app has no address on your Mac to post to without a tunnel                                                                                                     |
 | Polling every 15 seconds (the mod today)                                                                                | What this replaces                                                                                                                                                      |
@@ -182,4 +182,4 @@ You open a local session in the Code tab on a clone of a cobranch.app repository
 
 ---
 
-Proposed on 2026-12-18 and tested with you that night: 9 of the 12 tests passed, and the results are on [ENG-474](https://linear.app/arikkfir/issue/ENG-474). [ENG-475](https://linear.app/arikkfir/issue/ENG-475) folds it into the cobranch plugin, with the fixes the test found, and [Cobranch in Claude Code](./claude-code.mdx) now describes it. Builds on [the MCP server](./mcp-server.mdx).
+Proposed on 2026-12-18 and tested with you that night: 9 of the 12 tests passed, and the results are on [KFIRS-474](https://cobranch.app/kfirs/issues/KFIRS-474). [KFIRS-475](https://cobranch.app/kfirs/issues/KFIRS-475) folds it into the cobranch plugin, with the fixes the test found, and [Cobranch in Claude Code](./claude-code.mdx) now describes it. Builds on [the MCP server](./mcp-server.mdx).

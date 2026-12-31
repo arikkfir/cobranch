@@ -6,7 +6,7 @@ description: A job can name a queue.
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-12-24" variant="success" /> · Changes how [jobs](./jobs.mdx#triggers) supersede runs · [ENG-355](https://linear.app/arikkfir/issue/ENG-355) · One slice
+<Badge text="Agreed 2026-12-24" variant="success" /> · Changes how [jobs](./jobs.mdx#triggers) supersede runs · [KFIRS-355](https://cobranch.app/kfirs/issues/KFIRS-355) · One slice
 
 A job can name a queue. Its runs then wait their turn instead of cancelling the run before them, and every job that names the same queue in a repository shares it: one run among them executes at a time, in the order they were queued. A waiting run says so, and for which run.
 

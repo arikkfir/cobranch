@@ -6,15 +6,15 @@ description: "Cobranch runs as a handful of Go workloads over one store, Postgre
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-10-27" variant="success" /> · [ENG-193](https://linear.app/arikkfir/issue/ENG-193) · [ENG-203](https://linear.app/arikkfir/issue/ENG-203) · Revised after review, 2026-10-27 · Builds on the [product design](./product.mdx#architecture) · Detailed by the [Helm chart](./helm-chart.mdx)
+<Badge text="Agreed 2026-10-27" variant="success" /> · [KFIRS-193](https://cobranch.app/kfirs/issues/KFIRS-193) · [KFIRS-203](https://cobranch.app/kfirs/issues/KFIRS-203) · Revised after review, 2026-10-27 · Builds on the [product design](./product.mdx#architecture) · Detailed by the [Helm chart](./helm-chart.mdx)
 
 Cobranch runs as a handful of Go workloads over one store, PostgreSQL, which keeps Git’s packs too unless the operator names a bucket, and a Git push returns only after PostgreSQL has committed it. Everything else here follows from those two choices.
 
 ## Scope
 
-The technical design of Cobranch's foundations ([ENG-193](https://linear.app/arikkfir/issue/ENG-193)): the workloads and how they talk, the data they keep, the push path, the API conventions, blob storage and the stack. It turns the Architecture of the [product design](./product.mdx#architecture) into parts.
+The technical design of Cobranch's foundations ([KFIRS-193](https://cobranch.app/kfirs/issues/KFIRS-193)): the workloads and how they talk, the data they keep, the push path, the API conventions, blob storage and the stack. It turns the Architecture of the [product design](./product.mdx#architecture) into parts.
 
-Each of these has a design of its own and only attaches here: [principals and permissions](./principals-and-permissions.mdx) ([ENG-196](https://linear.app/arikkfir/issue/ENG-196)), the [Helm chart](./helm-chart.mdx) ([ENG-195](https://linear.app/arikkfir/issue/ENG-195)), and later jobs and CI, delivery, agents and AI review, issues, and Slack. Choices this page makes beyond the product design are marked **Agreed** and collected under [Decisions](#decisions).
+Each of these has a design of its own and only attaches here: [principals and permissions](./principals-and-permissions.mdx) ([KFIRS-196](https://cobranch.app/kfirs/issues/KFIRS-196)), the [Helm chart](./helm-chart.mdx) ([KFIRS-195](https://cobranch.app/kfirs/issues/KFIRS-195)), and later jobs and CI, delivery, agents and AI review, issues, and Slack. Choices this page makes beyond the product design are marked **Agreed** and collected under [Decisions](#decisions).
 
 ## Constraints
 
@@ -71,7 +71,7 @@ Eleven workloads, a twelfth with `backup.url` (the backup CronJob), plus the job
 
 The **controller** is a workload the product design did not list: the push worker only records what follows a push, so the slow, retried and outward-facing work (pods, webhooks, model calls) gets a workload of its own.
 
-**Four API workloads.** **Changed** (review, 2026-10-27): the API server is now the Auth, GraphQL, REST and Admin servers, so the operator routes, scales and exposes each on its own ([Routes](#routes)). They share one service layer and check the same grants. The [Helm chart](./helm-chart.mdx)'s first slice ([ENG-195](https://linear.app/arikkfir/issue/ENG-195)) brings the GraphQL and REST servers; the Auth server arrives with sign-in ([ENG-197](https://linear.app/arikkfir/issue/ENG-197)), and the Admin server with the Back-office.
+**Four API workloads.** **Changed** (review, 2026-10-27): the API server is now the Auth, GraphQL, REST and Admin servers, so the operator routes, scales and exposes each on its own ([Routes](#routes)). They share one service layer and check the same grants. The [Helm chart](./helm-chart.mdx)'s first slice ([KFIRS-195](https://cobranch.app/kfirs/issues/KFIRS-195)) brings the GraphQL and REST servers; the Auth server arrives with sign-in ([KFIRS-197](https://cobranch.app/kfirs/issues/KFIRS-197)), and the Admin server with the Back-office.
 
 **Internal calls** (the GraphQL and REST servers to the Git server) are plain HTTP with JSON on a port the chart never exposes. **Changed** (owner, 2026-11-01): a call carries the viewer's own token, which the caller sends on and the Git server checks itself, instead of a secret the chart generates ([code browsing](./code-browsing.mdx)). Every workload is the same Go binary, so both ends of a call share one Go type for its body.
 
@@ -279,8 +279,8 @@ No workload elects a leader. Replicas share work by claiming rows in PostgreSQL 
 
 The APIs have exceptions too. Their `v1` changes are additive ([pagination, versions and writes](#pagination-versions-and-writes)), but two slices changed `v1` in place, while cobranch.app was the only installation, so no `v2` stands beside it. A client of the release before each breaks from the upgrade on, and no release answers the old names:
 
-- [ENG-650](https://linear.app/arikkfir/issue/ENG-650) renamed an issue's `state` to `status`, and its value `done` to `delivered`.
-- [ENG-652](https://linear.app/arikkfir/issue/ENG-652) let a branch link to many issues. A branch's `issue` became `issues`, in REST and GraphQL alike. The REST route `/branches/{branch}/issue` became `/branches/{branch}/issues/{number}`. `linkedBy`, on a link and on a link's event, became `linkOrigin`, beside a new `verb` and `verbOrigin`.
+- [KFIRS-650](https://cobranch.app/kfirs/issues/KFIRS-650) renamed an issue's `state` to `status`, and its value `done` to `delivered`.
+- [KFIRS-652](https://cobranch.app/kfirs/issues/KFIRS-652) let a branch link to many issues. A branch's `issue` became `issues`, in REST and GraphQL alike. The REST route `/branches/{branch}/issue` became `/branches/{branch}/issues/{number}`. `linkedBy`, on a link and on a link's event, became `linkOrigin`, beside a new `verb` and `verbOrigin`.
 
 <Sequence
   id="fig-upgrades"
@@ -976,7 +976,7 @@ One object store, reached only through Go Cloud's `blob` package, holds every la
 
 ## Observability
 
-**Proposed** (cobranch#1 review, 2026-10-28): every workload logs to stdout and traces each request with OpenTelemetry, and the operator decides where both go. Metrics, added with [ENG-235](https://linear.app/arikkfir/issue/ENG-235) ([monitoring](./monitoring.mdx)), go the same way. Cobranch calls no monitoring service of its own.
+**Proposed** (cobranch#1 review, 2026-10-28): every workload logs to stdout and traces each request with OpenTelemetry, and the operator decides where both go. Metrics, added with [KFIRS-235](https://cobranch.app/kfirs/issues/KFIRS-235) ([monitoring](./monitoring.mdx)), go the same way. Cobranch calls no monitoring service of its own.
 
 <Flow
   id="fig-traces"
@@ -1074,25 +1074,25 @@ Metrics are OpenTelemetry's too ([monitoring](./monitoring.mdx)): how long each 
     ]}
 />
 
-| Concern        | Choice                                                                                                                                                                                                         | Why                                                                |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Services       | Go 1.27; one binary, `cobranch <workload>`                                                                                                                                                                     | Octomaton's language and layering; Go Cloud and `client-go` are Go |
-| HTTP           | The standard library's `net/http` routing                                                                                                                                                                      | No framework to outlive                                            |
-| REST           | OpenAPI 3.1 written first; `oapi-codegen`                                                                                                                                                                      | The document is the contract and the SDKs' source                  |
-| GraphQL        | Schema written first; `gqlgen`                                                                                                                                                                                 | Typed resolvers from the schema                                    |
-| PostgreSQL     | `pgx`; `sqlc` from SQL queries; `goose` SQL and Go migrations, run by `cobranch migrate`                                                                                                                       | SQL stays SQL, checked at build time                               |
-| Git            | The `git` CLI in the image; `golang.org/x/crypto/ssh`                                                                                                                                                          | Wire compatibility and Git's own speed                             |
-| Blob storage   | `gocloud.dev/blob`, with Cobranch's own driver over PostgreSQL's large objects                                                                                                                                 | One API over the database, every cloud's buckets and a directory   |
-| Kubernetes     | `client-go`, in the controller and for log reads                                                                                                                                                               | The only two places that touch the cluster                         |
-| Models         | OpenCode under the agent harness, which speaks each provider's protocol                                                                                                                                        | Each agent runs on its own provider and model                      |
-| Sign-in        | `go-oidc` with `golang.org/x/oauth2`                                                                                                                                                                           | Standard OpenID Connect                                            |
-| Configuration  | Environment variables, declared with `envconfig`'s tags and read through a lookup each workload is given                                                                                                       | As Octomaton does, and parallel tests each pass their own          |
-| Telemetry      | `log/slog` on stdout, JSON in a cluster; OpenTelemetry traces over OTLP, W3C Trace Context; OpenTelemetry metrics over OTLP or at `/metrics` ([observability](#observability), [monitoring](./monitoring.mdx)) | No cloud's monitoring built in                                     |
-| Web apps       | TypeScript, React and Vite, static files that Caddy serves                                                                                                                                                     | No Node.js at run time                                             |
-| Web data       | GraphQL Code Generator types, through urql                                                                                                                                                                     | Typed queries; subscriptions for live updates                      |
-| Web components | Headless primitives styled with the [design system's](./design-system.mdx) CSS variables                                                                                                                       | Settled with [ENG-194](https://linear.app/arikkfir/issue/ENG-194)  |
-| SDKs           | Generated from the OpenAPI documents: Go, Python, TypeScript                                                                                                                                                   | One contract, three languages                                      |
-| Tests          | Table-driven Go tests; integration on a real PostgreSQL, its large objects and a `file://` bucket; end to end on kind with real `git`                                                                          | The push path is only proven end to end                            |
+| Concern        | Choice                                                                                                                                                                                                         | Why                                                                   |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Services       | Go 1.27; one binary, `cobranch <workload>`                                                                                                                                                                     | Octomaton's language and layering; Go Cloud and `client-go` are Go    |
+| HTTP           | The standard library's `net/http` routing                                                                                                                                                                      | No framework to outlive                                               |
+| REST           | OpenAPI 3.1 written first; `oapi-codegen`                                                                                                                                                                      | The document is the contract and the SDKs' source                     |
+| GraphQL        | Schema written first; `gqlgen`                                                                                                                                                                                 | Typed resolvers from the schema                                       |
+| PostgreSQL     | `pgx`; `sqlc` from SQL queries; `goose` SQL and Go migrations, run by `cobranch migrate`                                                                                                                       | SQL stays SQL, checked at build time                                  |
+| Git            | The `git` CLI in the image; `golang.org/x/crypto/ssh`                                                                                                                                                          | Wire compatibility and Git's own speed                                |
+| Blob storage   | `gocloud.dev/blob`, with Cobranch's own driver over PostgreSQL's large objects                                                                                                                                 | One API over the database, every cloud's buckets and a directory      |
+| Kubernetes     | `client-go`, in the controller and for log reads                                                                                                                                                               | The only two places that touch the cluster                            |
+| Models         | OpenCode under the agent harness, which speaks each provider's protocol                                                                                                                                        | Each agent runs on its own provider and model                         |
+| Sign-in        | `go-oidc` with `golang.org/x/oauth2`                                                                                                                                                                           | Standard OpenID Connect                                               |
+| Configuration  | Environment variables, declared with `envconfig`'s tags and read through a lookup each workload is given                                                                                                       | As Octomaton does, and parallel tests each pass their own             |
+| Telemetry      | `log/slog` on stdout, JSON in a cluster; OpenTelemetry traces over OTLP, W3C Trace Context; OpenTelemetry metrics over OTLP or at `/metrics` ([observability](#observability), [monitoring](./monitoring.mdx)) | No cloud's monitoring built in                                        |
+| Web apps       | TypeScript, React and Vite, static files that Caddy serves                                                                                                                                                     | No Node.js at run time                                                |
+| Web data       | GraphQL Code Generator types, through urql                                                                                                                                                                     | Typed queries; subscriptions for live updates                         |
+| Web components | Headless primitives styled with the [design system's](./design-system.mdx) CSS variables                                                                                                                       | Settled with [KFIRS-194](https://cobranch.app/kfirs/issues/KFIRS-194) |
+| SDKs           | Generated from the OpenAPI documents: Go, Python, TypeScript                                                                                                                                                   | One contract, three languages                                         |
+| Tests          | Table-driven Go tests; integration on a real PostgreSQL, its large objects and a `file://` bucket; end to end on kind with real `git`                                                                          | The push path is only proven end to end                               |
 
 ```
 go.mod                        one module: cobranch.dev

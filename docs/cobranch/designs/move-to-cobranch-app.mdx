@@ -5,7 +5,7 @@ description: "The plan that moved Cobranch's repository from GitHub to kfirs/cob
 
 import { Badge } from '@astrojs/starlight/components';
 
-<Badge text="Done" variant="success" /> · [ENG-619](https://linear.app/arikkfir/issue/ENG-619) · Planned and moved on 2026-12-23; GitHub's repository became the mirror on 2026-12-24 · What it left: [the Cobranch repository](./repository.mdx)
+<Badge text="Done" variant="success" /> · [KFIRS-619](https://cobranch.app/kfirs/issues/KFIRS-619) · Planned and moved on 2026-12-23; GitHub's repository became the mirror on 2026-12-24 · What it left: [the Cobranch repository](./repository.mdx)
 
 Nobody uses Cobranch yet, so the move is one sitting: push the repository to `kfirs/cobranch`, run there what Cobranch’s jobs can run today, and file the rest. cobranch.app may be down or stale while it happens.
 
@@ -44,14 +44,14 @@ Three parts move as they are, three take a shortcut, two are dropped for now.
 | tag: publishes versions        | Nothing, until a pushed tag can publish one          | Dropped for now               |
 | Dependabot security updates    | None: it can't push to a mirror                      | Dropped for now               |
 
-| Shortcut or drop               | What it costs                                                                        | Issue                                                                                        |
-|--------------------------------|--------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
-| Chart linted, not installed    | A chart that breaks on install shows up on cobranch.app                              | A job can test the chart on a cluster ([ENG-620](https://linear.app/arikkfir/issue/ENG-620)) |
-| A job pushes the chart         | A job on `main` can write the registry                                               | A delivery publishes a chart ([ENG-621](https://linear.app/arikkfir/issue/ENG-621))          |
-| Caches through today’s scripts | Scripts that sign in to a bucket                                                     | Jobs have a cache ([ENG-622](https://linear.app/arikkfir/issue/ENG-622))                     |
-| No versions                    | Nothing publishes `X.Y.Z`. Only `v0.0.1` was ever cut                                | A pushed tag publishes a version ([ENG-623](https://linear.app/arikkfir/issue/ENG-623))      |
-| No Dependabot                  | Nothing opens a branch when a dependency has a security fix                          | None: it can't push to a mirror                                                              |
-| No trial or rehearsal          | The first runs are the test. A broken cobranch.app is rolled back with Helm, by hand | None                                                                                         |
+| Shortcut or drop               | What it costs                                                                        | Issue                                                                                            |
+|--------------------------------|--------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| Chart linted, not installed    | A chart that breaks on install shows up on cobranch.app                              | A job can test the chart on a cluster ([KFIRS-620](https://cobranch.app/kfirs/issues/KFIRS-620)) |
+| A job pushes the chart         | A job on `main` can write the registry                                               | A delivery publishes a chart ([KFIRS-621](https://cobranch.app/kfirs/issues/KFIRS-621))          |
+| Caches through today’s scripts | Scripts that sign in to a bucket                                                     | Jobs have a cache ([KFIRS-622](https://cobranch.app/kfirs/issues/KFIRS-622))                     |
+| No versions                    | Nothing publishes `X.Y.Z`. Only `v0.0.1` was ever cut                                | A pushed tag publishes a version ([KFIRS-623](https://cobranch.app/kfirs/issues/KFIRS-623))      |
+| No Dependabot                  | Nothing opens a branch when a dependency has a security fix                          | None: it can't push to a mirror                                                                  |
+| No trial or rehearsal          | The first runs are the test. A broken cobranch.app is rolled back with Helm, by hand | None                                                                                             |
 
 ## Unknowns the first runs answered
 

@@ -6,7 +6,7 @@ description: "The Console shows an .mdx file rendered, with the components it im
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-12-24" variant="success" /> · Builds on [code browsing](./code-browsing.mdx) and [Mermaid diagrams](./mermaid-diagrams.mdx) · No migration · [ENG-649](https://linear.app/arikkfir/issue/ENG-649), then in diffs [KFIRS-775](https://cobranch.app/kfirs/issues/KFIRS-775) and [KFIRS-776](https://cobranch.app/kfirs/issues/KFIRS-776)
+<Badge text="Agreed 2026-12-24" variant="success" /> · Builds on [code browsing](./code-browsing.mdx) and [Mermaid diagrams](./mermaid-diagrams.mdx) · No migration · [KFIRS-649](https://cobranch.app/kfirs/issues/KFIRS-649), then in diffs [KFIRS-775](https://cobranch.app/kfirs/issues/KFIRS-775) and [KFIRS-776](https://cobranch.app/kfirs/issues/KFIRS-776)
 
 Our designs are MDX pages, and the Console used to show each one as its source. Now an `.mdx` file opens rendered, as a Markdown file does. The page's own components run too, so a design shows its diagrams. They run in the browser, where they can't reach the viewer's session or the network.
 
@@ -231,7 +231,7 @@ The sidebars differ because the local installation has other data. The diagram d
 
 ## Rollout
 
-One slice, [ENG-649](https://linear.app/arikkfir/issue/ENG-649). No API change, no migration, no setting and no manual step. The Console's image build installs the new packages from the lock file, bundles them and writes their licenses beside them. Reverting the branch takes it back out.
+One slice, [KFIRS-649](https://cobranch.app/kfirs/issues/KFIRS-649). No API change, no migration, no setting and no manual step. The Console's image build installs the new packages from the lock file, bundles them and writes their licenses beside them. Reverting the branch takes it back out.
 
 Not in this slice: a directory whose README is `README.mdx` shows no README on its page, and an `.mdx` file in a diff shows only its lines, with no Preview. [KFIRS-775](https://cobranch.app/kfirs/issues/KFIRS-775) later gave it a Preview, and [KFIRS-776](https://cobranch.app/kfirs/issues/KFIRS-776) its marks, [in a diff](#in-a-diff). The marks add one API operation, with no migration, setting or manual step. An older API server answers 404 to it, and Preview then shows the pages without marks.
 

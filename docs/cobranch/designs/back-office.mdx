@@ -6,13 +6,13 @@ description: "An installation’s administrators run it from the Back-office, a 
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Proposed 2026-10-31" variant="caution" /> · [ENG-219](https://linear.app/arikkfir/issue/ENG-219) · Builds on [principals and permissions](./principals-and-permissions.mdx) and [sign-in and organizations](./sign-in-and-organizations.mdx) · Adds the Admin server and the Back-office to the [architecture](./architecture.mdx#components) · Built by [ENG-219](https://linear.app/arikkfir/issue/ENG-219), in three pull requests
+<Badge text="Proposed 2026-10-31" variant="caution" /> · [KFIRS-219](https://cobranch.app/kfirs/issues/KFIRS-219) · Builds on [principals and permissions](./principals-and-permissions.mdx) and [sign-in and organizations](./sign-in-and-organizations.mdx) · Adds the Admin server and the Back-office to the [architecture](./architecture.mdx#components) · Built by [KFIRS-219](https://cobranch.app/kfirs/issues/KFIRS-219), in three pull requests
 
 An installation’s administrators run it from the Back-office, a web app on the Admin server’s API: they list and create organizations, list users, change the installation’s settings and identity providers, and enter an organization when they must, on its record. It starts small and grows with the product, each page asking the same authorizer as everything else.
 
 ## Scope
 
-How an installation's administrators run it ([ENG-219](https://linear.app/arikkfir/issue/ENG-219)): the Admin server and its API, which the [architecture](./architecture.mdx#api-conventions) set aside for the Back-office, and the Back-office's first pages. It builds on [principals and permissions](./principals-and-permissions.mdx), which decided that administrators hold ordinary permissions and see no organization's content, and on [sign-in and organizations](./sign-in-and-organizations.mdx), whose sign-in, organizations and grants it administers.
+How an installation's administrators run it ([KFIRS-219](https://cobranch.app/kfirs/issues/KFIRS-219)): the Admin server and its API, which the [architecture](./architecture.mdx#api-conventions) set aside for the Back-office, and the Back-office's first pages. It builds on [principals and permissions](./principals-and-permissions.mdx), which decided that administrators hold ordinary permissions and see no organization's content, and on [sign-in and organizations](./sign-in-and-organizations.mdx), whose sign-in, organizations and grants it administers.
 
 <Flow
   id="fig-scope"
@@ -42,7 +42,7 @@ How an installation's administrators run it ([ENG-219](https://linear.app/arikkf
   Each page asks the same authorizer as the Console’s, so later pages add operations, not a new model.
 </Flow>
 
-Choices beyond those designs are collected under [Decisions](#decisions), all Proposed but one, agreed on 2026-10-31: the Back-office adds identity providers beside the chart's values, which settles a conflict between [ENG-219](https://linear.app/arikkfir/issue/ENG-219) and the agreed sign-in design ([identity providers](#identity-providers)).
+Choices beyond those designs are collected under [Decisions](#decisions), all Proposed but one, agreed on 2026-10-31: the Back-office adds identity providers beside the chart's values, which settles a conflict between [KFIRS-219](https://cobranch.app/kfirs/issues/KFIRS-219) and the agreed sign-in design ([identity providers](#identity-providers)).
 
 ## Components
 
@@ -399,7 +399,7 @@ Without `urls.admin` the chart deploys neither new workload, as it deploys no Au
   Nothing of an installation is in the product: an operator routes the workloads and sets the values through the chart alone.
 </Flow>
 
-- **Each pull request keeps `main` working,** with its Back-office pages and tests, and is Part of [ENG-219](https://linear.app/arikkfir/issue/ENG-219); the third closes it.
+- **Each pull request keeps `main` working,** with its Back-office pages and tests, and is Part of [KFIRS-219](https://cobranch.app/kfirs/issues/KFIRS-219); the third closes it.
 - **An installation is the operator's,** configured through the chart alone: the two new workloads' routes, `urls.admin` and `urls.backOffice`, and from the second pull request a secrets key, which an installation rendered without the cluster gives before the third, whose chart generates one otherwise.
 
 ## Risks
@@ -411,18 +411,18 @@ Without `urls.admin` the chart deploys neither new workload, as it deploys no Au
 
 ## Decisions
 
-| Proposal                                                                                                                                         | Why                                                                                                                   | Decision |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | -------- |
-| The Admin server serves `api/admin.yaml` under `/v1/`, one replica, no Kubernetes token                                                          | The architecture's Admin API, a third transport over the one service layer                                            | Proposed |
-| The Back-office is static pages from its own image, signed in through the Auth server like the Console                                           | One sign-in, one cookie; the operator can keep it internal                                                            | Proposed |
-| The Auth server returns to a path of the Console's URL or a URL under the Back-office's                                                          | Both apps sign in through it; nothing else can be a return                                                            | Proposed |
-| Every operation of this slice acts at the installation; later ones on one organization check its own permissions                                 | Administration at any scope, as the principals design agreed                                                          | Proposed |
-| An administrator creates an organization for an existing user, who becomes its Owner; the administrator doesn't join                             | Installations with self-serve off give organizations out; administrators see no content                               | Proposed |
-| Entering asks for a reason, kept in `org.entered` on the organization's trail; the Owner grant's source is `entry`                               | Owners see why someone entered; the grant can be told apart                                                           | Proposed |
-| The chart's values lock the settings they set; the rest live in PostgreSQL, audited and versioned                                                | Git-only operators lose nothing; others change settings without a redeploy                                            | Proposed |
-| Identity providers can be added in the Back-office beside the values', client secrets encrypted with the chart's secrets key                     | [ENG-219](https://linear.app/arikkfir/issue/ENG-219) asks for it; the agreed providers in the values stay as they are | Agreed   |
-| Lists page with an opaque cursor and `Link: rel="next"`                                                                                          | An installation's organizations and users outgrow one answer                                                          | Proposed |
-| Suspending users, revoking their sessions, installation roles, an organization's own administration, audit trails, lifetimes and mail come later | Keeps this slice to its issue                                                                                         | Proposed |
+| Proposal                                                                                                                                         | Why                                                                                                                       | Decision |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | -------- |
+| The Admin server serves `api/admin.yaml` under `/v1/`, one replica, no Kubernetes token                                                          | The architecture's Admin API, a third transport over the one service layer                                                | Proposed |
+| The Back-office is static pages from its own image, signed in through the Auth server like the Console                                           | One sign-in, one cookie; the operator can keep it internal                                                                | Proposed |
+| The Auth server returns to a path of the Console's URL or a URL under the Back-office's                                                          | Both apps sign in through it; nothing else can be a return                                                                | Proposed |
+| Every operation of this slice acts at the installation; later ones on one organization check its own permissions                                 | Administration at any scope, as the principals design agreed                                                              | Proposed |
+| An administrator creates an organization for an existing user, who becomes its Owner; the administrator doesn't join                             | Installations with self-serve off give organizations out; administrators see no content                                   | Proposed |
+| Entering asks for a reason, kept in `org.entered` on the organization's trail; the Owner grant's source is `entry`                               | Owners see why someone entered; the grant can be told apart                                                               | Proposed |
+| The chart's values lock the settings they set; the rest live in PostgreSQL, audited and versioned                                                | Git-only operators lose nothing; others change settings without a redeploy                                                | Proposed |
+| Identity providers can be added in the Back-office beside the values', client secrets encrypted with the chart's secrets key                     | [KFIRS-219](https://cobranch.app/kfirs/issues/KFIRS-219) asks for it; the agreed providers in the values stay as they are | Agreed   |
+| Lists page with an opaque cursor and `Link: rel="next"`                                                                                          | An installation's organizations and users outgrow one answer                                                              | Proposed |
+| Suspending users, revoking their sessions, installation roles, an organization's own administration, audit trails, lifetimes and mail come later | Keeps this slice to its issue                                                                                             | Proposed |
 
 ## Open questions
 

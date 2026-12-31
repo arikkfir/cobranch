@@ -6,7 +6,7 @@ description: "An organization connects a provider by its key, and that is all."
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-12-15" variant="success" /> · Replaces the hand-kept models of [providers and models](./agents.mdx#providers-and-models) and the prices of [spend and caps](./agents.mdx#spend-and-caps) · Extends maintenance, the Admin server, the APIs and the Console; no new workload · Built in two slices: [ENG-415](https://linear.app/arikkfir/issue/ENG-415) the catalog, [ENG-416](https://linear.app/arikkfir/issue/ENG-416) organizations on it
+<Badge text="Agreed 2026-12-15" variant="success" /> · Replaces the hand-kept models of [providers and models](./agents.mdx#providers-and-models) and the prices of [spend and caps](./agents.mdx#spend-and-caps) · Extends maintenance, the Admin server, the APIs and the Console; no new workload · Built in two slices: [KFIRS-415](https://cobranch.app/kfirs/issues/KFIRS-415) the catalog, [KFIRS-416](https://cobranch.app/kfirs/issues/KFIRS-416) organizations on it
 
 An organization connects a provider by its key, and that is all: the provider’s models and what they cost come from LiteLLM’s catalog, which every installation carries bundled, refreshes every hour, and refreshes at once when an administrator presses Sync. Nobody adds a model or types a price, and an agent runs only on a model the catalog holds.
 
@@ -215,7 +215,7 @@ A provider's answer says how many tokens of each kind the call used, never what 
 </Flow>
 
 - **`model_catalog` is the installation's:** no `org_id`, so no row-level policy; closed to visitors; Cobranch alone writes it, so it isn't audited.
-- **`models` went in two steps,** since old and new pods run side by side through an upgrade: first nothing read it, then a later migration dropped it ([ENG-417](https://linear.app/arikkfir/issue/ENG-417)).
+- **`models` went in two steps,** since old and new pods run side by side through an upgrade: first nothing read it, then a later migration dropped it ([KFIRS-417](https://cobranch.app/kfirs/issues/KFIRS-417)).
 
 ## Slices
 

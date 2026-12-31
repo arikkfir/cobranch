@@ -6,13 +6,13 @@ description: "Writing @username in a message, comment, review or description nam
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-12-15" variant="success" /> · Builds on [usernames](./usernames.mdx) · [ENG-413](https://linear.app/arikkfir/issue/ENG-413), with [ENG-414](https://linear.app/arikkfir/issue/ENG-414) · [KFIRS-1069](https://cobranch.app/kfirs/issues/KFIRS-1069)
+<Badge text="Agreed 2026-12-15" variant="success" /> · Builds on [usernames](./usernames.mdx) · [KFIRS-413](https://cobranch.app/kfirs/issues/KFIRS-413), with [KFIRS-414](https://cobranch.app/kfirs/issues/KFIRS-414) · [KFIRS-1069](https://cobranch.app/kfirs/issues/KFIRS-1069)
 
 Writing @username in a message, comment, review or description names that person or agent, shown as they are everywhere in the Console. Every username has an address, /@username: an agent’s page, or a person’s. A person whom a message mentions finds it on [Today](./today.mdx) until they open it.
 
 ## Scope
 
-Usernames are live ([usernames](./usernames.mdx)): every person and every agent has one, and the Console shows each as its avatar and name, linked, with a card. [ENG-413](https://linear.app/arikkfir/issue/ENG-413) asks for the rest: writing `@username` names that person or agent, and a username has an address that shows who holds it.
+Usernames are live ([usernames](./usernames.mdx)): every person and every agent has one, and the Console shows each as its avatar and name, linked, with a card. [KFIRS-413](https://cobranch.app/kfirs/issues/KFIRS-413) asks for the rest: writing `@username` names that person or agent, and a username has an address that shows who holds it.
 
 <Flow
   id="fig-overview"
@@ -31,7 +31,7 @@ Usernames are live ([usernames](./usernames.mdx)): every person and every agent 
   The text keeps @dana; what readers see follows the username as it is when they read.
 </Flow>
 
-- **In scope:** mentions in the messages and comments of every chat, in reviews and in the descriptions of issues and branches; the `@` menu where those are written; the address `/@username`, which for a person is their page ([ENG-414](https://linear.app/arikkfir/issue/ENG-414)), and every person's avatar and name linking to it.
+- **In scope:** mentions in the messages and comments of every chat, in reviews and in the descriptions of issues and branches; the `@` menu where those are written; the address `/@username`, which for a person is their page ([KFIRS-414](https://cobranch.app/kfirs/issues/KFIRS-414)), and every person's avatar and name linking to it.
 - **Added since:** [telling who was mentioned](#telling-who-was-mentioned), on Today.
 - **Out of scope:** telling them anywhere else, such as by email ([L2](./flow/later.mdx)); mentions in a repository's files and in artifacts, which are documents, as on GitHub. A mention asks no agent: asking stays explicit, as [conversations](./conversations.mdx) has it.
 
@@ -137,7 +137,7 @@ Opening answers the same for a message that doesn't exist, one that is closed to
 
 - **`/@username`** in the Console, such as `/@dana`. No organization's slug holds `@`, so the address takes no path from them.
 - **An agent's** address opens its page in its organization.
-- **A person's** address is their page ([ENG-414](https://linear.app/arikkfir/issue/ENG-414)): who they are, what they are in each organization that the viewer reads, and [what they have moving](#what-a-persons-page-says). Every person's avatar and name in the Console link there, as an agent's link to its page.
+- **A person's** address is their page ([KFIRS-414](https://cobranch.app/kfirs/issues/KFIRS-414)): who they are, what they are in each organization that the viewer reads, and [what they have moving](#what-a-persons-page-says). Every person's avatar and name in the Console link there, as an agent's link to its page.
 - **Who it shows to:** a signed-in viewer sees who holds a username when they read an organization the holder belongs to (a person as a member, an agent as its own), and always sees themselves. Anyone else, and a username nobody holds, gets the same answer, "No one goes by @name here", so the address never says that a name is held. A visitor is asked to sign in, as on every page outside a public organization.
 - **API:** REST `GET /v1/principals/{username}` answers the holder as the address shows it (ID, kind, username, display name, and the organizations it belongs to that the viewer reads, a person's memberships or an agent's own, each with the roles it holds there), or 404 `principal.not_found`; GraphQL `Query.principal(username)`; MCP tool `get_principal`.
 
@@ -156,8 +156,8 @@ Opening answers the same for a message that doesn't exist, one that is closed to
 
 ## Rollout
 
-1. **Backend:** mentions in the renderer, the organization's lookup of usernames, `GET /v1/principals/{username}`, GraphQL and MCP. Part of [ENG-413](https://linear.app/arikkfir/issue/ENG-413).
-2. **Console,** Figma first, light and dark: mentions drawn in rendered text, the `@` menu, the address and a person's page, people's avatars and names linking to it. Closes [ENG-413](https://linear.app/arikkfir/issue/ENG-413) and [ENG-414](https://linear.app/arikkfir/issue/ENG-414).
+1. **Backend:** mentions in the renderer, the organization's lookup of usernames, `GET /v1/principals/{username}`, GraphQL and MCP. Part of [KFIRS-413](https://cobranch.app/kfirs/issues/KFIRS-413).
+2. **Console,** Figma first, light and dark: mentions drawn in rendered text, the `@` menu, the address and a person's page, people's avatars and names linking to it. Closes [KFIRS-413](https://cobranch.app/kfirs/issues/KFIRS-413) and [KFIRS-414](https://cobranch.app/kfirs/issues/KFIRS-414).
 3. **[Telling who was mentioned](#telling-who-was-mentioned):** table `mentions`, which starts empty, and the list on Today. Rolling its migration back forgets who was told of what, and nothing else.
 
 The first two need no migration beyond one lookup function; nothing to set up.
@@ -170,16 +170,16 @@ The first two need no migration beyond one lookup function; nothing to set up.
 
 ## Decisions
 
-| Proposal                                                                                                | Why                                                                                                                                       | Decision          |
-| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| A mention shows as people and agents do everywhere: avatar and name, linked, with its card              | The owner's rule, 2026-12-14: always avatar and name                                                                                      | Agreed 2026-12-15 |
-| A mention names only the text's organization's members and agents                                       | Usernames are installation-wide; a text must not say who holds a name elsewhere                                                           | Agreed 2026-12-15 |
-| A text resolves a mention when it is read                                                               | A rename shows at once. Rejected: linking whom the writer meant, which is stored for telling them alone, and not for messages of before   | Agreed 2026-12-15 |
-| A person's address is their page, which closes [ENG-414](https://linear.app/arikkfir/issue/ENG-414) too | The address must show who a person is, which is the page [ENG-414](https://linear.app/arikkfir/issue/ENG-414) asks for: one page, not two | Agreed 2026-12-15 |
-| The address is `/@username`                                                                             | No organization slug holds `@`; one path for people and agents. Rejected: `/users/dana`, a reserved slug and a second path for agents     | Agreed 2026-12-15 |
-| A message tells whom it mentions, on Today and nowhere else, until they open it                         | The owner, 2026-12-31, on [KFIRS-1069](https://cobranch.app/kfirs/issues/KFIRS-1069). Rejected: email as well                             | Agreed 2026-12-31 |
-| Who was meant is stored with the message, for telling alone                                             | A rename must not tell somebody else of an old message. Rejected: finding the mentions in every message as Today is read                  | Agreed 2026-12-31 |
-| Whether the person may read it is asked as Today is read                                                | Access changes after the message. Rejected: asking it once, as the message is posted                                                      | Agreed 2026-12-31 |
+| Proposal                                                                                                    | Why                                                                                                                                           | Decision          |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| A mention shows as people and agents do everywhere: avatar and name, linked, with its card                  | The owner's rule, 2026-12-14: always avatar and name                                                                                          | Agreed 2026-12-15 |
+| A mention names only the text's organization's members and agents                                           | Usernames are installation-wide; a text must not say who holds a name elsewhere                                                               | Agreed 2026-12-15 |
+| A text resolves a mention when it is read                                                                   | A rename shows at once. Rejected: linking whom the writer meant, which is stored for telling them alone, and not for messages of before       | Agreed 2026-12-15 |
+| A person's address is their page, which closes [KFIRS-414](https://cobranch.app/kfirs/issues/KFIRS-414) too | The address must show who a person is, which is the page [KFIRS-414](https://cobranch.app/kfirs/issues/KFIRS-414) asks for: one page, not two | Agreed 2026-12-15 |
+| The address is `/@username`                                                                                 | No organization slug holds `@`; one path for people and agents. Rejected: `/users/dana`, a reserved slug and a second path for agents         | Agreed 2026-12-15 |
+| A message tells whom it mentions, on Today and nowhere else, until they open it                             | The owner, 2026-12-31, on [KFIRS-1069](https://cobranch.app/kfirs/issues/KFIRS-1069). Rejected: email as well                                 | Agreed 2026-12-31 |
+| Who was meant is stored with the message, for telling alone                                                 | A rename must not tell somebody else of an old message. Rejected: finding the mentions in every message as Today is read                      | Agreed 2026-12-31 |
+| Whether the person may read it is asked as Today is read                                                    | Access changes after the message. Rejected: asking it once, as the message is posted                                                          | Agreed 2026-12-31 |
 
 ## Open questions
 

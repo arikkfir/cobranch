@@ -6,7 +6,7 @@ description: "Every branch has a short running number in its repository, which i
 import { Badge } from '@astrojs/starlight/components';
 import { Flow } from './components/index.js';
 
-<Badge text="Agreed 2026-12-24" variant="success" /> · [ENG-337](https://linear.app/arikkfir/issue/ENG-337) · Builds on [archiving branches](./branch-archiving.mdx) · Three slices: the numbers, then `#412` as a link in what people write, then the branch's status on that link ([ENG-675](https://linear.app/arikkfir/issue/ENG-675))
+<Badge text="Agreed 2026-12-24" variant="success" /> · [KFIRS-337](https://cobranch.app/kfirs/issues/KFIRS-337) · Builds on [archiving branches](./branch-archiving.mdx) · Three slices: the numbers, then `#412` as a link in what people write, then the branch's status on that link ([KFIRS-675](https://cobranch.app/kfirs/issues/KFIRS-675))
 
 A branch in Cobranch is what a pull request is elsewhere, and people cite it all the time, in chats, issues and commit messages. Its name is long, may change when it is restored, and may belong to another branch later. A running number, `kfirs/website#412`, is short and always means the same branch.
 
@@ -142,5 +142,5 @@ Migration 00159 adds column `branches.number`, unique in the repository, and tab
 ## Rollout
 
 1. **The numbers**, everything above. The migration numbers every branch that exists; nobody has anything to do.
-2. **`#412` as a link** in conversations, issues and descriptions, and `kfirs/website#412` from another repository. It closes [ENG-337](https://linear.app/arikkfir/issue/ENG-337).
-3. **The branch's status** before each link, live. The Console alone changes. It closes [ENG-675](https://linear.app/arikkfir/issue/ENG-675).
+2. **`#412` as a link** in conversations, issues and descriptions, and `kfirs/website#412` from another repository. It closes [KFIRS-337](https://cobranch.app/kfirs/issues/KFIRS-337).
+3. **The branch's status** before each link, live. The Console alone changes. It closes [KFIRS-675](https://cobranch.app/kfirs/issues/KFIRS-675).

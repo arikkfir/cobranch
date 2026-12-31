@@ -6,13 +6,13 @@ description: PostgreSQL itself keeps organizations apart.
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-11-25" variant="success" /> · [ENG-268](https://linear.app/arikkfir/issue/ENG-268) · Replaces “a later hardening” in the [architecture’s data model](./architecture.mdx#data-model) · Built on the stores’ `transact` and the [audit trail’s](./sign-in-and-organizations.mdx#data-model) session variable · No change to the [Helm chart](./helm-chart.mdx)
+<Badge text="Agreed 2026-11-25" variant="success" /> · [KFIRS-268](https://cobranch.app/kfirs/issues/KFIRS-268) · Replaces “a later hardening” in the [architecture’s data model](./architecture.mdx#data-model) · Built on the stores’ `transact` and the [audit trail’s](./sign-in-and-organizations.mdx#data-model) session variable · No change to the [Helm chart](./helm-chart.mdx)
 
 PostgreSQL itself keeps organizations apart. Every query runs in a scope; a scope that names an organization runs as a role whose row-level security policies show it that organization’s rows alone, whatever the query asks for. Work that spans organizations says so where it runs.
 
 ## Scope
 
-How PostgreSQL keeps one organization's rows from another's ([ENG-268](https://linear.app/arikkfir/issue/ENG-268)). Until now only each query's own `org_id` filter did: a query that forgot it, or took the wrong organization, read or wrote another organization's rows and nothing caught it. The [architecture](./architecture.mdx#data-model) called row-level security a later hardening; this is it.
+How PostgreSQL keeps one organization's rows from another's ([KFIRS-268](https://cobranch.app/kfirs/issues/KFIRS-268)). Until now only each query's own `org_id` filter did: a query that forgot it, or took the wrong organization, read or wrote another organization's rows and nothing caught it. The [architecture](./architecture.mdx#data-model) called row-level security a later hardening; this is it.
 
 <Flow
   id="fig-layers"

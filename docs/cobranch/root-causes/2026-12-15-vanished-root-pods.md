@@ -1,6 +1,6 @@
 # Deliveries fail with "its pod vanished" while nothing else touched their pods
 
-**Status**: 🟢 fixed by the pull request that adds this page · **Seen in**: the controller, cobranch.app, two replicas · **Since**: [ENG-359](https://linear.app/arikkfir/issue/ENG-359), roots as a graph · **Issue**: [ENG-432](https://linear.app/arikkfir/issue/ENG-432)
+**Status**: 🟢 fixed by the pull request that adds this page · **Seen in**: the controller, cobranch.app, two replicas · **Since**: [KFIRS-359](https://cobranch.app/kfirs/issues/KFIRS-359), roots as a graph · **Issue**: [KFIRS-432](https://cobranch.app/kfirs/issues/KFIRS-432)
 
 ## 🎯 TL;DR
 
@@ -63,4 +63,4 @@ High for deliveries 42 and 43: the controller's own log names each pod it delete
 
 ## 🏁 Outcome
 
-Fixed under [ENG-432](https://linear.app/arikkfir/issue/ENG-432). A teardown holds its delivery the same way, under a lease it doesn't renew, but each of its steps starts one pod or deletes one root's objects, well within the lease.
+Fixed under [KFIRS-432](https://cobranch.app/kfirs/issues/KFIRS-432). A teardown holds its delivery the same way, under a lease it doesn't renew, but each of its steps starts one pod or deletes one root's objects, well within the lease.

@@ -6,7 +6,7 @@ description: A page that shows a running job subscribes to its log when it opens
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-12-17" variant="success" /> · Replaces the 5-second reads of [run logs](./jobs.mdx#pods-and-scripts) and [delivery logs](./delivery.mdx#the-console-and-apis) · Served by the REST and GraphQL servers; no new workload · Three slices: [ENG-450](https://linear.app/arikkfir/issue/ENG-450), [ENG-451](https://linear.app/arikkfir/issue/ENG-451), [ENG-452](https://linear.app/arikkfir/issue/ENG-452)
+<Badge text="Agreed 2026-12-17" variant="success" /> · Replaces the 5-second reads of [run logs](./jobs.mdx#pods-and-scripts) and [delivery logs](./delivery.mdx#the-console-and-apis) · Served by the REST and GraphQL servers; no new workload · Three slices: [KFIRS-450](https://cobranch.app/kfirs/issues/KFIRS-450), [KFIRS-451](https://cobranch.app/kfirs/issues/KFIRS-451), [KFIRS-452](https://cobranch.app/kfirs/issues/KFIRS-452)
 
 A page that shows a running job subscribes to its log when it opens and unsubscribes when the viewer leaves. While the page is subscribed, the server follows the pod’s log in Kubernetes and sends each line as soon as it is written. When the page unsubscribes, the server stops following.
 
@@ -278,11 +278,11 @@ Both servers build on one service method per kind, such as `code.FollowRunLog`. 
   Each slice removes its page’s 5-second reads. Nothing changes for pages that are not streamed yet.
 </Flow>
 
-1. **Runs** ([ENG-450](https://linear.app/arikkfir/issue/ENG-450)): `FollowLog` and `WatchPod`, the ClusterRole's `list` and `watch`, `code.FollowRunLog`, the REST stream, the GraphQL subscription, and the run page for pod and script runs.
-2. **Deliveries** ([ENG-451](https://linear.app/arikkfir/issue/ENG-451)): the `delivery_roots` trigger, `code.FollowDeliveryLog`, the REST stream, the GraphQL subscription, and the delivery page.
-3. **Agents' runs** ([ENG-452](https://linear.app/arikkfir/issue/ENG-452)): the `agent_task_entries` trigger, the transcript stream, the GraphQL subscription, the run page of an agent run and the task page.
+1. **Runs** ([KFIRS-450](https://cobranch.app/kfirs/issues/KFIRS-450)): `FollowLog` and `WatchPod`, the ClusterRole's `list` and `watch`, `code.FollowRunLog`, the REST stream, the GraphQL subscription, and the run page for pod and script runs.
+2. **Deliveries** ([KFIRS-451](https://cobranch.app/kfirs/issues/KFIRS-451)): the `delivery_roots` trigger, `code.FollowDeliveryLog`, the REST stream, the GraphQL subscription, and the delivery page.
+3. **Agents' runs** ([KFIRS-452](https://cobranch.app/kfirs/issues/KFIRS-452)): the `agent_task_entries` trigger, the transcript stream, the GraphQL subscription, the run page of an agent run and the task page.
 
-They run as one Linear project, [P-ENG-23](https://linear.app/arikkfir/project/logs-show-live-as-jobs-write-them-ba640bbb643d), an issue per slice. Each slice updates the jobs and delivery designs and the Console's "Live pages" in the same pull request.
+They run as one epic, [KFIRS-724](https://cobranch.app/kfirs/issues/KFIRS-724), an issue per slice. Each slice updates the jobs and delivery designs and the Console's "Live pages" in the same pull request.
 
 ## Risks
 

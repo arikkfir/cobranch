@@ -6,13 +6,13 @@ description: Cobranch keeps Git’s packs through one abstraction with three bui
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Proposed 2026-11-01" variant="caution" /> · [ENG-237](https://linear.app/arikkfir/issue/ENG-237) · Changes the [architecture’s Git storage](./architecture.mdx#storage) and [Git hosting’s storage](./git-hosting.mdx#storage-and-clean-up) · Makes the [Helm chart’s](./helm-chart.mdx) `blob.url` optional · Built by [ENG-237](https://linear.app/arikkfir/issue/ENG-237), in two pull requests
+<Badge text="Proposed 2026-11-01" variant="caution" /> · [KFIRS-237](https://cobranch.app/kfirs/issues/KFIRS-237) · Changes the [architecture’s Git storage](./architecture.mdx#storage) and [Git hosting’s storage](./git-hosting.mdx#storage-and-clean-up) · Makes the [Helm chart’s](./helm-chart.mdx) `blob.url` optional · Built by [KFIRS-237](https://cobranch.app/kfirs/issues/KFIRS-237), in two pull requests
 
 Cobranch keeps Git’s packs through one abstraction with three built-in adapters: by default every pack is a large object in the PostgreSQL database the installation runs anyway, so one store holds every repository whole and a backup of the database restores them; a cloud’s bucket takes over for packs that outgrow the database, and a directory serves someone trying Cobranch out. An operator moves from one adapter to another while the installation keeps serving, without losing an object.
 
 ## Scope
 
-Where Cobranch keeps Git's packs ([ENG-237](https://linear.app/arikkfir/issue/ENG-237)). [Git hosting](./git-hosting.mdx#storage-and-clean-up) put them in a bucket that every installation had to configure, as the [architecture](./architecture.mdx#storage) planned; this design keeps that abstraction and gives it three built-in adapters, with the installation's own PostgreSQL as the default, so an installation configures no store at all and its database holds every repository whole.
+Where Cobranch keeps Git's packs ([KFIRS-237](https://cobranch.app/kfirs/issues/KFIRS-237)). [Git hosting](./git-hosting.mdx#storage-and-clean-up) put them in a bucket that every installation had to configure, as the [architecture](./architecture.mdx#storage) planned; this design keeps that abstraction and gives it three built-in adapters, with the installation's own PostgreSQL as the default, so an installation configures no store at all and its database holds every repository whole.
 
 <Flow
   id="fig-adapters"

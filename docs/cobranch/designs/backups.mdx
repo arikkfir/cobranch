@@ -5,13 +5,13 @@ description: "Cobranch backs up a whole installation on a schedule, into an obje
 
 import { Badge } from '@astrojs/starlight/components';
 
-<Badge text="Agreed 2026-12-15" variant="success" /> · [ENG-420](https://linear.app/arikkfir/issue/ENG-420) · A subcommand and a CronJob of the chart; no new server
+<Badge text="Agreed 2026-12-15" variant="success" /> · [KFIRS-420](https://cobranch.app/kfirs/issues/KFIRS-420) · A subcommand and a CronJob of the chart; no new server
 
 Cobranch backs up a whole installation on a schedule, into an object store of the operator's choice: a cloud's bucket or a directory, named by a Go Cloud URL. Each backup is a folder named for when it started, holding the database's dump (every repository with it, while packs live in the database) and, when the object store is a bucket or a directory, a copy of its objects. A manifest written last marks a backup complete. Restoring is done by hand with `pg_restore`.
 
 ## Scope
 
-How an operator gets a copy of everything a Cobranch installation keeps, outside it, and gets the installation back from that copy ([ENG-420](https://linear.app/arikkfir/issue/ENG-420)). Until now the chart's README only told operators to run `pg_dump` themselves, and a bucket that held packs, logs and uploads had to be backed up apart, to the same moment ([Git object storage](./git-object-storage.mdx#backup-and-restore)).
+How an operator gets a copy of everything a Cobranch installation keeps, outside it, and gets the installation back from that copy ([KFIRS-420](https://cobranch.app/kfirs/issues/KFIRS-420)). Until now the chart's README only told operators to run `pg_dump` themselves, and a bucket that held packs, logs and uploads had to be backed up apart, to the same moment ([Git object storage](./git-object-storage.mdx#backup-and-restore)).
 
 - **In scope:** the `backup` subcommand, the chart's CronJob that runs it, what a backup holds, how to restore one.
 - **Out of scope:** a restore command (restoring is a documented manual procedure: the owner's choice, 2026-12-15); deleting old backups (the store's lifecycle rules do it); the secrets key, which a backup never holds.
