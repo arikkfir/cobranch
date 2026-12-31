@@ -272,7 +272,7 @@ test("what stands in the place of a change that doesn't show", async (t) => {
     });
   }
   await t.test("what can't be read beside it leaves the change, and says so", async () => {
-    const { page, count, shown } = await reviewPage(files, { answers: { "/chat": new Error("No chat."), "/viewed": new Error("No marks."), "/environments": new Error("No environments.") } });
+    const { page, count, shown } = await reviewPage(files, { answers: { "/timeline": new Error("No chat."), "/viewed": new Error("No marks."), "/environments": new Error("No environments.") } });
     assert.deepEqual(page.querySelectorAll(".notice").filter((one) => !one.closest("[hidden]")).map((one) => one.textContent), ["The conversation’s comments on these lines couldn’t be read: No chat.", "Which of the files you read couldn’t be told: No marks."]);
     assert.deepEqual([count(), shown()], ["4 files", "README.md"]);
   });

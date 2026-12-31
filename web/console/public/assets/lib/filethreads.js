@@ -1,4 +1,4 @@
-// The threads of a branch's conversation that are on a file's lines, on its page (lib/file.js): the list of them, and the
+// The review comments of a branch that are on a file's lines, on its page (lib/file.js): the list of them, and the
 // form that starts one on the lines its reader picked.
 
 import { api } from "./api.js";
@@ -19,14 +19,14 @@ import { pill, statusWord } from "./ui/status.js";
 // again, or opened again from another, has it still.
 const typedTexts = new Map();
 
-const chatOf = (path, branch) => path + "/branches/" + encodeURIComponent(branch) + "/chat";
+const branchPath = (path, branch) => path + "/branches/" + encodeURIComponent(branch);
 
-// readFileThreads reads the threads of branch's conversation that are on the file at file: { threads }, or { err }, why they
-// can't be read.
-export const readFileThreads = (path, branch, file) => api("GET", chatOf(path, branch) + "?limit=100")
-  .then(({ threads }) => ({ threads: threads.filter((t) => t.anchor?.path === file) }), (err) => ({ threads: [], err }));
+// readFileThreads reads the review comments of branch that are on the file at file: { threads }, or { err }, why they can't be
+// read.
+export const readFileThreads = (path, branch, file) => api("GET", branchPath(path, branch) + "/timeline?types=review_comment&limit=100")
+  .then(({ entries }) => ({ threads: entries.map((entry) => entry.thread).filter((t) => t.anchor.path === file) }), (err) => ({ threads: [], err }));
 
-// fileThreads is the card of threads, those of branch's conversation on file f: each by its lines, its first words, who
+// fileThreads is the card of threads, the review comments of branch on file f: each by its lines, its first words, who
 // started it and when. A viewer who may post starts another on the lines that they picked of lines (lib/file.js fileLines),
 // at the commit that the page shows; for one who may not, or where the file has no lines, one without threads has no card.
 export async function fileThreads({ path, at, can }, branch, f, lines, { threads, err }) {
@@ -48,7 +48,7 @@ function threadRow(at, branch, f, { id, anchor, messages, resolvedAt, startedBy,
 // threadStart is the form that starts a thread on the lines picked, which shows once some are. It opens the thread that it
 // started, and fail says why it couldn't.
 function threadStart({ path, at }, branch, f, lines, fail) {
-  const key = chatOf(path, branch) + "\n" + f.path, about = h("p", { class: "file-thread-about", id: "file-thread-about" });
+  const key = branchPath(path, branch) + "\n" + f.path, about = h("p", { class: "file-thread-about", id: "file-thread-about" });
   const text = textArea({ name: "body", required: true, maxlength: 20000, rows: 3, placeholder: "Say something, or @mention an agent to bring it in", "aria-labelledby": "file-thread-about", oninput: () => typedTexts.set(key, text.value) });
   const box = markCode(mentionMenu(text));
   text.value = typedTexts.get(key) ?? ""; // once its code is marked, so that this is too
@@ -57,7 +57,7 @@ function threadStart({ path, at }, branch, f, lines, fail) {
     e.preventDefault();
     showBusy(button);
     const [startLine, endLine] = lines.picked();
-    api("POST", chatOf(path, branch) + "/threads", { body: text.value, anchor: { sha: f.commitSHA, path: f.path, startLine, endLine } }).then((t) => {
+    api("POST", branchPath(path, branch) + "/chat/threads", { body: text.value, anchor: { sha: f.commitSHA, path: f.path, startLine, endLine } }).then((t) => {
       typedTexts.delete(key);
       go(at.branchPage(branch).slice(base.length - 1) + "#thread-" + t.id);
     }).catch((err) => { showReady(button); fail(err); });

@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -63,8 +65,8 @@ func (a *codeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.reviews(w, q.Get("cursor"))
 	case "POST commits/" + reviewedSHA + "/reviews":
 		a.submit(w, r)
-	case "GET branches/feature/chat":
-		a.threads(w, q.Get("cursor"))
+	case "GET branches/feature/timeline":
+		a.threads(w, q)
 	case "POST branches/feature/chat/threads/" + reviewThreadID.String() + "/messages":
 		var in chatsclient.ChatMessageInput
 		_ = json.NewDecoder(r.Body).Decode(&in) // a body that doesn't decode records an empty message
@@ -94,12 +96,16 @@ func (a *codeAPI) reviews(w http.ResponseWriter, cursor string) {
 // reviewThreadID names the reviewer's thread of branch feature's chat.
 var reviewThreadID = uuid.MustParse("0190f1b2-0000-7000-8000-000000000001")
 
-// threads answers the branch's threads in two pages: another's, then the reviewer's, which a person answered and
-// resolved.
-func (a *codeAPI) threads(w http.ResponseWriter, cursor string) {
+// threads answers the threads of the branch's activity in two pages, by their latest message: another's, which was
+// started first, then the reviewer's, which a person answered and resolved.
+func (a *codeAPI) threads(w http.ResponseWriter, q url.Values) {
+	if types := q["types"]; !slices.Equal(types, []string{"message", "review_comment"}) {
+		problem(w, http.StatusBadRequest, "types.unexpected", fmt.Sprintf("The reviewer reads threads alone, not %q.", types))
+		return
+	}
 	at := time.Unix(3, 0).UTC()
-	page := []chatsclient.ChatThread{{Id: uuid.New(), CreatedAt: at}}
-	if cursor == "" {
+	page := []chatsclient.ChatThread{{Id: uuid.New(), CreatedAt: at.Add(-time.Second)}}
+	if q.Get("cursor") == "" {
 		w.Header().Set("Link", `<?cursor=second&limit=100>; rel="next"`)
 	} else {
 		reviewer, dana := &commonapi.Principal{Id: agentID, DisplayName: "AI reviewer"}, &commonapi.Principal{Id: uuid.New(), DisplayName: "Dana"}
@@ -109,7 +115,7 @@ func (a *codeAPI) threads(w http.ResponseWriter, cursor string) {
 				{Id: uuid.New(), ThreadID: reviewThreadID, Author: reviewer, Body: "Off by one.", CreatedAt: at},
 				{Id: uuid.New(), ThreadID: reviewThreadID, Author: dana, Body: "Done.", CreatedAt: at, DeletedAt: &at}}}}
 	}
-	answer(w, http.StatusOK, map[string]any{"threads": page, "updatesCursor": "9"})
+	answer(w, http.StatusOK, map[string]any{"entries": []map[string]any{{"type": "review_comment", "thread": page[0]}}, "updatesCursor": "9"})
 }
 
 // submit records a review, and answers it; a blank neutral one is refused.
@@ -186,10 +192,10 @@ func TestReviewerSettlesThreads(t *testing.T) {
 	a := &codeAPI{}
 	c, ctx := codeClient(t, a), context.Background()
 	threads, err := c.BranchThreads(ctx, "acme", "website", "feature")
-	if err != nil || len(threads) != 2 || threads[0].StartedBy != nil {
+	if err != nil || len(threads) != 2 || threads[1].StartedBy != nil {
 		t.Fatalf("BranchThreads() = %+v, %v", threads, err)
 	}
-	th := threads[1]
+	th := threads[0]
 	if th.ID != reviewThreadID || th.StartedBy.ID != agentID || !th.Outdated || th.ResolvedAt == nil || th.ResolvedBy.DisplayName != "Dana" ||
 		*th.Anchor != (code.Anchor{SHA: reviewedSHA, Path: "b.go", StartLine: 1, EndLine: 2}) ||
 		*th.Position != (code.Position{Side: code.SideBase, SHA: reviewedSHA, Path: "c.go", StartLine: 3, EndLine: 4, Changed: true}) || len(th.Messages) != 2 ||

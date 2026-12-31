@@ -5,7 +5,6 @@
 import { activity } from "./activity.js";
 import { filterIn, showInAddress } from "./activityfilter.js";
 import { api } from "./api.js";
-import { branchPath } from "./branchdata.js";
 import { eventLine } from "./branchevents.js";
 import { archivedSubject, branchSubject, headAuthorOf, linkedMessage, linkedThread, messageNodes } from "./chat.js";
 import { hasActivity, keepActivity } from "./conversationhost.js";
@@ -74,7 +73,7 @@ function goOn(ctx, b) {
 function subjectOf(ctx, b, may, asks) {
   const { org, repo, path, at } = ctx, isMain = !b.base;
   const subject = b.archivedAt ? archivedSubject(org, repo, path, at, b, may) : branchSubject(org, repo, path, at, b.name, may, headAuthorOf(b));
-  Object.assign(subject, { types: entryTypes, timeline: branchPath(path, b) + "/timeline", ask: asks, placeholder: "Write a message", head: b.head, linesAt: linesReader(path),
+  Object.assign(subject, { types: entryTypes, ask: asks, placeholder: "Write a message", head: b.head, linesAt: linesReader(path),
     ...writersNote(org, repo.slug),
     eventLine: (entry) => eventLine({ org, at, isMain }, entry),
     reviewCard: (review, comments, isOpenOnly) => reviewCard({ org, at, head: isMain ? null : subject.head }, review, comments, isOpenOnly) });

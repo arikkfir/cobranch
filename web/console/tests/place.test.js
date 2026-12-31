@@ -82,7 +82,7 @@ const answers = {
   "/orgs/acme": () => ({ slug: "acme", name: "Acme", visibility: "public", viewerPermissions: [] }),
   "/orgs/acme/repos/web": () => ({ id: "r1", slug: "web", name: "Web", description: "", visibility: "public", viewerPermissions: ["repo.read"] }),
   "/orgs/nobody": () => ({ status: 404 }), "/auth/providers": () => ({ providers: [], seeded: [] }),
-  [branch + "/diff"]: () => diffOf("a.go", "b.go"), [branch + "/chat"]: () => ({ threads: [], updatesCursor: "c1" }),
+  [branch + "/diff"]: () => diffOf("a.go", "b.go"), [branch + "/timeline"]: () => ({ entries: [], updatesCursor: "c1" }),
 };
 let held = null; // what the API's answers wait for
 globalThis.fetch = async (url) => {

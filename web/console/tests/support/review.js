@@ -83,7 +83,7 @@ export async function reviewPage(files, { b = branchOf(), viewer = noa, allowed 
   if (!again) arrive();
   Object.assign(location, { hash, search });
   Object.assign(api, { marks: Object.fromEntries(files.filter((f) => read.includes(f.path)).map((f) => [f.path, { object: f.object }])), sent: [], reads: [], address: "",
-    answers: { "/diff": { base: "b0", head: b.head, additions: files.length, deletions: 0, filesLeftOut: 0, files }, "/chat": { threads, updatesCursor: "c" }, "/environments": { environments: [] }, ["/commits/" + b.head]: { sha: b.head, push: { pusher } }, ...answers } });
+    answers: { "/diff": { base: "b0", head: b.head, additions: files.length, deletions: 0, filesLeftOut: 0, files }, "/timeline": { entries: threads.map((thread) => ({ type: "review_comment", thread })), updatesCursor: "c" }, "/environments": { environments: [] }, ["/commits/" + b.head]: { sha: b.head, push: { pusher } }, ...answers } });
   let crumbs = [];
   const ctx = { org, repo, path: "/orgs/acme/repos/web", at, root: "/acme/web", can: (p) => allowed.includes(p), recrumb: (steps) => { crumbs = steps; } };
   const page = h("main", {}, await changePage(ctx, b));

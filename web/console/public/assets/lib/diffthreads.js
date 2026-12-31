@@ -1,16 +1,16 @@
-// A branch's chat's threads on the lines of its diff, as Branch · Files changed draws them: each thread about a line
+// A branch's review comments on the lines of its diff, as Branch · Files changed draws them: each thread about a line
 // shows under that line (Diff thread), drawn as the conversation draws it (lib/chat.js threadBoard): its messages
 // oldest first, then Reply, Resolve and Open in conversation. A resolved thread folds to a row. A thread is drawn where
 // the API says its lines are in the branch's diff now (its position), which follows them from the commit it names
 // through every push. One whose lines were rewritten since shows under the lines that took their place, folded as
 // outdated, with the line and commit it was written on. One whose lines the branch no longer shows has no position,
 // and shows folded at the top of its file as outdated, with the line and commit it names; so does one whose line is
-// outside the change. The diff follows the chat's updates itself, so what anyone posts, edits, resolves or
-// reopens shows without a reload, whether the conversation is open or not. A reviewer may also draft a reply to a thread
+// outside the change. The diff follows the activity's updates itself, so what anyone posts, edits, resolves or
+// reopens shows without a reload, whether the activity shows or not. A reviewer may also draft a reply to a thread
 // (Add to review), which shows under its messages until their review sends it.
 
 import { apiPage } from "./api.js";
-import { followChat, linkedMessage, threadBoard } from "./chat.js";
+import { followUpdates, linkedMessage, threadBoard } from "./chat.js";
 import { openThread } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { draftCard, finished } from "./drafts.js";
@@ -19,7 +19,7 @@ import { ghostButton } from "./ui/actions.js";
 import { diffThread, diffThreads, threadDrafts } from "./ui/code.js";
 import { failure } from "./ui/containers.js";
 
-// pages bounds how many pages of a conversation's threads a diff reads: 1,000 threads.
+// pages bounds how many pages of a branch's review comments a diff reads: 1,000 threads.
 const pages = 10;
 
 // linesOf says which lines an anchor is on, for a thread that shows away from them.
@@ -41,7 +41,7 @@ export const looseLabel = (at, t) => t.position ? [linesOf(t.position)] : ["Outd
 export const changedLabel = (at, t) => t.position?.changed
   ? ["Outdated · written on " + linesOf(t.anchor).toLowerCase() + " at ", h("code", {}, commitLink(at, t.anchor.sha))] : null;
 
-// lineThreads reads the threads on lines of conversation c (a branch's subject). It answers what a
+// lineThreads reads the review comments of c (a branch's subject) from its activity. It answers what a
 // diff draws them with:
 //   - top(paths) is the element that heads a file's card: it takes every thread on the files at paths, folded, and
 //     the lines drawn after it take theirs back;
@@ -53,7 +53,7 @@ export const changedLabel = (at, t) => t.position?.changed
 //     how many replies to them the viewer's review sends, and listen(key, fn) calls fn after each change of a thread;
 //     key names what fn paints, so the same part drawn again replaces its fn;
 //   - pathOf(id) is the path of the file that thread id shows in, null for one that isn't here;
-//   - follow(el) applies the chat's updates as they come, until el, which shows the diff, has left the page, or
+//   - follow(el) applies the activity's updates as they come, until el, which shows the diff, has left the page, or
 //     never joined it;
 //   - linked() is the element of the message the page's address names (#message-), whose thread opens as it
 //     draws, and linkedPath() the path of the file that thread shows in, each null when no thread here holds it.
@@ -111,10 +111,11 @@ export async function lineThreads(c, drafting) {
   const pathOf = (id) => (held.has(id) ? fileOf(held.get(id).v.t) : null);
   const linkedView = () => [...held.values()].find((w) => w.v.messages.has(linkedMessage()));
   const at = (sha, path) => [...held.values()].filter((w) => w.v.t.position?.sha === sha && w.v.t.position.path === path);
-  let page = await apiPage(c.chat + "?limit=100");
+  const placeAll = (entries) => entries.forEach(({ type, thread }) => { if (type === "review_comment") board.place(thread); });
+  let page = await apiPage(c.timeline + "?types=review_comment&limit=100");
   const after = page.data.updatesCursor;
   for (let n = 1; ; n++) {
-    (page.data.threads || []).forEach((t) => board.place(t));
+    placeAll(page.data.entries);
     if (!page.next || n === pages) break;
     page = await apiPage(page.next);
   }
@@ -137,7 +138,7 @@ export async function lineThreads(c, drafting) {
     pathOf,
     listen: (key, fn) => listeners.set(key, fn),
     follow: (el) => {
-      followChat(c.chat, after, board.apply, h("div", {}, h("p", {})), stop.signal);
+      followUpdates(c.timeline + "/updates", after, ({ entries }) => placeAll(entries), h("div", {}, h("p", {})), stop.signal);
       let shown = false, waited = 0;
       const timer = setInterval(() => {
         shown ||= el.isConnected;

@@ -578,37 +578,40 @@ type ListOrganizationConversationUpdatesParams struct {
 	WaitSeconds *int `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
 }
 
-// ListIssueChatThreadsParams defines parameters for ListIssueChatThreads.
-type ListIssueChatThreadsParams struct {
-	// Cursor Where the page starts, as the previous page's Link names it; the newest thread when left out. Opaque.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-
-	// Limit How many threads the page holds at most.
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
 // GetIssueChatThreadParams defines parameters for GetIssueChatThread.
 type GetIssueChatThreadParams struct {
 	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
 	IfNoneMatch *externalRef0.IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// ListIssueChatUpdatesParams defines parameters for ListIssueChatUpdates.
-type ListIssueChatUpdatesParams struct {
-	// UpdatesCursor Where the updates start, as listIssueChatThreads' updatesCursor or a previous answer's names it. Opaque.
+// ListIssueTimelineParams defines parameters for ListIssueTimeline.
+type ListIssueTimelineParams struct {
+	// Types Only the entries of these types; repeat it for each. Left out, all of them.
+	Types *Types `form:"types,omitempty" json:"types,omitempty"`
+
+	// Authors Only what one of these principals wrote, by ID; repeat it for each. That is the messages and review comments whose thread holds a message of theirs, and their reviews, so no action and no change.
+	Authors *Authors `form:"authors,omitempty" json:"authors,omitempty"`
+
+	// Open Whether to leave out the review comments that are resolved. The other entries stay, unless types leaves them out.
+	Open *Open `form:"open,omitempty" json:"open,omitempty"`
+
+	// Counts Whether to count the activity's entries too, in counts. The next page's Link doesn't ask again.
+	Counts *Counts `form:"counts,omitempty" json:"counts,omitempty"`
+
+	// Cursor Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit How many entries the page holds at most. It leaves out those the viewer may not see, so it may hold fewer though another page follows.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListIssueTimelineUpdatesParams defines parameters for ListIssueTimelineUpdates.
+type ListIssueTimelineUpdatesParams struct {
+	// UpdatesCursor Where the updates start, as listIssueTimeline's updatesCursor or a previous answer's names it. Opaque.
 	UpdatesCursor string `form:"updatesCursor" json:"updatesCursor"`
 
 	// WaitSeconds How many seconds to wait for an update when there is none yet; at most 15, so a server that stops lets every wait end first.
 	WaitSeconds *int `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
-}
-
-// ListArchivedChatThreadsParams defines parameters for ListArchivedChatThreads.
-type ListArchivedChatThreadsParams struct {
-	// Cursor Where the page starts, as the previous page's Link names it; the newest thread when left out. Opaque.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-
-	// Limit How many threads the page holds at most.
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetArchivedChatThreadParams defines parameters for GetArchivedChatThread.
@@ -617,22 +620,34 @@ type GetArchivedChatThreadParams struct {
 	IfNoneMatch *externalRef0.IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// ListArchivedChatUpdatesParams defines parameters for ListArchivedChatUpdates.
-type ListArchivedChatUpdatesParams struct {
-	// UpdatesCursor Where the updates start, as listArchivedChatThreads' updatesCursor or a previous answer's names it. Opaque.
+// ListArchivedBranchTimelineParams defines parameters for ListArchivedBranchTimeline.
+type ListArchivedBranchTimelineParams struct {
+	// Types Only the entries of these types; repeat it for each. Left out, all of them.
+	Types *Types `form:"types,omitempty" json:"types,omitempty"`
+
+	// Authors Only what one of these principals wrote, by ID; repeat it for each. That is the messages and review comments whose thread holds a message of theirs, and their reviews, so no action and no change.
+	Authors *Authors `form:"authors,omitempty" json:"authors,omitempty"`
+
+	// Open Whether to leave out the review comments that are resolved. The other entries stay, unless types leaves them out.
+	Open *Open `form:"open,omitempty" json:"open,omitempty"`
+
+	// Counts Whether to count the activity's entries too, in counts. The next page's Link doesn't ask again.
+	Counts *Counts `form:"counts,omitempty" json:"counts,omitempty"`
+
+	// Cursor Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit How many entries the page holds at most. It leaves out those the viewer may not see, so it may hold fewer though another page follows.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListArchivedBranchTimelineUpdatesParams defines parameters for ListArchivedBranchTimelineUpdates.
+type ListArchivedBranchTimelineUpdatesParams struct {
+	// UpdatesCursor Where the updates start, as listArchivedBranchTimeline's updatesCursor or a previous answer's names it. Opaque.
 	UpdatesCursor string `form:"updatesCursor" json:"updatesCursor"`
 
 	// WaitSeconds How many seconds to wait for an update when there is none yet; at most 15, so a server that stops lets every wait end first.
 	WaitSeconds *int `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
-}
-
-// ListChatThreadsParams defines parameters for ListChatThreads.
-type ListChatThreadsParams struct {
-	// Cursor Where the page starts, as the previous page's Link names it; the newest thread when left out. Opaque.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-
-	// Limit How many threads the page holds at most.
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetChatThreadParams defines parameters for GetChatThread.
@@ -647,9 +662,30 @@ type UpdateChatThreadParams struct {
 	IfMatch *IfMatchChat `json:"If-Match,omitempty"`
 }
 
-// ListChatUpdatesParams defines parameters for ListChatUpdates.
-type ListChatUpdatesParams struct {
-	// UpdatesCursor Where the updates start, as listChatThreads' updatesCursor or a previous answer's names it. Opaque.
+// ListBranchTimelineParams defines parameters for ListBranchTimeline.
+type ListBranchTimelineParams struct {
+	// Types Only the entries of these types; repeat it for each. Left out, all of them.
+	Types *Types `form:"types,omitempty" json:"types,omitempty"`
+
+	// Authors Only what one of these principals wrote, by ID; repeat it for each. That is the messages and review comments whose thread holds a message of theirs, and their reviews, so no action and no change.
+	Authors *Authors `form:"authors,omitempty" json:"authors,omitempty"`
+
+	// Open Whether to leave out the review comments that are resolved. The other entries stay, unless types leaves them out.
+	Open *Open `form:"open,omitempty" json:"open,omitempty"`
+
+	// Counts Whether to count the activity's entries too, in counts. The next page's Link doesn't ask again.
+	Counts *Counts `form:"counts,omitempty" json:"counts,omitempty"`
+
+	// Cursor Where the page starts, as the previous page's Link names it; the newest entry when left out. Opaque.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit How many entries the page holds at most. It leaves out those the viewer may not see, so it may hold fewer though another page follows.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListBranchTimelineUpdatesParams defines parameters for ListBranchTimelineUpdates.
+type ListBranchTimelineUpdatesParams struct {
+	// UpdatesCursor Where the updates start, as listBranchTimeline's updatesCursor or a previous answer's names it. Opaque.
 	UpdatesCursor string `form:"updatesCursor" json:"updatesCursor"`
 
 	// WaitSeconds How many seconds to wait for an update when there is none yet; at most 15, so a server that stops lets every wait end first.
@@ -921,11 +957,6 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/conversation/updates (the `ListOrganizationConversationUpdates` operationId).
 	ListOrganizationConversationUpdates(ctx context.Context, org externalRef0.Org, params *ListOrganizationConversationUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListIssueChatThreads A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack.
-	//
-	// Corresponds with GET /orgs/{org}/issues/{number}/chat (the `ListIssueChatThreads` operationId).
-	ListIssueChatThreads(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// StartIssueChatThreadWithBody Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	//
 	// Takes any type of body and a specified content type.
@@ -959,15 +990,15 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/issues/{number}/chat/threads/{thread}/messages (the `PostIssueChatMessage` operationId).
 	PostIssueChatMessage(ctx context.Context, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, body PostIssueChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListIssueTimeline A page of the issue's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes issues.read, on the issue, its repository or the organization. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listIssueTimelineUpdates after it answers every change the page may lack.
 	//
-	// Corresponds with GET /orgs/{org}/issues/{number}/chat/updates (the `ListIssueChatUpdates` operationId).
-	ListIssueChatUpdates(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /orgs/{org}/issues/{number}/timeline (the `ListIssueTimeline` operationId).
+	ListIssueTimeline(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListArchivedChatThreads A page of the archived branch's chat, which stays open: people post to it as to a live branch's. Its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listArchivedChatUpdates after it answers every change the page may lack.
+	// ListIssueTimelineUpdates The entries of the issue's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 	//
-	// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat (the `ListArchivedChatThreads` operationId).
-	ListArchivedChatThreads(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedChatThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /orgs/{org}/issues/{number}/timeline/updates (the `ListIssueTimelineUpdates` operationId).
+	ListIssueTimelineUpdates(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartArchivedChatThreadWithBody Starts a thread on the archived branch's chat for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	//
@@ -1002,15 +1033,15 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/threads/{thread}/messages (the `PostArchivedChatMessage` operationId).
 	PostArchivedChatMessage(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, threadID ThreadID, body PostArchivedChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListArchivedChatUpdates The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListArchivedBranchTimeline A page of the archived branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listArchivedBranchTimelineUpdates after it answers every change the page may lack.
 	//
-	// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/updates (the `ListArchivedChatUpdates` operationId).
-	ListArchivedChatUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedChatUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline (the `ListArchivedBranchTimeline` operationId).
+	ListArchivedBranchTimeline(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedBranchTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListChatThreads A page of the branch's chat, its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listChatUpdates after it answers every change the page may lack.
+	// ListArchivedBranchTimelineUpdates The entries of the archived branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 	//
-	// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/chat (the `ListChatThreads` operationId).
-	ListChatThreads(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListChatThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline/updates (the `ListArchivedBranchTimelineUpdates` operationId).
+	ListArchivedBranchTimelineUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedBranchTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartChatThreadWithBody Starts a thread on the branch's chat for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	//
@@ -1059,10 +1090,15 @@ type ClientInterface interface {
 	// Corresponds with POST /orgs/{org}/repos/{repo}/branches/{branch}/chat/threads/{thread}/messages (the `PostChatMessage` operationId).
 	PostChatMessage(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, threadID ThreadID, body PostChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListChatUpdates The changes to the branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListBranchTimeline A page of the branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listBranchTimelineUpdates after it answers every change the page may lack.
 	//
-	// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/chat/updates (the `ListChatUpdates` operationId).
-	ListChatUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListChatUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline (the `ListBranchTimeline` operationId).
+	ListBranchTimeline(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBranchTimelineUpdates The entries of the branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
+	//
+	// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline/updates (the `ListBranchTimelineUpdates` operationId).
+	ListBranchTimelineUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRepositoryConversationThreads A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack.
 	//
@@ -1377,21 +1413,6 @@ func (c *Client) ListOrganizationConversationUpdates(ctx context.Context, org ex
 	return c.Client.Do(req)
 }
 
-// ListIssueChatThreads A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack.
-//
-// Corresponds with GET /orgs/{org}/issues/{number}/chat (the `ListIssueChatThreads` operationId).
-func (c *Client) ListIssueChatThreads(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListIssueChatThreadsRequest(c.Server, org, number, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // StartIssueChatThreadWithBody Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 //
 // Takes any type of body and a specified content type.
@@ -1475,11 +1496,11 @@ func (c *Client) PostIssueChatMessage(ctx context.Context, org externalRef0.Org,
 	return c.Client.Do(req)
 }
 
-// ListIssueChatUpdates The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+// ListIssueTimeline A page of the issue's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes issues.read, on the issue, its repository or the organization. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listIssueTimelineUpdates after it answers every change the page may lack.
 //
-// Corresponds with GET /orgs/{org}/issues/{number}/chat/updates (the `ListIssueChatUpdates` operationId).
-func (c *Client) ListIssueChatUpdates(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListIssueChatUpdatesRequest(c.Server, org, number, params)
+// Corresponds with GET /orgs/{org}/issues/{number}/timeline (the `ListIssueTimeline` operationId).
+func (c *Client) ListIssueTimeline(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListIssueTimelineRequest(c.Server, org, number, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1490,11 +1511,11 @@ func (c *Client) ListIssueChatUpdates(ctx context.Context, org externalRef0.Org,
 	return c.Client.Do(req)
 }
 
-// ListArchivedChatThreads A page of the archived branch's chat, which stays open: people post to it as to a live branch's. Its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listArchivedChatUpdates after it answers every change the page may lack.
+// ListIssueTimelineUpdates The entries of the issue's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 //
-// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat (the `ListArchivedChatThreads` operationId).
-func (c *Client) ListArchivedChatThreads(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedChatThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListArchivedChatThreadsRequest(c.Server, org, repo, archivedBranchID, params)
+// Corresponds with GET /orgs/{org}/issues/{number}/timeline/updates (the `ListIssueTimelineUpdates` operationId).
+func (c *Client) ListIssueTimelineUpdates(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListIssueTimelineUpdatesRequest(c.Server, org, number, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1588,11 +1609,11 @@ func (c *Client) PostArchivedChatMessage(ctx context.Context, org externalRef0.O
 	return c.Client.Do(req)
 }
 
-// ListArchivedChatUpdates The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+// ListArchivedBranchTimeline A page of the archived branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listArchivedBranchTimelineUpdates after it answers every change the page may lack.
 //
-// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/updates (the `ListArchivedChatUpdates` operationId).
-func (c *Client) ListArchivedChatUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedChatUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListArchivedChatUpdatesRequest(c.Server, org, repo, archivedBranchID, params)
+// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline (the `ListArchivedBranchTimeline` operationId).
+func (c *Client) ListArchivedBranchTimeline(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedBranchTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArchivedBranchTimelineRequest(c.Server, org, repo, archivedBranchID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1603,11 +1624,11 @@ func (c *Client) ListArchivedChatUpdates(ctx context.Context, org externalRef0.O
 	return c.Client.Do(req)
 }
 
-// ListChatThreads A page of the branch's chat, its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listChatUpdates after it answers every change the page may lack.
+// ListArchivedBranchTimelineUpdates The entries of the archived branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 //
-// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/chat (the `ListChatThreads` operationId).
-func (c *Client) ListChatThreads(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListChatThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListChatThreadsRequest(c.Server, org, repo, branchName, params)
+// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline/updates (the `ListArchivedBranchTimelineUpdates` operationId).
+func (c *Client) ListArchivedBranchTimelineUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedBranchTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArchivedBranchTimelineUpdatesRequest(c.Server, org, repo, archivedBranchID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1735,11 +1756,26 @@ func (c *Client) PostChatMessage(ctx context.Context, org externalRef0.Org, repo
 	return c.Client.Do(req)
 }
 
-// ListChatUpdates The changes to the branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+// ListBranchTimeline A page of the branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listBranchTimelineUpdates after it answers every change the page may lack.
 //
-// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/chat/updates (the `ListChatUpdates` operationId).
-func (c *Client) ListChatUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListChatUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListChatUpdatesRequest(c.Server, org, repo, branchName, params)
+// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline (the `ListBranchTimeline` operationId).
+func (c *Client) ListBranchTimeline(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBranchTimelineRequest(c.Server, org, repo, branchName, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBranchTimelineUpdates The entries of the branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
+//
+// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline/updates (the `ListBranchTimelineUpdates` operationId).
+func (c *Client) ListBranchTimelineUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBranchTimelineUpdatesRequest(c.Server, org, repo, branchName, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2609,86 +2645,6 @@ func NewListOrganizationConversationUpdatesRequest(server string, org externalRe
 	return req, nil
 }
 
-// NewListIssueChatThreadsRequest constructs an http.Request for the ListIssueChatThreads method
-func NewListIssueChatThreadsRequest(server string, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatThreadsParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/orgs/%s/issues/%s/chat", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
 // NewStartIssueChatThreadRequest calls the generic StartIssueChatThread builder with application/json body
 func NewStartIssueChatThreadRequest(server string, org externalRef0.Org, number externalRef0.Number, body StartIssueChatThreadJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2867,8 +2823,8 @@ func NewPostIssueChatMessageRequestWithBody(server string, org externalRef0.Org,
 	return req, nil
 }
 
-// NewListIssueChatUpdatesRequest constructs an http.Request for the ListIssueChatUpdates method
-func NewListIssueChatUpdatesRequest(server string, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatUpdatesParams) (*http.Request, error) {
+// NewListIssueTimelineRequest constructs an http.Request for the ListIssueTimeline method
+func NewListIssueTimelineRequest(server string, org externalRef0.Org, number externalRef0.Number, params *ListIssueTimelineParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -2890,7 +2846,135 @@ func NewListIssueChatUpdatesRequest(server string, org externalRef0.Org, number 
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/orgs/%s/issues/%s/chat/updates", pathParam0, pathParam1)
+	operationPath := fmt.Sprintf("/orgs/%s/issues/%s/timeline", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Types != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "types", *params.Types, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Authors != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "authors", *params.Authors, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Open != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "open", *params.Open, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Counts != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "counts", *params.Counts, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListIssueTimelineUpdatesRequest constructs an http.Request for the ListIssueTimelineUpdates method
+func NewListIssueTimelineUpdatesRequest(server string, org externalRef0.Org, number externalRef0.Number, params *ListIssueTimelineUpdatesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/issues/%s/timeline/updates", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2920,93 +3004,6 @@ func NewListIssueChatUpdatesRequest(server string, org externalRef0.Org, number 
 		if params.WaitSeconds != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "waitSeconds", *params.WaitSeconds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewListArchivedChatThreadsRequest constructs an http.Request for the ListArchivedChatThreads method
-func NewListArchivedChatThreadsRequest(server string, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedChatThreadsParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "archivedBranchID", archivedBranchID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/archived-branches/%s/chat", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -3229,8 +3226,8 @@ func NewPostArchivedChatMessageRequestWithBody(server string, org externalRef0.O
 	return req, nil
 }
 
-// NewListArchivedChatUpdatesRequest constructs an http.Request for the ListArchivedChatUpdates method
-func NewListArchivedChatUpdatesRequest(server string, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedChatUpdatesParams) (*http.Request, error) {
+// NewListArchivedBranchTimelineRequest constructs an http.Request for the ListArchivedBranchTimeline method
+func NewListArchivedBranchTimelineRequest(server string, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedBranchTimelineParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -3259,7 +3256,142 @@ func NewListArchivedChatUpdatesRequest(server string, org externalRef0.Org, repo
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/archived-branches/%s/chat/updates", pathParam0, pathParam1, pathParam2)
+	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/archived-branches/%s/timeline", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Types != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "types", *params.Types, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Authors != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "authors", *params.Authors, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Open != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "open", *params.Open, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Counts != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "counts", *params.Counts, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListArchivedBranchTimelineUpdatesRequest constructs an http.Request for the ListArchivedBranchTimelineUpdates method
+func NewListArchivedBranchTimelineUpdatesRequest(server string, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedBranchTimelineUpdatesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "archivedBranchID", archivedBranchID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/archived-branches/%s/timeline/updates", pathParam0, pathParam1, pathParam2)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -3289,93 +3421,6 @@ func NewListArchivedChatUpdatesRequest(server string, org externalRef0.Org, repo
 		if params.WaitSeconds != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "waitSeconds", *params.WaitSeconds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewListChatThreadsRequest constructs an http.Request for the ListChatThreads method
-func NewListChatThreadsRequest(server string, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListChatThreadsParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "branch", branchName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/branches/%s/chat", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -3681,8 +3726,8 @@ func NewPostChatMessageRequestWithBody(server string, org externalRef0.Org, repo
 	return req, nil
 }
 
-// NewListChatUpdatesRequest constructs an http.Request for the ListChatUpdates method
-func NewListChatUpdatesRequest(server string, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListChatUpdatesParams) (*http.Request, error) {
+// NewListBranchTimelineRequest constructs an http.Request for the ListBranchTimeline method
+func NewListBranchTimelineRequest(server string, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -3711,7 +3756,142 @@ func NewListChatUpdatesRequest(server string, org externalRef0.Org, repo externa
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/branches/%s/chat/updates", pathParam0, pathParam1, pathParam2)
+	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/branches/%s/timeline", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Types != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "types", *params.Types, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Authors != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "authors", *params.Authors, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Open != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "open", *params.Open, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Counts != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "counts", *params.Counts, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBranchTimelineUpdatesRequest constructs an http.Request for the ListBranchTimelineUpdates method
+func NewListBranchTimelineUpdatesRequest(server string, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineUpdatesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repo", repo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "branch", branchName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/orgs/%s/repos/%s/branches/%s/timeline/updates", pathParam0, pathParam1, pathParam2)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -4657,13 +4837,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/conversation/updates (the `ListOrganizationConversationUpdates` operationId).
 	ListOrganizationConversationUpdatesWithResponse(ctx context.Context, org externalRef0.Org, params *ListOrganizationConversationUpdatesParams, reqEditors ...RequestEditorFn) (*ListOrganizationConversationUpdatesResponse, error)
 
-	// ListIssueChatThreadsWithResponse A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with GET /orgs/{org}/issues/{number}/chat (the `ListIssueChatThreads` operationId).
-	ListIssueChatThreadsWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatThreadsParams, reqEditors ...RequestEditorFn) (*ListIssueChatThreadsResponse, error)
-
 	// StartIssueChatThreadWithBodyWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -4699,19 +4872,19 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/issues/{number}/chat/threads/{thread}/messages (the `PostIssueChatMessage` operationId).
 	PostIssueChatMessageWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, threadID ThreadID, body PostIssueChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostIssueChatMessageResponse, error)
 
-	// ListIssueChatUpdatesWithResponse The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListIssueTimelineWithResponse A page of the issue's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes issues.read, on the issue, its repository or the organization. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listIssueTimelineUpdates after it answers every change the page may lack.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /orgs/{org}/issues/{number}/chat/updates (the `ListIssueChatUpdates` operationId).
-	ListIssueChatUpdatesWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatUpdatesParams, reqEditors ...RequestEditorFn) (*ListIssueChatUpdatesResponse, error)
+	// Corresponds with GET /orgs/{org}/issues/{number}/timeline (the `ListIssueTimeline` operationId).
+	ListIssueTimelineWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueTimelineParams, reqEditors ...RequestEditorFn) (*ListIssueTimelineResponse, error)
 
-	// ListArchivedChatThreadsWithResponse A page of the archived branch's chat, which stays open: people post to it as to a live branch's. Its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listArchivedChatUpdates after it answers every change the page may lack.
+	// ListIssueTimelineUpdatesWithResponse The entries of the issue's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat (the `ListArchivedChatThreads` operationId).
-	ListArchivedChatThreadsWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedChatThreadsParams, reqEditors ...RequestEditorFn) (*ListArchivedChatThreadsResponse, error)
+	// Corresponds with GET /orgs/{org}/issues/{number}/timeline/updates (the `ListIssueTimelineUpdates` operationId).
+	ListIssueTimelineUpdatesWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*ListIssueTimelineUpdatesResponse, error)
 
 	// StartArchivedChatThreadWithBodyWithResponse Starts a thread on the archived branch's chat for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	//
@@ -4748,19 +4921,19 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/threads/{thread}/messages (the `PostArchivedChatMessage` operationId).
 	PostArchivedChatMessageWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, threadID ThreadID, body PostArchivedChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostArchivedChatMessageResponse, error)
 
-	// ListArchivedChatUpdatesWithResponse The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListArchivedBranchTimelineWithResponse A page of the archived branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listArchivedBranchTimelineUpdates after it answers every change the page may lack.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/updates (the `ListArchivedChatUpdates` operationId).
-	ListArchivedChatUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedChatUpdatesParams, reqEditors ...RequestEditorFn) (*ListArchivedChatUpdatesResponse, error)
+	// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline (the `ListArchivedBranchTimeline` operationId).
+	ListArchivedBranchTimelineWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedBranchTimelineParams, reqEditors ...RequestEditorFn) (*ListArchivedBranchTimelineResponse, error)
 
-	// ListChatThreadsWithResponse A page of the branch's chat, its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listChatUpdates after it answers every change the page may lack.
+	// ListArchivedBranchTimelineUpdatesWithResponse The entries of the archived branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/chat (the `ListChatThreads` operationId).
-	ListChatThreadsWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListChatThreadsParams, reqEditors ...RequestEditorFn) (*ListChatThreadsResponse, error)
+	// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline/updates (the `ListArchivedBranchTimelineUpdates` operationId).
+	ListArchivedBranchTimelineUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedBranchTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*ListArchivedBranchTimelineUpdatesResponse, error)
 
 	// StartChatThreadWithBodyWithResponse Starts a thread on the branch's chat for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	//
@@ -4811,12 +4984,19 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /orgs/{org}/repos/{repo}/branches/{branch}/chat/threads/{thread}/messages (the `PostChatMessage` operationId).
 	PostChatMessageWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, threadID ThreadID, body PostChatMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostChatMessageResponse, error)
 
-	// ListChatUpdatesWithResponse The changes to the branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+	// ListBranchTimelineWithResponse A page of the branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listBranchTimelineUpdates after it answers every change the page may lack.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/chat/updates (the `ListChatUpdates` operationId).
-	ListChatUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListChatUpdatesParams, reqEditors ...RequestEditorFn) (*ListChatUpdatesResponse, error)
+	// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline (the `ListBranchTimeline` operationId).
+	ListBranchTimelineWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineParams, reqEditors ...RequestEditorFn) (*ListBranchTimelineResponse, error)
+
+	// ListBranchTimelineUpdatesWithResponse The entries of the branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline/updates (the `ListBranchTimelineUpdates` operationId).
+	ListBranchTimelineUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*ListBranchTimelineUpdatesResponse, error)
 
 	// ListRepositoryConversationThreadsWithResponse A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack.
 	//
@@ -5805,99 +5985,6 @@ func (r ListOrganizationConversationUpdatesResponse) ContentType() string {
 	return ""
 }
 
-// ListIssueChatThreadsResponse200Headers the declared response headers of an HTTP 200 response for ListIssueChatThreads
-type ListIssueChatThreadsResponse200Headers struct {
-	Link *string
-}
-
-type ListIssueChatThreadsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *struct {
-		Threads []ChatThread `json:"threads"`
-
-		// UpdatesCursor Where the chat's updates stood when the page was read, as listIssueChatUpdates takes it. Opaque.
-		UpdatesCursor string `json:"updatesCursor"`
-	}
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *externalRef0.Problem
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *externalRef0.Problem
-	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
-	ApplicationproblemJSON403 *externalRef0.Problem
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *externalRef0.Problem
-	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
-	ApplicationproblemJSONDefault *externalRef0.Problem
-	// Headers200 the parsed response headers for an HTTP 200 response
-	Headers200 *ListIssueChatThreadsResponse200Headers
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListIssueChatThreadsResponse) GetJSON200() *struct {
-	Threads []ChatThread `json:"threads"`
-
-	// UpdatesCursor Where the chat's updates stood when the page was read, as listIssueChatUpdates takes it. Opaque.
-	UpdatesCursor string `json:"updatesCursor"`
-} {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ListIssueChatThreadsResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListIssueChatThreadsResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r ListIssueChatThreadsResponse) GetApplicationproblemJSON403() *externalRef0.Problem {
-	return r.ApplicationproblemJSON403
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListIssueChatThreadsResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
-func (r ListIssueChatThreadsResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
-	return r.ApplicationproblemJSONDefault
-}
-
-// GetBody returns the raw response body bytes
-func (r ListIssueChatThreadsResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListIssueChatThreadsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListIssueChatThreadsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListIssueChatThreadsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 // StartIssueChatThreadResponse201Headers the declared response headers of an HTTP 201 response for StartIssueChatThread
 type StartIssueChatThreadResponse201Headers struct {
 	ETag     string
@@ -6163,14 +6250,111 @@ func (r PostIssueChatMessageResponse) ContentType() string {
 	return ""
 }
 
-type ListIssueChatUpdatesResponse struct {
+// ListIssueTimelineResponse200Headers the declared response headers of an HTTP 200 response for ListIssueTimeline
+type ListIssueTimelineResponse200Headers struct {
+	Link *string
+}
+
+type ListIssueTimelineResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *struct {
-		Updates []ChatUpdate `json:"updates"`
+		// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+		Counts  *TimelineCounts `json:"counts,omitempty"`
+		Entries []TimelineEntry `json:"entries"`
 
-		// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
+		// UpdatesCursor Where the activity's updates stood when the page was read, as listIssueTimelineUpdates takes it. Opaque.
+		UpdatesCursor string `json:"updatesCursor"`
+	}
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *externalRef0.Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *externalRef0.Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *externalRef0.Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *externalRef0.Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *externalRef0.Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListIssueTimelineResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListIssueTimelineResponse) GetJSON200() *struct {
+	// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+	Counts  *TimelineCounts `json:"counts,omitempty"`
+	Entries []TimelineEntry `json:"entries"`
+
+	// UpdatesCursor Where the activity's updates stood when the page was read, as listIssueTimelineUpdates takes it. Opaque.
+	UpdatesCursor string `json:"updatesCursor"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListIssueTimelineResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListIssueTimelineResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListIssueTimelineResponse) GetApplicationproblemJSON403() *externalRef0.Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListIssueTimelineResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListIssueTimelineResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListIssueTimelineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListIssueTimelineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListIssueTimelineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListIssueTimelineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListIssueTimelineUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Entries []TimelineEntry `json:"entries"`
+
+		// UpdatesCursor Where the next read starts. Opaque.
 		UpdatesCursor string `json:"updatesCursor"`
 	}
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
@@ -6186,47 +6370,47 @@ type ListIssueChatUpdatesResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListIssueChatUpdatesResponse) GetJSON200() *struct {
-	Updates []ChatUpdate `json:"updates"`
+func (r ListIssueTimelineUpdatesResponse) GetJSON200() *struct {
+	Entries []TimelineEntry `json:"entries"`
 
-	// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
+	// UpdatesCursor Where the next read starts. Opaque.
 	UpdatesCursor string `json:"updatesCursor"`
 } {
 	return r.JSON200
 }
 
 // GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ListIssueChatUpdatesResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
+func (r ListIssueTimelineUpdatesResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
 	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListIssueChatUpdatesResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+func (r ListIssueTimelineUpdatesResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
 	return r.ApplicationproblemJSON401
 }
 
 // GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
-func (r ListIssueChatUpdatesResponse) GetApplicationproblemJSON403() *externalRef0.Problem {
+func (r ListIssueTimelineUpdatesResponse) GetApplicationproblemJSON403() *externalRef0.Problem {
 	return r.ApplicationproblemJSON403
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListIssueChatUpdatesResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+func (r ListIssueTimelineUpdatesResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
 	return r.ApplicationproblemJSON404
 }
 
 // GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
-func (r ListIssueChatUpdatesResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+func (r ListIssueTimelineUpdatesResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
 	return r.ApplicationproblemJSONDefault
 }
 
 // GetBody returns the raw response body bytes
-func (r ListIssueChatUpdatesResponse) GetBody() []byte {
+func (r ListIssueTimelineUpdatesResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r ListIssueChatUpdatesResponse) Status() string {
+func (r ListIssueTimelineUpdatesResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -6234,7 +6418,7 @@ func (r ListIssueChatUpdatesResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r ListIssueChatUpdatesResponse) StatusCode() int {
+func (r ListIssueTimelineUpdatesResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -6242,93 +6426,7 @@ func (r ListIssueChatUpdatesResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListIssueChatUpdatesResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-// ListArchivedChatThreadsResponse200Headers the declared response headers of an HTTP 200 response for ListArchivedChatThreads
-type ListArchivedChatThreadsResponse200Headers struct {
-	Link *string
-}
-
-type ListArchivedChatThreadsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *struct {
-		Threads []ChatThread `json:"threads"`
-
-		// UpdatesCursor Where the chat's updates stood when the page was read, as listArchivedChatUpdates takes it. Opaque.
-		UpdatesCursor string `json:"updatesCursor"`
-	}
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *externalRef0.Problem
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *externalRef0.Problem
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *externalRef0.Problem
-	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
-	ApplicationproblemJSONDefault *externalRef0.Problem
-	// Headers200 the parsed response headers for an HTTP 200 response
-	Headers200 *ListArchivedChatThreadsResponse200Headers
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListArchivedChatThreadsResponse) GetJSON200() *struct {
-	Threads []ChatThread `json:"threads"`
-
-	// UpdatesCursor Where the chat's updates stood when the page was read, as listArchivedChatUpdates takes it. Opaque.
-	UpdatesCursor string `json:"updatesCursor"`
-} {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ListArchivedChatThreadsResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListArchivedChatThreadsResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListArchivedChatThreadsResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
-func (r ListArchivedChatThreadsResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
-	return r.ApplicationproblemJSONDefault
-}
-
-// GetBody returns the raw response body bytes
-func (r ListArchivedChatThreadsResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListArchivedChatThreadsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListArchivedChatThreadsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListArchivedChatThreadsResponse) ContentType() string {
+func (r ListIssueTimelineUpdatesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6593,98 +6691,21 @@ func (r PostArchivedChatMessageResponse) ContentType() string {
 	return ""
 }
 
-type ListArchivedChatUpdatesResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *struct {
-		Updates []ChatUpdate `json:"updates"`
-
-		// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
-		UpdatesCursor string `json:"updatesCursor"`
-	}
-	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
-	ApplicationproblemJSON400 *externalRef0.Problem
-	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
-	ApplicationproblemJSON401 *externalRef0.Problem
-	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
-	ApplicationproblemJSON404 *externalRef0.Problem
-	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
-	ApplicationproblemJSONDefault *externalRef0.Problem
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListArchivedChatUpdatesResponse) GetJSON200() *struct {
-	Updates []ChatUpdate `json:"updates"`
-
-	// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
-	UpdatesCursor string `json:"updatesCursor"`
-} {
-	return r.JSON200
-}
-
-// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ListArchivedChatUpdatesResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
-	return r.ApplicationproblemJSON400
-}
-
-// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListArchivedChatUpdatesResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
-	return r.ApplicationproblemJSON401
-}
-
-// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListArchivedChatUpdatesResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
-	return r.ApplicationproblemJSON404
-}
-
-// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
-func (r ListArchivedChatUpdatesResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
-	return r.ApplicationproblemJSONDefault
-}
-
-// GetBody returns the raw response body bytes
-func (r ListArchivedChatUpdatesResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ListArchivedChatUpdatesResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListArchivedChatUpdatesResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListArchivedChatUpdatesResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-// ListChatThreadsResponse200Headers the declared response headers of an HTTP 200 response for ListChatThreads
-type ListChatThreadsResponse200Headers struct {
+// ListArchivedBranchTimelineResponse200Headers the declared response headers of an HTTP 200 response for ListArchivedBranchTimeline
+type ListArchivedBranchTimelineResponse200Headers struct {
 	Link *string
 }
 
-type ListChatThreadsResponse struct {
+type ListArchivedBranchTimelineResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *struct {
-		Threads []ChatThread `json:"threads"`
+		// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+		Counts  *TimelineCounts `json:"counts,omitempty"`
+		Entries []TimelineEntry `json:"entries"`
 
-		// UpdatesCursor Where the chat's updates stood when the page was read, as listChatUpdates takes it. Opaque.
+		// UpdatesCursor Where the activity's updates stood when the page was read, as listArchivedBranchTimelineUpdates takes it. Opaque.
 		UpdatesCursor string `json:"updatesCursor"`
 	}
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
@@ -6696,46 +6717,48 @@ type ListChatThreadsResponse struct {
 	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
 	ApplicationproblemJSONDefault *externalRef0.Problem
 	// Headers200 the parsed response headers for an HTTP 200 response
-	Headers200 *ListChatThreadsResponse200Headers
+	Headers200 *ListArchivedBranchTimelineResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListChatThreadsResponse) GetJSON200() *struct {
-	Threads []ChatThread `json:"threads"`
+func (r ListArchivedBranchTimelineResponse) GetJSON200() *struct {
+	// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+	Counts  *TimelineCounts `json:"counts,omitempty"`
+	Entries []TimelineEntry `json:"entries"`
 
-	// UpdatesCursor Where the chat's updates stood when the page was read, as listChatUpdates takes it. Opaque.
+	// UpdatesCursor Where the activity's updates stood when the page was read, as listArchivedBranchTimelineUpdates takes it. Opaque.
 	UpdatesCursor string `json:"updatesCursor"`
 } {
 	return r.JSON200
 }
 
 // GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ListChatThreadsResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
+func (r ListArchivedBranchTimelineResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
 	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListChatThreadsResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+func (r ListArchivedBranchTimelineResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
 	return r.ApplicationproblemJSON401
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListChatThreadsResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+func (r ListArchivedBranchTimelineResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
 	return r.ApplicationproblemJSON404
 }
 
 // GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
-func (r ListChatThreadsResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+func (r ListArchivedBranchTimelineResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
 	return r.ApplicationproblemJSONDefault
 }
 
 // GetBody returns the raw response body bytes
-func (r ListChatThreadsResponse) GetBody() []byte {
+func (r ListArchivedBranchTimelineResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r ListChatThreadsResponse) Status() string {
+func (r ListArchivedBranchTimelineResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -6743,7 +6766,7 @@ func (r ListChatThreadsResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r ListChatThreadsResponse) StatusCode() int {
+func (r ListArchivedBranchTimelineResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -6751,7 +6774,86 @@ func (r ListChatThreadsResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListChatThreadsResponse) ContentType() string {
+func (r ListArchivedBranchTimelineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListArchivedBranchTimelineUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Entries []TimelineEntry `json:"entries"`
+
+		// UpdatesCursor Where the next read starts. Opaque.
+		UpdatesCursor string `json:"updatesCursor"`
+	}
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *externalRef0.Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *externalRef0.Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *externalRef0.Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *externalRef0.Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListArchivedBranchTimelineUpdatesResponse) GetJSON200() *struct {
+	Entries []TimelineEntry `json:"entries"`
+
+	// UpdatesCursor Where the next read starts. Opaque.
+	UpdatesCursor string `json:"updatesCursor"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListArchivedBranchTimelineUpdatesResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListArchivedBranchTimelineUpdatesResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListArchivedBranchTimelineUpdatesResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListArchivedBranchTimelineUpdatesResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListArchivedBranchTimelineUpdatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListArchivedBranchTimelineUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListArchivedBranchTimelineUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListArchivedBranchTimelineUpdatesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -7113,14 +7215,104 @@ func (r PostChatMessageResponse) ContentType() string {
 	return ""
 }
 
-type ListChatUpdatesResponse struct {
+// ListBranchTimelineResponse200Headers the declared response headers of an HTTP 200 response for ListBranchTimeline
+type ListBranchTimelineResponse200Headers struct {
+	Link *string
+}
+
+type ListBranchTimelineResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *struct {
-		Updates []ChatUpdate `json:"updates"`
+		// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+		Counts  *TimelineCounts `json:"counts,omitempty"`
+		Entries []TimelineEntry `json:"entries"`
 
-		// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
+		// UpdatesCursor Where the activity's updates stood when the page was read, as listBranchTimelineUpdates takes it. Opaque.
+		UpdatesCursor string `json:"updatesCursor"`
+	}
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *externalRef0.Problem
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *externalRef0.Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *externalRef0.Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *externalRef0.Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ListBranchTimelineResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBranchTimelineResponse) GetJSON200() *struct {
+	// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+	Counts  *TimelineCounts `json:"counts,omitempty"`
+	Entries []TimelineEntry `json:"entries"`
+
+	// UpdatesCursor Where the activity's updates stood when the page was read, as listBranchTimelineUpdates takes it. Opaque.
+	UpdatesCursor string `json:"updatesCursor"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListBranchTimelineResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListBranchTimelineResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListBranchTimelineResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListBranchTimelineResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBranchTimelineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBranchTimelineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBranchTimelineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBranchTimelineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBranchTimelineUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Entries []TimelineEntry `json:"entries"`
+
+		// UpdatesCursor Where the next read starts. Opaque.
 		UpdatesCursor string `json:"updatesCursor"`
 	}
 	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
@@ -7134,42 +7326,42 @@ type ListChatUpdatesResponse struct {
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListChatUpdatesResponse) GetJSON200() *struct {
-	Updates []ChatUpdate `json:"updates"`
+func (r ListBranchTimelineUpdatesResponse) GetJSON200() *struct {
+	Entries []TimelineEntry `json:"entries"`
 
-	// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
+	// UpdatesCursor Where the next read starts. Opaque.
 	UpdatesCursor string `json:"updatesCursor"`
 } {
 	return r.JSON200
 }
 
 // GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
-func (r ListChatUpdatesResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
+func (r ListBranchTimelineUpdatesResponse) GetApplicationproblemJSON400() *externalRef0.Problem {
 	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
-func (r ListChatUpdatesResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
+func (r ListBranchTimelineUpdatesResponse) GetApplicationproblemJSON401() *externalRef0.Problem {
 	return r.ApplicationproblemJSON401
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
-func (r ListChatUpdatesResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
+func (r ListBranchTimelineUpdatesResponse) GetApplicationproblemJSON404() *externalRef0.Problem {
 	return r.ApplicationproblemJSON404
 }
 
 // GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
-func (r ListChatUpdatesResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
+func (r ListBranchTimelineUpdatesResponse) GetApplicationproblemJSONDefault() *externalRef0.Problem {
 	return r.ApplicationproblemJSONDefault
 }
 
 // GetBody returns the raw response body bytes
-func (r ListChatUpdatesResponse) GetBody() []byte {
+func (r ListBranchTimelineUpdatesResponse) GetBody() []byte {
 	return r.Body
 }
 
 // Status returns HTTPResponse.Status
-func (r ListChatUpdatesResponse) Status() string {
+func (r ListBranchTimelineUpdatesResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -7177,7 +7369,7 @@ func (r ListChatUpdatesResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r ListChatUpdatesResponse) StatusCode() int {
+func (r ListBranchTimelineUpdatesResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -7185,7 +7377,7 @@ func (r ListChatUpdatesResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListChatUpdatesResponse) ContentType() string {
+func (r ListBranchTimelineUpdatesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8252,19 +8444,6 @@ func (c *ClientWithResponses) ListOrganizationConversationUpdatesWithResponse(ct
 	return ParseListOrganizationConversationUpdatesResponse(rsp)
 }
 
-// ListIssueChatThreadsWithResponse A page of the issue's chat, its comments: its threads newest first, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. Its updatesCursor is where the chat's updates stood when the page was read: listIssueChatUpdates after it answers every change the page may lack.
-//
-// Returns a wrapper object for the known response body format(s).
-//
-// Corresponds with GET /orgs/{org}/issues/{number}/chat (the `ListIssueChatThreads` operationId).
-func (c *ClientWithResponses) ListIssueChatThreadsWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatThreadsParams, reqEditors ...RequestEditorFn) (*ListIssueChatThreadsResponse, error) {
-	rsp, err := c.ListIssueChatThreads(ctx, org, number, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListIssueChatThreadsResponse(rsp)
-}
-
 // StartIssueChatThreadWithBodyWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -8330,30 +8509,30 @@ func (c *ClientWithResponses) PostIssueChatMessageWithResponse(ctx context.Conte
 	return ParsePostIssueChatMessageResponse(rsp)
 }
 
-// ListIssueChatUpdatesWithResponse The changes to the issue's chat after a cursor, in order, each with its thread and message as they are now; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+// ListIssueTimelineWithResponse A page of the issue's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes issues.read, on the issue, its repository or the organization. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listIssueTimelineUpdates after it answers every change the page may lack.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /orgs/{org}/issues/{number}/chat/updates (the `ListIssueChatUpdates` operationId).
-func (c *ClientWithResponses) ListIssueChatUpdatesWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueChatUpdatesParams, reqEditors ...RequestEditorFn) (*ListIssueChatUpdatesResponse, error) {
-	rsp, err := c.ListIssueChatUpdates(ctx, org, number, params, reqEditors...)
+// Corresponds with GET /orgs/{org}/issues/{number}/timeline (the `ListIssueTimeline` operationId).
+func (c *ClientWithResponses) ListIssueTimelineWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueTimelineParams, reqEditors ...RequestEditorFn) (*ListIssueTimelineResponse, error) {
+	rsp, err := c.ListIssueTimeline(ctx, org, number, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseListIssueChatUpdatesResponse(rsp)
+	return ParseListIssueTimelineResponse(rsp)
 }
 
-// ListArchivedChatThreadsWithResponse A page of the archived branch's chat, which stays open: people post to it as to a live branch's. Its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listArchivedChatUpdates after it answers every change the page may lack.
+// ListIssueTimelineUpdatesWithResponse The entries of the issue's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes issues.read, on the issue, its repository or the organization, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat (the `ListArchivedChatThreads` operationId).
-func (c *ClientWithResponses) ListArchivedChatThreadsWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedChatThreadsParams, reqEditors ...RequestEditorFn) (*ListArchivedChatThreadsResponse, error) {
-	rsp, err := c.ListArchivedChatThreads(ctx, org, repo, archivedBranchID, params, reqEditors...)
+// Corresponds with GET /orgs/{org}/issues/{number}/timeline/updates (the `ListIssueTimelineUpdates` operationId).
+func (c *ClientWithResponses) ListIssueTimelineUpdatesWithResponse(ctx context.Context, org externalRef0.Org, number externalRef0.Number, params *ListIssueTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*ListIssueTimelineUpdatesResponse, error) {
+	rsp, err := c.ListIssueTimelineUpdates(ctx, org, number, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseListArchivedChatThreadsResponse(rsp)
+	return ParseListIssueTimelineUpdatesResponse(rsp)
 }
 
 // StartArchivedChatThreadWithBodyWithResponse Starts a thread on the archived branch's chat for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
@@ -8421,30 +8600,30 @@ func (c *ClientWithResponses) PostArchivedChatMessageWithResponse(ctx context.Co
 	return ParsePostArchivedChatMessageResponse(rsp)
 }
 
-// ListArchivedChatUpdatesWithResponse The changes to the archived branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+// ListArchivedBranchTimelineWithResponse A page of the archived branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listArchivedBranchTimelineUpdates after it answers every change the page may lack.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/chat/updates (the `ListArchivedChatUpdates` operationId).
-func (c *ClientWithResponses) ListArchivedChatUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedChatUpdatesParams, reqEditors ...RequestEditorFn) (*ListArchivedChatUpdatesResponse, error) {
-	rsp, err := c.ListArchivedChatUpdates(ctx, org, repo, archivedBranchID, params, reqEditors...)
+// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline (the `ListArchivedBranchTimeline` operationId).
+func (c *ClientWithResponses) ListArchivedBranchTimelineWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedBranchTimelineParams, reqEditors ...RequestEditorFn) (*ListArchivedBranchTimelineResponse, error) {
+	rsp, err := c.ListArchivedBranchTimeline(ctx, org, repo, archivedBranchID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseListArchivedChatUpdatesResponse(rsp)
+	return ParseListArchivedBranchTimelineResponse(rsp)
 }
 
-// ListChatThreadsWithResponse A page of the branch's chat, its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the chat's updates stood when the page was read: listChatUpdates after it answers every change the page may lack.
+// ListArchivedBranchTimelineUpdatesWithResponse The entries of the archived branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/chat (the `ListChatThreads` operationId).
-func (c *ClientWithResponses) ListChatThreadsWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListChatThreadsParams, reqEditors ...RequestEditorFn) (*ListChatThreadsResponse, error) {
-	rsp, err := c.ListChatThreads(ctx, org, repo, branchName, params, reqEditors...)
+// Corresponds with GET /orgs/{org}/repos/{repo}/archived-branches/{archivedBranchID}/timeline/updates (the `ListArchivedBranchTimelineUpdates` operationId).
+func (c *ClientWithResponses) ListArchivedBranchTimelineUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, archivedBranchID externalRef0.ArchivedBranchID, params *ListArchivedBranchTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*ListArchivedBranchTimelineUpdatesResponse, error) {
+	rsp, err := c.ListArchivedBranchTimelineUpdates(ctx, org, repo, archivedBranchID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseListChatThreadsResponse(rsp)
+	return ParseListArchivedBranchTimelineUpdatesResponse(rsp)
 }
 
 // StartChatThreadWithBodyWithResponse Starts a thread on the branch's chat for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
@@ -8538,17 +8717,30 @@ func (c *ClientWithResponses) PostChatMessageWithResponse(ctx context.Context, o
 	return ParsePostChatMessageResponse(rsp)
 }
 
-// ListChatUpdatesWithResponse The changes to the branch's chat after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the chat by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the chat as it is.
+// ListBranchTimelineWithResponse A page of the branch's activity, newest first: what happened to it, its messages and its reviews, each an entry; takes repo.read. types, authors and open filter it together. A thread of messages is one entry, which stands where its latest message was posted. updatesCursor is where the activity's updates stood when the page was read: listBranchTimelineUpdates after it answers every change the page may lack.
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/chat/updates (the `ListChatUpdates` operationId).
-func (c *ClientWithResponses) ListChatUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListChatUpdatesParams, reqEditors ...RequestEditorFn) (*ListChatUpdatesResponse, error) {
-	rsp, err := c.ListChatUpdates(ctx, org, repo, branchName, params, reqEditors...)
+// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline (the `ListBranchTimeline` operationId).
+func (c *ClientWithResponses) ListBranchTimelineWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineParams, reqEditors ...RequestEditorFn) (*ListBranchTimelineResponse, error) {
+	rsp, err := c.ListBranchTimeline(ctx, org, repo, branchName, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseListChatUpdatesResponse(rsp)
+	return ParseListBranchTimelineResponse(rsp)
+}
+
+// ListBranchTimelineUpdatesWithResponse The entries of the branch's activity that are new or changed since a cursor, each once, as it is now, in the order of their last changes; takes repo.read, checked at every read. With none yet, it waits up to waitSeconds for one, so a client follows the activity by asking again after the answer's updatesCursor. It knows no filter: an entry says all that the page's filters go by.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline/updates (the `ListBranchTimelineUpdates` operationId).
+func (c *ClientWithResponses) ListBranchTimelineUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*ListBranchTimelineUpdatesResponse, error) {
+	rsp, err := c.ListBranchTimelineUpdates(ctx, org, repo, branchName, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBranchTimelineUpdatesResponse(rsp)
 }
 
 // ListRepositoryConversationThreadsWithResponse A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack.
@@ -9535,85 +9727,6 @@ func ParseListOrganizationConversationUpdatesResponse(rsp *http.Response) (*List
 	return response, nil
 }
 
-// ParseListIssueChatThreadsResponse parses an HTTP response from a ListIssueChatThreadsWithResponse call
-func ParseListIssueChatThreadsResponse(rsp *http.Response) (*ListIssueChatThreadsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListIssueChatThreadsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Threads []ChatThread `json:"threads"`
-
-			// UpdatesCursor Where the chat's updates stood when the page was read, as listIssueChatUpdates takes it. Opaque.
-			UpdatesCursor string `json:"updatesCursor"`
-		}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest externalRef0.Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest externalRef0.Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest externalRef0.Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest externalRef0.Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
-		var dest externalRef0.Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSONDefault = &dest
-
-	}
-
-	switch {
-	case rsp.StatusCode == 200:
-		var headers ListIssueChatThreadsResponse200Headers
-		if values := rsp.Header.Values("Link"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.Link = &value
-		}
-		response.Headers200 = &headers
-	}
-
-	return response, nil
-}
-
 // ParseStartIssueChatThreadResponse parses an HTTP response from a StartIssueChatThreadWithResponse call
 func ParseStartIssueChatThreadResponse(rsp *http.Response) (*StartIssueChatThreadResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -9870,15 +9983,15 @@ func ParsePostIssueChatMessageResponse(rsp *http.Response) (*PostIssueChatMessag
 	return response, nil
 }
 
-// ParseListIssueChatUpdatesResponse parses an HTTP response from a ListIssueChatUpdatesWithResponse call
-func ParseListIssueChatUpdatesResponse(rsp *http.Response) (*ListIssueChatUpdatesResponse, error) {
+// ParseListIssueTimelineResponse parses an HTTP response from a ListIssueTimelineWithResponse call
+func ParseListIssueTimelineResponse(rsp *http.Response) (*ListIssueTimelineResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &ListIssueChatUpdatesResponse{
+	response := &ListIssueTimelineResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -9886,9 +9999,11 @@ func ParseListIssueChatUpdatesResponse(rsp *http.Response) (*ListIssueChatUpdate
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Updates []ChatUpdate `json:"updates"`
+			// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+			Counts  *TimelineCounts `json:"counts,omitempty"`
+			Entries []TimelineEntry `json:"entries"`
 
-			// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
+			// UpdatesCursor Where the activity's updates stood when the page was read, as listIssueTimelineUpdates takes it. Opaque.
 			UpdatesCursor string `json:"updatesCursor"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -9933,18 +10048,31 @@ func ParseListIssueChatUpdatesResponse(rsp *http.Response) (*ListIssueChatUpdate
 
 	}
 
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListIssueTimelineResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
+	}
+
 	return response, nil
 }
 
-// ParseListArchivedChatThreadsResponse parses an HTTP response from a ListArchivedChatThreadsWithResponse call
-func ParseListArchivedChatThreadsResponse(rsp *http.Response) (*ListArchivedChatThreadsResponse, error) {
+// ParseListIssueTimelineUpdatesResponse parses an HTTP response from a ListIssueTimelineUpdatesWithResponse call
+func ParseListIssueTimelineUpdatesResponse(rsp *http.Response) (*ListIssueTimelineUpdatesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &ListArchivedChatThreadsResponse{
+	response := &ListIssueTimelineUpdatesResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -9952,9 +10080,9 @@ func ParseListArchivedChatThreadsResponse(rsp *http.Response) (*ListArchivedChat
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Threads []ChatThread `json:"threads"`
+			Entries []TimelineEntry `json:"entries"`
 
-			// UpdatesCursor Where the chat's updates stood when the page was read, as listArchivedChatUpdates takes it. Opaque.
+			// UpdatesCursor Where the next read starts. Opaque.
 			UpdatesCursor string `json:"updatesCursor"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -9976,6 +10104,13 @@ func ParseListArchivedChatThreadsResponse(rsp *http.Response) (*ListArchivedChat
 		}
 		response.ApplicationproblemJSON401 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest externalRef0.Problem
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -9990,19 +10125,6 @@ func ParseListArchivedChatThreadsResponse(rsp *http.Response) (*ListArchivedChat
 		}
 		response.ApplicationproblemJSONDefault = &dest
 
-	}
-
-	switch {
-	case rsp.StatusCode == 200:
-		var headers ListArchivedChatThreadsResponse200Headers
-		if values := rsp.Header.Values("Link"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.Link = &value
-		}
-		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -10257,15 +10379,15 @@ func ParsePostArchivedChatMessageResponse(rsp *http.Response) (*PostArchivedChat
 	return response, nil
 }
 
-// ParseListArchivedChatUpdatesResponse parses an HTTP response from a ListArchivedChatUpdatesWithResponse call
-func ParseListArchivedChatUpdatesResponse(rsp *http.Response) (*ListArchivedChatUpdatesResponse, error) {
+// ParseListArchivedBranchTimelineResponse parses an HTTP response from a ListArchivedBranchTimelineWithResponse call
+func ParseListArchivedBranchTimelineResponse(rsp *http.Response) (*ListArchivedBranchTimelineResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &ListArchivedChatUpdatesResponse{
+	response := &ListArchivedBranchTimelineResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -10273,68 +10395,11 @@ func ParseListArchivedChatUpdatesResponse(rsp *http.Response) (*ListArchivedChat
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Updates []ChatUpdate `json:"updates"`
+			// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+			Counts  *TimelineCounts `json:"counts,omitempty"`
+			Entries []TimelineEntry `json:"entries"`
 
-			// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
-			UpdatesCursor string `json:"updatesCursor"`
-		}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest externalRef0.Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest externalRef0.Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest externalRef0.Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
-		var dest externalRef0.Problem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.ApplicationproblemJSONDefault = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListChatThreadsResponse parses an HTTP response from a ListChatThreadsWithResponse call
-func ParseListChatThreadsResponse(rsp *http.Response) (*ListChatThreadsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListChatThreadsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Threads []ChatThread `json:"threads"`
-
-			// UpdatesCursor Where the chat's updates stood when the page was read, as listChatUpdates takes it. Opaque.
+			// UpdatesCursor Where the activity's updates stood when the page was read, as listArchivedBranchTimelineUpdates takes it. Opaque.
 			UpdatesCursor string `json:"updatesCursor"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -10374,7 +10439,7 @@ func ParseListChatThreadsResponse(rsp *http.Response) (*ListChatThreadsResponse,
 
 	switch {
 	case rsp.StatusCode == 200:
-		var headers ListChatThreadsResponse200Headers
+		var headers ListArchivedBranchTimelineResponse200Headers
 		if values := rsp.Header.Values("Link"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -10383,6 +10448,65 @@ func ParseListChatThreadsResponse(rsp *http.Response) (*ListChatThreadsResponse,
 			headers.Link = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListArchivedBranchTimelineUpdatesResponse parses an HTTP response from a ListArchivedBranchTimelineUpdatesWithResponse call
+func ParseListArchivedBranchTimelineUpdatesResponse(rsp *http.Response) (*ListArchivedBranchTimelineUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListArchivedBranchTimelineUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Entries []TimelineEntry `json:"entries"`
+
+			// UpdatesCursor Where the next read starts. Opaque.
+			UpdatesCursor string `json:"updatesCursor"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
 	}
 
 	return response, nil
@@ -10725,15 +10849,15 @@ func ParsePostChatMessageResponse(rsp *http.Response) (*PostChatMessageResponse,
 	return response, nil
 }
 
-// ParseListChatUpdatesResponse parses an HTTP response from a ListChatUpdatesWithResponse call
-func ParseListChatUpdatesResponse(rsp *http.Response) (*ListChatUpdatesResponse, error) {
+// ParseListBranchTimelineResponse parses an HTTP response from a ListBranchTimelineWithResponse call
+func ParseListBranchTimelineResponse(rsp *http.Response) (*ListBranchTimelineResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &ListChatUpdatesResponse{
+	response := &ListBranchTimelineResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -10741,9 +10865,83 @@ func ParseListChatUpdatesResponse(rsp *http.Response) (*ListChatUpdatesResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Updates []ChatUpdate `json:"updates"`
+			// Counts How many entries the activity has that its viewer sees, whichever types, authors and open keep; present when counts asks for it.
+			Counts  *TimelineCounts `json:"counts,omitempty"`
+			Entries []TimelineEntry `json:"entries"`
 
-			// UpdatesCursor Where the next read starts, after the last update; the request's updatesCursor when there is none. Opaque.
+			// UpdatesCursor Where the activity's updates stood when the page was read, as listBranchTimelineUpdates takes it. Opaque.
+			UpdatesCursor string `json:"updatesCursor"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest externalRef0.Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ListBranchTimelineResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListBranchTimelineUpdatesResponse parses an HTTP response from a ListBranchTimelineUpdatesWithResponse call
+func ParseListBranchTimelineUpdatesResponse(rsp *http.Response) (*ListBranchTimelineUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBranchTimelineUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Entries []TimelineEntry `json:"entries"`
+
+			// UpdatesCursor Where the next read starts. Opaque.
 			UpdatesCursor string `json:"updatesCursor"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {

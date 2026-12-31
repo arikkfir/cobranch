@@ -102,8 +102,8 @@ func (c Clone) elsewhere() string {
 
 // PromptedTools are the tool server's tools that the system prompt names, for the tests that hold the two together.
 var PromptedTools = []string{"list_tasks", "create_repository_artifact", "create_organization_artifact", "add_artifact_version",
-	"get_artifact", "get_artifact_version", "set_branch_description", "get_branch", "get_commit", "get_archived_branch", "list_branch_threads",
-	"list_archived_branch_threads", "get_delivery", "list_delivery_roots", "read_delivery_logs"}
+	"get_artifact", "get_artifact_version", "set_branch_description", "get_branch", "get_commit", "get_archived_branch", "list_branch_timeline",
+	"list_archived_branch_timeline", "get_delivery", "list_delivery_roots", "read_delivery_logs"}
 
 // serverToolUses tells the model when to reach for the tool server's tools.
 func (r *run) serverToolUses() string {
@@ -131,6 +131,9 @@ func (r *run) serverToolUses() string {
 		out += " Once you have pushed to branch " + t.Branch + ", describe what it changes and why with set_branch_description, for whoever " +
 			"reviews it. That replaces the whole description, so read it first with get_branch and keep what people wrote that still holds."
 	}
+	if t.Branch != "" && !r.work.BranchArchived {
+		out += " One read answers what the branch's reviewers still ask for: list_branch_timeline, with types [\"review_comment\"] and open true."
+	}
 	if chat.DeliveryNumber != 0 {
 		out += "\n\nThe thread is about that delivery: get_delivery says what it delivers and how it stands, list_delivery_roots " +
 			"how each of its roots went, and read_delivery_logs what one printed."
@@ -138,9 +141,9 @@ func (r *run) serverToolUses() string {
 	if inRepo {
 		out += "\n\nBefore you answer why something is as it is, or how it came to be, trace its lines to the commits that brought them, " +
 			"with git blame -l and git log. get_commit names the branch that brought a commit. Read that branch's record with get_branch, or " +
-			"get_archived_branch once it is archived, and its conversation with list_branch_threads or list_archived_branch_threads. An " +
-			"archived branch's head is kept: git fetch origin <its SHA> brings one that never merged into the workspace. Cite the branches " +
-			"you read, by number or ID."
+			"get_archived_branch once it is archived, and its activity with list_branch_timeline or list_archived_branch_timeline: what " +
+			"happened to it, its messages, its review comments and its reviews. An archived branch's head is kept: git fetch origin <its SHA> " +
+			"brings one that never merged into the workspace. Cite the branches you read, by number or ID."
 	}
 	return out
 }

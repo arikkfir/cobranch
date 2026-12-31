@@ -68,7 +68,7 @@ async function pageOf(page, place, rest, { search = "", hash = "", viewer = memb
   }
   Object.assign(location, { pathname: "/acme/web" + place + rest.join("/"), hash, search });
   Object.assign(api, { sent: [], reads: [], address: "", answers: { "/runs": { runs: [] }, "/environments": { environments: [] }, "/commits": { commits: [] }, "/diff-counts": { fileCount: 3, additions: 40, deletions: 2 }, "/diff": { files: [] },
-    "/chat": { threads: [], updatesCursor: "c" }, "/timeline": { entries: [], updatesCursor: "c", counts: { types: [], authors: [], keptCount: 0, openCommentCount: 0 } }, "/archived-branches": { branches: [] }, ["/commits/" + head]: { sha: head, push: { pusher: omer } }, ...answers } });
+    "/timeline": { entries: [], updatesCursor: "c", counts: { types: [], authors: [], keptCount: 0, openCommentCount: 0 } }, "/archived-branches": { branches: [] }, ["/commits/" + head]: { sha: head, push: { pusher: omer } }, ...answers } });
   const followed = new Set(), failures = [], named = { crumbs: null, last: null };
   const org = { id: "o1", slug: "acme", name: "Acme", issueKey: "ACME", viewerPermissions: viewer.permissions, viewerIssuePermissions: viewer.issuePermissions };
   const main = h("main", { class: "page" }), ctx = { org, main, repo: { slug: "web", name: "Web" }, path: "/orgs/acme/repos/web", at, root: "/acme/web", rest, can: (p) => viewer.allowed.includes(p), orgCan: (p) => viewer.permissions.includes(p), follow: (path) => followed.add(path), fail: (err) => failures.push(err.message), recrumb: (crumbs) => { named.crumbs = crumbs; }, nameCrumb: (last) => { named.last = last; } };

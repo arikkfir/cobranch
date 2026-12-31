@@ -91,7 +91,7 @@ test("a page names itself once it has read what it shows, unless the viewer left
     "/orgs/acme/artifacts/f1": { id: "f1", title: "The plan", repository: { slug: "web" } }, "/orgs/acme/repos/web": repo,
     "/orgs/acme/repos/web/runs/24": { number: 24, job: { displayName: "Build" }, definition: { kind: "pod" }, state: "succeeded", sha: "", ref: "refs/tags/v1" },
     "/orgs/acme/repos/web/archived-branches/b1": { id: "b1", name: "fix/login" },
-    "/orgs/acme/issues/2": { number: 2, identifier: "ACME-2", title: "Search", repository: { slug: "web" } }, "/orgs/acme/issues/2/activity": { events: [] }, "/orgs/acme/issues/2/relations": { relations: [] },
+    "/orgs/acme/issues/2": { number: 2, identifier: "ACME-2", title: "Search", repository: { slug: "web" } }, "/orgs/acme/issues/2/timeline": { entries: [], updatesCursor: "1", counts: { types: [], authors: [], keptCount: 0 } }, "/orgs/acme/issues/2/relations": { relations: [] },
     "/orgs/acme/issues/2/branches": { branches: [] }, "/orgs/acme/issues/2/artifacts": { artifacts: [] }, "/orgs/acme/repos": { repositories: [repo] } });
   const agents = { label: "Agents", href: "/acme/agents" };
   const repositoryPage = (sub, of) => showRepository(member, nobody, { label: "Acme", href: "/acme" }, null, "web", sub, [of]);

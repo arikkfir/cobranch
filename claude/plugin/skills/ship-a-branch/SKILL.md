@@ -9,7 +9,7 @@ A branch in Cobranch is its own request to merge into `main`: there is no pull r
 
 ## Before you start
 
-This skill is written for Cobranch built from a `main` that has commit 08534ac; release v0.0.1 is older. Call `get_version` first. If the installation runs an older release, or a tool named here is missing from your tools, tell the person which version it runs and which step needs a newer one, and do what the tools you have allow.
+This skill is written for Cobranch built from a `main` that has commit 22f1b38; release v0.0.1 is older. Call `get_version` first. If the installation runs an older release, or a tool named here is missing from your tools, tell the person which version it runs and which step needs a newer one, and do what the tools you have allow.
 
 ## 1. Name it and push it
 
@@ -43,9 +43,9 @@ Write the description with `set_branch_description`, as you would a pull request
 
 ## 4. Get it reviewed, and answer the review
 
-- `list_repository_reviewers` shows the agents that review this repository's pushes: they review each head by themselves. People review when they choose to; where a merge needs a person's approval, `get_branch`'s requirements name them, and an @mention of their username in the branch's chat asks them.
+- `list_repository_reviewers` shows the agents that review this repository's pushes: they review each head by themselves. People review when they choose to; where a merge needs a person's approval, `get_branch`'s requirements name them, and an @mention of their username in the branch's activity asks them.
 - `list_reviews` with the branch's head shows the verdicts; each reviewer's latest counts.
-- `list_branch_threads` reads the chat; `list_branch_chat_updates` reads on from its `updatesCursor`. Answer every open thread with `post_branch_message`: what you changed and in which commit, or why it stays as it is.
+- `list_branch_timeline` with `types` `["review_comment"]` and `open` true answers every review comment still open, in one read. `types` `["message"]` answers what people wrote on the branch as a whole, and `list_branch_timeline_updates` reads on from an answer's `updatesCursor`. Answer every open thread with `post_branch_message`: what you changed and in which commit, or why it stays as it is.
 - Resolve a thread with `resolve_branch_thread` once its point is settled, unless the repository's rules leave that to the reviewer. An open thread of a review's comment holds the merge (check `threads`), unless the repository's `/cobranch.yaml` says `resolvedThreads: false`; resolving the last one makes the branch Ready without a push.
 - After pushing fixes, `request_review` asks a reviewing agent to review the new head, if it doesn't by itself.
 

@@ -41,7 +41,7 @@ function answerTo(url, method) {
   const { pathname, searchParams } = new URL(url, location.href);
   if (pathname.endsWith("/issue-views")) return { views: [view, { id: "v2", name: "Bugs", builtIn: false, shared: true }, { id: "v3", name: "Agent work", builtIn: false, shared: false, pinned: true }] };
   if (pathname.includes("/issue-views/")) return method === "GET" && !pathname.endsWith("/" + view.id) ? null : view;
-  if (/\/issues\/\d+$/.test(pathname)) return null; // no issue is read by its number here
+  if (/\/issues\/\d+(\/timeline)?$/.test(pathname)) return null; // no issue is read by its number here
   const list = met(searchParams), by = searchParams.get("groupBy")?.split(",").filter(Boolean) ?? [];
   return pathname.endsWith("/groups") ? { count: list.length, groups: grouped(list, by) ?? [] } : { issues: list.filter((i) => !searchParams.get("group") || searchParams.get("group").split(",")[0] === i.status) };
 }

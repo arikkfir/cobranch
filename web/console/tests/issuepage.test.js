@@ -20,7 +20,6 @@ const { body } = document, place = "/orgs/acme/issues/2", at = "2026-12-27T10:00
 const web = { id: "r1", slug: "web" };
 const issue = { id: "i2", number: 2, identifier: "ACME-2", kind: "issue", title: "Fix the `footer`", status: "todo", priority: "high", estimate: "none", assignee: null, repository: web, labels: [], epic: null, blockedBy: [],
   branches: [], description: "Why it matters.", descriptionFormat: "markdown", descriptionHTML: "<p>Why it matters.</p>", createdAt: at, createdBy: noa, version: 3 };
-const opened = { id: "e1", kind: "created", actor: noa, at, changes: [] };
 const file = { id: "f1", title: "crash.log", kind: "file", head: 1, mediaType: "text/plain", size: 2048, openToReaders: true, readable: true, manageable: false, attachedAt: at, version: 1 };
 const relation = { kind: "blocks", issue: { identifier: "ACME-5", number: 5, status: "backlog", title: "Ship it" }, createdAt: at };
 const builder = { id: "a1", name: "Builder" };
@@ -30,8 +29,8 @@ const wordsOf = (el) => el.textContent.replace(/\s+/g, " ").trim();
 const nameOf = (button) => button.getAttribute("aria-label") || wordsOf(button);
 
 // answersFor has the API answer for the issue, with changes to it and with lists, those of its parts that aren't empty.
-function answersFor(changes = {}, { events = [opened], relations = [], branches = [], artifacts = [], grants = [] } = {}) {
-  Object.assign(answers, { [place]: { ...issue, ...changes }, [place + "/activity"]: { events }, [place + "/relations"]: { relations }, [place + "/branches"]: { branches }, [place + "/artifacts"]: { artifacts },
+function answersFor(changes = {}, { relations = [], branches = [], artifacts = [], grants = [] } = {}) {
+  Object.assign(answers, { [place]: { ...issue, ...changes }, [place + "/timeline"]: { entries: [], updatesCursor: "1", counts: { types: [], authors: [], keptCount: 0 } }, [place + "/relations"]: { relations }, [place + "/branches"]: { branches }, [place + "/artifacts"]: { artifacts },
     [place + "/access"]: { grants }, "/orgs/acme/members": { members: [{ userID: "u1", displayName: "Noa Levi" }] }, "/orgs/acme/agents": { agents: [builder] }, "/orgs/acme/labels": { labels: [] },
     "/orgs/acme/repos": { repositories: [{ ...web, viewerPermissions: [], summary: {} }] }, "/orgs/acme/issues": { issues: [] } });
 }

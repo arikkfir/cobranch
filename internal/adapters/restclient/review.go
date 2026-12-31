@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -165,23 +166,28 @@ func (c *API) SubmitReview(ctx context.Context, org, repo, sha string, in code.R
 	return review(*resp.JSON201), nil
 }
 
-// BranchThreads answers every thread of the branch's chat, newest first, with its messages, a page at a time (reviewer.API).
+// BranchThreads answers every thread of the branch's activity, the one started last first, with its messages, a page at
+// a time (reviewer.API). The activity orders them by their latest message.
 func (c *API) BranchThreads(ctx context.Context, org, repo, branch string) ([]chats.Thread, error) {
 	var out []chats.Thread
-	params := &chatsclient.ListChatThreadsParams{Limit: new(reviewsPage)}
+	params := &chatsclient.ListBranchTimelineParams{Limit: new(reviewsPage),
+		Types: &chatsclient.Types{chatsclient.TimelineEntryTypeMessage, chatsclient.TimelineEntryTypeReviewComment}}
 	for {
-		resp, err := c.api.chats.ListChatThreadsWithResponse(ctx, org, repo, branch, params)
+		resp, err := c.api.chats.ListBranchTimelineWithResponse(ctx, org, repo, branch, params)
 		if err != nil {
 			return nil, fmt.Errorf("listing branch %s's threads: %w", branch, err)
 		}
 		if resp.JSON200 == nil {
 			return nil, notFound(refused("listing branch "+branch+"'s threads", resp.StatusCode(), resp.Body), resp.StatusCode())
 		}
-		for _, t := range resp.JSON200.Threads {
-			out = append(out, chatThread(t))
+		for _, e := range resp.JSON200.Entries {
+			if e.Thread != nil {
+				out = append(out, chatThread(*e.Thread))
+			}
 		}
 		next := nextCursor(resp.HTTPResponse.Header.Get("Link"))
 		if next == "" {
+			slices.SortStableFunc(out, func(a, b chats.Thread) int { return b.CreatedAt.Compare(a.CreatedAt) })
 			return out, nil
 		}
 		params.Cursor = &next

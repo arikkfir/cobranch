@@ -41,7 +41,7 @@ const answers = {
   "/orgs/acme/repos/web/tree": { status: 400, code: "path.file" }, "/orgs/acme/repos/web/blob": { status: 400, code: "path.directory" },
   "/orgs/acme/repos/web/branches": { branches: [{ name: "main", isDefault: true }] }, "/orgs/acme/repos/web/tags": { tags: [] },
   "/orgs/acme/members": { members: [] }, "/orgs/acme/labels": { labels: [] }, "/orgs/acme/repos": { repositories: [] }, "/orgs/acme/issues": { issues: [] },
-  "/orgs/acme/issues/2": issue, "/orgs/acme/issues/2/activity": { events: [] }, "/orgs/acme/issues/2/relations": { relations: [] },
+  "/orgs/acme/issues/2": issue, "/orgs/acme/issues/2/timeline": { entries: [], updatesCursor: "1", counts: { types: [], authors: [], keptCount: 0 } }, "/orgs/acme/issues/2/relations": { relations: [] },
   "/orgs/acme/issues/2/branches": { branches: [] }, "/orgs/acme/issues/2/artifacts": { artifacts: [] }, "/orgs/acme/issues/2/access": { grants: [] },
   "/orgs/acme/artifacts/a1": { id: "a1", title: "Plan", head: 2, permissions: [] }, "/orgs/acme/artifacts/a1/versions/9": { status: 404 },
   "/home": { status: 401 },

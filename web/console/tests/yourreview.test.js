@@ -160,7 +160,7 @@ test("a draft whose file the change doesn't show waits in the review itself", as
     { name: "a comment", files: gone, drafts: { comments: ["One"] }, says: "One draft is on a file that this change doesn’t show.", want: ["a.go · Line 1" + sent + "One" + buttons], goes: "1 comment goes with it" },
     { name: "a comment and a reply", files: gone, drafts: { comments: ["One"], replies: ["Two"] }, threads: [threadOn("t1", "a.go")], says: "Two drafts are on files that this change doesn’t show.",
       want: ["a.go · Line 1" + sent + "One" + buttons, "a.go · Reply to a comment" + sent + "Two" + buttons], goes: "1 comment and 1 reply go with it" },
-    { name: "a reply, where the conversation can't be read", files, drafts: { replies: ["Two"] }, answers: { "/chat": new Error("No chat.") }, says: "One draft is on a file that this change doesn’t show.", want: ["Reply to a comment" + sent + "Two" + buttons], goes: "1 reply goes with it" },
+    { name: "a reply, where the conversation can't be read", files, drafts: { replies: ["Two"] }, answers: { "/timeline": new Error("No chat.") }, says: "One draft is on a file that this change doesn’t show.", want: ["Reply to a comment" + sent + "Two" + buttons], goes: "1 reply goes with it" },
     { name: "a comment, where the change can't be read", files, drafts: { comments: ["One"] }, answers: { "/diff": new Error("It didn’t answer.") }, says: "One draft is on a file that this change doesn’t show.", want: ["a.go · Line 1" + sent + "One" + buttons], goes: "1 comment goes with it" },
   ];
   for (const { name, files: shown, drafts, threads, answers, says, want, goes } of cases) {

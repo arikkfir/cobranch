@@ -150,28 +150,23 @@ test("deliveryPart says whether the branch's head is delivered", () => {
   }
 });
 
-test("openThreads follows a branch's threads through their updates", () => {
+test("openThreads follows a branch's threads through its activity's updates", () => {
   const read = openThreads(new Map(), [
-    { thread: { id: "t1", startedBy: { displayName: "Ada" }, messages: [{ id: "m1", body: "## Keep the footer?\nmore" }, { id: "m2", body: "Yes." }] } },
-    { thread: { id: "t2", resolvedAt: "2026-12-16T10:00:00Z", messages: [{ id: "m3", body: "done" }] } },
+    { type: "review_comment", thread: { id: "t1", startedBy: { displayName: "Ada" }, messages: [{ id: "m1", body: "## Keep the footer?\nmore" }, { id: "m2", body: "Yes." }] } },
+    { type: "message", thread: { id: "t2", resolvedAt: "2026-12-16T10:00:00Z", messages: [{ id: "m3", body: "done" }] } },
   ]);
-  assert.deepEqual(read.get("t1"), { open: true, text: "Keep the footer?", by: "Ada", first: "m1" });
+  assert.deepEqual(read.get("t1"), { open: true, text: "Keep the footer?", by: "Ada" });
   assert.equal(read.get("t2").open, false);
   const updated = openThreads(read, [
-    { kind: "thread.resolved", thread: { id: "t1", resolvedAt: "2026-12-16T11:00:00Z" } },
-    { kind: "thread.started", thread: { id: "t3", startedBy: { displayName: "Bob" } }, message: { id: "m4", body: "Why blue?" } },
-    { kind: "message.posted", thread: { id: "t3" }, message: { id: "m5", body: "Because." } },
-    { kind: "message.edited", thread: { id: "t1", resolvedAt: "2026-12-16T11:00:00Z" }, message: { id: "m2", body: "No." } },
+    { type: "action", event: { kind: "branch.pushed" } },
+    { type: "review", review: { id: "r1", state: "approved" } },
+    { type: "review_comment", thread: { id: "t1", startedBy: { displayName: "Ada" }, resolvedAt: "2026-12-16T11:00:00Z", messages: [{ id: "m1", body: "", deletedAt: "2026-12-16T11:00:00Z" }] } },
+    { type: "message", thread: { id: "t3", startedBy: { displayName: "Bob" }, messages: [{ id: "m4", body: "Why green?" }, { id: "m5", body: "Because." }] } },
   ]);
-  assert.deepEqual(updated.get("t1"), { open: false, text: "Keep the footer?", by: "Ada", first: "m1" }, "a later message's edit keeps the text");
-  assert.deepEqual(updated.get("t3"), { open: true, text: "Why blue?", by: "Bob", first: "m4" });
+  assert.deepEqual([...updated.keys()], ["t1", "t2", "t3"], "what happened and the reviews are no threads");
+  assert.deepEqual(updated.get("t1"), { open: false, text: "", by: "Ada" }, "the first message's deletion empties it");
+  assert.deepEqual(updated.get("t3"), { open: true, text: "Why green?", by: "Bob" });
   assert.equal(read.get("t1").open, true, "the threads it was given stay as they were");
-  const changed = openThreads(updated, [
-    { kind: "message.edited", thread: { id: "t3" }, message: { id: "m4", body: "Why green?" } },
-    { kind: "message.deleted", thread: { id: "t1", resolvedAt: "2026-12-16T11:00:00Z" }, message: { id: "m1", body: "", deletedAt: "2026-12-16T12:00:00Z" } },
-  ]);
-  assert.equal(changed.get("t3").text, "Why green?", "the first message's edit changes the text");
-  assert.equal(changed.get("t1").text, "", "the first message's deletion empties it");
 });
 
 test("pageURLs link the Console's pages, or nothing without its address", () => {
