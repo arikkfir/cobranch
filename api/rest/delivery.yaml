@@ -296,7 +296,7 @@ paths:
               $ref: "common.yaml#/components/schemas/DeliveryKind"
         - name: cursor
           in: query
-          description: Where the page starts, as the previous page's Link names it; the newest delivery when left out. Opaque.
+          description: The number of the delivery right after which the page starts, going back, as the previous page's Link names it; the newest delivery when left out.
           schema:
             type: string
         - name: limit

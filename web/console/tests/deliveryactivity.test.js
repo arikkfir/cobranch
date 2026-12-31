@@ -115,16 +115,21 @@ test("what came before a delivery is the merge that brought its commit, and the 
   const landing = { commitSHA: "abc", branch: { id: "b1", number: 41, name: "keys" } }, d = { number: 18, environmentID: "e1", trigger: "push", sha: "abc", queuedAt: minute(10), startedAt: minute(12) };
   const { fetch } = globalThis;
   t.after(() => { globalThis.fetch = fetch; });
+  const later = Array.from({ length: 40 }, (_, i) => ({ number: 58 - i }));
+  const environment = [...later, { number: 18 }, { number: 17, endedAt: minute(11) }, { number: 16, endedAt: minute(9) }];
+  // The API's page: the environment's newest 30, or those before the cursor.
+  const pageAt = (url) => { const cursor = new URL(url, location.href).searchParams.get("cursor"); return environment.filter((o) => !cursor || o.number < Number(cursor)).slice(0, 30); };
   const cases = [
-    { name: "both", d, want: { mergedBranch: landing.branch, previousNumber: 17 } },
+    { name: "both, with a page of deliveries since", d, want: { mergedBranch: landing.branch, previousNumber: 17 } },
     { name: "a commit within the push", d: { ...d, sha: "def" }, want: { mergedBranch: null, previousNumber: 17 } },
     { name: "asked for by hand, and it didn't wait", d: { ...d, trigger: "redeliver", queuedAt: minute(12) }, want: { mergedBranch: null, previousNumber: null } },
+    { name: "a later one was cancelled before an earlier one ended", d, deliveries: [{ number: 17, endedAt: minute(10.5) }, { number: 16, endedAt: minute(12) }], want: { mergedBranch: landing.branch, previousNumber: 16 } },
     { name: "neither can be read", d, status: 500, want: { mergedBranch: null, previousNumber: null } },
     { name: "it hasn't started", d: { ...d, startedAt: undefined }, want: { mergedBranch: landing.branch, previousNumber: null } },
   ];
-  for (const { name, d: asking, status = 200, want } of cases) {
+  for (const { name, d: asking, status = 200, deliveries, want } of cases) {
     await t.test(name, async () => {
-      globalThis.fetch = async (url) => ({ status, ok: status < 400, headers: { get: () => null }, json: async () => (url.includes("/commits/") ? { landing } : { deliveries: [{ number: 19, endedAt: minute(11) }, { number: 18 }, { number: 17, endedAt: minute(11) }, { number: 16, endedAt: minute(9) }] }) });
+      globalThis.fetch = async (url) => ({ status, ok: status < 400, headers: { get: () => null }, json: async () => (url.includes("/commits/") ? { landing } : { deliveries: deliveries ?? pageAt(url) }) });
       assert.deepEqual(await readBefore(path, asking), want);
     });
   }

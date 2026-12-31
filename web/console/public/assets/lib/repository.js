@@ -1,7 +1,6 @@
 import { api } from "./api.js";
 import { repoPages } from "./assets.js";
 import { linkedMessage, linkedThread, privateSubject } from "./chat.js";
-import { putChildren } from "./dom.js";
 import { frame, nameCrumb, recrumb } from "./layout.js";
 import { drawAgain, followLists } from "./live.js";
 import { crumbsOf, subjectOf, visiting } from "./organization.js";
@@ -120,7 +119,7 @@ export async function showRepository(org, orgCan, orgCrumb, orgSubject, slug, su
     if (again) standing.forget();
     const sections = await pageModule.default({ ...ctx, main, kept, redraw, fail, follow, again, nameCrumb: (crumb) => nameCrumb(main, crumb), recrumb: (crumbs) => recrumb(main, [orgCrumb, ...crumbs]) });
     if (!still() || generation !== drawing) return;
-    putChildren(main, [error, ...sections.filter(Boolean)]);
+    main.replaceChildren(error, ...sections.filter(Boolean));
     if (again) heading?.readAgain();
     drawn = true;
     if (lists.size) followAll();

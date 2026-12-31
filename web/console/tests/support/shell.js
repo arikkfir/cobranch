@@ -18,15 +18,14 @@ Object.assign(globalThis, { window: globalThis, location: new URL("https://cobra
   // lib/router.js reports page views every 30 seconds, and the timer would keep a test running.
   setInterval: () => 0,
   // MutationObserver hears of the children that the element it observes is given at once, as lib/swap.js needs to show a
-  // page as soon as it draws, and of those put in one by one once all are, as in a browser.
+  // page as soon as it draws.
   MutationObserver: class {
     constructor(tell) { this.tell = tell; }
     observe(el) {
       this.el = el;
       el.append = (...nodes) => { Object.getPrototypeOf(el).append.call(el, ...nodes); this.tell(); };
-      el.insertBefore = (node, next) => { Object.getPrototypeOf(el).insertBefore.call(el, node, next); queueMicrotask(() => Object.hasOwn(el, "insertBefore") && this.tell()); };
     }
-    disconnect() { delete this.el.append; delete this.el.insertBefore; }
+    disconnect() { delete this.el.append; }
   },
   ResizeObserver: class { observe() {} disconnect() {} },
   // HTMLTextAreaElement keeps what is written, as lib/codemarks.js reads it.
