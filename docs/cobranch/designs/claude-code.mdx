@@ -6,7 +6,7 @@ description: "One Claude Code plugin connects a person to their Cobranch install
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-12-16" variant="success" /> · [ENG-231](https://linear.app/arikkfir/issue/ENG-231) · Builds on [the MCP server](./mcp-server.mdx) · One plugin: the connection, skills and a mod · Updates itself from Cobranch’s repository · Events over MCP, by polling · A live band and pane in local sessions · Every session waits for events with one script · Four slices, in Linear project “Integration with external agents”
+<Badge text="Agreed 2026-12-16" variant="success" /> · [KFIRS-231](https://cobranch.app/kfirs/issues/KFIRS-231) · Builds on [the MCP server](./mcp-server.mdx) · One plugin: the connection, skills and a mod · Updates itself from Cobranch’s repository · Events over MCP, by polling · A live band and pane in local sessions · Every session waits for events with one script · Four slices, in Linear project “Integration with external agents”
 
 One Claude Code plugin connects a person to their Cobranch installation, teaches Claude how work goes there, and shows the branches a session works on. In a session on the person’s computer it keeps that view current from their events. Any session waits for the events it names with a script the plugin ships. It is published from Cobranch’s own repository and updates by itself, and the MCP server learns to say what happened so a session need not ask.
 
@@ -119,7 +119,7 @@ A skill is a page of instructions Claude reads when a task matches it. These are
 
 ## The mod
 
-A mod is code that runs inside Claude Code and draws in it. Cobranch's shows the state of the work without anyone asking. It tells Claude nothing: until 2026-12-24 it also gave Claude a turn for an event that needed it, and since then every session waits for events the same way, with the plugin's script ([Events in Claude Code sessions](./claude-code-events.mdx)). **It works only in sessions on the person's own computer: the Mac app's Code tab and a terminal, not cloud sessions or project threads.** The live part was tried first as an experiment, [Cobranch, live in a local Claude Code session](./claude-code-live.mdx), and folded in by [ENG-475](https://linear.app/arikkfir/issue/ENG-475).
+A mod is code that runs inside Claude Code and draws in it. Cobranch's shows the state of the work without anyone asking. It tells Claude nothing: until 2026-12-24 it also gave Claude a turn for an event that needed it, and since then every session waits for events the same way, with the plugin's script ([Events in Claude Code sessions](./claude-code-events.mdx)). **It works only in sessions on the person's own computer: the Mac app's Code tab and a terminal, not cloud sessions or project threads.** The live part was tried first as an experiment, [Cobranch, live in a local Claude Code session](./claude-code-live.mdx), and folded in by [KFIRS-475](https://cobranch.app/kfirs/issues/KFIRS-475).
 
 ```text
  website · fix-footer · runs 3/4 ✗ lint · changes requested · 2 threads · not delivered
@@ -208,7 +208,7 @@ Connectors from claude.ai can't subscribe, and a project's thread stops between 
 | 11. The mod                              | The band, the pane, `/cobranch`, the checks on what it calls                                                                                                                                                     | In a clone of a Cobranch repository the band shows the branch's state, and the pane lists what waits for you                                                       |
 | 12. Live events in the mod               | Held reads of events, the guide's local-only limits. Its turns for Claude and their switch were removed on 2026-12-24                                                                                                                                | In a local session the pane follows the session's branches as things happen, and stay current                                            |
 
-Each slice ships alone. Slice 9 is [ENG-231](https://linear.app/arikkfir/issue/ENG-231); slice 10 is [ENG-436](https://linear.app/arikkfir/issue/ENG-436), slice 11 [ENG-437](https://linear.app/arikkfir/issue/ENG-437) and slice 12 [ENG-475](https://linear.app/arikkfir/issue/ENG-475), after the experiment [ENG-474](https://linear.app/arikkfir/issue/ENG-474), in the same project.
+Each slice ships alone. Slice 9 is [KFIRS-231](https://cobranch.app/kfirs/issues/KFIRS-231); slice 10 is [KFIRS-436](https://cobranch.app/kfirs/issues/KFIRS-436), slice 11 [KFIRS-437](https://cobranch.app/kfirs/issues/KFIRS-437) and slice 12 [KFIRS-475](https://cobranch.app/kfirs/issues/KFIRS-475), after the experiment [KFIRS-474](https://cobranch.app/kfirs/issues/KFIRS-474), in the same project.
 
 ## Risks
 

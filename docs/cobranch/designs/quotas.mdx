@@ -6,13 +6,13 @@ description: Administrators cap what each user and organization may take.
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Proposed 2026-11-02" variant="caution" /> · [ENG-238](https://linear.app/arikkfir/issue/ENG-238) · Extends [the Back-office](./back-office.mdx#installation-settings), [organizations](./sign-in-and-organizations.mdx) and [Git hosting’s pushes](./git-hosting.mdx#a-push) · Counts the packs [Git object storage](./git-object-storage.mdx) keeps · Built by [ENG-238](https://linear.app/arikkfir/issue/ENG-238), in three pull requests
+<Badge text="Proposed 2026-11-02" variant="caution" /> · [KFIRS-238](https://cobranch.app/kfirs/issues/KFIRS-238) · Extends [the Back-office](./back-office.mdx#installation-settings), [organizations](./sign-in-and-organizations.mdx) and [Git hosting’s pushes](./git-hosting.mdx#a-push) · Counts the packs [Git object storage](./git-object-storage.mdx) keeps · Built by [KFIRS-238](https://cobranch.app/kfirs/issues/KFIRS-238), in three pull requests
 
 Administrators cap what each user and organization may take: how many organizations a user creates, how many repositories an organization holds, and how many bytes of Git data it stores. Cobranch checks each limit in the transaction that would cross it, refuses with a message that names the limit, and stores nothing over it. Every installation starts capped by built-in defaults, which administrators change in the Back-office, for the installation and for any organization; the Console shows an organization its usage against its limits.
 
 ## Scope
 
-What each user and organization may take of an installation ([ENG-238](https://linear.app/arikkfir/issue/ENG-238)). Until now an installation open to sign-up, as [the Back-office's](./back-office.mdx#installation-settings) defaults leave it, lets anyone create organizations and repositories and push up to [the Git server's](./git-hosting.mdx#a-push) per-push maximum as often as they like, until the database fills and everyone's writes fail; an administrator's only lever was to close sign-up or self-serve organizations for everyone. This design adds three limits, their checks and their refusals, their settings in the Back-office, and an organization's usage in the Console.
+What each user and organization may take of an installation ([KFIRS-238](https://cobranch.app/kfirs/issues/KFIRS-238)). Until now an installation open to sign-up, as [the Back-office's](./back-office.mdx#installation-settings) defaults leave it, lets anyone create organizations and repositories and push up to [the Git server's](./git-hosting.mdx#a-push) per-push maximum as often as they like, until the database fills and everyone's writes fail; an administrator's only lever was to close sign-up or self-serve organizations for everyone. This design adds three limits, their checks and their refusals, their settings in the Back-office, and an organization's usage in the Console.
 
 <Flow
   id="fig-limits"
@@ -58,7 +58,7 @@ What each user and organization may take of an installation ([ENG-238](https://l
 
 - **Artifacts' limit came later,** with [files on issues](./issue-files.mdx#limits). `limits.artifactsPerOrganization` sets it in the chart. Creating an artifact or adding a version is refused with 409 and code `limit.artifacts` when it would cross the limit, weighed in the transaction that writes it, under the organization's lock. Deleting artifacts makes room at once.
 - **One file's limit is about the server too.** `limits.artifactFileSize` sets it, and a file over it is refused with 413 and code `limit.artifact_file`. A REST server holds up to 16 uploads on its temporary disk at once, so raising the limit takes raising `restServer.resources`' `ephemeral-storage`, 400 MiB for the default.
-- **Run artifacts have two more limits,** on the bytes an organization's runs keep and on those every organization's keep together, resolved and set as these are, with no default: [run artifacts, "Limits"](./run-artifacts.mdx#limits) ([ENG-506](https://linear.app/arikkfir/issue/ENG-506)).
+- **Run artifacts have two more limits,** on the bytes an organization's runs keep and on those every organization's keep together, resolved and set as these are, with no default: [run artifacts, "Limits"](./run-artifacts.mdx#limits) ([KFIRS-506](https://cobranch.app/kfirs/issues/KFIRS-506)).
 - **A limit of 0 caps nothing,** as Git's own `receive.maxInputSize` reads 0. An administrator who wants no quotas sets each default to 0.
 - **Every installation starts capped.** Cobranch's defaults open sign-up and self-serve organizations to anyone, so they cap what anyone takes, too: an installation that wants more raises the limits, and one that wants none sets them to 0.
 - **What already exists stays.** A limit refuses only what would cross it: an organization above a lowered limit keeps every repository and byte it has, and pushes that delete still go through.
@@ -334,17 +334,17 @@ flowchart LR
 
 ## Decisions
 
-| Proposal                                                                                         | Why                                                                                                       | Decision |
-| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | -------- |
-| Three limits: organizations per user, repositories and Git data per organization                 | [ENG-238](https://linear.app/arikkfir/issue/ENG-238) asks for them; each bounds what one sign-up can take | Proposed |
-| Built-in defaults of 5 organizations, 100 repositories and 1 GiB, on from the upgrade            | An installation open to anyone by default is capped by default, from the moment it upgrades               | Proposed |
-| 0 means no limit                                                                                 | As Git's `receive.maxInputSize` and other Git hosts read it; every limit stays one number                 | Proposed |
-| An organization's own limit wins over the values' and the Back-office's defaults                 | It is an administrator's decision about that organization                                                 | Proposed |
-| The chart's values lock the three defaults they set                                              | As every other Back-office setting, so an installation kept in Git loses nothing                          | Proposed |
-| Count Git data as the active packs' bytes, summed when asked                                     | Exact, cheap with an index, and nothing else to keep in step                                              | Proposed |
-| Weigh a push before storing its pack, and again in its transaction under the organization's lock | Nothing over a limit is stored, and concurrent pushes can't both cross it                                 | Proposed |
-| Organizations created in the Back-office count against nobody                                    | The limit guards self-serve; an administrator's creation is deliberate                                    | Proposed |
-| Refuse creations with 409 and codes `limit.repositories`, `limit.organizations`                  | The request conflicts with the organization's current state; the code tells clients which limit           | Proposed |
+| Proposal                                                                                         | Why                                                                                                           | Decision |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | -------- |
+| Three limits: organizations per user, repositories and Git data per organization                 | [KFIRS-238](https://cobranch.app/kfirs/issues/KFIRS-238) asks for them; each bounds what one sign-up can take | Proposed |
+| Built-in defaults of 5 organizations, 100 repositories and 1 GiB, on from the upgrade            | An installation open to anyone by default is capped by default, from the moment it upgrades                   | Proposed |
+| 0 means no limit                                                                                 | As Git's `receive.maxInputSize` and other Git hosts read it; every limit stays one number                     | Proposed |
+| An organization's own limit wins over the values' and the Back-office's defaults                 | It is an administrator's decision about that organization                                                     | Proposed |
+| The chart's values lock the three defaults they set                                              | As every other Back-office setting, so an installation kept in Git loses nothing                              | Proposed |
+| Count Git data as the active packs' bytes, summed when asked                                     | Exact, cheap with an index, and nothing else to keep in step                                                  | Proposed |
+| Weigh a push before storing its pack, and again in its transaction under the organization's lock | Nothing over a limit is stored, and concurrent pushes can't both cross it                                     | Proposed |
+| Organizations created in the Back-office count against nobody                                    | The limit guards self-serve; an administrator's creation is deliberate                                        | Proposed |
+| Refuse creations with 409 and codes `limit.repositories`, `limit.organizations`                  | The request conflicts with the organization's current state; the code tells clients which limit               | Proposed |
 
 ## Open questions
 

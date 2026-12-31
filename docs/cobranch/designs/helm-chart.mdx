@@ -7,7 +7,7 @@ import { Aside, Badge } from '@astrojs/starlight/components';
 import { Drawing, Figure, Sequence } from './components/index.js';
 import { whatTheChartInstalls, insideTheServers, installsAndUpgrades, whereTheDatabaseComesFrom, continuousIntegration, previews, rollout } from './components/drawings/helm-chart.js';
 
-<Badge text="Built" variant="note" /> · [ENG-195](https://linear.app/arikkfir/issue/ENG-195) · [ENG-208](https://linear.app/arikkfir/issue/ENG-208) · Builds on the architecture's [Deployment](./architecture.mdx#deployment), [Routes](./architecture.mdx#routes), [Dependencies](./architecture.mdx#dependencies) and [Upgrades](./architecture.mdx#upgrades)
+<Badge text="Built" variant="note" /> · [KFIRS-195](https://cobranch.app/kfirs/issues/KFIRS-195) · [KFIRS-208](https://cobranch.app/kfirs/issues/KFIRS-208) · Builds on the architecture's [Deployment](./architecture.mdx#deployment), [Routes](./architecture.mdx#routes), [Dependencies](./architecture.mdx#dependencies) and [Upgrades](./architecture.mdx#upgrades)
 
 <Aside>
   This design describes the chart's first slices. The chart's [README](https://cobranch.app/kfirs/cobranch/blob/main/chart/cobranch/README.md) says what it installs and takes today. This repository's CI no longer builds a preview for each pull request.
@@ -39,7 +39,7 @@ The shaded box is the chart's; dashed boxes are the operator's, dotted ones late
 | Pod, a test hook                                                 | `<release>-test`                                         | Only under `helm test`                                                                              |
 | Deployment, Service, PodDisruptionBudget                         | `<release>-auth-server`, `-admin-server`, `-back-office` | Later, each with its slice                                                                          |
 
-Each server and the Console get a disruption budget of one, the Deployments roll out by surging, and nothing autoscales, as the [architecture's Deployment](./architecture.mdx#deployment) fixes. The routes in follow its [Routes](./architecture.mdx#routes): every URL sits under one parent domain, which the session cookie will name. The auth server arrives with sign-in ([ENG-197](https://linear.app/arikkfir/issue/ENG-197)) and the admin server with the back office, each a workload of the same binary.
+Each server and the Console get a disruption budget of one, the Deployments roll out by surging, and nothing autoscales, as the [architecture's Deployment](./architecture.mdx#deployment) fixes. The routes in follow its [Routes](./architecture.mdx#routes): every URL sits under one parent domain, which the session cookie will name. The auth server arrives with sign-in ([KFIRS-197](https://cobranch.app/kfirs/issues/KFIRS-197)) and the admin server with the back office, each a workload of the same binary.
 
 ## Inside the servers
 
@@ -105,7 +105,7 @@ Every workload, the Job included, also takes `resources`, `nodeSelector`, `toler
 
 ## Continuous integration
 
-Since the repository moved to cobranch.app ([ENG-619](https://linear.app/arikkfir/issue/ENG-619)), job `chart-lint` lints the chart and validates what it renders, and nothing installs it on a cluster until a job can ([ENG-620](https://linear.app/arikkfir/issue/ENG-620)). The rest of this section describes the test as it ran under Octomaton.
+Since the repository moved to cobranch.app ([KFIRS-619](https://cobranch.app/kfirs/issues/KFIRS-619)), job `chart-lint` lints the chart and validates what it renders, and nothing installs it on a cluster until a job can ([KFIRS-620](https://cobranch.app/kfirs/issues/KFIRS-620)). The rest of this section describes the test as it ran under Octomaton.
 
 Pipeline `ci` runs both tasks side by side on every pull request and merge group. The repository's [CI](./repository.mdx#continuous-integration) and [checks](./repository.mdx#checks) are the base it adds to.
 
@@ -117,7 +117,7 @@ The test stays light: the cluster has no Gateway, ingress controller or operator
 
 ## Previews
 
-Every pull request cobranch's members open gets a Cobranch of its own, and no fork's does; Argo CD installs it and the migrate Job seeds, so a reviewer tries the change at once. [ENG-208](https://linear.app/arikkfir/issue/ENG-208), done: [infra#94](https://github.com/arikkfir-org/infra/pull/94), [delivery#93](https://github.com/arikkfir-org/delivery/pull/93) and [cobranch#11](https://cobranch.app/kfirs/cobranch/commit/3ebe05a23fbe4fbc314b9be2f7491d10300037ef).
+Every pull request cobranch's members open gets a Cobranch of its own, and no fork's does; Argo CD installs it and the migrate Job seeds, so a reviewer tries the change at once. [KFIRS-208](https://cobranch.app/kfirs/issues/KFIRS-208), done: [infra#94](https://github.com/arikkfir-org/infra/pull/94), [delivery#93](https://github.com/arikkfir-org/delivery/pull/93) and [cobranch#11](https://cobranch.app/kfirs/cobranch/commit/3ebe05a23fbe4fbc314b9be2f7491d10300037ef).
 
 <Figure>
   <Drawing of={previews} />
@@ -234,13 +234,13 @@ These screens stay empty, on purpose:
 
 ## Rollout
 
-[ENG-195](https://linear.app/arikkfir/issue/ENG-195) lands in two pull requests: cobranch#1, which your review widened to split the API server, is part of it, and part 2 closes it. Each leaves `main` green and changes nothing in the hub. Publishing is [ENG-207](https://linear.app/arikkfir/issue/ENG-207) and previews [ENG-208](https://linear.app/arikkfir/issue/ENG-208).
+[KFIRS-195](https://cobranch.app/kfirs/issues/KFIRS-195) lands in two pull requests: cobranch#1, which your review widened to split the API server, is part of it, and part 2 closes it. Each leaves `main` green and changes nothing in the hub. Publishing is [KFIRS-207](https://cobranch.app/kfirs/issues/KFIRS-207) and previews [KFIRS-208](https://cobranch.app/kfirs/issues/KFIRS-208).
 
 <Figure>
   <Drawing of={rollout} />
 </Figure>
 
-Publishing landed with ENG-207: an operator installs a version of the chart from `oci://me-west1-docker.pkg.dev/arikkfir/cobranch/charts/cobranch` (the repository's [Releases](./repository.mdx#releases)). Previews ([ENG-208](https://linear.app/arikkfir/issue/ENG-208)) land in order: [infra#94](https://github.com/arikkfir-org/infra/pull/94), applied on merge, then [delivery#93](https://github.com/arikkfir-org/delivery/pull/93), with Argo CD's GitHub App installed on cobranch, then [cobranch#11](https://cobranch.app/kfirs/cobranch/commit/3ebe05a23fbe4fbc314b9be2f7491d10300037ef), whose own pull request is the first preview.
+Publishing landed with ENG-207: an operator installs a version of the chart from `oci://me-west1-docker.pkg.dev/arikkfir/cobranch/charts/cobranch` (the repository's [Releases](./repository.mdx#releases)). Previews ([KFIRS-208](https://cobranch.app/kfirs/issues/KFIRS-208)) land in order: [infra#94](https://github.com/arikkfir-org/infra/pull/94), applied on merge, then [delivery#93](https://github.com/arikkfir-org/delivery/pull/93), with Argo CD's GitHub App installed on cobranch, then [cobranch#11](https://cobranch.app/kfirs/cobranch/commit/3ebe05a23fbe4fbc314b9be2f7491d10300037ef), whose own pull request is the first preview.
 
 ## Open questions
 

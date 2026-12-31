@@ -6,13 +6,13 @@ description: Cobranch measures what its pages cost.
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Proposed 2026-11-02" variant="caution" /> · [ENG-235](https://linear.app/arikkfir/issue/ENG-235) · Measures [code browsing’s risks](./code-browsing.mdx#risks) · Adds `telemetry.metrics` to the [Helm chart](./helm-chart.mdx) · Built by [ENG-235](https://linear.app/arikkfir/issue/ENG-235), in one pull request
+<Badge text="Proposed 2026-11-02" variant="caution" /> · [KFIRS-235](https://cobranch.app/kfirs/issues/KFIRS-235) · Measures [code browsing’s risks](./code-browsing.mdx#risks) · Adds `telemetry.metrics` to the [Helm chart](./helm-chart.mdx) · Built by [KFIRS-235](https://cobranch.app/kfirs/issues/KFIRS-235), in one pull request
 
 Cobranch measures what its pages cost: how long each Console page takes to show and how many throwaway repositories it builds, how long each REST route and GraphQL field takes, what each throwaway repository costs in time and disk, and how often the Git server’s pack cache hits. It also counts how [mirrors](./remote-mirrors.mdx) do: their syncs by how they end, what others wrote to their remotes, whether their remotes are kept read-only, and how far the one furthest behind is. Every workload exports these metrics through OpenTelemetry to whatever the operator runs, pushed over OTLP or scraped from Prometheus’s format, and an operator who sets nothing sees no change.
 
 ## Scope
 
-What Cobranch measures about its own speed and cost, and how an operator receives it ([ENG-235](https://linear.app/arikkfir/issue/ENG-235)). [Code browsing](./code-browsing.mdx#risks) builds a throwaway repository for every read and leans on the Git server's pack cache; its follow-ups, a cache per snapshot and a commit-graph per snapshot, wait for numbers. This design gives every installation those numbers: how long each Console page takes to show, how long each REST route and GraphQL field takes to answer, what each throwaway repository costs, and how often the pack cache hits.
+What Cobranch measures about its own speed and cost, and how an operator receives it ([KFIRS-235](https://cobranch.app/kfirs/issues/KFIRS-235)). [Code browsing](./code-browsing.mdx#risks) builds a throwaway repository for every read and leans on the Git server's pack cache; its follow-ups, a cache per snapshot and a commit-graph per snapshot, wait for numbers. This design gives every installation those numbers: how long each Console page takes to show, how long each REST route and GraphQL field takes to answer, what each throwaway repository costs, and how often the pack cache hits.
 
 <Flow
   id="fig-where"

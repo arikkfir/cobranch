@@ -5,7 +5,7 @@ description: "A job names the cloud identity it wants, and its run's containers 
 
 import { Badge } from '@astrojs/starlight/components';
 
-<Badge text="Agreed 2026-12-21" variant="success" /> · [ENG-525](https://linear.app/arikkfir/issue/ENG-525) · Adds to [jobs](./jobs.mdx) and [ID tokens for runs](./run-id-tokens.mdx) · Google Cloud is built; AWS and Azure come later, under the same key
+<Badge text="Agreed 2026-12-21" variant="success" /> · [KFIRS-525](https://cobranch.app/kfirs/issues/KFIRS-525) · Adds to [jobs](./jobs.mdx) and [ID tokens for runs](./run-id-tokens.mdx) · Google Cloud is built; AWS and Azure come later, under the same key
 
 A job names the cloud identity it wants, and its run's containers find themselves signed in: no script asks for a token, writes a credential file or exports a variable. Cobranch holds no key of the cloud's. It gives the pod one of the run's [ID tokens](./run-id-tokens.mdx) and keeps it fresh, with the cloud's own credential file beside it, and the cloud's tools do the rest. The cloud may be anyone's: whichever project's owner told it to trust the organization's issuer. The installation's own cloud takes no part.
 

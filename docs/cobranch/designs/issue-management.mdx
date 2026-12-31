@@ -5,7 +5,7 @@ description: Issues follow their branches from the first push to delivery, and t
 
 import { Badge } from '@astrojs/starlight/components';
 
-<Badge text="Agreed 2026-12-24" variant="success" />. All its slices are built but the last ([ENG-650](https://linear.app/arikkfir/issue/ENG-650), [ENG-651](https://linear.app/arikkfir/issue/ENG-651), [ENG-652](https://linear.app/arikkfir/issue/ENG-652), [ENG-655](https://linear.app/arikkfir/issue/ENG-655), [ENG-653](https://linear.app/arikkfir/issue/ENG-653), [ENG-654](https://linear.app/arikkfir/issue/ENG-654), [ENG-656](https://linear.app/arikkfir/issue/ENG-656), [ENG-657](https://linear.app/arikkfir/issue/ENG-657), [ENG-658](https://linear.app/arikkfir/issue/ENG-658)), and so is the editor's preview ([ENG-663](https://linear.app/arikkfir/issue/ENG-663)) · Changes [issues](./issues.mdx) · Builds on [branch status](./branch-status.mdx), [reviews](./reviews.mdx), [archiving branches](./branch-archiving.mdx), [delivery](./delivery.mdx) and the [Console's live pages](./console.mdx#live-pages) · [ENG-634](https://linear.app/arikkfir/issue/ENG-634)
+<Badge text="Agreed 2026-12-24" variant="success" />. All its slices are built but the last ([KFIRS-650](https://cobranch.app/kfirs/issues/KFIRS-650), [KFIRS-651](https://cobranch.app/kfirs/issues/KFIRS-651), [KFIRS-652](https://cobranch.app/kfirs/issues/KFIRS-652), [KFIRS-655](https://cobranch.app/kfirs/issues/KFIRS-655), [KFIRS-653](https://cobranch.app/kfirs/issues/KFIRS-653), [KFIRS-654](https://cobranch.app/kfirs/issues/KFIRS-654), [KFIRS-656](https://cobranch.app/kfirs/issues/KFIRS-656), [KFIRS-657](https://cobranch.app/kfirs/issues/KFIRS-657), [KFIRS-658](https://cobranch.app/kfirs/issues/KFIRS-658)), and so is the editor's preview ([KFIRS-663](https://cobranch.app/kfirs/issues/KFIRS-663)) · Changes [issues](./issues.mdx) · Builds on [branch status](./branch-status.mdx), [reviews](./reviews.mdx), [archiving branches](./branch-archiving.mdx), [delivery](./delivery.mdx) and the [Console's live pages](./console.mdx#live-pages) · [KFIRS-634](https://cobranch.app/kfirs/issues/KFIRS-634)
 
 Issues stay the organization's. They gain an estimate, relations to other issues and nine statuses. A branch says which issues it fixes or is part of, and its life moves them: pushed, reviewed, merged, delivered. The organization works on its issues in tables and boards that it filters, groups, sorts and saves, and that update as things change.
 
@@ -283,10 +283,10 @@ The three statuses with a thick border close an issue. Solid arrows are the usua
 | Duplicate   | `duplicate`   | Another issue covers it                      | Closed | A person                                    |
 
 - **A person may set any status at any time.** An issue with no branch, such as a task done by hand, is closed by setting Delivered.
-- **Blocked says that the work waits** ([ENG-695](https://linear.app/arikkfir/issue/ENG-695)): for an answer, for access, for another issue. A person or an agent sets it, and says in a comment what it waits for. No branch sets it. A linked branch that changes stage moves the issue on, as after any status set by hand. A new `blocks` relation leaves the status alone ([Relations](#relations)).
+- **Blocked says that the work waits** ([KFIRS-695](https://cobranch.app/kfirs/issues/KFIRS-695)): for an answer, for access, for another issue. A person or an agent sets it, and says in a comment what it waits for. No branch sets it. A linked branch that changes stage moves the issue on, as after any status set by hand. A new `blocks` relation leaves the status alone ([Relations](#relations)).
 - **Merged is still open.** The work has not reached anyone yet, and its delivery can fail. Lists of open issues show it. Only the island's menu lists it with the closed issues ([In the island's menu](#in-the-islands-menu)).
 - **Every Done issue became Delivered** when slice 1 shipped. Done meant finished, and Delivered is the finished status.
-- **The branches set Merged and Delivered** since slice 4 ([ENG-655](https://linear.app/arikkfir/issue/ENG-655)). Before it, a person set Merged, and a linked branch's merge moved its issue straight to Delivered.
+- **The branches set Merged and Delivered** since slice 4 ([KFIRS-655](https://cobranch.app/kfirs/issues/KFIRS-655)). Before it, a person set Merged, and a linked branch's merge moved its issue straight to Delivered.
 
 ## Relations
 
@@ -344,8 +344,8 @@ flowchart TD
 - **The text is read when it changes.** The push worker reads the name and the description, at every push. Saving a description reads the description. A new issue links the live branches that already name it, in their name or in their description.
 - **A description saved before slice 3 links at the branch's next push or save.** Nothing reads the old descriptions at once.
 - **`main` and the merge queue's own branches never link.**
-- **A merge can require a link.** `linkedIssue: true` under `main`'s requirements holds a branch back until an issue is linked to it, with either verb ([merge requirements](./branch-status.mdx#merge-requirements), [ENG-687](https://linear.app/arikkfir/issue/ENG-687)).
-- **Built in slice 3** ([ENG-652](https://linear.app/arikkfir/issue/ENG-652)). The words before a key match in any case, with or without a colon: `Fixes ACME-42`, `part of: ACME-42`. A list after such words takes their verb: in `Part of ACME-1, ACME-2 and ACME-3`, all three are part-of. When the description names a key twice, the first time with a verb word wins. A key in a link's text links. A number that starts with 0, as in `ACME-042`, names no issue, as in a branch's name. A key in code, in raw HTML or in an address doesn't, whether the address is a link's or stands bare. When the organization changes its key, a link made under the old key keeps following the old identifier too. So a description written before the change keeps its links, and removing the old identifier still unlinks. A new link needs the new key.
+- **A merge can require a link.** `linkedIssue: true` under `main`'s requirements holds a branch back until an issue is linked to it, with either verb ([merge requirements](./branch-status.mdx#merge-requirements), [KFIRS-687](https://cobranch.app/kfirs/issues/KFIRS-687)).
+- **Built in slice 3** ([KFIRS-652](https://cobranch.app/kfirs/issues/KFIRS-652)). The words before a key match in any case, with or without a colon: `Fixes ACME-42`, `part of: ACME-42`. A list after such words takes their verb: in `Part of ACME-1, ACME-2 and ACME-3`, all three are part-of. When the description names a key twice, the first time with a verb word wins. A key in a link's text links. A number that starts with 0, as in `ACME-042`, names no issue, as in a branch's name. A key in code, in raw HTML or in an address doesn't, whether the address is a link's or stands bare. When the organization changes its key, a link made under the old key keeps following the old identifier too. So a description written before the change keeps its links, and removing the old identifier still unlinks. A new link needs the new key.
 
 ## Branches drive the status
 
@@ -514,7 +514,7 @@ flowchart LR
 - **An issue's marks follow its subject line:** the epic it is in, that an open issue blocks it, and where its agent stands, such as Needs you or Asleep. A mark that a column shows already is left out.
 - **Rows are selected** by a click anywhere but on a link or a cell's menu, with Shift for a range and ⌘ or Ctrl for one more. A box at the start of the row, which shows once the row is pointed at, picks one more without a key. The arrow keys move.
 - **The identifier opens the issue's page,** and so does Enter. A view that hides the identifier opens it from the side panel or with Enter.
-- **Built in slice 7** ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). The view bar, the filter row and the table replace the Issues list and its Open, Closed and All tabs.
+- **Built in slice 7** ([KFIRS-656](https://cobranch.app/kfirs/issues/KFIRS-656)). The view bar, the filter row and the table replace the Issues list and its Open, Closed and All tabs.
 - **Every property is a column but two.** The identifier and the "Blocked by" mark show in the Issue column. The status icon leads the Issue column only while the Status column is hidden.
 - **The built-in tables say how far the work is.** All issues and My issues show the branch, beside the status, and no longer the repository, which Properties brings back. An issue with several shows the one linked last, a live one before any that left. A view saved before keeps its own columns.
 - **A branch in a row is its number and its six stops** ([KFIRS-1001](https://cobranch.app/kfirs/issues/KFIRS-1001)): Push, Checks, Preview, Review, Queue and Live, as dots whose colour says how each stands ([the six stops](./branch-status.mdx#the-six-stops)). The number opens the branch, an archived one too. Pointing at it says the branch's name, and its repository where that isn't the issue's, since each repository counts its own. The side panel spells such a number out, as `infra#12`.
@@ -542,7 +542,7 @@ The Console is on the left and Figma on the right, light above dark. The issues 
 - **Cards show the subject line and the properties the view picks:** identifier, priority, assignee, size, labels, repository, branches, each by its number after its icon, the "Blocked by" mark, last change. The built-in Board shows the identifier, the priority, the assignee, the branches and the mark. Its cards say where an issue stands, and Properties adds the size and the labels.
 - **A card says where the issue's agent stands,** such as Needs you or Asleep, whatever the view picks.
 - **Cards follow the view's sort.** Nobody orders them by hand, but [on an epic's page](./epics.mdx#an-epics-page-works-as-issues-does), where a view without a sort shows the epic's own order.
-- **Built in slice 8** ([ENG-657](https://linear.app/arikkfir/issue/ENG-657)). Table and Board in the view bar switch any view between the two. The filter, the sort and the properties stay as they were.
+- **Built in slice 8** ([KFIRS-657](https://cobranch.app/kfirs/issues/KFIRS-657)). Table and Board in the view bar switch any view between the two. The filter, the sort and the properties stay as they were.
 - **Group names a board's columns and its swim-lanes.** They are the view's first and second grouping, so a view keeps them when it becomes a table.
 - **Every column shows,** an empty one too, so a card can be dropped there. A column goes only when the view's filter rules its value out. A lane shows once it has an issue.
 - **A label column replaces a label.** A card dropped on another label's column loses the label it came from and keeps its others. A card dropped on No label loses them all.
@@ -574,12 +574,12 @@ An issue with several labels shows in each of its label groups.
 
 - **Slice 6 built all of this in the API.** A condition on relations names the other issues, whichever way each relation points.
 - **Property `agent` says where an issue's agent stands:** `planning`, `needs_you`, `working`, `asleep`, or `paused` whatever it was doing. An issue no agent works on has none. So "Agent is Needs you" lists what waits for a person.
-- **A condition on identifiers names issues.** It takes an identifier such as `ACME-42`, whatever its key, or the number alone. So a page reads every issue it links to in one list, and follows that list. The island's menu reads the issues a viewer opened this way ([ENG-671](https://linear.app/arikkfir/issue/ENG-671)).
+- **A condition on identifiers names issues.** It takes an identifier such as `ACME-42`, whatever its key, or the number alone. So a page reads every issue it links to in one list, and follows that list. The island's menu reads the issues a viewer opened this way ([KFIRS-671](https://cobranch.app/kfirs/issues/KFIRS-671)).
 - **A filter has limits.** It holds at most 20 conditions and 100 values in all. A grouping has two levels at most, and a sort three keys.
 - **Priority runs from Low to Urgent.** A descending sort lists the urgent issues first. Priority groups always start at Urgent.
 - **Newest first breaks every tie.** Issues without the sorted property come last, from either end.
 - **A board's columns don't come from the creator, nor from where the agent stands.** A board without a grouping takes its columns from the status.
-- **The Console's filter** came in slice 7 ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). A chip shows each condition, and Filter adds one. A chip opens its condition: the property, the operator and the values. With two conditions or more, Match says All or Any, and changes it. The search opens its field in the place of its icon.
+- **The Console's filter** came in slice 7 ([KFIRS-656](https://cobranch.app/kfirs/issues/KFIRS-656)). A chip shows each condition, and Filter adds one. A chip opens its condition: the property, the operator and the values. With two conditions or more, Match says All or Any, and changes it. The search opens its field in the place of its icon.
 - **What the bar opens shows its effect at once,** behind the open panel. While nothing matches, the page says which condition to take away, and how many issues match without it.
 - **The search is a condition too:** text in the subject or description contains what was typed. Under Any of it counts as one of the conditions.
 
@@ -608,7 +608,7 @@ flowchart LR
 - **A person saves at most 100 views in an organization.** A name has at most 100 characters.
 - **A personal view goes with its owner.** When the owner's account is deleted, their personal views go. Their shared views stay, with no owner, and nobody can make them personal.
 - **A repository's Issues tab shows the same views,** with the repository fixed in the filter.
-- **Built in slice 7** ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). All issues is at `/<org>/issues`, and any other view at `/<org>/issues/views/<view>`. A repository's tab has the same two under `/<org>/<repo>/issues`. It shows no Repository column.
+- **Built in slice 7** ([KFIRS-656](https://cobranch.app/kfirs/issues/KFIRS-656)). All issues is at `/<org>/issues`, and any other view at `/<org>/issues/views/<view>`. A repository's tab has the same two under `/<org>/<repo>/issues`. It shows no Repository column.
 - **An unsaved change is the address's query:** `filter`, `groupBy`, `sort`, `properties`, `groupLayout` and `emptyGroups`, and `q` for the search. Reset drops them.
 - **Save shows to whoever may change the view:** the owner of a personal view, and for a shared one its owner with `issues.write` on any repository, or anyone with `issues.manage` at the organization. Save as new view says what the view will list, and asks for its name and whether it is personal or shared.
 - **The end of the views menu** acts on the view shown. For a saved view, it renames it, pins it, makes it personal or shares it, copies its link and deletes it.
@@ -630,8 +630,8 @@ flowchart LR
 - **Open issues come first.** Merged, Delivered, Canceled and Duplicate count as closed here. A merged issue needs nothing more from the people who work on it, so it makes room for work still to do. The lists still show Merged as open.
 - **The issue that changed last comes first** in each group. An issue changes when a person or its branches change its status or another of its fields, as its `updatedAt` says. A comment doesn't change it. When two changed at the same time, the one the viewer opened last comes first.
 - **The rows stay current while the menu is open.** It reads the issues the viewer opened by their identifiers, in one list, and follows the newest open issues. Once those change it reads both again, so a row moves without a reload. An issue that is gone, or that the viewer can no longer read, leaves the menu.
-- **Built in [ENG-671](https://linear.app/arikkfir/issue/ENG-671).**
-- **The views come before the issues** since slice 7 ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)): All issues, Board, My issues, [Epics](./epics.mdx#in-the-console), then the views the viewer pinned, by name. A view is highlighted only on its own address.
+- **Built in [KFIRS-671](https://cobranch.app/kfirs/issues/KFIRS-671).**
+- **The views come before the issues** since slice 7 ([KFIRS-656](https://cobranch.app/kfirs/issues/KFIRS-656)): All issues, Board, My issues, [Epics](./epics.mdx#in-the-console), then the views the viewer pinned, by name. A view is highlighted only on its own address.
 
 ### Side panel
 
@@ -645,7 +645,7 @@ flowchart LR
 - **The issue's own page stays,** at `/<org>/issues/ACME-42`.
 - **The panel floats at the page's end** ([KFIRS-933](https://cobranch.app/kfirs/issues/KFIRS-933)), a third of the window wide ([Widths](./flow.mdx#widths)), and scrolls by itself as the list scrolls beside it. The list keeps what is left of the window. The table keeps two fifths of its width, 296 at least, for the subject lines, and leaves out its last columns, those it has no room for then, until the panel closes.
 - **It lies over the list in a window up to 1100 wide,** which keeps its own width, and covers the page on a phone.
-- **Built in slice 9** ([ENG-658](https://linear.app/arikkfir/issue/ENG-658)). The table and the board show the same panel. The board scrolls beside it, and keeps the picked card in sight.
+- **Built in slice 9** ([KFIRS-658](https://cobranch.app/kfirs/issues/KFIRS-658)). The table and the board show the same panel. The board scrolls beside it, and keeps the picked card in sight.
 - **The panel and the page share their fields, their menus and their dialogs,** in [a module for each subject](#an-issues-page), so the two always edit an issue the same way. The panel draws its branches, its relations and its files as small sections, where the page has a row with more in it.
 - **The address names the one issue selected,** as `?issue=ACME-42`. A link with it opens the panel, even for an issue that the view's filter hides. Reset and Save keep it. A selection of several isn't in the address.
 - **Holding an arrow key reads only the issue it stops at.** The panel waits a fifth of a second before it reads the next selection.
@@ -706,8 +706,8 @@ sequenceDiagram
 - **Only what changed is redrawn.** Other pages draw themselves again whole. A table or a board keeps its rows and cards, and changes the ones whose issue changed. The selection, the scroll, an open menu and a drag in progress survive.
 - **A row that leaves the filter goes. A card that changes status moves** to its new column.
 - **The viewer's own change shows at once.** If the save is refused because someone changed the issue first, the row goes back and shows the newer values.
-- **The table is live since slice 7** ([ENG-656](https://linear.app/arikkfir/issue/ENG-656)). It follows the view's groups, and the pages of the groups in sight. A group that is closed or scrolled out of sight is no longer followed, and is read again when it comes back. So a view with many groups holds few reads open. By Back, the table shows once it has read as much of each group as before, so the viewer is where they left it.
-- **The board is live since slice 8** ([ENG-657](https://linear.app/arikkfir/issue/ENG-657)). It follows each column's cards as the table follows its groups. A change that arrives during a drag, or while a menu of the page is open, shows once it ends.
+- **The table is live since slice 7** ([KFIRS-656](https://cobranch.app/kfirs/issues/KFIRS-656)). It follows the view's groups, and the pages of the groups in sight. A group that is closed or scrolled out of sight is no longer followed, and is read again when it comes back. So a view with many groups holds few reads open. By Back, the table shows once it has read as much of each group as before, so the viewer is where they left it.
+- **The board is live since slice 8** ([KFIRS-657](https://cobranch.app/kfirs/issues/KFIRS-657)). It follows each column's cards as the table follows its groups. A change that arrives during a drag, or while a menu of the page is open, shows once it ends.
 - **A cell shows its new value at once,** with a spinner until the save ends. The row moves to its new group once the change saved.
 - **The server answers a view.** It filters, groups and sorts. The Console holds only what it shows, so a view of ten thousand issues opens as fast as one of ten.
 
@@ -723,7 +723,7 @@ flowchart LR
   lists -->|"a status changes"| redraw["That icon draws again<br/>in place, without a reload"]
 ```
 
-- **Every link to an issue or a branch starts with its status icon.** The icon shows the status as it is now. Its word shows on hover, or beside the icon in amber, which is too faint to stand alone: an issue's In review. Built in [ENG-672](https://linear.app/arikkfir/issue/ENG-672).
+- **Every link to an issue or a branch starts with its status icon.** The icon shows the status as it is now. Its word shows on hover, or beside the icon in amber, which is too faint to stand alone: an issue's In review. Built in [KFIRS-672](https://cobranch.app/kfirs/issues/KFIRS-672).
 - **An issue's icon is the icon of its status,** in the solid colour of the status's tone. Each of the nine statuses has its own icon ([Statuses](#statuses)).
 - **A branch's icon is its branch icon in the colour of its status.** A branch cited in a text shows the same icon ([branch numbers](./branch-numbers.mdx#the-status-of-a-cited-branch)). Merged and archived are ink, since nobody has to act on them. Ready is green, Blocked is red, and Processing and In queue are blue. An empty branch and `main` are grey.
 - **In a view of issues, a branch's icon has the same colours.** The list of issues answers each branch's status itself, so a view follows no list of branches for each repository its issues are about. A branch that left says how far it got: Merged and Delivered are ink, and Abandoned is grey. So does one whose last push isn't worked out yet: In progress is blue, and Reviewed is green.
@@ -799,7 +799,7 @@ The three permissions stay. They cover the new parts. Each is held at the organi
 
 - **A relation shows only issues the viewer reads.** A reader of one repository's issues sees no relation to an issue elsewhere.
 - **A branch shows only to those who read its repository,** as today. An issue's status can still come from a branch its viewer can't see. The activity log then says a branch moved it, and doesn't say which.
-- **Organization issues and hidden repositories also met in the design "the organization as one Git repository"** ([ENG-632](https://linear.app/arikkfir/issue/ENG-632)). That design was dropped, and its branch was archived unmerged. Nothing here builds on it.
+- **Organization issues and hidden repositories also met in the design "the organization as one Git repository"** ([KFIRS-632](https://cobranch.app/kfirs/issues/KFIRS-632)). That design was dropped, and its branch was archived unmerged. Nothing here builds on it.
 
 ## APIs
 

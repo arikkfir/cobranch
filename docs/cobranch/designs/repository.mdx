@@ -6,9 +6,9 @@ description: "Cobranch lives in one repository, kfirs/cobranch on cobranch.app, 
 import { Badge } from '@astrojs/starlight/components';
 import { Flow } from './components/index.js';
 
-<Badge text="Decided 2026-10-27" variant="success" /> · [ENG-192](https://linear.app/arikkfir/issue/ENG-192) · Lays out the [architecture’s stack](./architecture.mdx#stack-and-layout) · Public, AGPL v3
+<Badge text="Decided 2026-10-27" variant="success" /> · [KFIRS-192](https://cobranch.app/kfirs/issues/KFIRS-192) · Lays out the [architecture’s stack](./architecture.mdx#stack-and-layout) · Public, AGPL v3
 
-Cobranch lives in one repository, `kfirs/cobranch` on cobranch.app: one Go module, one binary, the web apps, the Helm chart, the SDKs and the designs side by side, so a change to Cobranch is one branch however many parts it touches. Cobranch checks, builds and publishes itself there, and GitHub's `arikkfir/cobranch` is a read-only mirror ([ENG-619](https://linear.app/arikkfir/issue/ENG-619)).
+Cobranch lives in one repository, `kfirs/cobranch` on cobranch.app: one Go module, one binary, the web apps, the Helm chart, the SDKs and the designs side by side, so a change to Cobranch is one branch however many parts it touches. Cobranch checks, builds and publishes itself there, and GitHub's `arikkfir/cobranch` is a read-only mirror ([KFIRS-619](https://cobranch.app/kfirs/issues/KFIRS-619)).
 
 ## Context
 
@@ -269,7 +269,7 @@ Job `test-console` opens every page of the Console in Chromium, light, then turn
 
 Every merge into `main` releases it. The delivery to environment `production` copies the four images job `images` built in the merge queue to `me-west1-docker.pkg.dev/arikkfir/cobranch`, tagged with the commit's short SHA, which is also the version the binary reports, and syncs `docs/` to the docs site's layer `.layers/cobranch/` ([image delivery](./image-delivery.mdx)). Job `chart`, on `main`, pushes the chart as `charts/cobranch` at `0.0.0-main.<n>.g<short SHA>`, where `n` counts `main`'s commits, so a newer commit always has the higher version (`ci/chart-push.sh`). cobranch.app follows that range and installs the newest chart, whose pods wait for their images ([cobranch.app](https://cobranch.app/kfirs/infra/blob/main/docs/designs/cobranch-app.md)).
 
-Nothing publishes a version, `X.Y.Z`, for now ([ENG-623](https://linear.app/arikkfir/issue/ENG-623)). `v0.0.1`, cut on GitHub, stays in the registry.
+Nothing publishes a version, `X.Y.Z`, for now ([KFIRS-623](https://cobranch.app/kfirs/issues/KFIRS-623)). `v0.0.1`, cut on GitHub, stays in the registry.
 
 ## Checks
 
@@ -299,10 +299,10 @@ Beside the jobs, organization `kfirs`'s review agent reviews every push, and its
 | The stack as processes of the browser's container | A job has no Docker, and one script starts them, where a container each would need an image, a probe and resources | The images run as sidecars, which takes them pushed to a registry first |
 | Playwright's own image, by digest, with Playwright in a package of its own | A version of Playwright drives one build of Chromium, which the image of that version holds; the Console image's `npm ci` stays without it | Chromium from a distribution's packages, whose version Playwright doesn't know; Playwright among the Console's packages |
 | A document's styles compared with the browser's own | A look that changes by design, as tokens do, changes no check, and a class that lost its rules fails | Pictures compared pixel by pixel, which every change of the design fails, and fonts and times too |
-| The chart linted, not installed | A throwaway cluster needs a privileged container, which no job may have ([ENG-620](https://linear.app/arikkfir/issue/ENG-620)) |
-| A job pushes `main`'s chart | No delivery root publishes a chart, and none has a value that orders `main`'s commits ([ENG-621](https://linear.app/arikkfir/issue/ENG-621)) |
-| The Go caches stay in their bucket, through the same scripts | Jobs have no cache of their own ([ENG-622](https://linear.app/arikkfir/issue/ENG-622)); a cold run compiles for over half an hour |
-| No versions for now | Only `v0.0.1` was ever cut, and a delivery's `${tag}` keeps the `v` a chart's version drops ([ENG-623](https://linear.app/arikkfir/issue/ENG-623)) |
+| The chart linted, not installed | A throwaway cluster needs a privileged container, which no job may have ([KFIRS-620](https://cobranch.app/kfirs/issues/KFIRS-620)) |
+| A job pushes `main`'s chart | No delivery root publishes a chart, and none has a value that orders `main`'s commits ([KFIRS-621](https://cobranch.app/kfirs/issues/KFIRS-621)) |
+| The Go caches stay in their bucket, through the same scripts | Jobs have no cache of their own ([KFIRS-622](https://cobranch.app/kfirs/issues/KFIRS-622)); a cold run compiles for over half an hour |
+| No versions for now | Only `v0.0.1` was ever cut, and a delivery's `${tag}` keeps the `v` a chart's version drops ([KFIRS-623](https://cobranch.app/kfirs/issues/KFIRS-623)) |
 | The jobs' containers run as root | The images' tools expect it, as they ran under Tekton; they hold only the capabilities a root that writes others' files needs, and never run privileged |
 
 ## Security and failure modes
@@ -312,17 +312,17 @@ Beside the jobs, organization `kfirs`'s review agent reviews every push, and its
 - Whoever may merge into `main` decides what every installation pulls: the delivery to `production` writes the registry, and only `main` delivers there.
 - The images are built without a credential and pushed by the delivery, which builds nothing.
 - A missing, unreadable or corrupt archive leaves its cache cold, never the run failed; a save that fails keeps the last one, and without a push to `main` it expires after 14 days.
-- A commit's jobs gate its delivery, and a delivery's annotation triggers no job yet ([ENG-624](https://linear.app/arikkfir/issue/ENG-624)). So job `chart` runs on `main`'s push, before the delivery: an installation that follows `main` rolls the chart out, and its new pods wait a few minutes for their images. If `chart` fails, the delivery fails, and the old pods serve: rerun it, or merge the fix. Job `warm` would hold every delivery for minutes, up to an hour without caches to start from, so it runs every two hours at `main`'s tip, and by hand: the caches are about two hours behind `main` at most. Nightly caches were too old: with a day's merges missing from them, `go-lint` took 5 to 7 minutes on 2026-12-30, and 1 min 33 s once they were rebuilt. A run that starts while `main`'s tip is still being delivered joins that commit's jobs, and holds or fails its delivery as any of them would: a merge in the minutes before an even hour, UTC, or a start by hand before `main` is delivered.
+- A commit's jobs gate its delivery, and a delivery's annotation triggers no job yet ([KFIRS-624](https://cobranch.app/kfirs/issues/KFIRS-624)). So job `chart` runs on `main`'s push, before the delivery: an installation that follows `main` rolls the chart out, and its new pods wait a few minutes for their images. If `chart` fails, the delivery fails, and the old pods serve: rerun it, or merge the fix. Job `warm` would hold every delivery for minutes, up to an hour without caches to start from, so it runs every two hours at `main`'s tip, and by hand: the caches are about two hours behind `main` at most. Nightly caches were too old: with a day's merges missing from them, `go-lint` took 5 to 7 minutes on 2026-12-30, and 1 min 33 s once they were rebuilt. A run that starts while `main`'s tip is still being delivered joins that commit's jobs, and holds or fails its delivery as any of them would: a merge in the minutes before an even hour, UTC, or a start by hand before `main` is delivered.
 - Job `test-console` runs a branch's own pages in Chromium without a sandbox, which a container can't give it, as a user that isn't root and holds no capability. It holds no credential but the run's own token. Of the job's own steps, only `images` runs as root: kaniko writes its layers for root alone.
 - `test-console` isn't required, but a run of it that fails in the merge queue takes its branch out, as any job's does.
 - `test-console` takes what job `images` kept for the commit, which expires [after a day by default](./run-artifacts.mdx#retention). Rerun later, it fails without a pod, which says nothing of the Console: rerun `images` first.
 - `test-console` finds a server's error as the page's, which names the address that failed; the servers' logs, artifact `stack-logs` of the failed run, say why.
-- A chart that lints but breaks on install is first seen on cobranch.app ([ENG-620](https://linear.app/arikkfir/issue/ENG-620)), where Helm rolls it back by hand ([runbook](https://cobranch.app/kfirs/infra/blob/main/docs/runbooks/cobranch-app.md)).
+- A chart that lints but breaks on install is first seen on cobranch.app ([KFIRS-620](https://cobranch.app/kfirs/issues/KFIRS-620)), where Helm rolls it back by hand ([runbook](https://cobranch.app/kfirs/infra/blob/main/docs/runbooks/cobranch-app.md)).
 - A job that fails or is cancelled in the merge queue takes its branch out of the queue.
 
 ## Rollout
 
-Moved on 2026-12-23 ([ENG-619](https://linear.app/arikkfir/issue/ENG-619), [the plan](./move-to-cobranch-app.mdx)): `kfirs/infra` granted the repository's delivery and jobs their Google roles, `main` and `v0.0.1` were pushed to `kfirs/cobranch`, a branch replaced `.octomaton.yaml` and `.tekton/` with `cobranch.yaml`, and GitHub's repository became a mirror.
+Moved on 2026-12-23 ([KFIRS-619](https://cobranch.app/kfirs/issues/KFIRS-619), [the plan](./move-to-cobranch-app.mdx)): `kfirs/infra` granted the repository's delivery and jobs their Google roles, `main` and `v0.0.1` were pushed to `kfirs/cobranch`, a branch replaced `.octomaton.yaml` and `.tekton/` with `cobranch.yaml`, and GitHub's repository became a mirror.
 
 Job `test-console` becomes required in three steps, each a branch of its own. By hand, a wrong failure holds nothing. On every push it stays out of `main`'s `annotations`, so a branch it fails on is still Ready and the job can be dropped without touching what `main` requires; but the merge queue's candidate runs it too, and a wrong failure there takes the branch out of the queue with its auto-merge off, until someone adds it again. That week is what shows whether it may be required:
 
@@ -336,7 +336,7 @@ Job `test-console` becomes required in three steps, each a branch of its own. By
 
 | Question        | Status  | Where it stands                                                                                                                                                                                                                                                                                            |
 | --------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module path     | Decided | `cobranch.dev`, decided on 2026-10-30 with the rename from DevHub ([ENG-221](https://linear.app/arikkfir/issue/ENG-221)); the hub's `go-import` serves it, as it serves Octomaton's `octomaton.dev`. The GitHub path held until then, so 0.0.1 keeps it                                                    |
-| CI for the rest | Decided | The web apps, the chart and the SDKs add steps to `ci`'s tasks or join their steps, decided on 2026-10-27: `lint` runs golangci-lint and the web linters, `test` both suites. On 2026-12-30 `lint` became `go-lint` and `node-lint`, which run side by side. Installing the [chart](./helm-chart.mdx) on a throwaway cluster waits for a job that can ([ENG-620](https://linear.app/arikkfir/issue/ENG-620)) |
+| Module path     | Decided | `cobranch.dev`, decided on 2026-10-30 with the rename from DevHub ([KFIRS-221](https://cobranch.app/kfirs/issues/KFIRS-221)); the hub's `go-import` serves it, as it serves Octomaton's `octomaton.dev`. The GitHub path held until then, so 0.0.1 keeps it                                                    |
+| CI for the rest | Decided | The web apps, the chart and the SDKs add steps to `ci`'s tasks or join their steps, decided on 2026-10-27: `lint` runs golangci-lint and the web linters, `test` both suites. On 2026-12-30 `lint` became `go-lint` and `node-lint`, which run side by side. Installing the [chart](./helm-chart.mdx) on a throwaway cluster waits for a job that can ([KFIRS-620](https://cobranch.app/kfirs/issues/KFIRS-620)) |
 
 Cobranch is a Kfirs project, created by Arik Kfir.

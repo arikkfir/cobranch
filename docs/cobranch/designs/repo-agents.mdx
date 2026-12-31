@@ -6,13 +6,13 @@ description: Agents come in two kinds.
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-11-27" variant="success" /> · shipped · [ENG-293](https://linear.app/arikkfir/issue/ENG-293) · [ENG-295](https://linear.app/arikkfir/issue/ENG-295) · [ENG-296](https://linear.app/arikkfir/issue/ENG-296) · Builds on [agents](./agents.mdx#agents) and [the agent’s pod](./agents.mdx#the-agents-pod) · Adds a key to [jobs’ `/cobranch.yaml`](./jobs.mdx#cobranchyaml) · No new chart value
+<Badge text="Agreed 2026-11-27" variant="success" /> · shipped · [KFIRS-293](https://cobranch.app/kfirs/issues/KFIRS-293) · [KFIRS-295](https://cobranch.app/kfirs/issues/KFIRS-295) · [KFIRS-296](https://cobranch.app/kfirs/issues/KFIRS-296) · Builds on [agents](./agents.mdx#agents) and [the agent’s pod](./agents.mdx#the-agents-pod) · Adds a key to [jobs’ `/cobranch.yaml`](./jobs.mdx#cobranchyaml) · No new chart value
 
 Agents come in two kinds: an organization’s, defined on its settings pages, and a repository’s, defined in main’s /cobranch.yaml. Each runs in an image its own definition names, or the installation’s default. Jobs name an agent to run as its task, and never change its image.
 
 ## Scope
 
-Agents today are the organization's alone, and every one of them runs in one image the installation's operator picks (`agents.image`, Cobranch's own Alpine image without it). A repository whose checks need a toolchain has no way to give one to its agents: on cobranch.app, the reviewer of `cobranch/website` couldn't run the site's link check, which job `ci/site` runs in a Python image on every push ([ENG-293](https://linear.app/arikkfir/issue/ENG-293), found dogfooding in [ENG-270](https://linear.app/arikkfir/issue/ENG-270)).
+Agents today are the organization's alone, and every one of them runs in one image the installation's operator picks (`agents.image`, Cobranch's own Alpine image without it). A repository whose checks need a toolchain has no way to give one to its agents: on cobranch.app, the reviewer of `cobranch/website` couldn't run the site's link check, which job `ci/site` runs in a Python image on every push ([KFIRS-293](https://cobranch.app/kfirs/issues/KFIRS-293), found dogfooding in [KFIRS-270](https://cobranch.app/kfirs/issues/KFIRS-270)).
 
 The owner's four rules, 2026-11-27:
 

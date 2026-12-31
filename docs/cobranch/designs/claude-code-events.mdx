@@ -6,7 +6,7 @@ description: A session waits for the events it names with one script, which the 
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Agreed 2026-12-24" variant="success" /> · [ENG-627](https://linear.app/arikkfir/issue/ENG-627), [ENG-630](https://linear.app/arikkfir/issue/ENG-630), [ENG-668](https://linear.app/arikkfir/issue/ENG-668) · Linear project [Cobranch events in every Claude Code session](https://linear.app/arikkfir/project/1f96ac7a-1d3a-422f-b80c-91824e9e58dd) · One way in every session · The session says what it waits for · No model call while it waits · A line to the person for each event · Replaces the coordinator route of 2026-12-19 and the mod's turns
+<Badge text="Agreed 2026-12-24" variant="success" /> · [KFIRS-627](https://cobranch.app/kfirs/issues/KFIRS-627), [KFIRS-630](https://cobranch.app/kfirs/issues/KFIRS-630), [KFIRS-668](https://cobranch.app/kfirs/issues/KFIRS-668) · Epic [Cobranch events in every Claude Code session](https://cobranch.app/kfirs/issues/KFIRS-730) · One way in every session · The session says what it waits for · No model call while it waits · A line to the person for each event · Replaces the coordinator route of 2026-12-19 and the mod's turns
 
 A session that waits on Cobranch runs one script in the background. The script reads the events of the branch the session names, and ends when one of the events it named happens. Its end gives the session a turn. The session tells its person what happened, handles the event and starts the script again. That is the whole mechanism, and it is the same in a terminal, the desktop app, a cloud session and a thread of a Claude project.
 
@@ -77,7 +77,7 @@ The owner set six requirements on 2026-12-24, after two designs failed them.
   Cobranch holds no subscription and knows no client: a wait is a read.
 </Flow>
 
-- **The feed is Cobranch's own.** One table of events, kept for a day, read after a cursor or from a time, filtered by kind and branch, held for up to 15 seconds ([Events](./mcp-server.mdx#events)). A read from a time is what lets a session act first and wait second: it notes the time, pushes, then reads from that time, and misses nothing in between. Cobranch keeps no subscription, so there is nothing to create, expire or clean up when a session ends. An installation older than the read from a time ([ENG-627](https://linear.app/arikkfir/issue/ENG-627)) ignores the time and starts from now, in silence, which is why the skills name the build they need and say what to do on an older one.
+- **The feed is Cobranch's own.** One table of events, kept for a day, read after a cursor or from a time, filtered by kind and branch, held for up to 15 seconds ([Events](./mcp-server.mdx#events)). A read from a time is what lets a session act first and wait second: it notes the time, pushes, then reads from that time, and misses nothing in between. Cobranch keeps no subscription, so there is nothing to create, expire or clean up when a session ends. An installation older than the read from a time ([KFIRS-627](https://cobranch.app/kfirs/issues/KFIRS-627)) ignores the time and starts from now, in silence, which is why the skills name the build they need and say what to do on an older one.
 - **The script is `wait-for-events.sh`,** in the skill `working-in-cobranch`. It takes `<org>/<repo>`, a branch, `--from` a time or a place, `--on` the names of what ends the wait, and `--skip` the session's own messages, reviews and commits, and those messages and reviews of others that it has read. It prints one line for each event, oldest first, then where to wait from, and ends. Whatever ends it (an event, the tool's timeout, a refusal), it prints that last line.
 - **Names, not kinds.** `failed`, `review`, `message`, `merged`, `unqueued`, `conflict`, `delivery` and `stalled` end a wait unless the session names fewer; `push` and `ready` when it names them. A run that passes, an agent's messages, a cancelled delivery, and a dry run or a teardown that succeeded pass in silence. The skill's table says what to do after each.
 - **The session holds its place.** The script writes no file. The place it was started from stays good until it prints another, so the session starts a lost wait again from what it already has.
@@ -144,14 +144,14 @@ What ends a wait, what each line says, what a wait asks Cobranch for and how eac
 
 ## Rollout
 
-1. [ENG-627](https://linear.app/arikkfir/issue/ENG-627): a read of the feed starts from a time.
-2. [ENG-630](https://linear.app/arikkfir/issue/ENG-630): the script and the skills' one way to wait; the mod's turns and their switch removed, and with them the skill's `project-threads.md`, which set up the coordinator route.
+1. [KFIRS-627](https://cobranch.app/kfirs/issues/KFIRS-627): a read of the feed starts from a time.
+2. [KFIRS-630](https://cobranch.app/kfirs/issues/KFIRS-630): the script and the skills' one way to wait; the mod's turns and their switch removed, and with them the skill's `project-threads.md`, which set up the coordinator route.
 
 A project set up for the coordinator route may still have a scheduled task "Cobranch events" and a webhook in each organization. Neither does anything for this: the person deletes the task on claude.ai and the webhook in the Console.
 
 ## Open questions
 
-- **The feed's only guardrail is age.** A cap on its size, with a way to tell a reader it was cut, is [ENG-631](https://linear.app/arikkfir/issue/ENG-631).
+- **The feed's only guardrail is age.** A cap on its size, with a way to tell a reader it was cut, is [KFIRS-631](https://cobranch.app/kfirs/issues/KFIRS-631).
 - **An event doesn't say which of a person's sessions caused it,** so a session names its own messages and reviews for the script to skip. An event that named the credential or the client that acted would let Cobranch leave them out.
-- **A tag's delivery has no wait.** The script waits for a branch, and the feed can't filter by a tag, so a session that pushed a tag follows its delivery within the turn. The mod's turn for it went with its other turns ([ENG-645](https://linear.app/arikkfir/issue/ENG-645)).
+- **A tag's delivery has no wait.** The script waits for a branch, and the feed can't filter by a tag, so a session that pushed a tag follows its delivery within the turn. The mod's turn for it went with its other turns ([KFIRS-645](https://cobranch.app/kfirs/issues/KFIRS-645)).
 - **The band and the pane don't draw in cloud sessions.** When Claude Code draws mods there, the mod needs no change.

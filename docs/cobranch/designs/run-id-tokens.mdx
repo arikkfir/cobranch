@@ -6,13 +6,13 @@ description: "A job’s run asks Cobranch for a short-lived, signed ID token tha
 import { Badge } from '@astrojs/starlight/components';
 import { Flow, Sequence } from './components/index.js';
 
-<Badge text="Proposed 2026-12-07" variant="caution" /> · [ENG-354](https://linear.app/arikkfir/issue/ENG-354) · Builds what [principals and permissions](./principals-and-permissions.mdx#jobs) agreed for [jobs](./jobs.mdx#who-a-run-is) · Extends the REST server and the controller; no new workload · Built by [ENG-354](https://linear.app/arikkfir/issue/ENG-354), in three pull requests
+<Badge text="Proposed 2026-12-07" variant="caution" /> · [KFIRS-354](https://cobranch.app/kfirs/issues/KFIRS-354) · Builds what [principals and permissions](./principals-and-permissions.mdx#jobs) agreed for [jobs](./jobs.mdx#who-a-run-is) · Extends the REST server and the controller; no new workload · Built by [KFIRS-354](https://cobranch.app/kfirs/issues/KFIRS-354), in three pull requests
 
 A job’s run asks Cobranch for a short-lived, signed ID token that says which organization, repository, job, ref and commit it is. A cloud told to trust the organization’s issuer exchanges it for its own credentials, and can refuse by claim, so an identity can be held to `main` even while a branch may redefine the job. Nobody stores a secret.
 
 ## Scope
 
-How a job's run proves who it is to a system outside Cobranch ([ENG-354](https://linear.app/arikkfir/issue/ENG-354)). A run already reaches Cobranch with its [run token](./jobs.mdx#who-a-run-is), but a job that changes a cloud (applies Terraform, pushes an image, writes a bucket) can authenticate there only with a long-lived key kept as a [secret](./principals-and-permissions.mdx#secrets). A run's pod may name no ServiceAccount and its [namespace](./jobs.mdx#job-namespaces) can't reach a cloud's metadata server, so the cluster's own workload identity is out of reach, as it should be: it would be the installation's identity, not the job's. [Principals and permissions](./principals-and-permissions.mdx#jobs) agreed that a run reaches other clouds with an ID token; this page builds it.
+How a job's run proves who it is to a system outside Cobranch ([KFIRS-354](https://cobranch.app/kfirs/issues/KFIRS-354)). A run already reaches Cobranch with its [run token](./jobs.mdx#who-a-run-is), but a job that changes a cloud (applies Terraform, pushes an image, writes a bucket) can authenticate there only with a long-lived key kept as a [secret](./principals-and-permissions.mdx#secrets). A run's pod may name no ServiceAccount and its [namespace](./jobs.mdx#job-namespaces) can't reach a cloud's metadata server, so the cluster's own workload identity is out of reach, as it should be: it would be the installation's identity, not the job's. [Principals and permissions](./principals-and-permissions.mdx#jobs) agreed that a run reaches other clouds with an ID token; this page builds it.
 
 <Flow
   id="fig-trust"
