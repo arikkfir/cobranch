@@ -139,7 +139,7 @@ var conversationTools = []Tool{
 		Description: "Changes the body of one of the caller's own messages in an issue's chat; an agent's plan can't change, nor what answered one while the agent works. ifMatch is the message's version, as its thread shows it, or its etag."},
 	{Name: "delete_issue_message", Operation: "deleteIssueChatMessage",
 		Description: "Deletes a message of an issue's chat, which empties it and keeps its place in its thread, marked with who deleted it; what answered an agent's plan stays while the agent works. ifMatch is the message's version or its etag."},
-	{Name: "start_delivery_thread", Operation: "startDeliveryChatThread", Description: "Starts a thread of messages on a delivery, by its number. It points at no file and asks no agent."},
+	{Name: "start_delivery_thread", Operation: "startDeliveryChatThread", Description: "Starts a thread of messages on a delivery, by its number. It points at no file. askedAgentID asks one of the organization's agents, whose task answers in the thread."},
 	{Name: "get_delivery_thread", Operation: "getDeliveryChatThread", Description: "One thread of a delivery's chat, with its messages in the order they were posted."},
 	{Name: "post_delivery_message", Operation: "postDeliveryChatMessage", Description: "Replies in a thread of a delivery's chat. askedAgentID asks one of the organization's agents, whose task answers in the thread."},
 	{Name: "get_delivery_message", Operation: "getDeliveryChatMessage", Description: "One message of a thread of a delivery's chat."},

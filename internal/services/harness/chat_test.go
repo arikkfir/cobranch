@@ -24,6 +24,8 @@ type chatCase struct {
 	// archived says the branch is archived, archivedBranchID its ID.
 	archived bool
 	issue    int64
+	// delivery is the number of the delivery the task was asked on.
+	delivery int64
 	// drive is the drive the task is of.
 	drive *agents.WorkDrive
 	// conversation is the private conversation the task was asked in.
@@ -141,6 +143,12 @@ func postCases() []chatCase {
 				if !strings.Contains(p.session.Prompt, "issue #12's chat") {
 					t.Errorf("the system prompt %q doesn't name the chat", p.session.Prompt)
 				}
+			}},
+		{name: "a task asked on a delivery talks in its chat", delivery: 214,
+			turns: []harness.Turn{calling(call("a", "post_message", `{"body":"Looking."}`)), done},
+			check: func(t *testing.T, c *cobranch, p *program) {
+				talkedIn(t, c, harness.Chat{Repo: "website", DeliveryNumber: 214})
+				containsAll(t, p.session.Prompt, "a thread of the chat of delivery 214 of repository website")
 			}},
 		{name: "a post that shows an artifact", branch: "tidy",
 			turns: []harness.Turn{calling(call("a", "post_message", `{"body":"The plan.","artifact":"`+screenID.String()+`"}`)), done},
@@ -326,7 +334,7 @@ func runChat(t *testing.T, tc chatCase) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	c := &cobranch{entries: slices.Clone(tc.entries), threads: tc.threads, postErr: tc.postErr, waits: tc.waits, cancel: cancel,
-		work: agents.Work{OrgSlug: "acme", IssueNumber: tc.issue, Drive: tc.drive, AgentEmail: "agent@agents.example", Conversation: tc.conversation,
+		work: agents.Work{OrgSlug: "acme", IssueNumber: tc.issue, DeliveryNumber: tc.delivery, Drive: tc.drive, AgentEmail: "agent@agents.example", Conversation: tc.conversation,
 			Task: agents.Task{Number: 7, Title: "Sweep", State: cmp.Or(tc.state, agents.TaskRunning), Agent: agents.Principal{ID: scout, DisplayName: "Scout"},
 				RepoSlug: "website", Branch: tc.branch, ThreadID: tc.thread}}}
 	if tc.archived {

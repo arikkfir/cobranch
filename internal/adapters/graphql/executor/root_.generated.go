@@ -512,7 +512,7 @@ type Task {
   transcript(after: Int, first: Int): [TranscriptEntry!]!
 }
 
-"The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing instructions, which the task starts from, and email, which its commits carry, and the issue or the private conversation whose chat it talks in."
+"The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing instructions, which the task starts from, and email, which its commits carry, and the issue, the delivery or the private conversation whose chat it talks in."
 type MyTask {
   organizationSlug: String!
   task: Task!
@@ -524,6 +524,8 @@ type MyTask {
   issueNumber: Int
   "The key of the organization's issues, which with issueNumber names the issue the task works on, such as ACME in ACME-42; null for none."
   issueKey: String
+  "The number, in the task's repository, of the delivery whose chat the task talks in; null for none."
+  deliveryNumber: Int
   "The private conversation the task talks in, its assigner's; null for none."
   conversation: MyTaskConversation
 }
@@ -1200,10 +1202,10 @@ extend type Subscription {
   issueChatUpdates(organizationID: ID!, number: Int!, updatesCursor: String!): ChatUpdate! @visitor
 }
 
-# A delivery's chat, whose threads point at no file and ask no agents
+# A delivery's chat, whose threads point at no file
 # (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/activity.mdx).
 extend type Mutation {
-  "Starts a thread on the chat of one of the repository's deliveries, by its number, for the viewer, with its first message; takes messages.post. A delivery's threads point at no file (BAD_USER_INPUT, anchor.not_allowed) and ask no agents (BAD_USER_INPUT, ask.unavailable). Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread is refused (CONFLICT, chat.id_taken)."
+  "Starts a thread on the chat of one of the repository's deliveries, by its number, for the viewer, with its first message; takes messages.post. A delivery's threads point at no file (BAD_USER_INPUT, anchor.not_allowed). An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread is refused (CONFLICT, chat.id_taken)."
   startDeliveryChatThread(repositoryID: ID!, number: Int!, input: ChatThreadInput!): ChatThread!
   "Posts a message to one of the threads of a delivery's chat for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message is refused (CONFLICT, chat.id_taken)."
   postDeliveryChatMessage(repositoryID: ID!, number: Int!, threadID: ID!, input: ChatMessageInput!): ChatMessage!
@@ -9809,6 +9811,8 @@ func (ec *executionContext) childFields_MyTask(ctx context.Context, field graphq
 		return ec.fieldContext_MyTask_issueNumber(ctx, field)
 	case "issueKey":
 		return ec.fieldContext_MyTask_issueKey(ctx, field)
+	case "deliveryNumber":
+		return ec.fieldContext_MyTask_deliveryNumber(ctx, field)
 	case "conversation":
 		return ec.fieldContext_MyTask_conversation(ctx, field)
 	}

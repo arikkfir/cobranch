@@ -60,6 +60,9 @@ func (a api) GetMyTask(ctx context.Context, _ agentsapi.GetMyTaskRequestObject) 
 	if w.IssueNumber != 0 {
 		out.IssueNumber, out.IssueKey = &w.IssueNumber, &w.IssueKey
 	}
+	if w.DeliveryNumber != 0 {
+		out.DeliveryNumber = &w.DeliveryNumber
+	}
 	if c := w.Conversation; c != nil {
 		out.Conversation = &agentsapi.MyTaskConversation{RepositorySlug: optional(c.RepoSlug), AgentID: optionalID(c.AgentID)}
 	}

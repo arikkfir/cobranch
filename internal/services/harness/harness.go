@@ -60,12 +60,13 @@ type Cobranch interface {
 }
 
 // Chat names one of an organization's chats: a branch's, by its repository and name, or an archived branch's by its
-// ArchivedBranchID, whose name may be another's; an issue's, by its number; or, with InConversation, the private
+// ArchivedBranchID, whose name may be another's; a delivery's, by its repository and number; an issue's, by its number; or, with InConversation, the private
 // conversation of the task's assigner, about the organization, about the repository Repo names or with the agent
 // AgentID names.
 type Chat struct {
 	Repo, Branch     string
 	ArchivedBranchID uuid.UUID
+	DeliveryNumber   int64
 	IssueNumber      int64
 	InConversation   bool
 	AgentID          uuid.UUID

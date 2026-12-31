@@ -1934,6 +1934,29 @@ func (ec *executionContext) fieldContext_MyTask_issueKey(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("MyTask", field, false, false, "String")
 }
 
+func (ec *executionContext) _MyTask_deliveryNumber(ctx context.Context, field graphql.CollectedField, obj *models.MyTask) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MyTask_deliveryNumber(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DeliveryNumber, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt2ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_MyTask_deliveryNumber(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MyTask", field, false, false, "Int")
+}
+
 func (ec *executionContext) _MyTask_conversation(ctx context.Context, field graphql.CollectedField, obj *models.MyTask) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -4885,6 +4908,11 @@ func (ec *executionContext) _MyTask(ctx context.Context, sel ast.SelectionSet, o
 			}
 		case "issueKey":
 			out.Values[i] = ec._MyTask_issueKey(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "deliveryNumber":
+			out.Values[i] = ec._MyTask_deliveryNumber(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
