@@ -768,9 +768,13 @@ type StartAgentConversationThreadJSONRequestBody = ChatThreadInput
 type PostAgentConversationMessageJSONRequestBody = ChatMessageInput
 
 // StartOrganizationConversationThreadJSONRequestBody defines body for StartOrganizationConversationThread for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type StartOrganizationConversationThreadJSONRequestBody = ChatThreadInput
 
 // PostOrganizationConversationMessageJSONRequestBody defines body for PostOrganizationConversationMessage for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type PostOrganizationConversationMessageJSONRequestBody = ChatMessageInput
 
 // StartIssueChatThreadJSONRequestBody defines body for StartIssueChatThread for application/json ContentType.
@@ -795,9 +799,13 @@ type UpdateChatThreadApplicationMergePatchPlusJSONRequestBody = ChatThreadPatch
 type PostChatMessageJSONRequestBody = ChatMessageInput
 
 // StartRepositoryConversationThreadJSONRequestBody defines body for StartRepositoryConversationThread for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type StartRepositoryConversationThreadJSONRequestBody = ChatThreadInput
 
 // PostRepositoryConversationMessageJSONRequestBody defines body for PostRepositoryConversationMessage for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type PostRepositoryConversationMessageJSONRequestBody = ChatMessageInput
 
 // StartDeliveryChatThreadJSONRequestBody defines body for StartDeliveryChatThread for application/json ContentType.
@@ -923,47 +931,61 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/agents/{agent}/conversation/updates (the `ListAgentConversationUpdates` operationId).
 	ListAgentConversationUpdates(ctx context.Context, org externalRef0.Org, agentID externalRef0.AgentID, params *ListAgentConversationUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListOrganizationConversationThreads A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack.
+	// ListOrganizationConversationThreads A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 	//
 	// Corresponds with GET /orgs/{org}/conversation (the `ListOrganizationConversationThreads` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListOrganizationConversationThreads(ctx context.Context, org externalRef0.Org, params *ListOrganizationConversationThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// StartOrganizationConversationThreadWithBody Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartOrganizationConversationThreadWithBody Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /orgs/{org}/conversation/threads (the `StartOrganizationConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartOrganizationConversationThreadWithBody(ctx context.Context, org externalRef0.Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// StartOrganizationConversationThread Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartOrganizationConversationThread Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /orgs/{org}/conversation/threads (the `StartOrganizationConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartOrganizationConversationThread(ctx context.Context, org externalRef0.Org, body StartOrganizationConversationThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetOrganizationConversationThread One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read.
+	// GetOrganizationConversationThread One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 	//
 	// Corresponds with GET /orgs/{org}/conversation/threads/{thread} (the `GetOrganizationConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetOrganizationConversationThread(ctx context.Context, org externalRef0.Org, threadID ThreadID, params *GetOrganizationConversationThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostOrganizationConversationMessageWithBody Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostOrganizationConversationMessageWithBody Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /orgs/{org}/conversation/threads/{thread}/messages (the `PostOrganizationConversationMessage` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostOrganizationConversationMessageWithBody(ctx context.Context, org externalRef0.Org, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostOrganizationConversationMessage Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostOrganizationConversationMessage Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /orgs/{org}/conversation/threads/{thread}/messages (the `PostOrganizationConversationMessage` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostOrganizationConversationMessage(ctx context.Context, org externalRef0.Org, threadID ThreadID, body PostOrganizationConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListOrganizationConversationUpdates The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+	// ListOrganizationConversationUpdates The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 	//
 	// Corresponds with GET /orgs/{org}/conversation/updates (the `ListOrganizationConversationUpdates` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListOrganizationConversationUpdates(ctx context.Context, org externalRef0.Org, params *ListOrganizationConversationUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartIssueChatThreadWithBody Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
@@ -1109,47 +1131,61 @@ type ClientInterface interface {
 	// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline/updates (the `ListBranchTimelineUpdates` operationId).
 	ListBranchTimelineUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListRepositoryConversationThreads A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack.
+	// ListRepositoryConversationThreads A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 	//
 	// Corresponds with GET /orgs/{org}/repos/{repo}/conversation (the `ListRepositoryConversationThreads` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListRepositoryConversationThreads(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// StartRepositoryConversationThreadWithBody Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartRepositoryConversationThreadWithBody Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads (the `StartRepositoryConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartRepositoryConversationThreadWithBody(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// StartRepositoryConversationThread Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartRepositoryConversationThread Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads (the `StartRepositoryConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartRepositoryConversationThread(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, body StartRepositoryConversationThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetRepositoryConversationThread One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read.
+	// GetRepositoryConversationThread One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 	//
 	// Corresponds with GET /orgs/{org}/repos/{repo}/conversation/threads/{thread} (the `GetRepositoryConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetRepositoryConversationThread(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, params *GetRepositoryConversationThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostRepositoryConversationMessageWithBody Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostRepositoryConversationMessageWithBody Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages (the `PostRepositoryConversationMessage` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostRepositoryConversationMessageWithBody(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PostRepositoryConversationMessage Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostRepositoryConversationMessage Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages (the `PostRepositoryConversationMessage` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostRepositoryConversationMessage(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, body PostRepositoryConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+	// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 	//
 	// Corresponds with GET /orgs/{org}/repos/{repo}/conversation/updates (the `ListRepositoryConversationUpdates` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListRepositoryConversationUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartDeliveryChatThreadWithBody Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
@@ -1309,9 +1345,10 @@ func (c *Client) ListAgentConversationUpdates(ctx context.Context, org externalR
 	return c.Client.Do(req)
 }
 
-// ListOrganizationConversationThreads A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack.
+// ListOrganizationConversationThreads A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 //
 // Corresponds with GET /orgs/{org}/conversation (the `ListOrganizationConversationThreads` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListOrganizationConversationThreads(ctx context.Context, org externalRef0.Org, params *ListOrganizationConversationThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListOrganizationConversationThreadsRequest(c.Server, org, params)
 	if err != nil {
@@ -1324,11 +1361,12 @@ func (c *Client) ListOrganizationConversationThreads(ctx context.Context, org ex
 	return c.Client.Do(req)
 }
 
-// StartOrganizationConversationThreadWithBody Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartOrganizationConversationThreadWithBody Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /orgs/{org}/conversation/threads (the `StartOrganizationConversationThread` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) StartOrganizationConversationThreadWithBody(ctx context.Context, org externalRef0.Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartOrganizationConversationThreadRequestWithBody(c.Server, org, contentType, body)
 	if err != nil {
@@ -1341,11 +1379,12 @@ func (c *Client) StartOrganizationConversationThreadWithBody(ctx context.Context
 	return c.Client.Do(req)
 }
 
-// StartOrganizationConversationThread Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartOrganizationConversationThread Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /orgs/{org}/conversation/threads (the `StartOrganizationConversationThread` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) StartOrganizationConversationThread(ctx context.Context, org externalRef0.Org, body StartOrganizationConversationThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartOrganizationConversationThreadRequest(c.Server, org, body)
 	if err != nil {
@@ -1358,9 +1397,10 @@ func (c *Client) StartOrganizationConversationThread(ctx context.Context, org ex
 	return c.Client.Do(req)
 }
 
-// GetOrganizationConversationThread One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read.
+// GetOrganizationConversationThread One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 //
 // Corresponds with GET /orgs/{org}/conversation/threads/{thread} (the `GetOrganizationConversationThread` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) GetOrganizationConversationThread(ctx context.Context, org externalRef0.Org, threadID ThreadID, params *GetOrganizationConversationThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetOrganizationConversationThreadRequest(c.Server, org, threadID, params)
 	if err != nil {
@@ -1373,11 +1413,12 @@ func (c *Client) GetOrganizationConversationThread(ctx context.Context, org exte
 	return c.Client.Do(req)
 }
 
-// PostOrganizationConversationMessageWithBody Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostOrganizationConversationMessageWithBody Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /orgs/{org}/conversation/threads/{thread}/messages (the `PostOrganizationConversationMessage` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) PostOrganizationConversationMessageWithBody(ctx context.Context, org externalRef0.Org, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostOrganizationConversationMessageRequestWithBody(c.Server, org, threadID, contentType, body)
 	if err != nil {
@@ -1390,11 +1431,12 @@ func (c *Client) PostOrganizationConversationMessageWithBody(ctx context.Context
 	return c.Client.Do(req)
 }
 
-// PostOrganizationConversationMessage Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostOrganizationConversationMessage Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /orgs/{org}/conversation/threads/{thread}/messages (the `PostOrganizationConversationMessage` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) PostOrganizationConversationMessage(ctx context.Context, org externalRef0.Org, threadID ThreadID, body PostOrganizationConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostOrganizationConversationMessageRequest(c.Server, org, threadID, body)
 	if err != nil {
@@ -1407,9 +1449,10 @@ func (c *Client) PostOrganizationConversationMessage(ctx context.Context, org ex
 	return c.Client.Do(req)
 }
 
-// ListOrganizationConversationUpdates The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+// ListOrganizationConversationUpdates The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 //
 // Corresponds with GET /orgs/{org}/conversation/updates (the `ListOrganizationConversationUpdates` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListOrganizationConversationUpdates(ctx context.Context, org externalRef0.Org, params *ListOrganizationConversationUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListOrganizationConversationUpdatesRequest(c.Server, org, params)
 	if err != nil {
@@ -1795,9 +1838,10 @@ func (c *Client) ListBranchTimelineUpdates(ctx context.Context, org externalRef0
 	return c.Client.Do(req)
 }
 
-// ListRepositoryConversationThreads A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack.
+// ListRepositoryConversationThreads A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 //
 // Corresponds with GET /orgs/{org}/repos/{repo}/conversation (the `ListRepositoryConversationThreads` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListRepositoryConversationThreads(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationThreadsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListRepositoryConversationThreadsRequest(c.Server, org, repo, params)
 	if err != nil {
@@ -1810,11 +1854,12 @@ func (c *Client) ListRepositoryConversationThreads(ctx context.Context, org exte
 	return c.Client.Do(req)
 }
 
-// StartRepositoryConversationThreadWithBody Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartRepositoryConversationThreadWithBody Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads (the `StartRepositoryConversationThread` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) StartRepositoryConversationThreadWithBody(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartRepositoryConversationThreadRequestWithBody(c.Server, org, repo, contentType, body)
 	if err != nil {
@@ -1827,11 +1872,12 @@ func (c *Client) StartRepositoryConversationThreadWithBody(ctx context.Context, 
 	return c.Client.Do(req)
 }
 
-// StartRepositoryConversationThread Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartRepositoryConversationThread Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads (the `StartRepositoryConversationThread` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) StartRepositoryConversationThread(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, body StartRepositoryConversationThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartRepositoryConversationThreadRequest(c.Server, org, repo, body)
 	if err != nil {
@@ -1844,9 +1890,10 @@ func (c *Client) StartRepositoryConversationThread(ctx context.Context, org exte
 	return c.Client.Do(req)
 }
 
-// GetRepositoryConversationThread One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read.
+// GetRepositoryConversationThread One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 //
 // Corresponds with GET /orgs/{org}/repos/{repo}/conversation/threads/{thread} (the `GetRepositoryConversationThread` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) GetRepositoryConversationThread(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, params *GetRepositoryConversationThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRepositoryConversationThreadRequest(c.Server, org, repo, threadID, params)
 	if err != nil {
@@ -1859,11 +1906,12 @@ func (c *Client) GetRepositoryConversationThread(ctx context.Context, org extern
 	return c.Client.Do(req)
 }
 
-// PostRepositoryConversationMessageWithBody Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostRepositoryConversationMessageWithBody Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages (the `PostRepositoryConversationMessage` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) PostRepositoryConversationMessageWithBody(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostRepositoryConversationMessageRequestWithBody(c.Server, org, repo, threadID, contentType, body)
 	if err != nil {
@@ -1876,11 +1924,12 @@ func (c *Client) PostRepositoryConversationMessageWithBody(ctx context.Context, 
 	return c.Client.Do(req)
 }
 
-// PostRepositoryConversationMessage Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostRepositoryConversationMessage Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages (the `PostRepositoryConversationMessage` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) PostRepositoryConversationMessage(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, body PostRepositoryConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostRepositoryConversationMessageRequest(c.Server, org, repo, threadID, body)
 	if err != nil {
@@ -1893,9 +1942,10 @@ func (c *Client) PostRepositoryConversationMessage(ctx context.Context, org exte
 	return c.Client.Do(req)
 }
 
-// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 //
 // Corresponds with GET /orgs/{org}/repos/{repo}/conversation/updates (the `ListRepositoryConversationUpdates` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ListRepositoryConversationUpdates(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListRepositoryConversationUpdatesRequest(c.Server, org, repo, params)
 	if err != nil {
@@ -4797,53 +4847,67 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/agents/{agent}/conversation/updates (the `ListAgentConversationUpdates` operationId).
 	ListAgentConversationUpdatesWithResponse(ctx context.Context, org externalRef0.Org, agentID externalRef0.AgentID, params *ListAgentConversationUpdatesParams, reqEditors ...RequestEditorFn) (*ListAgentConversationUpdatesResponse, error)
 
-	// ListOrganizationConversationThreadsWithResponse A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack.
+	// ListOrganizationConversationThreadsWithResponse A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /orgs/{org}/conversation (the `ListOrganizationConversationThreads` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListOrganizationConversationThreadsWithResponse(ctx context.Context, org externalRef0.Org, params *ListOrganizationConversationThreadsParams, reqEditors ...RequestEditorFn) (*ListOrganizationConversationThreadsResponse, error)
 
-	// StartOrganizationConversationThreadWithBodyWithResponse Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartOrganizationConversationThreadWithBodyWithResponse Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/conversation/threads (the `StartOrganizationConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartOrganizationConversationThreadWithBodyWithResponse(ctx context.Context, org externalRef0.Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartOrganizationConversationThreadResponse, error)
 
-	// StartOrganizationConversationThreadWithResponse Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartOrganizationConversationThreadWithResponse Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/conversation/threads (the `StartOrganizationConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartOrganizationConversationThreadWithResponse(ctx context.Context, org externalRef0.Org, body StartOrganizationConversationThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*StartOrganizationConversationThreadResponse, error)
 
-	// GetOrganizationConversationThreadWithResponse One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read.
+	// GetOrganizationConversationThreadWithResponse One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /orgs/{org}/conversation/threads/{thread} (the `GetOrganizationConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetOrganizationConversationThreadWithResponse(ctx context.Context, org externalRef0.Org, threadID ThreadID, params *GetOrganizationConversationThreadParams, reqEditors ...RequestEditorFn) (*GetOrganizationConversationThreadResponse, error)
 
-	// PostOrganizationConversationMessageWithBodyWithResponse Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostOrganizationConversationMessageWithBodyWithResponse Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/conversation/threads/{thread}/messages (the `PostOrganizationConversationMessage` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostOrganizationConversationMessageWithBodyWithResponse(ctx context.Context, org externalRef0.Org, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostOrganizationConversationMessageResponse, error)
 
-	// PostOrganizationConversationMessageWithResponse Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostOrganizationConversationMessageWithResponse Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/conversation/threads/{thread}/messages (the `PostOrganizationConversationMessage` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostOrganizationConversationMessageWithResponse(ctx context.Context, org externalRef0.Org, threadID ThreadID, body PostOrganizationConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostOrganizationConversationMessageResponse, error)
 
-	// ListOrganizationConversationUpdatesWithResponse The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+	// ListOrganizationConversationUpdatesWithResponse The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /orgs/{org}/conversation/updates (the `ListOrganizationConversationUpdates` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListOrganizationConversationUpdatesWithResponse(ctx context.Context, org externalRef0.Org, params *ListOrganizationConversationUpdatesParams, reqEditors ...RequestEditorFn) (*ListOrganizationConversationUpdatesResponse, error)
 
 	// StartIssueChatThreadWithBodyWithResponse Starts a thread on the issue's chat for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
@@ -5007,53 +5071,67 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /orgs/{org}/repos/{repo}/branches/{branch}/timeline/updates (the `ListBranchTimelineUpdates` operationId).
 	ListBranchTimelineUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, branchName externalRef0.BranchName, params *ListBranchTimelineUpdatesParams, reqEditors ...RequestEditorFn) (*ListBranchTimelineUpdatesResponse, error)
 
-	// ListRepositoryConversationThreadsWithResponse A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack.
+	// ListRepositoryConversationThreadsWithResponse A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /orgs/{org}/repos/{repo}/conversation (the `ListRepositoryConversationThreads` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListRepositoryConversationThreadsWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationThreadsParams, reqEditors ...RequestEditorFn) (*ListRepositoryConversationThreadsResponse, error)
 
-	// StartRepositoryConversationThreadWithBodyWithResponse Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartRepositoryConversationThreadWithBodyWithResponse Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads (the `StartRepositoryConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartRepositoryConversationThreadWithBodyWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartRepositoryConversationThreadResponse, error)
 
-	// StartRepositoryConversationThreadWithResponse Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartRepositoryConversationThreadWithResponse Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads (the `StartRepositoryConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	StartRepositoryConversationThreadWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, body StartRepositoryConversationThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*StartRepositoryConversationThreadResponse, error)
 
-	// GetRepositoryConversationThreadWithResponse One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read.
+	// GetRepositoryConversationThreadWithResponse One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /orgs/{org}/repos/{repo}/conversation/threads/{thread} (the `GetRepositoryConversationThread` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetRepositoryConversationThreadWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, params *GetRepositoryConversationThreadParams, reqEditors ...RequestEditorFn) (*GetRepositoryConversationThreadResponse, error)
 
-	// PostRepositoryConversationMessageWithBodyWithResponse Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostRepositoryConversationMessageWithBodyWithResponse Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages (the `PostRepositoryConversationMessage` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostRepositoryConversationMessageWithBodyWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostRepositoryConversationMessageResponse, error)
 
-	// PostRepositoryConversationMessageWithResponse Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+	// PostRepositoryConversationMessageWithResponse Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages (the `PostRepositoryConversationMessage` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	PostRepositoryConversationMessageWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, body PostRepositoryConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostRepositoryConversationMessageResponse, error)
 
-	// ListRepositoryConversationUpdatesWithResponse The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+	// ListRepositoryConversationUpdatesWithResponse The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /orgs/{org}/repos/{repo}/conversation/updates (the `ListRepositoryConversationUpdates` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ListRepositoryConversationUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationUpdatesParams, reqEditors ...RequestEditorFn) (*ListRepositoryConversationUpdatesResponse, error)
 
 	// StartDeliveryChatThreadWithBodyWithResponse Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
@@ -8362,11 +8440,13 @@ func (c *ClientWithResponses) ListAgentConversationUpdatesWithResponse(ctx conte
 	return ParseListAgentConversationUpdatesResponse(rsp)
 }
 
-// ListOrganizationConversationThreadsWithResponse A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack.
+// ListOrganizationConversationThreadsWithResponse A page of the viewer's own conversation about the organization, which only they read: its threads newest first, each with its messages in the order they were posted; takes org.read. Its updatesCursor is where the conversation's updates stood when the page was read: listOrganizationConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /orgs/{org}/conversation (the `ListOrganizationConversationThreads` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListOrganizationConversationThreadsWithResponse(ctx context.Context, org externalRef0.Org, params *ListOrganizationConversationThreadsParams, reqEditors ...RequestEditorFn) (*ListOrganizationConversationThreadsResponse, error) {
 	rsp, err := c.ListOrganizationConversationThreads(ctx, org, params, reqEditors...)
 	if err != nil {
@@ -8375,11 +8455,13 @@ func (c *ClientWithResponses) ListOrganizationConversationThreadsWithResponse(ct
 	return ParseListOrganizationConversationThreadsResponse(rsp)
 }
 
-// StartOrganizationConversationThreadWithBodyWithResponse Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartOrganizationConversationThreadWithBodyWithResponse Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /orgs/{org}/conversation/threads (the `StartOrganizationConversationThread` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) StartOrganizationConversationThreadWithBodyWithResponse(ctx context.Context, org externalRef0.Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartOrganizationConversationThreadResponse, error) {
 	rsp, err := c.StartOrganizationConversationThreadWithBody(ctx, org, contentType, body, reqEditors...)
 	if err != nil {
@@ -8388,11 +8470,12 @@ func (c *ClientWithResponses) StartOrganizationConversationThreadWithBodyWithRes
 	return ParseStartOrganizationConversationThreadResponse(rsp)
 }
 
-// StartOrganizationConversationThreadWithResponse Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartOrganizationConversationThreadWithResponse Starts a thread on the viewer's conversation about the organization, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /orgs/{org}/conversation/threads (the `StartOrganizationConversationThread` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) StartOrganizationConversationThreadWithResponse(ctx context.Context, org externalRef0.Org, body StartOrganizationConversationThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*StartOrganizationConversationThreadResponse, error) {
 	rsp, err := c.StartOrganizationConversationThread(ctx, org, body, reqEditors...)
 	if err != nil {
@@ -8401,11 +8484,13 @@ func (c *ClientWithResponses) StartOrganizationConversationThreadWithResponse(ct
 	return ParseStartOrganizationConversationThreadResponse(rsp)
 }
 
-// GetOrganizationConversationThreadWithResponse One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read.
+// GetOrganizationConversationThreadWithResponse One of the threads of the viewer's conversation about the organization, with its messages in the order they were posted; takes org.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /orgs/{org}/conversation/threads/{thread} (the `GetOrganizationConversationThread` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) GetOrganizationConversationThreadWithResponse(ctx context.Context, org externalRef0.Org, threadID ThreadID, params *GetOrganizationConversationThreadParams, reqEditors ...RequestEditorFn) (*GetOrganizationConversationThreadResponse, error) {
 	rsp, err := c.GetOrganizationConversationThread(ctx, org, threadID, params, reqEditors...)
 	if err != nil {
@@ -8414,11 +8499,13 @@ func (c *ClientWithResponses) GetOrganizationConversationThreadWithResponse(ctx 
 	return ParseGetOrganizationConversationThreadResponse(rsp)
 }
 
-// PostOrganizationConversationMessageWithBodyWithResponse Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostOrganizationConversationMessageWithBodyWithResponse Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /orgs/{org}/conversation/threads/{thread}/messages (the `PostOrganizationConversationMessage` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) PostOrganizationConversationMessageWithBodyWithResponse(ctx context.Context, org externalRef0.Org, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostOrganizationConversationMessageResponse, error) {
 	rsp, err := c.PostOrganizationConversationMessageWithBody(ctx, org, threadID, contentType, body, reqEditors...)
 	if err != nil {
@@ -8427,11 +8514,12 @@ func (c *ClientWithResponses) PostOrganizationConversationMessageWithBodyWithRes
 	return ParsePostOrganizationConversationMessageResponse(rsp)
 }
 
-// PostOrganizationConversationMessageWithResponse Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostOrganizationConversationMessageWithResponse Posts a message to one of the threads of the viewer's conversation about the organization; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /orgs/{org}/conversation/threads/{thread}/messages (the `PostOrganizationConversationMessage` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) PostOrganizationConversationMessageWithResponse(ctx context.Context, org externalRef0.Org, threadID ThreadID, body PostOrganizationConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostOrganizationConversationMessageResponse, error) {
 	rsp, err := c.PostOrganizationConversationMessage(ctx, org, threadID, body, reqEditors...)
 	if err != nil {
@@ -8440,11 +8528,13 @@ func (c *ClientWithResponses) PostOrganizationConversationMessageWithResponse(ct
 	return ParsePostOrganizationConversationMessageResponse(rsp)
 }
 
-// ListOrganizationConversationUpdatesWithResponse The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+// ListOrganizationConversationUpdatesWithResponse The changes to the viewer's conversation about the organization after a cursor, in order, each with its thread and message as they are now; takes org.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /orgs/{org}/conversation/updates (the `ListOrganizationConversationUpdates` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListOrganizationConversationUpdatesWithResponse(ctx context.Context, org externalRef0.Org, params *ListOrganizationConversationUpdatesParams, reqEditors ...RequestEditorFn) (*ListOrganizationConversationUpdatesResponse, error) {
 	rsp, err := c.ListOrganizationConversationUpdates(ctx, org, params, reqEditors...)
 	if err != nil {
@@ -8752,11 +8842,13 @@ func (c *ClientWithResponses) ListBranchTimelineUpdatesWithResponse(ctx context.
 	return ParseListBranchTimelineUpdatesResponse(rsp)
 }
 
-// ListRepositoryConversationThreadsWithResponse A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack.
+// ListRepositoryConversationThreadsWithResponse A page of the viewer's own conversation about the repository, which only they read: its threads newest first, each with its messages in the order they were posted; takes repo.read. Its updatesCursor is where the conversation's updates stood when the page was read: listRepositoryConversationUpdates after it answers every change the page may lack. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationThreads.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /orgs/{org}/repos/{repo}/conversation (the `ListRepositoryConversationThreads` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListRepositoryConversationThreadsWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationThreadsParams, reqEditors ...RequestEditorFn) (*ListRepositoryConversationThreadsResponse, error) {
 	rsp, err := c.ListRepositoryConversationThreads(ctx, org, repo, params, reqEditors...)
 	if err != nil {
@@ -8765,11 +8857,13 @@ func (c *ClientWithResponses) ListRepositoryConversationThreadsWithResponse(ctx 
 	return ParseListRepositoryConversationThreadsResponse(rsp)
 }
 
-// StartRepositoryConversationThreadWithBodyWithResponse Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartRepositoryConversationThreadWithBodyWithResponse Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads (the `StartRepositoryConversationThread` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) StartRepositoryConversationThreadWithBodyWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartRepositoryConversationThreadResponse, error) {
 	rsp, err := c.StartRepositoryConversationThreadWithBody(ctx, org, repo, contentType, body, reqEditors...)
 	if err != nil {
@@ -8778,11 +8872,12 @@ func (c *ClientWithResponses) StartRepositoryConversationThreadWithBodyWithRespo
 	return ParseStartRepositoryConversationThreadResponse(rsp)
 }
 
-// StartRepositoryConversationThreadWithResponse Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+// StartRepositoryConversationThreadWithResponse Starts a thread on the viewer's conversation about the repository, with its first message, and the conversation with its first thread; takes repo.read. A conversation's threads point at no file, so an anchor answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: startAgentConversationThread.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads (the `StartRepositoryConversationThread` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) StartRepositoryConversationThreadWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, body StartRepositoryConversationThreadJSONRequestBody, reqEditors ...RequestEditorFn) (*StartRepositoryConversationThreadResponse, error) {
 	rsp, err := c.StartRepositoryConversationThread(ctx, org, repo, body, reqEditors...)
 	if err != nil {
@@ -8791,11 +8886,13 @@ func (c *ClientWithResponses) StartRepositoryConversationThreadWithResponse(ctx 
 	return ParseStartRepositoryConversationThreadResponse(rsp)
 }
 
-// GetRepositoryConversationThreadWithResponse One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read.
+// GetRepositoryConversationThreadWithResponse One of the threads of the viewer's conversation about the repository, with its messages in the order they were posted; takes repo.read. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: getAgentConversationThread.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /orgs/{org}/repos/{repo}/conversation/threads/{thread} (the `GetRepositoryConversationThread` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) GetRepositoryConversationThreadWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, params *GetRepositoryConversationThreadParams, reqEditors ...RequestEditorFn) (*GetRepositoryConversationThreadResponse, error) {
 	rsp, err := c.GetRepositoryConversationThread(ctx, org, repo, threadID, params, reqEditors...)
 	if err != nil {
@@ -8804,11 +8901,13 @@ func (c *ClientWithResponses) GetRepositoryConversationThreadWithResponse(ctx co
 	return ParseGetRepositoryConversationThreadResponse(rsp)
 }
 
-// PostRepositoryConversationMessageWithBodyWithResponse Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostRepositoryConversationMessageWithBodyWithResponse Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages (the `PostRepositoryConversationMessage` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) PostRepositoryConversationMessageWithBodyWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostRepositoryConversationMessageResponse, error) {
 	rsp, err := c.PostRepositoryConversationMessageWithBody(ctx, org, repo, threadID, contentType, body, reqEditors...)
 	if err != nil {
@@ -8817,11 +8916,12 @@ func (c *ClientWithResponses) PostRepositoryConversationMessageWithBodyWithRespo
 	return ParsePostRepositoryConversationMessageResponse(rsp)
 }
 
-// PostRepositoryConversationMessageWithResponse Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409.
+// PostRepositoryConversationMessageWithResponse Posts a message to one of the threads of the viewer's conversation about the repository; takes repo.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message answers 409. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: postAgentConversationMessage.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /orgs/{org}/repos/{repo}/conversation/threads/{thread}/messages (the `PostRepositoryConversationMessage` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) PostRepositoryConversationMessageWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, threadID ThreadID, body PostRepositoryConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*PostRepositoryConversationMessageResponse, error) {
 	rsp, err := c.PostRepositoryConversationMessage(ctx, org, repo, threadID, body, reqEditors...)
 	if err != nil {
@@ -8830,11 +8930,13 @@ func (c *ClientWithResponses) PostRepositoryConversationMessageWithResponse(ctx 
 	return ParsePostRepositoryConversationMessageResponse(rsp)
 }
 
-// ListRepositoryConversationUpdatesWithResponse The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
+// ListRepositoryConversationUpdatesWithResponse The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is. Deprecated, since what is asked of an agent is asked in the viewer's conversation with it: listAgentConversationUpdates.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /orgs/{org}/repos/{repo}/conversation/updates (the `ListRepositoryConversationUpdates` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ListRepositoryConversationUpdatesWithResponse(ctx context.Context, org externalRef0.Org, repo externalRef0.Repo, params *ListRepositoryConversationUpdatesParams, reqEditors ...RequestEditorFn) (*ListRepositoryConversationUpdatesResponse, error) {
 	rsp, err := c.ListRepositoryConversationUpdates(ctx, org, repo, params, reqEditors...)
 	if err != nil {

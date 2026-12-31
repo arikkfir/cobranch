@@ -111,7 +111,7 @@ func deliverMerges(ctx context.Context, pool *pgxpool.Pool) error {
 }
 
 // moveAskedThreads moves the threads of the conversations about organizations and repositories that asked an agent into
-// their owners' conversations with it, once their tasks have ended
+// their owners' conversations with it, once no pod works in them
 // (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/conversations.mdx, "Rollout").
 func moveAskedThreads(ctx context.Context, pool *pgxpool.Pool) error {
 	service := chats.NewService(postgres.NewChatStore(pool), nil, nil, auth.NewAuthorizer(postgres.NewOrgStore(pool)))
