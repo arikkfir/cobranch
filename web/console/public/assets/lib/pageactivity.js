@@ -2,10 +2,10 @@
 
 import { activity } from "./activity.js";
 import { linkedMessage, linkedThread } from "./chat.js";
-import { hasActivity } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { replaceKeeping } from "./keepstate.js";
 import { visiting } from "./organization.js";
+import { hasActivity } from "./shownactivity.js";
 import { base, follows, me, shownAddress } from "./state.js";
 import { secondaryButton, segmentedControl } from "./ui/actions.js";
 

@@ -13,7 +13,6 @@ import { tabsOf } from "../../lib/tabs.js";
 // is at <repository>/settings/general, and at <repository>/settings too, where a phone shows the parts alone (lib/settings.css).
 export const nav = { label: "Settings", order: 90, glyph: "settings" };
 export const heading = false;
-export const hint = ({ repo }) => "Say what you want to change: “let Noa manage secrets in " + repo.slug + "”";
 
 // partOf is the part that the route names after settings/, "" for General, and tabOf its tab's module, whether or not the
 // viewer may open it.

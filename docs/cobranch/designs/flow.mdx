@@ -28,7 +28,7 @@ Today's Console shows everything a page knows with the same weight. A person rea
 | Getting around     | A sidebar and a top bar, both fixed                 | One floating island, and crumbs in the page                                                                                          |
 | The head of a page | A title, a tag and tabs                             | A sentence that says how things stand, then facets whose captions say their state                                                    |
 | A branch in a list | A row with a status pill                            | A line of six stops: Push, Checks, Preview, Review, Queue, Live                                                                      |
-| Conversation       | A pane on the right that follows the page           | In the activity of an issue, an epic, a branch and a delivery; a page of its own for the rest; the ask bar everywhere else           |
+| Conversation       | A pane on the right that follows the page           | In the activity of an issue, an epic, a branch and a delivery; a page of its own for the rest, which also opens over any other page  |
 | Surfaces           | Flat cards with a border, on white, with 36 px rows | Raised cards without one, on a grey canvas, with taller rows and no dividers                                                         |
 | A repository       | Opens on its branches                               | Opens on its README, or on an overview Cobranch wrote when there is none                                                             |
 
@@ -76,13 +76,12 @@ flowchart TB
     Island["The island<br/>and its menus"]
     Page["main.page<br/>crumbs, sentence,<br/>facets, content"]
     Host["The conversation<br/>host"]
-    Bar["The ask bar<br/>and the palette"]
+    Palette["The palette"]
   end
   Ui --> Island
   Ui --> Page
   Words --> Page
   Page -->|"its subject,<br/>where it shows"| Host
-  Bar -->|"posts to the<br/>page's subject"| Host
   Page --> Scroll["lib/scroll.js<br/>what scrolls"]
   Page --> Live["lib/live.js<br/>held reads, redraws"]
   Island --> Live
@@ -119,7 +118,7 @@ flowchart LR
   end
   subgraph Then["In Flow"]
     R["console.css<br/>a reset"]
-    F["assets/ui/<br/>actions, forms, status and people, containers, overlay, data, code, conversation, shell, ask bar, palette"]
+    F["assets/ui/<br/>actions, forms, status and people, containers, overlay, data, code, conversation, shell, palette"]
     D["assets/ui/document.css<br/>what frames lift"]
   end
   A --> R
@@ -130,11 +129,11 @@ flowchart LR
 ```
 
 - **Bare elements lose their rules first.** `console.css` styles every `form`, `label`, `input`, `h3`, `p` and `a`, and each new component would fight it. The Bare elements slice gives those rules to classes, changes no pixel, and comes before any restyle.
-- **A family is one stylesheet:** `actions.css` came first. Two have one for each of their modules: Code, and Getting around, whose `askbar.css` and `palette.css` are the Ask bar's and the Palette's beside `shell.css`. The directory is linked after `components.css` and before `lib/` and the pages, an order `lib/assets.js` spells out, so a page's stylesheet can say where a component stands. Inside it the order says nothing: a family's rules name its own classes. A new directory is invisible until both `index.html` and `lib/assets.js` list it, so a test holds the two equal to the directories on disk.
+- **A family is one stylesheet:** `actions.css` came first. Two have one for each of their modules: Code, and Getting around, whose `palette.css` is the Palette's beside `shell.css`. The directory is linked after `components.css` and before `lib/` and the pages, an order `lib/assets.js` spells out, so a page's stylesheet can say where a component stands. Inside it the order says nothing: a family's rules name its own classes. A new directory is invisible until both `index.html` and `lib/assets.js` list it, so a test holds the two equal to the directories on disk.
 - **Selectors stay flat.** A frame's document draws with the page's own rules: `lib/ui/document.js` reads them from the loaded stylesheets by selector and writes them into the frame, so there is no second copy to keep the same. Those of a document itself are `document.css`; a pill's, a status icon's and a principal's are in `status-and-people.css`, a mention's in `conversation.css`, the numbered steps' in `data.css`, a notice's and a card's in `containers.css`, and those of its tabs, which are Facets, in `actions.css`. None sits inside `@layer`, `@media` or another selector, but for a query of what the reader prefers, and none sets a shorthand and then a part of it, since a browser gives such a rule back without its `var()`. A test holds both (`document.test.js`).
 - **Nothing added to a page restyles all of it.** A selector with a `:has()` before its last part names that part by a class, an ID or an attribute. Without one, a word added anywhere has the browser restyle every element: 100 ms on the catalogue, where it takes 4. Boxes drawn in the same frame, such as the marks behind the inline code of each Markdown text box, are all measured before any is changed, for the same reason. Tests hold both (`restyles.test.js`, `codemarks.test.js`).
 - **Names keep the rule:** a class is named after its Figma component. The mock-up's own class names are not copied, since `.row`, `.chip` and `.card` already mean something else here.
-- **One ladder of layers.** Every `z-index` is a custom property of one list, at the head of `overlay.css`, the lowest first: what stays over the part of a page it belongs to, that part's own header, a page's header, a panel over a narrow page, the ask bar, the conversation over the page, the island and the phone's bars, a popover, and the line that says a page is loading. `layers.test.js` checks their order, and that no rule has a number of its own but one: the tint of a changed block lies behind its words, at -1, in a document's frame, which holds nothing else. A dialog and a tooltip need none: the browser puts them above them all.
+- **One ladder of layers.** Every `z-index` is a custom property of one list, at the head of `overlay.css`, the lowest first: what stays over the part of a page it belongs to, that part's own header, a page's header, a panel over a narrow page, the conversation over the page, the island and the phone's bars, a popover, and the line that says a page is loading. `layers.test.js` checks their order, and that no rule has a number of its own but one: the tint of a changed block lies behind its words, at -1, in a document's frame, which holds nothing else. A dialog and a tooltip need none: the browser puts them above them all.
 
 ### Component builders
 
@@ -194,7 +193,7 @@ flowchart LR
   - A dialog is 520 wide, or 720 with a table or a log. Its title and its buttons stay while its body scrolls between them, and it opens on its first field. A press on the scrim closes it only where it began there too, so that a selection that ends outside a field keeps what was typed. What can't be undone is asked in one, never in the browser's own `confirm()`.
   - A tooltip shows what a `title` says, in place of the browser's own: after a rest of the mouse, and once the keyboard reaches what has it. A chart's day says its amount in one too, at once. It takes no press: one goes to what it covers, such as the next row of a list, and it gives way as the mouse gets there.
 - All of them stand on opaque grounds, so their text passes AA whatever lies beneath, for a reader who asked for less transparency as for any other. They move only for whoever didn't ask for less motion. `contrast.test.js` and `motion.test.js` hold both. Glass is the island's and the phone's bars'.
-- **Getting around is one module** (`lib/ui/shell.js`, `ui/shell.css`): the island and the menus it opens, the crumbs, and on a phone the header and the bar of places. The Ask bar has its own (`lib/ui/askbar.js`, `ui/askbar.css`), as the Palette does (`lib/ui/palette.js`, `ui/palette.css`). `lib/shell.css` holds what isn't the family's: the page's room under the island, the way past it, and where a conversation shows: over the page or as the page itself. The rules of its own:
+- **Getting around is one module** (`lib/ui/shell.js`, `ui/shell.css`): the island and the menus it opens, the crumbs, and on a phone the header and the bar of places. The Palette has its own (`lib/ui/palette.js`, `ui/palette.css`). `lib/shell.css` holds what isn't the family's: the page's room under the island, the way past it, and where a conversation shows: over the page or as the page itself. The rules of its own:
   - The island stands while pages change. Its builder answers the element and `show`, which the shell tells each time all that holds now. A part whose data are the same, such as a place, stays where it is, so that a hover and the focus outlive a move to another page, and so does a menu opened while that page loads. One whose data changed is drawn anew: its menu closes, and the focus goes to what took its place. The phone's header and bar are built alike.
   - A menu shows at once what is known. It says in the rest's place that it loads, that it failed, with Try again, or that there is nothing. A place's menu is as wide in each state, so that it stays where it is as it fills, and past 480 high it scrolls.
   - Words on glass are `fg/default` or `fg/muted`, which pass AA whatever scrolls beneath, and `fg/subtle` is for icons alone. `contrast.test.js` holds them to it over the worst ground. For whoever asked for less transparency, or set colours of their own, the ground is solid. The island and the phone's bars don't print, nor do a menu left open and a conversation over the page, and the page then takes the whole width of the paper. A Conversation page prints the thread that shows. It is never laid out there as on a phone, whose rules are a screen's alone. An upright sheet is narrower than most windows though, so what stands side by side only in a wide one stacks on it, as it does in a narrow window. Nothing on paper scrolls: long lines of code wrap, an answer in a task's transcript and an issue's side panel, which follows its list, show to their end, and a table shows whole, which a browser shrinks the page for, by a third at most. A written document draws by the same rules in its frame, which is as tall as the document is on the sheet. A browser doesn't shrink the page for what a frame holds, so in a document the words of a table wider than the sheet break where they must. A board runs on over as many sheets as its cards take, each card whole on one, and what follows it on the page comes after. One of more columns than that leaves room for is cut.
@@ -233,7 +232,7 @@ flowchart LR
 <Flow
   id="fig-shell"
   title="Everything the shell held finds a new place"
-  label="Today: a sidebar on the left, a top bar over the page with crumbs and the avatar, the content, which scrolls with the document under the bar, and a conversation pane on the right. In Flow: the island floats at the top with the organization, its places, search and the avatar; the document scrolls under it, with crumbs, a sentence, facets and content; the activity of an issue, an epic, a branch or a delivery stands at its right, in the conversation's place; the ask bar floats at the bottom of every other page."
+  label="Today: a sidebar on the left, a top bar over the page with crumbs and the avatar, the content, which scrolls with the document under the bar, and a conversation pane on the right. In Flow: the island floats at the top with the organization, its places, search and the avatar; the document scrolls under it, with crumbs, a sentence, facets and content; the activity of an issue, an epic, a branch or a delivery stands at its right, in the conversation's place."
   width={760}
   groups={[
       { x: 8, y: 8, w: 364, h: 332, label: 'Today' },
@@ -247,7 +246,6 @@ flowchart LR
       { id: 'island', x: 430, y: 40, w: 280, h: 44, title: 'Island', lines: ['organization, places, search, avatar'], tone: 'accent' },
       { id: 'doc', x: 400, y: 92, w: 220, h: 184, title: 'The document', lines: ['scrolls under the island:', 'crumbs, a sentence,', 'facets, content'] },
       { id: 'aside', x: 628, y: 92, w: 112, h: 184, title: 'Activity', lines: ['of an issue, an', 'epic, a branch', 'or a delivery'] },
-      { id: 'bar', x: 430, y: 284, w: 280, h: 44, title: 'Ask bar', lines: ['on every other page'], tone: 'accent' },
     ]}
 />
 
@@ -329,14 +327,14 @@ The document scrolls, under the island. Whatever the shell draws over the page i
 - **The place is the Console's to keep** (`lib/place.js`), since a browser would go back to it before the page has drawn. `history.scrollRestoration` is `manual`, and the place is in the state of the address's own entry in the history: it is kept every 400 ms while the page scrolls, and as a link or a reload leaves it. So whoever writes over an entry keeps its state, and a test fails a `replaceState` that doesn't. Only a page that takes the place of the one shown drops it, as a list with another filter does: it opens at its top, as by a link. Try again, on a page that couldn't be read, goes back to the place.
 - **A list that reads on as it scrolls comes back as long as it was.** With the place is how many pages the page had read of each group of a table of issues, and the table reads as many before it shows. What a reader did by hand isn't kept: a group they closed is open again, and the rows that Older or Show more brought are gone, so such a page can open at its end, above their place.
 - **The way back ends** once the reader scrolls, or five seconds after the page drew. Until then the page goes to its place again as it grows, its scroll anchoring is off, and a log that grows doesn't take the reader to its end, unless that is where they left it.
-- **The shell says once what it covers.** `--inset-top` and `--inset-bottom`, on `html`, are what lies over each end of the window, with room for a control's focus ring. They are the document's `scroll-padding`, so neither an anchor nor Tab brings a part up under the island, and `lib/scroll.js` reads them there. They are the island's and the phone's bars' [own sizes](#component-builders), with the ask bar's, one line of words high, while it shows, and what sticks, is fixed or is as high as what shows goes by them too. The centred panels and the consent page have no shell, so none of this, nor a gutter for the scrollbar.
+- **The shell says once what it covers.** `--inset-top` and `--inset-bottom`, on `html`, are what lies over each end of the window, with room for a control's focus ring. They are the document's `scroll-padding`, so neither an anchor nor Tab brings a part up under the island, and `lib/scroll.js` reads them there. They are the island's and the phone's bars' [own sizes](#component-builders), and what sticks, is fixed or is as high as what shows goes by them too. The centred panels and the consent page have no shell, so none of this, nor a gutter for the scrollbar.
 - **The shell's parts are fixed, not sticky.** A browser that brings a sticky part's button into view, as Tab reaches it, takes the page to where that part would lie: to its top.
 - **Nothing makes the page wider than the window.** The board scrolls sideways by itself, at a height of its own, and wide content scrolls inside its card or goes on to another line. The browser job holds that for each page at seven widths: 1440, 1101, 1024, 768, 767, 390 and 360.
 - **What covers the page stops it:** an open dialog. A menu and the conversation scroll to their ends without going on to scroll the page.
 
 ### Redraw guards
 
-A page draws itself again when what it follows changes. It must not do that under a person's hands, so a redraw waits while a dialog or a menu is open, or a field of the page is in use. For a menu, the rule today is any `.app-popover` in the document. The ask bar is always there: marked as one, it would hold back every redraw for good.
+A page draws itself again when what it follows changes. It must not do that under a person's hands, so a redraw waits while a dialog or a menu is open, or a field of the page is in use. For a menu, the rule today is any `.app-popover` in the document. The island is always there: marked as one, it would hold back every redraw for good.
 
 - **Only what a redraw would destroy holds it:** an open dialog, a menu that opened from the page, its heading included, and a field or an edited sentence of the page in use.
 - **The question is asked in one place.** Two modules ask the document themselves today: `writing()` in `lib/live.js`, for every page, and `idle()` in `lib/issuegroups.js`, for every table and board of issues. With the first changed alone, the lists of issues would stand still behind an open menu of the island. Both call one function.
@@ -346,14 +344,14 @@ A page draws itself again when what it follows changes. It must not do that unde
 
 ### The conversation host
 
-A message has one element with its ID, whichever page shows it. So one module (`lib/conversationhost.js`) owns the only board that carries message IDs. It sits in the shell, beside `main.page` and never in it, and a page only says where it shows: its module exports `placement`, `"beside"`, `"over"` or `"page"`, next to its `subject`. The threads drawn among a diff's lines are boards without IDs, as today.
+A message has one element with its ID, whichever page shows it. So one module (`lib/conversationhost.js`) owns the only board that carries message IDs. It sits in the shell, beside `main.page` and never in it, and a page only says where it shows: its module exports `placement`, `"over"` or `"page"`, next to its `subject`. The threads drawn among a diff's lines are boards without IDs, as today.
 
 ```mermaid
 flowchart LR
   Page["A page declares<br/>its subject and placement"] --> Host{"The conversation host"}
   Page -->|"an issue, an epic,<br/>a branch, an archived branch,<br/>a delivery"| Activity["Its activity, on the page"]
   Host -->|"a repository, an agent,<br/>an organization, on its<br/>Conversation page"| Own["The page"]
-  Host -->|"a branch's change, a file,<br/>a run, an environment,<br/>an answer to the ask bar,<br/>and any other"| Over["Over the page"]
+  Host -->|"a branch's change, a file,<br/>a run, an environment,<br/>and any other"| Over["Over the page"]
 ```
 
 | Where           | What it is                                                                                                                                                    | Open                                                                                                   |
@@ -362,11 +360,10 @@ flowchart LR
 | The page itself | The threads as a list, the newest first, beside one of them, whole, under the heading that the page draws ([The Conversation pages](#the-conversation-pages)) | Always. Nothing closes it, so the island has no button for it there, and its keys lead to its composer |
 
 - **On a phone it covers the page.** Figma draws no conversation over a page: it follows what the pane did before.
-- **A page can still have one beside it** (`"beside"`), a card of 340 at its end, from 1101 wide. No page does: it goes with the pane, in [KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076).
 - **It comes with its page.** Its place and its room change as the next page takes the place of the last, never before, and a card shows once its messages are read, so nothing is drawn and then replaced.
 - **Pages call it** by `converse`, `converseOn`, `compose`, `openThread` and `openMessage`. A button fills in a message.
 - **An unsent draft survives a redraw,** because no redraw reaches the host: a page that draws itself again keeps the conversation it has while its subject is read anew. It survives the conversation's own going too: closed, or left for another page's, what the viewer wrote and whom it asks wait in the host until the Console loads again, a reply's as a new thread's. A message on its way waits there only if it isn't sent, and what a page starts for the viewer goes after their own words.
-- **An activity takes its place.** The page of an issue, a branch or a delivery has [its activity](#the-activity) and no conversation, so no page has one beside it any more. The change of a branch takes the page's whole width, and has the conversation over it. A table or a board has the organization's or the repository's, which is away while the activity of the issue selected shows (`converseOn`). A page says that it has an activity by `hasActivity`, and a link to a message then opens there.
+- **An activity takes its place.** The page of an issue, a branch or a delivery has [its activity](#the-activity) and no conversation. The change of a branch takes the page's whole width, and has the conversation over it. A table or a board has the organization's or the repository's, which is away while the activity of the issue selected shows (`converseOn`). A page says that it has an activity by `hasActivity`, and a link to a message then opens there.
 - **Links keep landing.** `#thread-…` and `#message-…` open one element in each placement. The API's links to what was said in a conversation of the viewer's own name its subject alone, so `/<org>#message-…`, `/<org>/<repo>#message-…` and `/<org>/agents/<id>#message-…` lead to its Conversation page.
 - **What a conversation is doesn't change:** its subjects, who reads it, the mentions, the queue for an agent ([Conversations](./conversations.mdx)).
 
@@ -465,29 +462,9 @@ The viewer's own conversation about an organization, about a repository or with 
 - **A visitor has none,** as they have no conversation of their own, and the address leads to the organization, or to the repository.
 - **No repository is named `conversation`:** the organization's page has that address. A repository that had the name moved to `conversation-repository`, or to the first of `conversation-repository-2`, `-3` and on that was free, and its API and Git addresses still answer under the old one.
 
-### The ask bar and the palette
+### The palette
 
-The bar is the composer of the page's own subject. What it says is written before it is built, because a sentence typed in the wrong place can't be taken back.
-
-| Question                               | Answer                                                                                                                                                                                                                                                                                   |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Who reads what I type?                 | Where the page's subject is a branch, everyone who reads that. Elsewhere, me alone, or me and the agent on an agent's pages. The mark at the bar's start says which, always in sight: "#419 everyone who reads it"                                                                       |
-| What does Ask do with no agent picked? | It asks which: the agents open over the bar, picking one sends, and the last row sends to nobody. There is no answer from Cobranch itself ([L4](./flow/later.mdx))                                                                                                                       |
-| Who may give work?                     | Whoever holds `agents.assign`, as today. Without it the bar names no agent, and posts what is written                                                                                                                                                                                    |
-| Where is there no bar?                 | For a visitor, on a page without an organization, and where the page's own composer shows, as a Conversation page's always does. One place to write is enough, so on a branch the bar waits until the conversation is tucked away, and an issue's page, which has its activity, has none |
-| And on a phone?                        | A round button beside the bar of places, which opens it in that bar's place                                                                                                                                                                                                              |
-
-- **It is the conversation's composer, in another place** (`lib/askbar.js`). The host tells it the page's subject and hands it that subject's drafts whenever the conversation doesn't show, so half a sentence in one is in the other. Whoever writes in one goes on writing in the other as they take each other's place. What it sends starts a thread, at which the conversation then opens, with the focus. A viewer who moved on meanwhile stays where they are.
-- **It shows where the viewer may start a thread there,** and nowhere else: not to whoever only reads the branch, nor on a page of a branch that isn't live any more.
-- **It names the subject, not the item on the page,** a file or a run, since the words land in the branch's conversation. It stays with the subject that it names until the next page's is known, and takes no words meanwhile.
-- **What a page has written for the viewer goes in it** (`compose`), after what they wrote themselves, and nothing is sent before they send it.
-- **Nothing is picked for them.** "Ask which agent?" opens with no row marked, so that Enter pressed twice sends nothing, and whoever types on goes on in the bar.
-- **What couldn't be sent stays in it,** with why. The words are no draft while they are on their way, so they are never there to be sent twice. A viewer who moved on is told on whatever page they are, and the words wait in the conversation that they were for.
-- **Before a word is written it says what could be asked:** the subject's own words, or those of a list's page (`hint`).
-
-#### The palette
-
-⌘K, or Ctrl+K elsewhere than on a Mac, opens a search field in the bar's place, over which the names that its words find stand. So do Search on the island, the magnifier of a phone's header and the key at the bar's end. It has two groups: **Jump to** finds, by name, what the Console already lists, and **Give work** hands an agent a task, for whoever holds `agents.assign`.
+⌘K, or Ctrl+K elsewhere than on a Mac, opens a search field at the foot of the page, over which the names that its words find stand. So do Search on the island and the magnifier of a phone's header. It has two groups: **Jump to** finds, by name, what the Console already lists, and **Give work** hands an agent a task, for whoever holds `agents.assign`.
 
 | Jump to finds                                        | By                             | For a visitor                            |
 | ---------------------------------------------------- | ------------------------------ | ---------------------------------------- |
@@ -498,7 +475,7 @@ The bar is the composer of the page's own subject. What it says is written befor
 | Artifacts                                            | Title                          | None                                     |
 | Issues and epics                                     | Identifier, title, description | Those of the public repository on screen |
 
-- **Its field is its own, and sends nothing.** Were it the bar's, Enter would send or go by what happens to match, and a sentence sent by mistake can't be taken back. What is half written in the bar stays there meanwhile, out of sight.
+- **Its field sends nothing.** Were it a composer too, Enter would send or go by what happens to match, and a sentence sent by mistake can't be taken back.
 - **It finds names alone.** It doesn't search code, messages or logs ([L3](./flow/later.mdx)), and says so where nothing has the name typed.
 - **It asks for what its viewer may read, and for nothing else.** Its lists are those of the island's menus, by the same `allowed`, and a visitor's issues are those of the public repository on screen. So nothing closed is found, or counted.
 - **The nearest name comes first:** one typed whole, one that starts with the words, one with a word that starts so, then any that holds them. Among equals, what the page is in and what the viewer opened last. At most eight rows show, and four of a kind while another kind has some.
@@ -530,7 +507,7 @@ A page is as wide as the window, between paddings of 40, or 16 on a phone (the o
 
 Running text keeps to 760, so that its lines stay readable: a paragraph, an issue's text, a message, a list of a document. `console.css` says it once (`--text-width`); a paragraph takes it from the shell (`lib/shell.css`) unless its class says another width, as a Hero's does, and a document from its own rules (`ui/document.css`). What holds a table, code or a picture there is as wide as the document.
 
-A conversation beside the page is 340. An activity takes about a third of the window, 440 at least and 720 at most (`--activity-width`), and the page ends 40 before it. In a window up to 1199 it has a tab of its own. The panel of the issue selected in the table or on the board is as wide, and the list ends 40 before it too. In a window of 1100 or less it lies over the page.
+An activity takes about a third of the window, 440 at least and 720 at most (`--activity-width`), and the page ends 40 before it. In a window up to 1199 it has a tab of its own. The panel of the issue selected in the table or on the board is as wide, and the list ends 40 before it too. In a window of 1100 or less it lies over the page.
 
 ## The slices
 
@@ -545,7 +522,7 @@ flowchart TB
   I --> H["Conversation host"]
   H --> C["Conversation pages"]
   C --> P["Pane removed"]
-  H --> B["Ask bar"] --> K["Palette"]
+  H --> K["Palette"]
   P --> A
   F --> Areas
   H --> Areas
@@ -581,17 +558,16 @@ flowchart TB
 
 ### The new shell
 
-Each merge keeps every link into a conversation working.
+Each merge keeps every link into a conversation working. A slice between the conversation's and the palette's, Ask bar, put the composer of a page's subject at the foot of the page. [KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076) took it away again.
 
 | Slice              | Brings                                                                                                                              | Needs                                           |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | Island             | The island and its budget of held requests, crumbs in the page, the document that scrolls, the phone's shell                        | Scrolling, Redraw guards, the restyled families |
 | Facets             | Facets in place of tabs                                                                                                             | Island                                          |
-| Conversation host  | One owner of the message IDs, and the placements beside and over the page                                                           | Island                                          |
+| Conversation host  | One owner of the message IDs, and the placement over the page                                                                       | Island                                          |
 | Conversation pages | The pages of a repository, an agent and an organization, and the slug `conversation`                                                | Conversation host                               |
 | Pane removed       | `lib/pane.js` gone, with its pin. A conversation that names no place is over its page, and has a budget of held requests of its own | Every subject has its place                     |
-| Ask bar            | The composer of a page's subject, at the foot of the page                                                                           | Conversation host                               |
-| Palette            | Jump to, and Give work                                                                                                              | Ask bar                                         |
+| Palette            | Jump to, and Give work                                                                                                              | Conversation host                               |
 
 ### The areas, in lanes
 
@@ -814,7 +790,7 @@ A date marks what the owner decided. The rest is this design's.
 | The window of ten repositories, the counts beside sections and the folded sidebar go (owner, 2026-12-29)                    | A menu scrolls, the counts are on its views, and the island takes no width                                                                                         | Each of them on the island                                                                                     |
 | A conversation can't be pinned (owner, 2026-12-29)                                                                          | Each has a page or a place of its own, and an address that leads to it                                                                                             | A pin on the card over a page, which then covers one page after another                                        |
 | A page is as wide as the window, and running text keeps to 760 (owner, 2026-12-30)                                          | The table and the board need the room once an issue is selected, and a page can show what it is about and what happens beside each other                           | 1280 at most, in the middle of the window, as from 2026-12-29: most of a wide window stayed empty              |
-| The bar and the island are not popovers                                                                                     | A popover holds every redraw while it is open, and these always are                                                                                                | Marking the ask bar as `.app-popover`                                                                          |
+| The island is not a popover                                                                                                 | A popover holds every redraw while it is open, and the island always is                                                                                            | Marking the island as `.app-popover`                                                                           |
 | The document scrolls                                                                                                        | A phone's own bars hide, anchors and find work as anywhere, and the island floats over it                                                                          | An inner scroller under the island                                                                             |
 | The shell holds two requests, a page three and its conversation two, and the pages over it are in a table that only shrinks | A page that joins them fails at once, and each that is there has a slice that brings it down                                                                       | Failing them all from the first day; one budget for both, which hides a shell of three beside a page of two    |
 | A menu follows one of the lists it shows                                                                                    | The shell stays at two whatever a menu shows, and what changed elsewhere still arrives                                                                             | Following each, three for Issues; dropping the organizations while a menu is open; a new read for each menu    |

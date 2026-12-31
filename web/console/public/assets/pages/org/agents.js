@@ -23,7 +23,6 @@ import { latestAgent } from "../../lib/ui/shell.js";
 // of its tasks (lib/task.js) at agents/<its ID>/tasks/<number>, and the viewer's conversation with it at agents/<its
 // ID>/conversation (Figma "An agent’s").
 export const nav = { label: "Agents", order: 50, icon: "bot", items: readLatest, rows: agentRows, monthShown: true };
-export const hint = "Give an agent work: \u201cFix the flaky test in push\u201d";
 // allowed keeps the agents, their tasks and their spend to members.
 export const allowed = (can) => can("org.read");
 

@@ -24,11 +24,11 @@ import { agents, base, isConsolePage, me } from "./state.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { codeLines } from "./ui/code.js";
 import { emptyState, failure, notice } from "./ui/containers.js";
-import { answering, artifactCard, askedState as askedStateLink, askMenu, askMenuNobody, askMenuNote, askMenuRow, cardComposer, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty,
+import { answering, artifactCard, askedState as askedStateLink, askMenu, askMenuNote, askMenuRow, cardComposer, composer, composerAsk, composerNote, composerSend, composerText, conversationEmpty,
   conversationFrame, conversationMessages, conversationThreads, fitText, markLinked, message, messageAsked, messageAsks, messageBody, messageDeleted, messageForm, messageQuote, messageReaders, messageReply, showAsked, showAskedState,
   statusReply, thread, threadAnchor, threadEnd, threadFold, threadFoot, threadLines, threadMessages, threadPlace, threadPlaceGone, threadPlaceLines, threadReplies, threadReply, threadResolved } from "./ui/conversation.js";
 import { textArea } from "./ui/forms.js";
-import { menuDivider, menuHeading, menuItem, moreButton } from "./ui/overlay.js";
+import { menuHeading, menuItem, moreButton } from "./ui/overlay.js";
 import { agentAvatar, unclaimedAvatar } from "./ui/people.js";
 import { key, statusWord } from "./ui/status.js";
 
@@ -105,12 +105,9 @@ const audienceOf = (a) => a.audience === "organization" ? "everyone in the organ
 // readOnlyBranchChat is what an empty branch chat says to a viewer who may not post there, a visitor among them.
 const readOnlyBranchChat = "Threads on the branch show here, for everyone who reads the repository.";
 
-// A subject's readers are who reads what is written there, as the ask bar's mark says it: everyone who reads thing, such as
-// "this branch", or the viewer alone; name tells the thing from the others of its kind. Its hint is what the bar says
-// before anything is written, to a viewer who may ask an agent (lib/askbar.js). A narrow composer says firstWords alone.
+// A subject's readers are who reads what is written there, as a composer says it: everyone who reads thing, such as "this
+// branch"; name tells the thing from the others of its kind. A narrow composer says firstWords alone.
 const everyoneWhoReads = (thing, name) => ({ thing, name, words: "everyone who reads it", firstWords: "everyone" });
-const onlyYou = (name = null) => ({ thing: null, name, words: name ? "only you" : "Only you" });
-const changeHint = "Ask about this change: why, what else it touches, what it risks";
 
 // branchSubject is a branch's conversation, as the host shows it on the branch's pages and those of its commits,
 // files and runs (lib/conversationhost.js): its chat, shared with everyone who reads the repository, agents included, to which a
@@ -123,7 +120,7 @@ export function branchSubject(org, repo, path, at, name, can, headAuthorID) {
   const s = { key, title: name, code: true, scope: "Everyone on the branch, agents included", chat, timeline: inAPI + "/timeline", at,
     post: can("messages.post"), moderate: can("messages.moderate"), headAuthorID, placeholder: "Message the branch",
     none: can("messages.post") ? "Start a thread here, or on lines of a file from its page on this branch." : readOnlyBranchChat,
-    readers: everyoneWhoReads("this branch", branchNumbers.get(key) ?? name), hint: name === "main" ? "Ask about main, or give an agent work" : changeHint,
+    readers: everyoneWhoReads("this branch", branchNumbers.get(key) ?? name),
     gone: () => api("GET", inAPI).then((b) => {
       s.headAuthorID = headAuthorOf(b);
       if (name !== "main" && b.number) branchNumbers.set(key, s.readers.name = "#" + b.number);
@@ -135,27 +132,6 @@ export function branchSubject(org, repo, path, at, name, can, headAuthorID) {
 // branchNumbers are the numbers of the branches read, by their subjects' keys, for the next subject of each.
 const branchNumbers = new Map();
 
-// goneAnswers are whether the subjects that have to ask are gone, as a branch's does, by their keys: { asker, isGone, read },
-// the last subject that asked, what was answered last, undefined before the first answer, and the read that asks now.
-const goneAnswers = new Map();
-// askGone asks whether s is gone.
-function askGone(s) {
-  if (typeof s.gone !== "function") return !!s.gone;
-  const answer = { asker: s, isGone: goneAnswers.get(s.key)?.isGone };
-  goneAnswers.set(s.key, answer);
-  const answered = (isGone) => Object.assign(answer, { isGone, read: null });
-  return answer.read = s.gone().then((isGone) => answered(isGone).isGone, (err) => { answered(false); throw err; }); // the API says so to whoever writes there all the same
-}
-// goneOf is whether s is gone as far as anyone was told, the conversation or the ask bar, undefined where nobody was. Unless
-// s asked already, it asks, and tells answered.
-export function goneOf(s, answered) {
-  if (typeof s.gone !== "function") return !!s.gone;
-  if (goneAnswers.get(s.key)?.asker !== s) askGone(s);
-  const { isGone, read } = goneAnswers.get(s.key);
-  read?.then(answered, answered);
-  return isGone;
-}
-
 // headAuthorOf is the principal who wrote a branch's head, undefined when its author is nobody Cobranch knows.
 export const headAuthorOf = (b) => b.commit?.author?.principal?.id;
 
@@ -165,7 +141,7 @@ export const headAuthorOf = (b) => b.commit?.author?.principal?.id;
 export const archivedSubject = (org, repo, path, at, b, can) => ({
   key: "archived:" + org.slug + "/" + repo.slug + "/" + b.id, title: b.name, code: true, scope: "Everyone on the branch, agents included",
   chat: path + "/archived-branches/" + b.id + "/chat", timeline: path + "/archived-branches/" + b.id + "/timeline", at, post: can("messages.post"), moderate: can("messages.moderate"),
-  headAuthorID: headAuthorOf(b), placeholder: "Message the archived branch", readers: everyoneWhoReads("this branch", b.number ? "#" + b.number : b.name), hint: changeHint,
+  headAuthorID: headAuthorOf(b), placeholder: "Message the archived branch", readers: everyoneWhoReads("this branch", b.number ? "#" + b.number : b.name),
   none: can("messages.post") ? "Start a thread here: the branch is archived, and its conversation stays open." : readOnlyBranchChat,
 });
 
@@ -190,13 +166,6 @@ export const deliverySubject = (org, repo, path, number) => ({
 // pageHrefOf is the address of the Conversation page of the viewer's own conversation that the API has at path chat.
 const pageHrefOf = (chat) => base + chat.replace(/^\/orgs\//, "").replace("/repos/", "/");
 
-// askBarNotes say which pages' ask bar (lib/askbar.js) writes in the viewer's own conversation too, by what it is about.
-export const askBarNotes = {
-  organization: "On the organization’s pages, the ask bar writes here too, unless the page is about a repository or one of its artifacts, an agent or an issue. What you ask there starts a thread in this list.",
-  repository: "On the pages of this repository and of its artifacts, the ask bar writes here too, unless the page is about a branch. What you ask there starts a thread in this list.",
-  agent: "On this agent’s pages, the ask bar writes here too. What you ask there starts a thread in this list.",
-};
-
 // privateSubject is the viewer's own conversation about an organization or one of its repositories, which every page of
 // it that names no other has: private to them, where a viewer who may ask the organization's agents (can's
 // agents.assign) brings one in by its tag. Nobody else reads it (alone), so a message there that asks no agent gets no
@@ -204,7 +173,6 @@ export const askBarNotes = {
 export const privateSubject = (key, title, code, chat, can) => ({
   key, title, code, chat, pageHref: pageHrefOf(chat), post: true, moderate: true, ask: can("agents.assign"), alone: true,
   scope: can("agents.assign") ? "Private to you · tag an agent to bring it in" : "Private to you", placeholder: "Message " + title,
-  readers: onlyYou(code ? title : null), hint: code ? "Ask about this repository, or give an agent work" : "Ask, or give an agent work", askBarNote: code ? askBarNotes.repository : askBarNotes.organization,
   none: can("agents.assign") ? "Ask one of the organization's agents with Ask or @ to get an answer here; a message that asks none is a note only you read."
     : "Write a note or a question; only you read it.",
 });
@@ -216,7 +184,7 @@ export const agentSubject = (org, agent, can) => ({
   key: "agent:" + org.slug + "/" + agent.id, title: agent.name, scope: "Private to you · every message asks " + agent.name,
   chat: "/orgs/" + org.slug + "/agents/" + agent.id + "/conversation", pageHref: base + org.slug + "/agents/" + agent.id + "/conversation",
   post: true, moderate: true, ask: can("agents.assign"), asks: agent,
-  placeholder: "Message " + agent.name, readers: { ...onlyYou(), words: "Only you and " + agent.name }, hint: "Talk to " + agent.name + ", or give it work", askBarNote: askBarNotes.agent,
+  placeholder: "Message " + agent.name,
   none: can("agents.assign") ? "Ask " + agent.name + " for work, or about its tasks and queue." : "Asking " + agent.name + " takes the Assign tasks permission.",
 });
 
@@ -332,11 +300,8 @@ export function threadBoard(s, o) {
 
   // asker picks the agent that the message of form asks: ask opens the agents that work here in a menu over form, and
   // picking one of them in the @ menu asks it too (askMentioned). The agent picked shows over text until its × asks nobody
-  // again; text's placeholder asks it, and send takes ask's place. Without ask, as in the ask bar, sending a message that
-  // asks nobody yet opens the agents instead (choose), and calls next once one is picked, or the last row, which asks
-  // nobody and whose words and note unasked says. No row has the focus until its viewer goes to one, so that Enter pressed
-  // twice sends nothing, and whoever writes on goes on in text.
-  const asker = (form, text, ask, send, unasked) => {
+  // again; text's placeholder asks it, and send takes ask's place, where there is ask.
+  const asker = (form, text, ask, send) => {
     const placeholder = text.placeholder;
     let picked = null;
     const pick = (a) => {
@@ -344,33 +309,22 @@ export function threadBoard(s, o) {
       if (ask) {
         ask.hidden = !!a;
         send.hidden = !a;
-      } else if (a || !unasked) send.removeAttribute("aria-haspopup");
-      else send.setAttribute("aria-haspopup", "menu");
+      }
       text.placeholder = a ? "Ask " + a.name : placeholder;
       showAsked(form, a && a.name, () => { pick(null); text.focus(); });
     };
     pick(null);
-    // rowsOf are the agents of list under title, each a row that picks its agent, then calls next.
-    const rowsOf = (title, list, next) => [menuHeading(title), list.length ? list.map((a) => askMenuRow(agentAvatar(a.name, { size: 24 }), a.name, a.description, { onclick: () => {
+    // rowsOf are the agents of list, each a row that picks its agent.
+    const rowsOf = (list) => [menuHeading("Ask an agent"), list.length ? list.map((a) => askMenuRow(agentAvatar(a.name, { size: 24 }), a.name, a.description, { onclick: () => {
       pick(a);
       text.focus();
-      next?.();
     } })) : askMenuNote("The organization has no agents yet.")];
-    if (ask) opens(ask, () => agentsToAsk().then((list) => askMenu("Ask an agent", rowsOf("Ask an agent", list))).catch(fail), { align: "above", box: form });
-    const which = "Ask which agent?";
-    const choose = (next) => {
-      const words = text.value;
-      const menuOf = (list) => askMenu(which, [rowsOf(which, list, next), menuDivider(), askMenuNobody(unasked.words, unasked.note, { onclick: next })], { isWide: true });
-      toggleOver(send, () => {
-        showBusy(send);
-        return agentsToAsk().finally(() => showReady(send)).then((list) => (text.value === words ? menuOf(list) : null)).catch(fail);
-      }, { align: "above", box: form, focusOn: "itself", heir: text, gap: 10 });
-    };
+    if (ask) opens(ask, () => agentsToAsk().then((list) => askMenu("Ask an agent", rowsOf(list))).catch(fail), { align: "above", box: form });
     // askMentioned asks the agent a choice of the @ menu names, when it works here.
     const askMentioned = (c) => {
       if (c.kind === "agent") agentsToAsk().then((list) => { const a = list.find((x) => x.id === c.id); if (a) pick(a); }).catch(fail);
     };
-    return { askMentioned, agent: () => picked, pick, choose };
+    return { askMentioned, agent: () => picked, pick };
   };
   // put puts el in the place of old, what it draws again, and keeps the focus on the control the viewer has it on.
   const put = (old, el) => {
@@ -738,17 +692,16 @@ export function threadBoard(s, o) {
   // asked) sends it, with what the API is told of the agent asked. Its text and ask let a page start one, and fill puts
   // words in it, after those that its viewer wrote, for them to finish. It starts with the draft of its thread, or of the
   // message it answers (threadID, none for a new thread), which it takes from drafts, and leaves its own there when the board
-  // stops, unless cancel closed it. unasked has a message that asks no agent ask which first (asker), sendSize is the size of
-  // the button that sends, and onSent hears what submit answered, once the form is empty again. Nested, it is for the readers of
-  // answered, the message it answers, for everyone, or for those its writer names (lib/readermenu.js), who stay named for the
-  // next one: it would tell everyone what was meant for them.
+  // stops, unless cancel closed it. Nested, it is for the readers of answered, the message it answers, for everyone, or for
+  // those its writer names (lib/readermenu.js), who stay named for the next one: it would tell everyone what was meant for
+  // them.
   //
   // The words stay as they are while they are sent, and are no draft meanwhile. Where the board stopped by the time they
   // couldn't be, the form that writes there now takes them back (writers), or else the drafts do. failed hears why, and
   // whether they are in the form it is of.
-  const composerBox = (sends, label, { asks, cancel, extra, placeholder = label, threadID = "", unasked = null, sendSize, onSent, answered, isForAll }, submit, failed = fail) => {
+  const composerBox = (sends, label, { asks, cancel, extra, placeholder = label, threadID = "", answered, isForAll }, submit, failed = fail) => {
     const text = composerText(label, placeholder, { name: "body", required: true, maxlength: 20000 });
-    const send = composerSend(sends, sendSize, o.nested ? " (" + sendKeyName() + "), in Markdown" : undefined), ask = asks && !unasked && !o.nested ? composerAsk() : null;
+    const send = composerSend(sends, undefined, o.nested ? " (" + sendKeyName() + "), in Markdown" : undefined), ask = asks && !o.nested ? composerAsk() : null;
     let busy = false;
     const written = () => ({ words: text.value, agent: picker?.agent(), readers: choice?.named() ?? null });
     const write = ({ words, agent = null, readers }) => { text.value = words; fitText(text); picker?.pick(agent); if (readers !== undefined) choice?.take(readers); else choice?.warn(); };
@@ -763,10 +716,7 @@ export function threadBoard(s, o) {
       const sent = written(), pressed = ask && !ask.hidden ? ask : send;
       busy = text.readOnly = true;
       showBusy(pressed);
-      submit(sent.words, { ...(sent.agent ? { askedAgentID: sent.agent.id } : {}), ...(sent.readers ? { readerIDs: sent.readers.map(({ id }) => id) } : {}) }).finally(() => { busy = text.readOnly = false; showReady(pressed); }).then((answered) => {
-        write({ words: "" });
-        onSent?.(answered);
-      }, (err) => {
+      submit(sent.words, { ...(sent.agent ? { askedAgentID: sent.agent.id } : {}), ...(sent.readers ? { readerIDs: sent.readers.map(({ id }) => id) } : {}) }).finally(() => { busy = text.readOnly = false; showReady(pressed); }).then(() => write({ words: "" }), (err) => {
         if (writer.isWriting()) return failed(err, true);
         const now = writers.get(drafts)?.get(threadID);
         if (now?.isWriting()) return now.takeBack(sent, err);
@@ -789,10 +739,9 @@ export function threadBoard(s, o) {
       e.preventDefault();
       if (busy || !text.value.trim()) return;
       if (choice?.isMissing()) return choice.open();
-      if (unasked && !picker.agent()) picker.choose(deliver);
-      else deliver();
+      deliver();
     } });
-    const picker = asks ? asker(form, text, ask, send, unasked) : null;
+    const picker = asks ? asker(form, text, ask, send) : null;
     mentionMenu(text, { anchor: form, under: Boolean(o.nested), picked: picker && picker.askMentioned });
     s.takeFiles?.(text, failed);
     const draft = drafts.get(threadID);
@@ -875,7 +824,7 @@ export function threadBoard(s, o) {
     if (o.nested && named) showEarlier(named, [messageID]);
     return named ?? null;
   };
-  return { views: threadViews, place, showLines, apply, fold, composerBox, newThreadBox, replyBox, resolveButton, linked };
+  return { views: threadViews, place, showLines, apply, fold, newThreadBox, replyBox, resolveButton, linked };
 }
 
 // threadPages is a conversation's threads as the API answers them, a page at a time, the newest first: first is the page
@@ -928,7 +877,7 @@ export function startWith({ fill, ask }, words, asks) {
 export async function conversation(s, signal, drafts) {
   const chat = s.chat;
   const [page, gone] = await Promise.all([apiPage(chat).catch((err) => err.status === 404 ? null : Promise.reject(err)),
-    askGone(s)]);
+    typeof s.gone === "function" ? s.gone() : !!s.gone]);
   if (!page) return conversationGone();
   if (signal.aborted) return null; // which leaves the drafts to the next
   const post = s.post && !gone, moderate = s.moderate && !gone;
@@ -975,9 +924,6 @@ export async function conversation(s, signal, drafts) {
   const el = conversationFrame([error, missing, gone && threadViews.size ? goneNotice(s) : null, gone ? null : live], messages, foot);
   el.reveal = reveal;
   if (box) el.compose = (words, asks) => startWith(box, words, asks);
-  // isWriting is whether the viewer writes in the composer, and write has them write on there: as the conversation and the
-  // ask bar take each other's place, they go on with what they write.
-  if (box) Object.assign(el, { isWriting: () => document.activeElement === box.text, write: () => box.text.focus() });
   if (!gone) followChat(chat, page.data.updatesCursor, apply, live, signal);
   // The newest messages show first, or the thread or message a link names.
   setTimeout(() => {

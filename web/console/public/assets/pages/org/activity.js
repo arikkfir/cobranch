@@ -23,7 +23,6 @@ export const allowed = (can) => can("org.read");
 const pageUnder = (part) => tabPages.get("org/activity")?.get(part);
 export const crumbs = ({ sub }) => pageUnder(sub)?.crumbs ?? [{ label: "Activity" }];
 export const view = ([part]) => pageUnder(part)?.view ?? "organization.activity";
-export const hint = ({ sub }) => pageUnder(sub) ? pageUnder(sub).hint : "Ask what happened: \u201cwho merged the login page?\u201d";
 
 // choices are what the viewer may keep of what happened, by the kind of its events.
 const choices = [["", "All"], ["merged", "Merges"], ["reviewed", "Reviews"], ["delivered", "Deliveries"], ["pushed", "Pushes"]].map(([value, words]) => ({ value, words }));

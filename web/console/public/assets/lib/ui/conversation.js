@@ -216,7 +216,7 @@ export function showWarning(form, words, action = null) {
 }
 
 // showAsked shows before form's text the agent that its message asks, by name, whose × calls clear; without a name, that
-// it asks nobody. In the Ask bar the name takes from the words' width, so they are fitted again. A cardComposer also says
+// it asks nobody. A cardComposer also says
 // what comes of it.
 export function showAsked(form, name, clear) {
   form.querySelector(".composer-asked")?.remove();
@@ -224,7 +224,6 @@ export function showAsked(form, name, clear) {
     form.querySelector(".composer-field").before(h("div", { class: "composer-asked composer-asked-card" },
       h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, "Asks " + name), iconButton("x", "Ask nobody", { size: 24, onclick: clear })), h("span", {}, "It answers here, in your name.")));
   } else if (name) form.querySelector(".composer-field").before(h("div", { class: "composer-asked" }, h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, name), iconButton("x", "Ask nobody", { size: 24, onclick: clear }))));
-  fitText(form.querySelector(".composer-text"));
 }
 
 // composerNote stands in a Composer's place for a reader who may not write, and says who may.
@@ -234,13 +233,11 @@ export const composerCardNote = (words, action = null) => h("div", { class: "com
 
 // askMenu is an Ask menu, which lib/menu.js or lib/mentionmenu.js opens over its composer, as wide as it: under each Menu
 // heading (lib/ui/overlay.js) an askMenuRow for each agent or person, whose attributes say its role, an item of a menu
-// unless it is an option of a list; or an askMenuNote, where there is none. An askMenuNobody after them sends to no agent.
-// isWide is for one over the Ask bar (lib/ui/askbar.js), wider than a conversation is.
-export const askMenu = (name, rows, { isWide = false, class: layoutClass, ...attrs } = {}) =>
-  h("div", { class: ["ask-menu", isWide && "ask-menu-wide", layoutClass].filter(Boolean).join(" "), role: "menu", "aria-label": name, tabindex: "-1", ...attrs }, rows);
+// unless it is an option of a list; or an askMenuNote, where there is none.
+export const askMenu = (name, rows, { class: layoutClass, ...attrs } = {}) =>
+  h("div", { class: "ask-menu" + (layoutClass ? " " + layoutClass : ""), role: "menu", "aria-label": name, tabindex: "-1", ...attrs }, rows);
 export const askMenuRow = (face, name, note, attrs = {}) => h(attrs.role === "option" ? "div" : "button", { class: "ask-menu-row", ...(attrs.role === "option" ? {} : { type: "button", role: "menuitem" }), ...attrs },
   face, h("span", { class: "ask-menu-words" }, h("strong", {}, name), note ? h("span", {}, note) : null));
-export const askMenuNobody = (words, note, attrs) => askMenuRow(h("span", { class: "ask-menu-nobody" }, icon("message-square")), words, note, attrs);
 export const askMenuNote = (words) => h("p", { class: "ask-menu-note" }, words);
 
 // conversationFrame is a Conversation, in the room of whatever holds it: notices on how it stands, then its messages, which

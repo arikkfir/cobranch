@@ -16,7 +16,6 @@ export const nav = { label: "The month in numbers", order: 6, icon: "activity", 
 export const allowed = (can) => can("org.read");
 export const crumbs = [{ label: "The month" }];
 export const view = "organization.month";
-export const hint = "Ask about the month: \u201cwhich task cost the most?\u201d";
 
 const amountOf = (n) => n.toLocaleString("en");
 

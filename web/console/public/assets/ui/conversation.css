@@ -291,7 +291,6 @@ button.composer-readers:focus-visible { outline: none; box-shadow: var(--shadow-
   box-sizing: border-box; max-width: 320px; padding: var(--space-6); overflow-y: auto; border-radius: var(--radius-3xl);
   background: var(--color-bg-surface); color: var(--color-fg-default); box-shadow: var(--shadow-floating);
 }
-.ask-menu-wide { max-width: none; }
 .ask-menu:focus { outline: none; }
 .ask-menu:focus-visible { box-shadow: var(--shadow-focus-ring), var(--shadow-floating); } /* no row of it is picked yet */
 .ask-menu-row {
@@ -304,7 +303,6 @@ button.composer-readers:focus-visible { outline: none; box-shadow: var(--shadow-
 .ask-menu-words > * { overflow: hidden; text-overflow: ellipsis; }
 .ask-menu-words > strong { font: var(--text-body-medium); }
 .ask-menu-words > span { color: var(--color-fg-muted); font: var(--text-small-regular); }
-.ask-menu-nobody { display: grid; flex: none; place-items: center; width: var(--space-24); height: var(--space-24); color: var(--color-fg-muted); }
 .ask-menu-note { margin: 0; padding: var(--space-4) var(--space-10) var(--space-8); color: var(--color-fg-muted); font: var(--text-small-regular); }
 
 /* Conversation: a line between two threads, and the composer at the foot, while the messages scroll, and not the page

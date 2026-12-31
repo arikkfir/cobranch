@@ -22,7 +22,6 @@ export const crumbs = ({ root, sub }) => sub ? [{ label: "Artifacts", href: root
 export const list = ({ sub }) => !!sub && "above";
 // subject is, on an artifact's page, the viewer's conversation about its repository, where they ask an agent to revise it.
 export const subject = ({ org, can, sub }) => (sub ? artifactSubject(org, can, sub) : null);
-export const hint = ({ sub }) => (sub ? null : "Find an artifact, or have an agent write one");
 
 // The organization's artifacts the viewer may list or read, or, under /artifacts/<id>, one of them.
 export default ({ org, main, can, sub }) => (sub ? showArtifact(org, main, can, sub) : showArtifacts(org, main, can));

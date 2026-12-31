@@ -7,8 +7,9 @@ import { app, answers, asked, hold, resizeWindow, settled, statuses, tellWindow 
 
 const { branchSubject } = await import("../public/assets/lib/chat.js");
 const { h } = await import("../public/assets/lib/dom.js");
+const { hasActivity } = await import("../public/assets/lib/shownactivity.js");
 const { frame, showMove } = await import("../public/assets/lib/layout.js");
-const { closeConversationOver, closeOverPage, compose, converse, conversationElement, converseOn, goToThread, hasActivity, openMessage, openThread, setOpen } = await import("../public/assets/lib/conversationhost.js");
+const { closeConversationOver, compose, converse, conversationElement, converseOn, goToThread, openMessage, setOpen } = await import("../public/assets/lib/conversationhost.js");
 const { showShellPage, subjectOf: subjectOfPage } = await import("../public/assets/lib/organization.js");
 const { showHome } = await import("../public/assets/pages/home.js");
 const state = await import("../public/assets/lib/state.js");
@@ -24,7 +25,7 @@ async function show(subject, can = () => true) {
   main.append(h("h1", {}, "Page"), h("a", { href: "/acme/issues" }, "Issues"));
   await settled();
 }
-// placed is a subject that its page has in placement, "beside" it or "over" it.
+// placed is a subject that its page has in placement, "over" it or as the "page" itself.
 const placed = (key, placement) => Object.assign(subjectOf(key), { placement });
 const placeNow = () => (isOpen() ? /app-conversation-(\w+)/.exec(conversationElement().className)[1] : null);
 const moveTo = (path) => { location.href = "https://cobranch.test" + path; showMove(); };
@@ -32,7 +33,6 @@ const buttons = () => app.querySelectorAll('[aria-label="Conversation"]').filter
 const isHidden = () => buttons().map((button) => button.hidden);
 const isPressed = () => buttons().map((button) => button.getAttribute("aria-pressed"));
 const isOpen = () => !conversationElement().hidden;
-const closeLabel = () => conversationElement().querySelector(".app-conversation-close").getAttribute("aria-label");
 const title = () => conversationElement().querySelector(".app-conversation-subject")?.textContent;
 // drawnChat is the conversation that the host read last, while it shows one.
 const drawnChat = () => (isOpen() ? asked.filter((path) => path.startsWith("/chats/") && !path.endsWith("/updates")).at(-1) : null);
@@ -70,8 +70,8 @@ test("the keys open it where only a phone's header shows, and give its button th
   assert.deepEqual([isOpen(), document.activeElement === ofPhone], [false, true]);
 });
 
-test("Escape closes a conversation over the page, and leaves one beside it", async (t) => {
-  const cases = [{ name: "one over the page", placement: "over", want: [true, false, true] }, { name: "one beside it", placement: "beside", want: [false, true, false] }, { name: "one that is closed", placement: "over", isClosed: true, want: [false, false, false] }];
+test("Escape closes a conversation over the page, and leaves one that is the page", async (t) => {
+  const cases = [{ name: "one over the page", placement: "over", want: [true, false, true] }, { name: "one that is the page", placement: "page", want: [false, true, false] }, { name: "one that is closed", placement: "over", isClosed: true, want: [false, false, false] }];
   for (const { name, placement, isClosed, want } of cases) {
     await t.test(name, async () => {
       await show(placed("branch:x", placement));
@@ -100,39 +100,28 @@ test("a page without a conversation", async (t) => {
       assert.deepEqual([pressKeys(), isOpen()], [false, false]);
     });
   }
-  await t.test("hides the one beside the page before, and the next page with one shows it again", async () => {
-    await show(placed("branch:x", "beside"));
-    assert.equal(isOpen(), true);
-    await show(null);
-    assert.equal(isOpen(), false);
-    await show(placed("branch:y", "beside"));
-    assert.deepEqual([isHidden(), isPressed(), drawnChat()], [[false, false], ["true", "true"], "/chats/branch:y"]);
-  });
 });
 
 test("a move to another page", async (t) => {
-  const places = [{ name: "closes a conversation over the page", placement: "over", want: null }, { name: "leaves one beside it open", placement: "beside", want: "beside" }];
-  for (const { name, placement, want } of places) {
-    await t.test(name, async () => {
-      await show(placed("branch:x", placement));
-      setOpen(true);
-      moveTo("/acme/issues");
-      assert.equal(placeNow(), want);
-      await show(placed("branch:y", placement));
-      assert.equal(placeNow(), want, "and so it stays as the page shows");
-    });
-  }
+  await t.test("closes a conversation over the page", async () => {
+    await show(placed("branch:x", "over"));
+    setOpen(true);
+    moveTo("/acme/issues");
+    assert.equal(placeNow(), null);
+    await show(placed("branch:y", "over"));
+    assert.equal(placeNow(), null, "and so it stays as the page shows");
+  });
   await t.test("leaves the focus, and the next letters, to what its viewer writes in the conversation", async () => {
     const focusIn = (el) => { el.focus(); moveTo("/acme/issues"); };
     const field = h("textarea"), citation = h("a", { href: "/acme/issues/ACME-2" }, "ACME-2");
-    await show(placed("branch:x", "beside"));
+    await show(placed("branch:x", "page"));
     await settled();
     conversationElement().append(field, citation);
     focusIn(field);
-    await show(placed("branch:x", "beside"));
+    await show(placed("branch:x", "page"));
     assert.equal(document.activeElement === field, true);
     focusIn(citation);
-    await show(placed("branch:x", "beside"));
+    await show(placed("branch:x", "page"));
     assert.equal(document.activeElement.textContent, "Page", "a link in it leads to the page, as any other does");
   });
 });
@@ -165,76 +154,27 @@ test("where each page has its conversation, which every other has over it", asyn
     [undefined, undefined, undefined, "page", undefined, undefined], "of the pages of Agents, an agent's conversation alone is one");
   const ctx = { org }, fallback = subjectOf("org:acme"), own = subjectOf("branch:x");
   const placementIn = async (m) => (await subjectOfPage(m, ctx, fallback)).placement;
-  assert.deepEqual([await placementIn({ placement: "over", subject: () => own }), await placementIn({ placement: "over", subject: async () => ({ ...own }) }), await placementIn({ placement: "over", subject: async () => null }), await placementIn({ placement: "beside", subject: () => null })],
+  assert.deepEqual([await placementIn({ placement: "over", subject: () => own }), await placementIn({ placement: "over", subject: async () => ({ ...own }) }), await placementIn({ placement: "over", subject: async () => null }), await placementIn({ placement: "over", subject: () => null })],
     ["over", "over", undefined, undefined], "a page without a subject of its own has its organization's, which has no place");
   assert.equal((await subjectOfPage({ placement: "page" }, ctx, fallback)).placement, "page", "a Conversation page has its repository's, or its organization's, itself");
   assert.equal((await subjectOfPage({}, ctx, fallback)).placement, undefined, "which has no place on any other");
   assert.equal((await subjectOfPage({ placement: ({ sub }) => sub, subject: () => own }, { org, sub: "over" }, fallback)).placement, "over", "a module of several pages has one for each");
   const visited = { ...org, viewerPermissions: [] };
-  assert.equal((await subjectOfPage({ placement: "beside", visitorsSeeSubject: true, subject: () => own }, { org: visited }, null)).placement, "beside", "a visitor's too");
+  assert.equal((await subjectOfPage({ placement: "over", visitorsSeeSubject: true, subject: () => own }, { org: visited }, null)).placement, "over", "a visitor's too");
 });
 
-test("beside its page a conversation is open until its viewer tucks it away, and over its page closed until they open it", async () => {
-  await show(placed("branch:x", "beside"));
-  assert.deepEqual([placeNow(), isPressed()], ["beside", ["true", "true"]]);
-  conversationElement().querySelector('[aria-label="Tuck the conversation away"]').click();
-  assert.deepEqual([placeNow(), isPressed(), buttons().includes(document.activeElement)], [null, ["false", "false"], true], "the focus goes to what opens it again");
-  await show(placed("branch:y", "beside"));
-  assert.equal(placeNow(), null, "the next page's stays away too");
-  pressKeys();
-  assert.equal(placeNow(), "beside");
+test("over its page a conversation is closed until its viewer opens it", async () => {
   await show(placed("branch:x", "over"));
   assert.equal(placeNow(), null);
   buttons()[0].click();
-  assert.equal(placeNow(), "over");
+  assert.deepEqual([placeNow(), title(), isPressed()], ["over", "branch:x", ["true", "true"]]);
   await show(placed("branch:x", "over"));
   assert.equal(placeNow(), "over", "a page drawn again leaves it");
-  moveTo("/acme/web/runs/2");
-  assert.equal(placeNow(), null, "a move leaves the page it goes to in sight");
-  await show(placed("branch:x", "over"));
-  assert.equal(placeNow(), null);
+  conversationElement().querySelector('[aria-label="Close the conversation"]').click();
+  assert.deepEqual([placeNow(), isPressed(), buttons().includes(document.activeElement)], [null, ["false", "false"], true], "the focus goes to what opens it again");
   await show(subjectOf("org:acme"));
-  buttons()[0].click();
+  pressKeys();
   assert.deepEqual([placeNow(), title()], ["over", "org:acme"], "one that names no place is over the page");
-  await show(placed("branch:x", "beside"));
-  assert.equal(placeNow(), "beside");
-});
-
-test("in a window without room beside the page, its conversation lies over it, closed until its viewer opens it", async () => {
-  await show(placed("branch:x", "beside"));
-  await settled();
-  const words = () => conversationElement().querySelector(".composer-text"), field = words();
-  resizeWindow(1024);
-  assert.equal(placeNow(), null);
-  pressKeys();
-  await settled();
-  assert.equal(placeNow(), "over");
-  words().value = "Half a thought";
-  resizeWindow(1440);
-  assert.deepEqual([placeNow(), words().value, words() === field], ["beside", "Half a thought", false]);
-  resizeWindow(1024);
-  assert.equal(placeNow(), "over", "as it was left there");
-  pressKeys();
-  resizeWindow(1440);
-  assert.equal(placeNow(), "beside", "closing it there tucks none away here");
-  resizeWindow(700, "print");
-  assert.equal(placeNow(), "beside", "a sheet of paper is no window");
-  resizeWindow(1440);
-  resizeWindow(1024);
-  pressKeys();
-  resizeWindow(1440);
-  moveTo("/acme/web/runs/2");
-  await show(placed("branch:x", "over"));
-  assert.equal(placeNow(), null, "a move closes what was opened over a narrower window");
-  await show(placed("branch:x", "beside"));
-  pressKeys();
-  pressKeys();
-  await show(placed("branch:x", "over"));
-  pressKeys();
-  await show(placed("branch:x", "beside"));
-  assert.deepEqual([placeNow(), closeLabel()], ["beside", "Tuck the conversation away"], "the header is the place's, though the conversation stays");
-  await show(placed("branch:x", "over"));
-  assert.deepEqual([placeNow(), closeLabel(), title()], ["over", "Close the conversation", "branch:x"]);
 });
 
 test("a conversation is out of sight until it is read, or fails to be", async (t) => {
@@ -244,9 +184,10 @@ test("a conversation is out of sight until it is read, or fails to be", async (t
       if (status) statuses["/chats/branch:y"] = status;
       await show(subjectOf("org:acme"));
       const release = hold("/chats/branch:y", 1);
-      await show(placed("branch:y", "beside"));
+      setOpen(true);
+      await show(placed("branch:y", "over"));
       const isBusy = () => conversationElement().getAttribute("aria-busy");
-      assert.deepEqual([placeNow(), isBusy()], ["beside", "true"]);
+      assert.deepEqual([placeNow(), isBusy()], ["over", "true"]);
       release();
       await settled();
       await settled();
@@ -258,7 +199,8 @@ test("a conversation is out of sight until it is read, or fails to be", async (t
 test("a conversation closed before it is read no longer says it is busy", async () => {
   await show(subjectOf("org:acme"));
   const release = hold("/chats/branch:z", 1);
-  await show(placed("branch:z", "beside"));
+  setOpen(true);
+  await show(placed("branch:z", "over"));
   assert.equal(conversationElement().getAttribute("aria-busy"), "true");
   setOpen(false);
   assert.equal(conversationElement().getAttribute("aria-busy"), null);
@@ -276,14 +218,16 @@ test("who may ask an agent in a conversation: who may on its page, unless its su
   ];
   for (const { name, can, ask, want } of cases) {
     await show(null);
-    await show({ ...placed("branch:x", "beside"), ...(ask === undefined ? {} : { ask }) }, can);
+    setOpen(true);
+    await show({ ...placed("branch:x", "over"), ...(ask === undefined ? {} : { ask }) }, can);
     assert.equal(!!conversationElement().querySelector(".button-ai"), want, name);
   }
 });
 
 test("a page's conversation comes with the page, and not before it", async () => {
-  await show(placed("branch:x", "beside"));
-  const main = frame({ org, can: () => true, crumbs: [{ label: "Page" }], subject: placed("branch:y", "beside") });
+  setOpen(true);
+  await show(placed("branch:x", "over"));
+  const main = frame({ org, can: () => true, crumbs: [{ label: "Page" }], subject: placed("branch:y", "over") });
   await settled();
   assert.equal(drawnChat(), "/chats/branch:x", "the page before still shows, with its own");
   main.append(h("h1", {}, "Page"));
@@ -291,15 +235,16 @@ test("a page's conversation comes with the page, and not before it", async () =>
   assert.equal(drawnChat(), "/chats/branch:y");
   const late = Promise.withResolvers();
   moveTo("/acme/web/branches/x");
+  setOpen(true);
   await show(late.promise);
   assert.equal(isOpen(), false, "one still to be known leaves none of another page's");
-  late.resolve(placed("branch:x", "beside"));
+  late.resolve(placed("branch:x", "over"));
   await settled();
   assert.deepEqual([isOpen(), drawnChat()], [true, "/chats/branch:x"]);
   const again = Promise.withResolvers(), field = conversationElement().querySelector(".composer-text"), readCount = asked.length;
   field.focus();
   await show(again.promise);
-  again.resolve(placed("branch:x", "beside"));
+  again.resolve(placed("branch:x", "over"));
   await settled();
   assert.deepEqual([conversationElement().querySelector(".composer-text") === field, document.activeElement === field, asked.length], [true, true, readCount],
     "a page that draws itself again leaves its own, as its viewer has it");
@@ -309,11 +254,10 @@ test("a link to a message opens its conversation, in each place, and one element
   const message = { id: "m1", version: 1, body: "Words.", author: { id: "u2", displayName: "Omer Katz", username: "omer" }, createdAt: "2026-12-18T09:00:00Z" };
   answers["/chats/branch:x"] = { threads: [{ id: "t1", version: 1, createdAt: "2026-12-18T09:00:00Z", messages: [message] }] };
   t.after(() => { answers["/chats/branch:x"] = { threads: [] }; location.hash = ""; });
-  for (const [width, placement, want] of [[1440, "beside", "beside"], [1440, "over", "over"], [1440, undefined, "over"], [1024, "beside", "over"]]) {
-    await t.test(want + " at " + width, async () => {
+  for (const [placement, want] of [["over", "over"], [undefined, "over"], ["page", "page"]]) {
+    await t.test(placement ?? "a page that names none", async () => {
       location.hash = "";
       await show(subjectOf("org:acme"));
-      resizeWindow(width);
       location.hash = "#message-m1";
       await show(placed("branch:x", placement));
       await settled();
@@ -339,14 +283,71 @@ test("a page's conversation gives its place to an activity, where a link to a me
   assert.deepEqual([isOpen(), title(), openCount], [true, "org:acme", 1]);
 });
 
-test("this browser remembers whether a conversation beside its page is tucked away", async () => {
-  await show(placed("branch:x", "beside"));
-  for (const isTucked of [true, false]) {
-    setOpen(!isTucked);
-    const loaded = await import("../public/assets/lib/conversationhost.js?tucked=" + isTucked); // as the Console loads again
-    loaded.converse(placed("branch:x", "beside"));
-    await settled();
-    assert.equal(loaded.conversationElement().hidden, isTucked);
-    loaded.leave();
+const builder = { id: "a1", name: "Builder", description: "Writes changes" };
+const shown = (selector) => conversationElement().querySelectorAll(selector).filter((el) => !el.closest("[hidden]"));
+const composer = () => shown(".composer").at(-1)?.querySelector(".composer-text");
+// showWriting draws a page whose conversation, open unless isClosed, is that of an issue whose viewer may ask an agent, with more.
+async function showWriting({ threads = [], isClosed, ...more } = {}) {
+  const chat = "/orgs/acme/issues/3/chat" + (more.key ?? "");
+  Object.assign(answers, { "/orgs/acme/agents": { agents: [builder] }, [chat]: { threads } });
+  await show({ ...placed("issue:3", "over"), ask: true, placeholder: "Comment on the issue", ...more, chat });
+  setOpen(!isClosed);
+  await settled();
+}
+
+test("a page starts a message, which opens its conversation, for its viewer to finish", async () => {
+  await showWriting({ isClosed: true });
+  compose("Write a report about ", true);
+  await settled();
+  const text = composer(), selections = [];
+  assert.deepEqual([isOpen(), text.value], [true, "Write a report about "]);
+  const rows = document.body.querySelectorAll(".ask-menu-row");
+  assert.deepEqual([rows.map((row) => row.textContent), document.activeElement === rows[0]], [["BuilderWrites changes"], true], "the agents to ask open, with the focus");
+  rows[0].click();
+  assert.equal(document.activeElement === text, true, "the words have it once an agent is picked");
+  text.setSelectionRange = (...range) => selections.push(range);
+  compose("Write a report about ");
+  assert.deepEqual([text.value, selections], ["Write a report about ", [[21, 21]]], "written once, with the caret after them");
+  text.value = "Start with the limit";
+  compose("Write a report about ");
+  assert.equal(text.value, "Start with the limit\n\nWrite a report about ", "after the viewer's own words");
+});
+
+test("words that a page starts stay with its own conversation", async () => {
+  await showWriting({ isClosed: true, key: "issue:8" });
+  compose("Write a report about ", true);
+  await showWriting({ key: "issue:9" });
+  assert.deepEqual([composer().value, document.body.querySelectorAll(".ask-menu-row").length], ["", 0]);
+});
+
+test("who may start a thread, and whom it asks", async (t) => {
+  for (const [name, more, want, wantNote] of [
+    ["a member who may ask an agent", {}, ["Ask"]],
+    ["a member who may not", { ask: false }, ["Send"]],
+    ["a member in an agent's conversation, where every thread asks it", { asks: builder }, ["Send"]],
+    ["a member who may not ask the agent of its conversation", { ask: false, asks: builder }, []],
+    ["a visitor", { post: false, note: "Only members write here." }, [], "Only members write here."],
+    ["anyone once its branch was archived", { gone: true }, []],
+  ]) {
+    await t.test(name, async () => {
+      await showWriting({ key: name.replaceAll(" ", "-"), ...more });
+      assert.deepEqual([[...shown(".button-ai").map(() => "Ask"), ...shown(".composer-send").map(() => "Send")], shown(".composer-note")[0]?.textContent], [want, wantNote]);
+    });
   }
+});
+
+test("a reply to a thread resolved since keeps its words, and has its height once the thread is unfolded", async () => {
+  const thread = { id: "t1", version: 1, createdAt: "2026-12-18T09:00:00Z", messages: [] };
+  const reply = () => conversationElement().querySelector(".thread .composer-text");
+  await showWriting({ threads: [thread] });
+  shown(".thread button").find((button) => button.textContent === "Reply").click();
+  reply().value = "And the tests";
+  setOpen(false);
+  thread.resolvedAt = "2026-12-19T09:00:00Z";
+  setOpen(true);
+  await settled();
+  assert.deepEqual([reply().value, reply().closest("form").hidden], ["And the tests", true]);
+  reply().scrollHeight = 60; // which a text folded away doesn't have
+  shown(".thread-fold button")[0].click();
+  assert.equal(reply().style.height, "60px");
 });
