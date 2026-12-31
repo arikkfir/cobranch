@@ -56,12 +56,12 @@ const buttonOf = (el, words) => el.querySelectorAll("button").find((one) => !one
 
 test("what a file's header says and offers", async (t) => {
   const more = (path) => "More for " + path, copy = (path) => "Copy path " + path;
-  const layoutTool = () => layoutSwitch(() => {}).el;
+  const layoutTools = () => [layoutSwitch(() => {}).el];
   const cases = [
     { name: "a file with lines outside its change offers all of it", f: modified, want: [copy("lib/main.go"), "Whole file of lib/main.go", more("lib/main.go")] },
     { name: "one that the change adds shows whole as it is", f: whole, want: [copy("new.go"), more("new.go")] },
-    { name: "one without lines has nothing to lay out", f: { ...bare, path: "logo.png", binary: true }, options: { layoutTool: layoutTool() }, want: [copy("logo.png"), more("logo.png")] },
-    { name: "a document has its two views first, then the page's own tool, then all of the file", f: { ...modified, path: "README.md" }, options: { layoutTool: layoutTool() },
+    { name: "one without lines has nothing to lay out", f: { ...bare, path: "logo.png", binary: true }, options: { layoutTools: layoutTools() }, want: [copy("logo.png"), more("logo.png")] },
+    { name: "a document has its two views first, then the page's own tool, then all of the file", f: { ...modified, path: "README.md" }, options: { layoutTools: layoutTools() },
       want: [copy("README.md"), "View of README.md", "Layout", "Whole file of README.md", more("README.md")] },
     { name: "a page's actions come last", f: whole, options: { actions: [secondaryButton("Mark read")] }, want: [copy("new.go"), more("new.go"), "Mark read"] },
   ];

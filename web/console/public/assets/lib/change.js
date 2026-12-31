@@ -27,6 +27,7 @@ import { plainSubject } from "./subjectline.js";
 import { inverseButton, link, secondaryButton } from "./ui/actions.js";
 import { diffStat } from "./ui/code.js";
 import { emptyCard, failure, hero, notice } from "./ui/containers.js";
+import { checkbox, option } from "./ui/forms.js";
 import { statusIcon } from "./ui/status.js";
 import { viewedMarks } from "./viewed.js";
 import { chosenWhitespace, whitespaceURL } from "./whitespace.js";
@@ -59,7 +60,7 @@ export async function changePage(ctx, b) {
   const unreadParts = [[threads, "The conversation’s comments on these lines couldn’t be read: "], [marks, "Which of the files you read couldn’t be told: "]].filter(([part]) => part?.err)
     .map(([{ err }, words]) => notice("warning", null, words + err.message));
   const files = reviewedFiles(ctx, b, d, { threads: threads?.err ? null : threads, marks: marks?.err ? null : marks, drafting,
-    whitespace: { ignored: whitespace.ignored(), set: (on) => { whitespace.set(on); render(); } } });
+    whitespace: { ignored: whitespace.ignored(), set: async (on) => { whitespace.set(on); await render(); } } });
   return [...top, ...unreadParts, columns(files.el, review, files.list)];
 }
 
@@ -99,7 +100,8 @@ const noFiles = (b, whitespace) => (whitespace.ignored() ? onlyWhitespace("this 
   : emptyCard("git-branch", "No file changed", ["The commits of ", h("code", {}, b.name), " change no file."]));
 
 // reviewedFiles are the list of the files of d, the change of b, and el, which holds the one that shows, over what goes on to
-// the next. threads, marks and drafting are as changedFilesList takes them, each null where there is none.
+// the next. threads, marks and drafting are as changedFilesList takes them, each null where there is none, and whitespace, {
+// ignored, set(on) }, is whether the change hides changes of whitespace alone, which set draws the page again for.
 function reviewedFiles({ path, at }, b, d, { threads, marks, drafting, whitespace }) {
   const { files } = d, changes = fileChanges({ repo: path, at, d, threads, drafting }), problem = failure();
   const holder = h("div", { class: "change-file-holder" }), foot = h("div", { class: "change-foot" });
@@ -111,7 +113,13 @@ function reviewedFiles({ path, at }, b, d, { threads, marks, drafting, whitespac
     drawFile();
     layout.el.querySelector("[aria-pressed=true]")?.focus({ preventScroll: true });
   });
-  const list = changedFilesList({ path, b, d, threads, marks, drafting, whitespace, hrefOf, open: (i) => pick(i) });
+  // The page drawn again has a box of its own, which the keyboard goes on from.
+  const whitespaceBox = checkbox({ class: "change-whitespace", checked: whitespace.ignored, onchange: async () => {
+    await whitespace.set(whitespaceBox.checked);
+    document.querySelector(".change-whitespace")?.focus({ preventScroll: true });
+  } });
+  const whitespaceOption = option(whitespaceBox, "Hide whitespace");
+  const list = changedFilesList({ path, b, d, threads, marks, drafting, hrefOf, open: (i) => pick(i) });
   const isRead = (i) => !!marks && marks.has(files[i]);
 
   // inOrder are the places of all files, those that the list shows first, in its order, and then those that it leaves out.
@@ -153,7 +161,7 @@ function reviewedFiles({ path, at }, b, d, { threads, marks, drafting, whitespac
   };
 
   const drawFile = () => {
-    fileCard = changes.card(shown, { layout: layout.shown(), layoutTool: layout.el, actions: marks ? [markSlot] : [], inTwoLines: true });
+    fileCard = changes.card(shown, { layout: layout.shown(), layoutTools: [layout.el, whitespaceOption], actions: marks ? [markSlot] : [], inTwoLines: true });
     holder.replaceChildren(fileCard.el);
   };
   // show shows the file at place i, or, where i is none, that its viewer read every one.

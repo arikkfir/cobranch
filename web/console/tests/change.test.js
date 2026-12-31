@@ -188,15 +188,15 @@ test("the files, listed", async (t) => {
 test("the files, narrowed", async (t) => {
   t.beforeEach(() => localStorage.clear());
   await t.test("to those not read, which leave the list as they are read", async () => {
-    const { pick, press, listed, shown } = await reviewPage(files, { read: ["lib/a.go", "web/b.go"] });
-    await pick("All files", "Not read");
+    const { press, listed, shown } = await reviewPage(files, { read: ["lib/a.go", "web/b.go"] });
+    await press("Unread");
     assert.deepEqual(listed(), ["[/]", "README.md", "[lib]", "c.go"]);
     await press("Mark read and go on");
     assert.deepEqual([listed(), shown()], [["[lib]", "c.go"], "lib/c.go"]);
   });
   await t.test("to those with open comments, on every branch from then on", async () => {
     const threads = [threadOn("t1", "lib/c.go"), threadOn("t2", "lib/a.go", { resolvedAt: "2026-12-18T10:00:00Z" })];
-    await (await reviewPage(files, { threads })).pick("All files", "With comments");
+    await (await reviewPage(files, { threads })).press("With comments");
     const { listed, shown } = await reviewPage(files, { threads });
     assert.deepEqual([listed(), shown()], [["[lib]", "c.go"], "lib/c.go"]);
   });
@@ -206,19 +206,25 @@ test("the files, narrowed", async (t) => {
       const { page, shown: file } = await reviewPage(files, options);
       return [page.querySelector(".change-files-none").textContent, file()];
     };
-    assert.deepEqual(await wordsOf("not-viewed", { read: files.map((f) => f.path), hash: "#file-1" }), ["You read every file. All files shows them again.", "README.md"]);
-    assert.deepEqual(await wordsOf("with-comments"), ["No file has a comment that waits. All files shows them again.", "README.md"]);
+    assert.deepEqual(await wordsOf("not-viewed", { read: files.map((f) => f.path), hash: "#file-1" }), ["You read every file. All shows them again.", "README.md"]);
+    assert.deepEqual(await wordsOf("with-comments"), ["No file has a comment that waits. All shows them again.", "README.md"]);
   });
   await t.test("not to those not read, for a visitor who has no marks", async () => {
     localStorage.setItem("cobranch.diff.shown", "not-viewed");
-    assert.equal((await reviewPage(files, { viewer: null })).rows().length, 4);
+    const { page, rows } = await reviewPage(files, { viewer: null });
+    assert.equal(rows().length, 4);
+    assert.deepEqual(page.querySelectorAll(".change-files-shown > button").map((el) => [el.textContent, el.getAttribute("aria-pressed")]), [["All", "true"], ["With comments", "false"]]);
   });
   await t.test("without changes of whitespace alone, on every page from then on", async () => {
-    const { pick } = await reviewPage(files);
-    await pick("All files", "Hide whitespace");
+    const { page } = await reviewPage(files), box = page.querySelector(".diff-card-tools .option input");
+    assert.equal(box.checked, false);
+    box.checked = true;
+    box.dispatchEvent({ type: "change" });
+    await settled();
     assert.equal(isDrawnAgain(), true);
-    await reviewPage(files);
+    const { page: drawn } = await reviewPage(files);
     assert.ok(api.reads.includes("/v1/orgs/acme/repos/web/branches/x/diff?whitespace=ignore"));
+    assert.equal(drawn.querySelector(".diff-card-tools .option input").checked, true);
   });
 });
 

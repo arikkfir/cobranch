@@ -263,9 +263,11 @@ a.diff-card-path:hover { text-decoration: underline; }
 .diff-card-path > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .diff-card-folder { flex-shrink: 1000; color: var(--color-fg-subtle); font: var(--text-code-regular); }
 .diff-card-tools { display: flex; flex: none; align-items: center; gap: var(--space-4); min-height: var(--size-control-xs); }
+.diff-card-tools > .option { margin-inline: var(--space-8); }
 .diff-card-actions { display: flex; flex: none; align-items: center; gap: inherit; margin-left: auto; }
 .diff-card-tall > .diff-card-header { flex-wrap: wrap; }
 .diff-card-tall > .diff-card-header > * { flex: 1 0 100%; }
+.diff-card-tall > .diff-card-header > .diff-card-tools { flex-wrap: wrap; }
 /* On a phone the file is its name alone, whose menu copies its path, over its tools, and Whole file is its icon alone. */
 @media screen and (max-width: 767px) {
   .diff-card { --diff-card-header-height: calc(2 * var(--size-control-xs) + var(--space-6) + 2 * var(--space-10)); }

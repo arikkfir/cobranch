@@ -9,7 +9,7 @@ import { h } from "./dom.js";
 const filesWidthKey = "cobranch.diff.files-width";
 
 // filesMinWidth is the least width of a list of a change's files, in pixels.
-const filesMinWidth = 200;
+const filesMinWidth = 240;
 
 // arrowStep is how far one press of an arrow moves the handle, in pixels.
 const arrowStep = 16;
