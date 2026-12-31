@@ -1,7 +1,7 @@
-// The activity of an issue or a branch, and later of a delivery: what happened to it and what was said about it, in one
-// list, newest first, under the composer that writes there (docs/cobranch/designs/flow.mdx, "The activity"). It draws its
-// threads with the board that draws every conversation (lib/chat.js threadBoard), nested, and what happened as lines. A review
-// holds the comments that it left, a row each, and one that somebody answered has a card of its own too.
+// The activity of an issue, a branch or a delivery: what happened to it and what was said about it, in one list, newest
+// first, under the composer that writes there (docs/cobranch/designs/flow.mdx, "The activity"). It draws its threads with
+// the board that draws every conversation (lib/chat.js threadBoard), nested, and what happened as lines. A review holds the
+// comments that it left, a row each, and one that somebody answered has a card of its own too.
 //
 // It follows its subject live. What others do shows at once while its reader is at its top. While they read further down, or
 // write there, it waits behind a pill that says how much came and from whom, and nothing they read moves. A filter by type
@@ -11,7 +11,7 @@ import { filterIn, noFilter, showInAddress, typeWords } from "./activityfilter.j
 import { api, apiPage } from "./api.js";
 import { conversationNotices, followUpdates, lineLabel, linkedMessage, linkedThread, messageNodes, threadBoard } from "./chat.js";
 import { h, putChildren } from "./dom.js";
-import { andList, plural } from "./format.js";
+import { andList, capitalized, plural } from "./format.js";
 import { pause } from "./listchange.js";
 import { opens } from "./menu.js";
 import { shownPrincipal } from "./principaldata.js";
@@ -25,10 +25,9 @@ import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // writtenTypes are the types of entries that somebody writes, which a filter by author keeps.
 const writtenTypes = ["message", "review_comment", "review"];
-// issueTypes are those that an activity offers in its filter, unless its subject says others.
-const issueTypes = ["message", "action", "change"];
-// foldedCount is how many actions in a row show whole: more fold into one line under the newest.
-const foldedCount = 3;
+// issueTypes are the types of entries that an issue's activity holds, and issueFoldedCount how many actions in a row show whole
+// there: more fold into one line under the newest. Another subject says its own, as types and foldedCount.
+const issueTypes = ["message", "action", "change"], issueFoldedCount = 3;
 
 // drafts are what the viewer wrote in each activity and hasn't sent, by its subject's key, until the Console loads again.
 const drafts = new Map();
@@ -44,14 +43,14 @@ const isMe = (person) => Boolean(me && person?.id === me.id);
 // writerOf is who wrote a review, or who did what happened.
 const writerOf = ({ actor, review }) => review?.reviewer ?? actor;
 
-// activity is the activity of s, a subject as the conversation host takes it (lib/conversationhost.js), whose timeline is its
-// activity's path in the API, types the types of entries it has (issueTypes), eventLine(entry) the line of something that
-// happened, reviewCard(review, comments, isOpenOnly) the card of a review with the rows of its comments, all or the open ones alone, and noteAction what stands beside
-// its note, for a viewer who may not post. It follows it until signal stops it. el is its column, ready settles once it was
-// read, or was refused, reveal shows the thread or the message that the address names, and answers whether it has it, and
-// redraw draws its lines anew, once what eventLine draws them from changed. show has it show what a filter keeps, and shownFilter
-// is the filter it has. filter is what it shows at first, the address's when left out, and onCount hears how many entries it
-// holds.
+// activity is the activity of s, a subject as the conversation host takes it (lib/conversationhost.js), whose timeline is
+// its activity's path in the API, types the types of entries it has (issueTypes), eventLine(entry) the line of something
+// that happened, reviewCard(review, comments, isOpenOnly) the card of a review with the rows of its comments, all or the
+// open ones alone, and noteAction what stands beside its note, for a viewer who may not post. It follows it until signal
+// stops it. el is its column, ready settles once it was read, or was refused, reveal shows the thread or the message that
+// the address names, and answers whether it has it, and redraw draws its lines anew, once what eventLine draws them from
+// changed. show has it show what a filter keeps, and shownFilter is the filter it has. filter is what it shows at first, the
+// address's when left out, and onCount hears how many entries it holds.
 export function activity(s, signal, { filter = filterIn(location.search), onCount = () => {} } = {}) {
   const a = { s, signal, onCount, types: s.types ?? issueTypes, filter: null, entries: new Map(), order: [], waiting: new Map(), newIDs: new Set(), openKeys: new Set(), lines: new Map(), counts: null, chipWords: "", next: null, following: null, ...conversationNotices() };
   a.filter = offeredIn(a, filter);
@@ -153,11 +152,15 @@ function put(a, entry) {
   if (entry.thread) a.board.place(entry.thread);
   a.entries.set(key, entry);
   a.order = a.order.filter((other) => other !== key);
-  const at = Date.parse(entry.at), before = a.order.findIndex((otherKey) => {
-    const other = a.entries.get(otherKey), otherAt = Date.parse(other.at);
-    return otherAt < at || (otherAt === at && !(other.id > entry.id));
-  });
+  const before = a.order.findIndex((other) => !isNewer(a.entries.get(other), entry));
   a.order.splice(before < 0 ? a.order.length : before, 0, key);
+}
+
+// isNewer is whether entry one stands above entry other, by its time and then its ID, as the API orders them. A message posted
+// here has no ID yet, and is the newest.
+function isNewer(one, other) {
+  const apart = Date.parse(one.at) - Date.parse(other.at);
+  return apart ? apart > 0 : !one.id || Boolean(other.id && one.id > other.id);
 }
 
 // receive takes entries that changed, whole as they are now. What others added waits while a's reader reads; the rest, an edit
@@ -264,7 +267,7 @@ function draw(a) {
     let end = n;
     while (a.entries.get(order[end])?.type === "action") end++;
     const run = order.slice(n, Math.max(end, n + 1));
-    if (run.length <= foldedCount) nodes.push(...run.map((key) => entryOf(a, key)));
+    if (run.length <= (a.s.foldedCount ?? issueFoldedCount)) nodes.push(...run.map((key) => entryOf(a, key)));
     else nodes.push(entryOf(a, run[0]), ...foldOf(a, run.slice(1)));
     n += run.length;
   }
@@ -407,7 +410,7 @@ function menuOf(a) {
     return filterRow(name, { face: (agents.has(author.id) ? agentAvatar : personAvatar)(name, { size: 20 }), count: entryCount, isChecked,
       onclick: () => change(a, { types: shown.some((type) => writtenTypes.includes(type)) ? filter.types : null, authors: isChecked ? authors.filter((id) => id !== author.id) : [...authors, author.id] }) });
   })];
-  return filterMenu(typeRows, authorRows, { clear: isFiltered(a) ? () => setFilter(a, noFilter) : null, note: authors.length ? "Actions and changes hide, because nobody writes them." : null });
+  return filterMenu(typeRows, authorRows, { clear: isFiltered(a) ? () => setFilter(a, noFilter) : null, note: authors.length ? capitalized(andList(offered.filter((type) => !writtenTypes.includes(type)).map((type) => typeWords[type].toLowerCase()))) + " hide, because nobody writes them." : null });
 }
 
 // reveal shows the thread or the message that the address names, wherever a has it: among what waits, on a page that it hasn't

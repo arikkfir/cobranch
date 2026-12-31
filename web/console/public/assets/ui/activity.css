@@ -42,7 +42,10 @@
 .activity-line-words { flex: 1; min-width: 0; max-width: none; margin: 0; padding: var(--space-4) 0; color: var(--color-fg-muted); font: var(--text-small-regular); overflow-wrap: anywhere; }
 .activity-line-words > b, .activity-line-words > .principal { color: var(--color-fg-default); font: var(--text-small-semibold); }
 .activity-line-words > code { color: var(--color-fg-default); font: var(--text-code-small-regular); }
+.activity-line-words > b > code { font: var(--text-code-small-bold); }
 .activity-line-words > a.link { font: var(--text-code-small-regular); }
+.activity-line-words > a.link > b { font: var(--text-small-semibold); }
+.activity-line-words > a.link > span { font: var(--text-small-medium); }
 .activity-line > time { flex: none; padding-top: 5px; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
 .activity-fold { width: 100%; align-items: center; border: 0; border-radius: var(--radius-2xl); background: none; color: var(--color-fg-muted); font: var(--text-small-medium); text-align: left; cursor: pointer; }
 .activity-fold:hover { color: var(--color-fg-default); }

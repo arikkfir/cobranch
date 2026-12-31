@@ -8,8 +8,8 @@
 // It shows a conversation in one of three places, its subject's placement, which the module names beside it: "beside"
 // the page, as a branch's; as the "page" itself, under the heading that a Conversation page draws, where it
 // is always open (lib/conversationpage.js); and "over" the page, as a branch's on its files and runs, and as one that names
-// none. A window too narrow for two has over the page what others have beside it. An issue has its activity on its page instead
-// (lib/issueactivity.js), and no conversation here.
+// none. A window too narrow for two has over the page what others have beside it. An issue and a delivery have
+// their activity on their page instead (lib/issueactivity.js, lib/deliveryactivity.js), and no conversation here.
 //
 // A subject is { key, title, code, scope, placement, chat, pageHref, post, moderate, ask, asks, placeholder, gone, at,
 // note, readers, hint }: two pages whose subjects have the same key share the conversation the host shows; title names

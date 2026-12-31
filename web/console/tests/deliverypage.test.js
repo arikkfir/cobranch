@@ -44,16 +44,17 @@ beforeEach(() => {
 // answer has the API answer d, of environment e, with its roots, their logs, and what their pods reported.
 function answer(d, { e = environment(), roots = [], logs = [], reports = {}, objects = [], runs = [], deliveries = [d] } = {}) {
   Object.assign(answers, { [deliveryPath]: d, ...(e ? { [envPath]: e } : {}), [envPath + "/deliveries"]: { deliveries }, [envPath + "/objects"]: { objects }, [path + "/runs"]: { runs },
-    [deliveryPath + "/roots"]: { roots }, [deliveryPath + "/logs"]: { logs }, ...Object.fromEntries(["image", "bucket", "terraform"].map((kind) => [deliveryPath + "/" + kind + "-roots", { roots: reports[kind] || [] }])) });
+    [deliveryPath + "/timeline"]: { entries: [], updatesCursor: "1", counts: { types: [], authors: [], keptCount: 0 } }, [deliveryPath + "/roots"]: { roots }, [deliveryPath + "/logs"]: { logs }, ...Object.fromEntries(["image", "bucket", "terraform"].map((kind) => [deliveryPath + "/" + kind + "-roots", { roots: reports[kind] || [] }])) });
 }
 
 // shown is the page of delivery number of environment e1, for someone who holds permissions, with what its breadcrumbs say, and the
-// lists that it follows: each its path, and same, which hears what it holds now (ctx.follow).
-async function shown(permissions = everyone, number = 18) {
-  const crumbs = [], followed = [], may = (permission) => permissions.includes(permission);
-  const [el] = await page({ org: { slug: "acme" }, repo: { slug: "web", visibility: "private" }, path, root, at, rest: ["e1", String(number)], orgCan: may, can: may, fail: assert.fail, recrumb: (now) => crumbs.splice(0, crumbs.length, ...now.map(({ label, href }) => label + (href ? " \u2192 " + href : ""))), follow: (list, _tag, same) => followed.push({ list, same }), nameCrumb() {} });
-  document.body.replaceChildren(el);
-  return { el, crumbs, followed };
+// lists that it follows: each its path, and same, which hears what it holds now (ctx.follow). kept is what the page holds from one
+// draw to the next, and redrawn has the delivery's number for each time that it asked to be drawn again.
+async function shown(permissions = everyone, number = 18, kept = {}) {
+  const crumbs = [], followed = [], redrawn = [], may = (permission) => permissions.includes(permission);
+  const [el, activity] = await page({ main: document.createElement("main"), kept, redraw: () => redrawn.push(number), org: { slug: "acme", name: "Acme", viewerPermissions: permissions }, repo: { slug: "web", visibility: "private" }, path, root, at, rest: ["e1", String(number)], orgCan: may, can: may, fail: assert.fail, recrumb: (now) => crumbs.splice(0, crumbs.length, ...now.map(({ label, href }) => label + (href ? " \u2192 " + href : ""))), follow: (list, _tag, same) => followed.push({ list, same }), nameCrumb() {} });
+  document.body.replaceChildren(...[el, activity].filter(Boolean));
+  return { el, activity, kept, crumbs, followed, redrawn };
 }
 const words = (el, selector) => [...el.querySelectorAll(selector)].map((one) => one.textContent);
 const titleOf = (el) => el.querySelector("h1").textContent;
@@ -280,4 +281,56 @@ test("Deliver again has the environment deliver once more", async () => {
   el.querySelector(".run-actions .button").click();
   await settled();
   assert.deepEqual(patched, ["POST /v1" + envPath + "/redeliver"]);
+});
+
+// lineOf is an entry of the delivery's activity: what happened to it, secondCount ago.
+const lineOf = (kind, secondCount, more) => ({ id: kind + secondCount, type: "action", at: ago(secondCount), actor: { id: "e1", displayName: "production" }, event: { kind: "delivery." + kind, ...more } });
+const lines = (el) => words(el, ".activity-line-words");
+const timelineOf = (...entries) => ({ entries, updatesCursor: "1", counts: { types: [{ type: "action", entryCount: entries.length }], authors: [], keptCount: entries.length } });
+
+test("beside a delivery stands its activity, which says what its page knows of it", async () => {
+  answer(delivery("failed"), { roots: [rootOf("network", "succeeded"), rootOf("app", "failed", { dependsOn: ["network"] }), rootOf("smoke", "skipped", { dependsOn: ["app"] })],
+    deliveries: [delivery("failed"), delivery("succeeded", { number: 17, endedAt: ago(292) }), delivery("succeeded", { number: 16, endedAt: ago(400) })] });
+  answers[path + "/commits/" + sha] = { landing: { commitSHA: sha, branch: { id: "b1", number: 41, name: "keys" } } };
+  answers[deliveryPath + "/timeline"] = timelineOf(lineOf("root_ended", 240, { root: { name: "app", state: "failed" } }), lineOf("started", 290), lineOf("queued", 300));
+  const { activity } = await shown();
+  await settled();
+  assert.deepEqual(lines(activity), ["app failed, so smoke didn\u2019t run", "It started after 10 s behind delivery 17", "#41 merged as e41b6a2, which asked for it"]);
+  assert.deepEqual([...activity.querySelectorAll(".activity-line-words a")].map((a) => a.getAttribute("href")), ["/acme/web/environments/e1/17", "/acme/web/branches/keys", "/acme/web/commit/" + sha]);
+  assert.ok(words(activity, ".activity-heading-count").includes("3"));
+});
+
+test("a delivery drawn again keeps its activity, whose lines then say what became of it", async () => {
+  answer(delivery("applying"));
+  stream = event("roots", { roots: [rootOf("app", "running"), rootOf("smoke", "waiting", { dependsOn: ["app"] })] });
+  answers[deliveryPath + "/timeline"] = timelineOf(lineOf("root_ended", 240, { root: { name: "app", state: "failed" } }));
+  const { activity, kept } = await shown();
+  await settled();
+  assert.deepEqual(lines(activity), ["app failed"]);
+  answer(delivery("failed"), { roots: [rootOf("app", "failed"), rootOf("smoke", "skipped", { dependsOn: ["app"] })] });
+  const again = await shown(everyone, 18, kept);
+  assert.equal(again.activity, activity);
+  assert.deepEqual(lines(activity), ["app failed, so smoke didn\u2019t run"]);
+  answers[path + "/deliveries/19"] = { ...delivery("failed"), number: 19 };
+  assert.notEqual((await shown(everyone, 19, kept)).activity, activity, "another delivery has its own");
+});
+
+test("a delivery whose state changes asks once to be drawn again", async () => {
+  answer(delivery("applying"));
+  stream = event("roots", { roots: [rootOf("app", "running")] }) + event("state", delivery("succeeded")) + event("end", {});
+  const { redrawn } = await shown();
+  await settled();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(redrawn, [18]);
+});
+
+test("a root picked keeps the activity's filter in the address", async (t) => {
+  const { replaceState } = history, addresses = [];
+  t.after(() => { history.replaceState = replaceState; });
+  history.replaceState = (_state, _title, address) => { addresses.push(new URL(address, location.href).search); };
+  answer(delivery("succeeded"), { roots: [rootOf("network", "succeeded"), rootOf("app", "succeeded", { dependsOn: ["network"] })] });
+  location.search = "?types=message";
+  const { el } = await shown();
+  [...el.querySelectorAll(".line-stop")].find((stop) => stop.textContent.includes("app")).click();
+  assert.equal(addresses.at(-1), "?types=message&root=app");
 });

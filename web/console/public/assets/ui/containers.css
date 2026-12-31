@@ -70,7 +70,7 @@
 .hero { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-14); max-width: 900px; }
 .hero-over { margin: 0; color: var(--color-fg-subtle); font: var(--text-body-large-regular); letter-spacing: var(--text-body-large-regular-tracking); }
 .hero-title { margin: 0; color: var(--color-fg-default); font: var(--text-hero-semibold); letter-spacing: var(--text-hero-semibold-tracking); overflow-wrap: anywhere; text-wrap: pretty; }
-.hero-rest { color: var(--color-fg-muted); font: var(--text-hero-medium); letter-spacing: var(--text-hero-medium-tracking); }
+.hero-rest { display: var(--hero-rest-display, inline); color: var(--color-fg-muted); font: var(--text-hero-medium); letter-spacing: var(--text-hero-medium-tracking); }
 .hero-m .hero-title { font: var(--text-title-large-semibold); letter-spacing: var(--text-title-large-semibold-tracking); }
 .hero-m .hero-rest { font: var(--text-title-large-medium); letter-spacing: var(--text-title-large-medium-tracking); }
 .hero-rest-waits { color: var(--color-status-warning-fg); }

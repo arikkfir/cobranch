@@ -95,6 +95,20 @@ func TestVisitorsReadReachedCommits(t *testing.T) {
 	}
 }
 
+// reviewIDs submits an approval of each of commits, by their numbers in f, and answers the reviews' IDs.
+func reviewIDs(t *testing.T, f *fixture, commits []int) []uuid.UUID {
+	t.Helper()
+	ids := make([]uuid.UUID, 0, len(commits))
+	for _, n := range commits {
+		r, err := f.store.SubmitReview(t.Context(), f.max.ID, f.repo, sha(n), code.ReviewInput{State: code.ReviewApproved})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, r.ID)
+	}
+	return ids
+}
+
 // TestVisitorsReadReachedReviews holds a page of reviews, of commits 3, 3, 6 and 7, to one call to the Git server for a
 // visitor, who reads those of the commits that a live ref reaches, and to none for a reader, who reads them all.
 func TestVisitorsReadReachedReviews(t *testing.T) {
@@ -114,14 +128,7 @@ func TestVisitorsReadReachedReviews(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := publicFixture()
-			var ids []uuid.UUID
-			for _, n := range tt.commits {
-				r, err := f.store.SubmitReview(t.Context(), f.max.ID, f.repo, sha(n), code.ReviewInput{State: code.ReviewApproved})
-				if err != nil {
-					t.Fatal(err)
-				}
-				ids = append(ids, r.ID)
-			}
+			ids := reviewIDs(t, f, tt.commits)
 			if tt.down {
 				f.objects.Fail = errors.New("down")
 			}

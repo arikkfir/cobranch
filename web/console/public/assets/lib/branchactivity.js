@@ -12,12 +12,11 @@ import { hasActivity, keepActivity } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { ago, commitLink, plural, whenExactly } from "./format.js";
 import { visiting } from "./organization.js";
-import { pageActivity, pageTabs } from "./pageactivity.js";
+import { pageActivity, pageTabs, writersNote } from "./pageactivity.js";
 import { authorParts, principalParts } from "./principal.js";
 import { shownPrincipal } from "./principaldata.js";
 import { countsNoMore, verdictOf } from "./sentences/branchrows.js";
-import { base, follows, me, shownAddress } from "./state.js";
-import { secondaryButton } from "./ui/actions.js";
+import { follows, me } from "./state.js";
 import { activityComment, activityReview } from "./ui/activity.js";
 
 const entryTypes = ["message", "review_comment", "review", "action", "change"];
@@ -76,8 +75,7 @@ function subjectOf(ctx, b, may, asks) {
   const { org, repo, path, at } = ctx, isMain = !b.base;
   const subject = b.archivedAt ? archivedSubject(org, repo, path, at, b, may) : branchSubject(org, repo, path, at, b.name, may, headAuthorOf(b));
   Object.assign(subject, { types: entryTypes, timeline: branchPath(path, b) + "/timeline", ask: asks, placeholder: "Write a message", head: b.head, linesAt: linesReader(path),
-    note: visiting(org) ? "Members of " + org.name + " write here." : "You read this. Writing here takes the permission to post messages in " + repo.slug + ".",
-    noteAction: () => (me ? null : secondaryButton("Sign in", { size: "s", href: base + "sign-in?" + new URLSearchParams({ return: shownAddress() }), "data-nav": "" })),
+    ...writersNote(org, repo.slug),
     eventLine: (entry) => eventLine({ org, at, isMain }, entry),
     reviewCard: (review, comments, isOpenOnly) => reviewCard({ org, at, head: isMain ? null : subject.head }, review, comments, isOpenOnly) });
   subject.readers.name = isMain ? b.name : "#" + b.number;
