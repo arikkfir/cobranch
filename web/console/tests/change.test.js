@@ -15,7 +15,7 @@ test("what the page opens with", async (t) => {
   const { page, crumbs } = await reviewPage(files, { b, answers: { "/environments": { environments: [{ name: "x", url: "https://x.acme.test", health: "healthy" }] } } });
   assert.equal(page.querySelector("h1").textContent.startsWith("Two commits change 4 files."), true);
   assert.deepEqual(page.querySelectorAll(".change-facts > li").map((el) => el.textContent), ["Omer Katz wrote it", "1 of 2 checks passed, 1 is running", "Preview is up", "Dana Paz approves", "+4"]);
-  assert.deepEqual(crumbs.map(({ label, href }) => [label, href]), [["web", "/acme/web"], ["#7 x", "/acme/web/branches/x"], ["Review", undefined]]);
+  assert.deepEqual(crumbs.map(({ label, href }) => [label, href]), [["web", "/acme/web"], ["Branches", "/acme/web/branches"], ["#7 x", "/acme/web/branches/x"], ["Review", undefined]]);
   assert.equal(crumbs.at(-1).tools.length, 1);
   await t.test("several previews lead to the branch's environment, and one that isn't up says so", async () => {
     const factOf = async (environments) => {

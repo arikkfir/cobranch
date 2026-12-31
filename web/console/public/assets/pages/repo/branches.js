@@ -19,10 +19,10 @@ export const view = (rest) => !rest.length ? "repository.branches" : reviews() ?
 export const told = (standing) => ({ note: branchesCaption(standing), count: standing.branches.movingCount || null });
 // A branch's page has a heading of its own, and its activity beside it (lib/branchactivity.js).
 export const heading = (rest) => !rest.length;
-// A branch's page is titled with the branch's name, so its breadcrumbs end at the repository, and the page that reviews its
+// A branch's page is titled with the branch's name, so its breadcrumbs end at the list, and the page that reviews its
 // change, which is one of its own, names itself after the branch (lib/change.js).
-export const crumbs = ({ at, rest }) => !rest.length ? [{ label: "Branches" }] : reviews() ? [{ label: rest.join("/"), href: at.branchPage(rest.join("/")), code: true }, { label: "Review" }]
-  : [{ label: rest.join("/"), code: true, isTitled: true }];
+export const crumbs = ({ root, at, rest }) => [{ label: "Branches", href: root + "/branches" }, ...(!rest.length ? []
+  : reviews() ? [{ label: rest.join("/"), href: at.branchPage(rest.join("/")), code: true }, { label: "Review" }] : [{ label: rest.join("/"), code: true, isTitled: true }])];
 // list is the branches, for a branch's page, and the branch, for the page that reviews its change.
 export const list = ({ root, at, rest }) => !rest.length ? null : reviews() ? at.branchPage(rest.join("/")) : root + "/branches";
 // A name no live branch has opens the page of the branch archived last under it, or says there is none; a branch with no

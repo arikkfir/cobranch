@@ -27,8 +27,8 @@ const stopShown = () => stopNamed({ base: "main" }, tabNamed());
 export const view = () => showsChange() ? "repository.changes" : { checks: "repository.runs", preview: "repository.environments", live: "repository.environments" }[stopShown()] ?? "repository.branch";
 export const heading = false;
 export const accepts = (rest) => rest.length === 1;
-// The page is titled with the branch's name, so its breadcrumbs end at the repository, as a live branch's do.
-export const crumbs = () => [{ label: "Archived branch", isTitled: true }];
+// The page is titled with the branch's name, so its breadcrumbs end at the list, as a live branch's do.
+export const crumbs = ({ root }) => [{ label: "Branches", href: root + "/branches?state=archived" }, { label: "Archived branch", isTitled: true }];
 // list is the archived branches, and the branch for its change.
 export const list = ({ root, at, rest }) => showsChange() ? at.archived(rest[0]) : root + "/branches?state=archived";
 export default (ctx) => archivedBranch(ctx, ctx.rest[0]);

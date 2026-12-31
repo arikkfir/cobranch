@@ -105,7 +105,7 @@ test("a page names itself once it has read what it shows, unless the viewer left
     { name: "a run's page", path: "/orgs/acme/repos/web/runs/24", draw: () => repositoryPage("runs", "24"),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "v1 → /acme/web/tree/v1", "Build #24"], title: "Build #24 · Cobranch" } },
     { name: "an archived branch's page", path: "/orgs/acme/repos/web/archived-branches/b1", draw: () => repositoryPage("archived", "b1"),
-      want: { crumbs: ["Acme → /acme", "web → /acme/web"], title: "fix/login · Cobranch" } },
+      want: { crumbs: ["Acme → /acme", "web → /acme/web", "Branches → /acme/web/branches?state=archived"], title: "fix/login · Cobranch" } },
     { name: "an issue's page as a visitor reads it", path: "/orgs/acme/issues/2", draw: () => issues.default({ org: visitor, main: page(visitor, { label: "ACME-2" }), can: nobody, sub: "ACME-2", rest: [] }),
       want: { crumbs: ["Acme → /acme", "web → /acme/web", "Issues → /acme/web/issues", "ACME-2"], title: "ACME-2 · Cobranch" } },
   ];
@@ -134,6 +134,23 @@ test("a page names itself once it has read what it shows, unless the viewer left
       }
     });
   }
+});
+
+test("a branch's page leads back to the list of branches", async (t) => {
+  const { crumbs } = repoPages.get("branches"), at = { branchPage: (name) => "/acme/web/branches/" + name };
+  const cases = [
+    { name: "the list itself", rest: [], want: ["Branches"] },
+    { name: "a branch", rest: ["fix", "login"], want: ["Branches → /acme/web/branches"] },
+    { name: "the review of its change", rest: ["fix", "login"], search: "?tab=changes", want: ["Branches → /acme/web/branches", "fix/login → /acme/web/branches/fix/login", "Review"] },
+  ];
+  for (const { name, rest, search = "", want } of cases) {
+    await t.test(name, () => {
+      location.search = search;
+      page(member, ...crumbs({ root: "/acme/web", at, rest }));
+      assert.deepEqual(said().crumbs, ["Acme → /acme", ...want]);
+    });
+  }
+  location.search = "";
 });
 
 test("no other module of the shell's pages writes the breadcrumbs or the browser's tab", () => {
