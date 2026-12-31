@@ -1,17 +1,16 @@
 // A branch's review comments on the lines of its diff, as Branch · Files changed draws them: each thread about a line
 // shows under that line (Diff thread), drawn as the conversation draws it (lib/chat.js threadBoard): its messages
-// oldest first, then Reply, Resolve and Open in conversation. A resolved thread folds to a row. A thread is drawn where
+// oldest first, then Reply, Resolve and Open in the activity, which leads to the thread on the branch's page. A resolved thread folds to a row. A thread is drawn where
 // the API says its lines are in the branch's diff now (its position), which follows them from the commit it names
 // through every push. One whose lines were rewritten since shows under the lines that took their place, folded as
 // outdated, with the line and commit it was written on. One whose lines the branch no longer shows has no position,
 // and shows folded at the top of its file as outdated, with the line and commit it names; so does one whose line is
 // outside the change. The diff follows the activity's updates itself, so what anyone posts, edits, resolves or
-// reopens shows without a reload, whether the activity shows or not. A reviewer may also draft a reply to a thread
+// reopens shows without a reload. A reviewer may also draft a reply to a thread
 // (Add to review), which shows under its messages until their review sends it.
 
 import { apiPage } from "./api.js";
 import { followUpdates, linkedMessage, threadBoard } from "./chat.js";
-import { openThread } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { draftCard, finished } from "./drafts.js";
 import { commitLink } from "./format.js";
@@ -85,7 +84,7 @@ export async function lineThreads(c, drafting) {
       if (w) w.error.fail(err);
     },
     folded: (t) => held.get(t.id)?.loose ? looseLabel(c.at, t) : changedLabel(c.at, t),
-    actions: (v) => ghostButton("Open in conversation", { size: "xs", onclick: () => openThread(v.t.id) }),
+    actions: (v) => ghostButton("Open in the activity", { size: "xs", href: c.activityHref + "#thread-" + v.t.id, "data-nav": "" }),
     // A thread that starts while the diff shows goes under its line, or to the top of its file.
     attach: (v) => {
       if (!v.t.anchor) return;

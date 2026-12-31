@@ -7,7 +7,7 @@ import { directsAgents, takeButton } from "./agentatwork.js";
 import { api } from "./api.js";
 import { messageNodes } from "./chat.js";
 import { markCode } from "./codemarks.js";
-import { openMessage } from "./conversationhost.js";
+import { openMessage } from "./shownactivity.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { atWhen, capitalized } from "./format.js";

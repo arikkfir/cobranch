@@ -78,7 +78,7 @@ test("a page that its reader left before it drew stops nothing that the next pag
     definition: { name: "ci/test", kind: "pod", on: { push: {} }, permissions: [], pod: { containers: [{ name: "test", image: "golang:1.27" }] } } };
   Object.assign(answers, {
     "/orgs/acme": { slug: "acme", name: "Acme", viewerPermissions: ["org.read", "issues.read"], viewerIssuePermissions: ["issues.read"] },
-    ["/orgs/acme/agents/" + agentID]: { id: agentID, name: "Scout", displayName: "Scout", roles: [], permissions: [], secrets: [] }, "/orgs/acme/tasks": { tasks: [] },
+    ["/orgs/acme/agents/" + agentID]: { id: agentID, name: "Scout", displayName: "Scout", roles: [], permissions: [], secrets: [] }, "/orgs/acme/tasks": { tasks: [] }, ["/orgs/acme/agents/" + agentID + "/conversation"]: { threads: [], updatesCursor: "c1" }, "/orgs/acme/agents": { agents: [{ id: agentID, name: "Scout" }] },
     "/orgs/acme/artifacts": { artifacts: [] }, "/orgs/acme/repos": { repositories: [] }, "/orgs/acme/members": { members: [] }, "/orgs/acme/labels": { labels: [] },
     "/orgs/acme/issue-views": { views: [] }, "/orgs/acme/issue-views/all": { id: "all", name: "All issues", builtIn: true, definition: { filter: { conditions: [] }, sort: "", groupBy: [], layout: "table", properties: [] } },
     "/orgs/acme/issues/groups": { groups: [], count: 0 }, "/orgs/acme/issues": { issues: [] },
@@ -98,6 +98,7 @@ test("a page that its reader left before it drew stops nothing that the next pag
   state.setMe({ id: "u1", username: "noa", displayName: "Noa Levi", emails: [], permissions: [] });
   for (const { name, at } of [
     { name: "an agent", at: "/acme/agents/" + agentID },
+    { name: "the chats with an agent", at: "/acme/agents/" + agentID + "/conversation" },
     { name: "the artifacts", at: "/acme/artifacts" },
     { name: "a view of the issues", at: "/acme/issues" },
     { name: "a repository's jobs", at: "/acme/web/runs" },

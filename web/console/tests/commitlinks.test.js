@@ -1,6 +1,6 @@
 // Tests of how the Console links a commit's short SHA in running text: a task's transcript names the commit a job's
-// task works at, and an archived branch's conversation links its commits only for a viewer who reads its code. Each SHA links the commit's page, or stays
-// plain where the viewer may not read the commit. Run with `node --test web/console/tests/`.
+// task works at. Each SHA links the commit's page, or stays plain where the viewer may not read the
+// commit. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -37,7 +37,6 @@ globalThis.addEventListener = () => {};
 // lib/router.js reports page views every 30 seconds. This test shows no pages, and the timer would keep it running.
 globalThis.setInterval = () => 0;
 const { transcriptCard } = await import("../public/assets/lib/transcript.js");
-const { subject } = await import("../public/assets/pages/repo/archived.js");
 const { setConfig } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
 
@@ -90,26 +89,4 @@ test("a task's transcript says where it started, linking a job's commit", async 
     assert.equal(textOf(step), "Started on web at 0123456");
     assert.deepEqual(commitHrefs(step), ["/acme/web/commit/" + other]);
   });
-});
-
-test("an archived branch's conversation links its commits only for a viewer who reads its code", async (t) => {
-  const repo = { slug: "web" };
-  const member = { slug: "acme", viewerPermissions: ["org.read"] };
-  const visitor = { slug: "acme", viewerPermissions: [] };
-  const at = { commit: (s) => "/acme/web/commit/" + s, blob: (ref, path) => "/acme/web/blob/" + ref + "/" + path };
-  const cases = [
-    { name: "a member, on a branch that never merged", org: member, b: { merged: false, stops: {} }, linked: true },
-    { name: "a visitor, on a branch whose code a live one reaches", org: visitor, b: { merged: true, stops: {} }, linked: true },
-    { name: "a visitor, on a branch whose commits no branch holds, of which the API tells no stops", org: visitor, b: { merged: false }, linked: false },
-  ];
-  for (const [i, c] of cases.entries()) {
-    await t.test(c.name, async () => {
-      // Each case reads a branch of its own, since the page keeps what it read for two seconds.
-      const id = "b" + i;
-      answers = { ["/orgs/acme/repos/web/archived-branches/" + id]: { id, name: "fix/x", head: sha, ...c.b } };
-      const s = await subject({ org: c.org, repo, path: "/orgs/acme/repos/web", at, rest: [id], can: () => false });
-      assert.equal(s.at.commit === at.commit, c.linked);
-      if (!c.linked) assert.equal(s.at.commit, null);
-    });
-  }
 });

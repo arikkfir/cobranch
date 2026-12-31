@@ -1,9 +1,9 @@
 // The Console's entry, which index.html imports from the Console's root and release, as the page names them: its
 // stylesheets and pages, where the APIs are, and who the viewer is, then the page for the path.
 
+import { closeAgentChat } from "./lib/agentchat.js";
 import { answer, api } from "./lib/api.js";
 import { load } from "./lib/assets.js";
-import { closeConversationOver } from "./lib/conversationhost.js";
 import { closeSidePanel, showPanel, showUnreachable } from "./lib/layout.js";
 import { followOrganizations, readOrganizations } from "./lib/orgs.js";
 import { startPreview } from "./lib/preview.js";
@@ -18,9 +18,9 @@ addEventListener("keydown", (e) => sendForm(e));
 addEventListener("focusin", (e) => hintSend(e));
 // The letter that a field shows goes to it, as T goes to Go to file.
 addEventListener("keydown", focusField);
-// Escape closes the conversation over the page, then the page's side panel, and then returns from a page to the list that it is
+// Escape closes the chat over the page, then the page's side panel, and then returns from a page to the list that it is
 // one of.
-addEventListener("keydown", (e) => leavePage(e, () => closeConversationOver() || closeSidePanel() || returnToList()));
+addEventListener("keydown", (e) => leavePage(e, () => closeAgentChat() || closeSidePanel() || returnToList()));
 showTooltips();
 
 // unavailable says the Console couldn't load its pages.

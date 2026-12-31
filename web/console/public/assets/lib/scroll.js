@@ -37,14 +37,14 @@ export const shows = (el) => el.getClientRects().length > 0;
 export const reveal = (el, block, behavior = "auto") => el.scrollIntoView({ block, behavior });
 
 // movesAlone is whether part moves el, which it holds, without the page: it scrolls up and down by itself, or it is
-// fixed in the window, as the conversation is.
+// fixed in the window, as the chat with an agent is.
 function movesAlone(part) {
   const { overflowY, position } = getComputedStyle(part);
   return position === "fixed" || (part.scrollHeight > part.clientHeight && /auto|scroll/.test(overflowY));
 }
 
 // revealInPart does what reveal does in the part around el that scrolls by itself, and leaves the page where it is: a
-// message shows in its conversation's list, whatever page is beside it. A browser that scrolls the nearest part
+// message shows in its thread's list, whatever page is under it. A browser that scrolls the nearest part
 // alone reads container; any other scrolls the page too, which then goes back, unless the page alone moves el.
 export function revealInPart(el, block) {
   let nearestAlone = false;

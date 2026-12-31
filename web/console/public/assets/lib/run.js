@@ -4,8 +4,8 @@
 // (lib/runside.js).
 
 import { activeTask } from "./agent.js";
+import { startChat } from "./agentchat.js";
 import { api, apiPage } from "./api.js";
-import { compose } from "./conversationhost.js";
 import { h } from "./dom.js";
 import { definedContainers, jobYAML } from "./jobdefinition.js";
 import { replaceKeeping } from "./keepstate.js";
@@ -233,7 +233,7 @@ function mainPart(ctx, view, select) {
   const url = config.restURL + "/v1" + path + "/runs/" + r.number + "/logs/" + encodeURIComponent(picked.name);
   view.card = logReader({ name: picked.name, log: logOf(view), rawURL: url });
   view.card.say(cardWords(view));
-  view.offer = isFixable(ctx, view) ? fixNotice(view) : null;
+  view.offer = isFixable(ctx, view) ? fixNotice(ctx, view) : null;
   return [logFindingsNotice(found, root + "/settings/publication"), view.offer, view.card.el].filter(Boolean);
 }
 
@@ -256,11 +256,11 @@ function cardWords({ r, picked, logs, live }) {
 // lives, which the job hasn't run for again.
 const isFixable = ({ orgCan }, { r, branch, newest, runs }) => r.state === "failed" && Boolean(branch) && orgCan("agents.assign") && ![newest, ...runs].some((o) => o?.ref === r.ref && o.number > r.number);
 
-// fixNotice offers an agent for what failed.
-function fixNotice({ r, branch }) {
+// fixNotice offers an agent for what failed in a run of repo, in a chat that names it.
+function fixNotice({ repo }, { r, branch }) {
   const job = r.job.displayName, isMain = branch.name === "main";
   return notice("ai", "An agent can fix it", "It reads this log, and works on " + (isMain ? "a branch of its own" : branch.name) + " until " + job + " passes.",
-    secondaryButton("Have an agent fix it", { size: "s", onclick: () => compose("Read why " + job + " failed in run #" + r.number + ", and fix it on " + (isMain ? "a branch of its own." : branch.name + "."), true) }));
+    secondaryButton("Have an agent fix it", { size: "s", onclick: () => startChat("Read why " + job + " failed in run #" + r.number + " of repository " + repo.slug + ", and fix it on " + (isMain ? "a branch of its own." : "branch " + branch.name + ".")) }));
 }
 
 // taskTranscript is the transcript of an agent's run's task, with what opens the task's own page.

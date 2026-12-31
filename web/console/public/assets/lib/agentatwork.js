@@ -4,7 +4,7 @@
 
 import { taskPage } from "./agent.js";
 import { api } from "./api.js";
-import { openMessage, openThread } from "./conversationhost.js";
+import { openMessage, openThread } from "./shownactivity.js";
 import { openDialog } from "./dialog.js";
 import { h } from "./dom.js";
 import { since, whenExactly } from "./format.js";

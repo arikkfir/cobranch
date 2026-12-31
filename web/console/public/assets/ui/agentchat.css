@@ -1,0 +1,49 @@
+/* A chat with an agent over the page: the component Agent chat of Figma's page Activity and agent chats, which the builders
+   of lib/ui/agentchat.js draw. Whatever holds it gives it its place and its size (lib/shell.css); on a phone it is all that
+   shows. */
+.agent-chat { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; height: 100%; overflow: hidden; border: 1px solid var(--color-border-default); border-radius: var(--radius-4xl); background: var(--color-bg-surface); --fill-bg: initial; box-shadow: var(--shadow-floating); }
+.agent-chat:focus { outline: none; }
+
+/* Its header: whom it is with, a button that opens the agents to chat with, and what else can be done. */
+.agent-chat-header { display: flex; flex: none; align-items: center; gap: var(--space-10); padding: var(--space-14) var(--space-12) var(--space-12) var(--space-16); border-bottom: 1px solid var(--color-border-default); }
+.agent-chat-agent { display: flex; flex: 1; align-items: center; gap: var(--space-10); min-width: 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--color-fg-default); text-align: left; cursor: pointer; }
+.agent-chat-agent:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.agent-chat-agent-words { display: grid; min-width: 0; }
+.agent-chat-name, .agent-chat-readers { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.agent-chat-name { font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+.agent-chat-readers { color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.agent-chat-readers > .icon { color: inherit; }
+.agent-chat-readers > .icon svg { width: var(--space-12); height: var(--space-12); }
+.agent-chat-name > .icon { color: var(--color-fg-muted); }
+.agent-chat-agent:hover .agent-chat-name > .icon { color: var(--color-fg-default); }
+:is(.agent-chat-name, .agent-chat-readers) > span:not(.icon) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-chat-title { flex: 1; min-width: 0; margin: 0; padding: var(--space-4) 0 var(--space-4) var(--space-4); color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+.agent-chat-tools { display: flex; flex: none; align-items: center; gap: var(--space-10); }
+
+/* What is said: the newest at the end, over the composer. */
+.agent-chat-notices { display: grid; flex: none; gap: var(--space-8); padding: var(--space-12); }
+.agent-chat-notices:not(:has(> :not([hidden]))) { display: none; }
+.agent-chat-messages { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: var(--space-16); overflow-y: auto; overscroll-behavior: contain; }
+.agent-chat-messages > .thread { margin-top: auto; }
+.agent-chat-foot { flex: none; padding: 0 var(--space-12) var(--space-12); }
+
+/* Where nothing was said yet, or there is nobody to say it to. */
+.agent-chat-intro { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-8); padding: var(--space-16) var(--space-24); color: var(--color-fg-muted); font: var(--text-body-regular); text-align: center; }
+.agent-chat-intro[hidden] { display: none; }
+.agent-chat-intro > * { max-width: 320px; margin: 0; }
+.agent-chat-intro-title { color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
+
+/* The agents to chat with. */
+.agent-chat-choices { flex: 1; min-height: 0; padding: var(--space-8); overflow-y: auto; overscroll-behavior: contain; }
+.agent-chat-choices-rows { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-8); }
+.agent-chat-choices > .menu-note { padding-top: var(--space-12); border-top: 1px solid var(--color-border-default); }
+.agent-chat-choice { display: flex; align-items: center; gap: var(--space-12); box-sizing: border-box; width: 100%; padding: var(--space-8) var(--space-10); border: 0; border-radius: var(--radius-xl); background: none; color: var(--color-fg-default); text-align: left; cursor: pointer; }
+.agent-chat-choice:is(:hover, [aria-current="true"]) { background: var(--color-bg-sunken); --fill-bg: var(--color-bg-surface); }
+.agent-chat-choice:focus-visible { outline: none; box-shadow: var(--shadow-focus-ring); }
+.agent-chat-choice-words { display: grid; flex: 1; min-width: 0; }
+.agent-chat-choice-words > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-chat-choice-name { font: var(--text-small-semibold); }
+.agent-chat-choice-last { color: var(--color-fg-muted); font: var(--text-caption-regular); }
+.agent-chat-choice > time { flex: none; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
+
+@media screen and (max-width: 767px) { .agent-chat { border: 0; border-radius: 0; box-shadow: none; } }

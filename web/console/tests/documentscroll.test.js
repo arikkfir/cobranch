@@ -24,7 +24,7 @@ test("the shell says once what it covers of the window, on its own pages alone",
 });
 
 test("every page is as wide as the window, and its running text has one width", () => {
-  const pages = rules.filter(({ selectorText }) => /\.app-(content|conversation-page)$/.test(selectorText));
+  const pages = rules.filter(({ selectorText }) => /\.app-content$/.test(selectorText));
   assert.ok(pages.length > 0);
   assert.deepEqual(pages.filter(({ declarations }) => "max-width" in declarations || (declarations.width ?? "100%") !== "100%"), []);
   assert.deepEqual(setters("--text-width"), [":root"]);
@@ -41,7 +41,7 @@ test("what stays in the window as the page scrolls goes by what the shell covers
 
 // A sticky part moves with the page as far as a browser that brings its focused control into view can tell.
 test("the focus moving into the shell leaves the page where it is", async (t) => {
-  for (const selector of [".app-skip", ".island, .phone-header", ".app-palette", ".app-phone-foot", ".app-conversation"]) {
+  for (const selector of [".app-skip", ".island, .phone-header", ".app-palette", ".app-phone-foot", ".app-agent-chat"]) {
     await t.test(selector, () => {
       const positions = rules.filter(({ selectorText, declarations }) => selectorText === selector && "position" in declarations).map(({ declarations }) => declarations.position);
       assert.deepEqual(positions, ["fixed"]);
@@ -59,7 +59,7 @@ test("an issue's side panel stands clear of what the shell covers, above and bel
 test("what is over the page isn't on its print", () => {
   const unprinted = ["ui/shell.css", "lib/shell.css"].flatMap((path) => blocksOf(sourceOf(path))).filter((block) => block.startsWith("@media print"))
     .flatMap((block) => rulesOf(block.slice(block.indexOf("{") + 1, -1))).filter(({ declarations }) => declarations.display === "none").flatMap(({ selectorText }) => selectorText.split(", "));
-  assert.deepEqual(unprinted, [".island", ".phone-header", ".app-palette", ".app-phone-foot", ".app-conversation:not(.app-conversation-page)", ".app-popover"]);
+  assert.deepEqual(unprinted, [".island", ".phone-header", ".app-palette", ".app-phone-foot", ".app-agent-chat", ".app-popover"]);
 });
 
 // printed are the rules for paper alone.
@@ -103,7 +103,7 @@ test("the page stands still behind a dialog, but not behind one drawn in it as t
 });
 
 test("what scrolls beside or over the page doesn't scroll the page at its end", async (t) => {
-  for (const selector of [".app-popover", ".conversation-messages"]) {
+  for (const selector of [".app-popover", ".agent-chat-messages", ".agent-chat-choices"]) {
     await t.test(selector, () => assert.equal(rules.find(({ selectorText }) => selectorText === selector).declarations["overscroll-behavior"], "contain"));
   }
 });

@@ -1,7 +1,7 @@
+import { startChat } from "../../lib/agentchat.js";
 import { api } from "../../lib/api.js";
 import { audienceOf, audienceWord, changedAt, filteredArtifacts, formatOf, taskOf, waysToArtifacts, writerOf } from "../../lib/artifactlist.js";
 import { artifactHref, kinds, readArtifacts, updatedLabel } from "../../lib/artifacts.js";
-import { compose } from "../../lib/conversationhost.js";
 import { h } from "../../lib/dom.js";
 import { repositoryArtifacts } from "../../lib/sentences/artifacts.js";
 import { artifactsCaption } from "../../lib/sentences/repository.js";
@@ -23,7 +23,7 @@ const accessMenu = { name: "access", label: "Access", any: "Any access", choices
 
 // The artifacts attached to the repository (Figma "A repository's artifacts") that the viewer may list or read, a row
 // each, the one that changed last first, under their filters; a viewer who may ask the organization's agents asks one for
-// another in the repository's conversation. A visitor reads those made public, with no Access filter, since all of them
+// another, in a chat. A visitor reads those made public, with no Access filter, since all of them
 // are. It follows them with follow(path, tag).
 export default async ({ org, repo, path, orgCan, follow }) => {
   const listPath = path + "/artifacts";
@@ -32,9 +32,9 @@ export default async ({ org, repo, path, orgCan, follow }) => {
   const visitor = !orgCan("org.read"), asks = orgCan("agents.assign");
   const audience = (a) => audienceOf(a, repo);
   // ask words what it asks for by the kind that the page shows, if one is chosen.
-  const ask = () => compose("Write a " + (kinds[new URLSearchParams(location.search).get("kind")] || kinds.document).word.toLowerCase() + " about ", true);
+  const ask = () => startChat("Write a " + (kinds[new URLSearchParams(location.search).get("kind")] || kinds.document).word.toLowerCase() + " for repository " + repo.slug + " about ");
   const shown = artifacts.length ? filteredArtifacts(artifacts, { audience, menus: visitor ? [] : [accessMenu], actions: asks ? aiButton("Ask an agent for one", { glyph: "sparkles", onclick: ask }) : null,
-    draw: (left) => listOf(left.map((a) => artifactRow(org, a, audience(a), visitor)), { onPage: true }) }) : asks ? [waysToArtifacts()] : [];
+    draw: (left) => listOf(left.map((a) => artifactRow(org, a, audience(a), visitor)), { onPage: true }) }) : asks ? [waysToArtifacts(repo)] : [];
   return [h("section", { class: "artifact-list" }, leadSentence(...repositoryArtifacts(artifacts.length, { visitor }), { tag: "h2" }), shown)];
 };
 

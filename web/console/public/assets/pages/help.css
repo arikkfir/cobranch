@@ -50,6 +50,7 @@
 .specimens-aside { width: 296px; max-width: 100%; }
 .specimens-conversation { box-sizing: border-box; width: 320px; max-width: 100%; }
 .specimens-conversation-inset { padding: var(--space-12); }
+.specimens-agent-chat { width: 400px; max-width: 100%; height: 620px; }
 .specimens-activity { display: flex; flex-direction: column; gap: var(--space-4); width: 460px; max-width: 100%; }
 .specimens-ground { gap: var(--space-12); padding: var(--space-16); }
 .specimens-title { margin: 0 0 var(--space-4); font: var(--text-body-semibold); }

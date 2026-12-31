@@ -19,10 +19,11 @@ export function stopGoneActivities() {
   activities = activities.filter((activity) => !isGone(activity));
 }
 
-// openActivity shows the page's activity at the thread or the message that the address names, and answers whether the page
-// shows one.
-export function openActivity() {
-  const activity = activities.findLast(({ el }) => el.isConnected && !el.closest("[hidden]"));
-  activity?.open();
-  return Boolean(activity);
+// openThread opens the page's activity at one of its threads, which the address then names, and openMessage at one of its
+// messages, marked, as a link to it does.
+export const openThread = (id) => openAt("#thread-" + id);
+export const openMessage = (id) => openAt("#message-" + id);
+function openAt(hash) {
+  history.replaceState(history.state, "", location.pathname + location.search + hash);
+  activities.findLast(({ el }) => el.isConnected && !el.closest("[hidden]"))?.open();
 }

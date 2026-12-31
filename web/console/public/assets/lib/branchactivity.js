@@ -7,6 +7,7 @@ import { filterIn, showInAddress } from "./activityfilter.js";
 import { api } from "./api.js";
 import { eventLine } from "./branchevents.js";
 import { archivedSubject, branchSubject, headAuthorOf, linkedMessage, linkedThread, messageNodes } from "./chat.js";
+import { hasActivity, keepActivity } from "./shownactivity.js";
 import { h } from "./dom.js";
 import { ago, commitLink, plural, whenExactly } from "./format.js";
 import { visiting } from "./organization.js";
@@ -14,7 +15,6 @@ import { pageActivity, pageTabs, sayReaders, writersNote } from "./pageactivity.
 import { authorParts, principalParts } from "./principal.js";
 import { shownPrincipal } from "./principaldata.js";
 import { countsNoMore, verdictOf } from "./sentences/branchrows.js";
-import { hasActivity, keepActivity } from "./shownactivity.js";
 import { follows, me } from "./state.js";
 import { activityComment, activityReview } from "./ui/activity.js";
 
