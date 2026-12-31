@@ -8,8 +8,9 @@
 @container branch-page (min-width: 640px) {
   .branch-tools { position: absolute; right: 0; bottom: calc(100% + var(--space-4)); }
 }
-.branch-number { color: var(--color-fg-subtle); font: var(--text-code-heading-regular); }
+.branch-number { display: flex; align-items: center; gap: var(--space-4); color: var(--color-fg-subtle); font: var(--text-code-heading-regular); }
 .branch-copy, .branch-status { display: flex; }
+.branch-copy { margin-left: calc(-1 * var(--space-8)); } /* closer to the name, which it copies, than to the number */
 .branch-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
 .branch-text-lead { max-width: 720px; margin: 0; color: var(--color-fg-muted); font: var(--text-lead-regular); overflow-wrap: anywhere; }
 .branch-text-lead code { font: var(--text-code-lead-regular); }

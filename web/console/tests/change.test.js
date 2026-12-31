@@ -16,6 +16,7 @@ test("what the page opens with", async (t) => {
   assert.equal(page.querySelector("h1").textContent.startsWith("Two commits change 4 files."), true);
   assert.deepEqual(page.querySelectorAll(".change-facts > li").map((el) => el.textContent), ["Omer Katz wrote it", "1 of 2 checks passed, 1 is running", "Preview is up", "Dana Paz approves", "+4"]);
   assert.deepEqual(crumbs.map(({ label, href }) => [label, href]), [["web", "/acme/web"], ["Branches", "/acme/web/branches"], ["#7 x", "/acme/web/branches/x"], ["Review", undefined]]);
+  assert.deepEqual(crumbs[2].parts.map(({ label, copyButton }) => [label, copyButton.getAttribute("aria-label")]), [["#7", "Copy branch reference acme/web#7"], ["x", "Copy branch name x"]]);
   assert.equal(crumbs.at(-1).tools.length, 1);
   await t.test("several previews lead to the branch's environment, and one that isn't up says so", async () => {
     const factOf = async (environments) => {

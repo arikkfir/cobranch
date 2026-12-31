@@ -8,6 +8,7 @@ import { api } from "./api.js";
 import { branchPath } from "./branchdata.js";
 import { archivedSubject, branchSubject, headAuthorOf } from "./chat.js";
 import { changedFilesList } from "./changedfiles.js";
+import { copyBranchName, copyBranchReference } from "./code.js";
 import { leftOut, onlyWhitespace, revealLinked, unreadChanges } from "./diff.js";
 import { lineThreads } from "./diffthreads.js";
 import { h } from "./dom.js";
@@ -40,7 +41,7 @@ let shownFile = { arrival: null, path: null };
 // changePage is the page of the change of the branch b, which has a base.
 export async function changePage(ctx, b) {
   const { org, repo, path, at, can } = ctx, isLive = !b.archivedAt, title = isLive ? "Review" : "Its change";
-  ctx.recrumb([{ label: repo.slug, href: ctx.root, code: true }, { label: "Branches", href: ctx.root + "/branches" + (isLive ? "" : "?state=archived") }, { label: (b.number ? "#" + b.number + " " : "") + b.name, href: at.branchPage(b.name), code: true },
+  ctx.recrumb([{ label: repo.slug, href: ctx.root, code: true }, { label: "Branches", href: ctx.root + "/branches" + (isLive ? "" : "?state=archived") }, branchCrumb(org, repo, at, b),
     { label: title, windowTitle: title + " · " + b.name, tools: issueLinks(org, b.issues) }]);
   const drafting = isLive ? reviewDrafting(path, b, can) : null, whitespace = chosenWhitespace();
   const isRead = isLive ? b.ahead !== 0 : hasChange(b), marksChange = me && isLive && isRead; // only a signed-in viewer keeps marks
@@ -63,6 +64,11 @@ export async function changePage(ctx, b) {
     whitespace: { ignored: whitespace.ignored(), set: async (on) => { whitespace.set(on); await render(); } } });
   return [...top, ...unreadParts, columns(files.el, review, files.list)];
 }
+
+// branchCrumb is the step of the breadcrumbs that leads to the page of b, a branch of org's repo: its number and its name, each
+// before the button that copies the reference the number stands for, or the name.
+const branchCrumb = (org, repo, at, b) => ({ label: "#" + b.number + " " + b.name, href: at.branchPage(b.name), code: true,
+  parts: [{ label: "#" + b.number, copyButton: copyBranchReference(org, repo, b.number) }, { label: b.name, copyButton: copyBranchName(b.name) }] });
 
 // columns stand beside each other where the page has room: the list of the files, if any, file, the one that shows, and the
 // review, which an archived branch's change has none of.

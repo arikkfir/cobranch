@@ -15,7 +15,7 @@ import { addToQueue, mergeCard, mergeDialog, removeFromQueue } from "./branchmer
 import { branchPart, branchReads, foldedText, partNote, said, sentenceAction } from "./branchparts.js";
 import { queuePart } from "./branchqueue.js";
 import { reviewPart } from "./branchreviews.js";
-import { copyBranchName } from "./code.js";
+import { copyBranchName, copyBranchReference } from "./code.js";
 import { isTornDown } from "./deliveries.js";
 import { h } from "./dom.js";
 import { archivedDeliveries, startDelivery } from "./environment.js";
@@ -96,7 +96,8 @@ export async function branchPage(ctx, b) {
 // wants what of it, with tools, what can be done with it, and tabs, those of its activity (lib/pageactivity.js).
 export function branchTop(ctx, b, status, tools, tabs) {
   return h("div", { class: "branch-top" },
-    pageHeader({ large: true, marksOver: true, title: b.name, mark: [b.base ? h("span", { class: "branch-number" }, "#" + b.number) : null, h("span", { class: "branch-copy" }, copyBranchName(b.name)), h("span", { class: "branch-status" }, status)] }),
+    pageHeader({ large: true, marksOver: true, title: b.name, mark: [h("span", { class: "branch-copy" }, copyBranchName(b.name)),
+      b.base ? h("span", { class: "branch-number" }, "#" + b.number, copyBranchReference(ctx.org, ctx.repo, b.number)) : null, h("span", { class: "branch-status" }, status)] }),
     tabs, h("div", { class: "branch-tools" }, tools), b.base ? descriptionOf(ctx, b) : null, h("p", { class: "branch-facts" }, b.base ? branchFacts(ctx, b) : mainFacts(ctx, b)));
 }
 

@@ -194,20 +194,22 @@ export function latestRows(kind, rows, { heading, state, nothing, readAgain }) {
 // menuSetting is a row of a menu that sets something, such as the theme: its name, then control.
 export const menuSetting = (name, control) => h("div", { class: "island-menu-setting" }, h("span", {}, name), control);
 
-// crumbTrail is the Crumbs: steps, each { label, href, code, beside }, from the organization to the page itself, the last.
-// code says that a step's name is code, and copyButton, an Icon button of 24, follows the last one's name. beside, { name,
+// crumbTrail is the Crumbs: steps, each { label, href, code, beside, copyButton, parts }, from the organization to the page
+// itself, the last. code says that a step's name is code, and copyButton, an Icon button, follows its name. parts, each
+// { label, copyButton }, are a name of several, such as a branch's number and name, each before its own button. beside, { name,
 // rows }, is what lies beside a step, such as a directory's other files: a Menu, called name, of what rows answers as it
 // opens (lib/ui/overlay.js menuButton), under the step's name, which leads on to its page as before. name says what the
 // steps lead through, where that is less than the way from the organization. Without endsAtPage the steps end above the
 // page, whose own title names it, so the last leads on as the others do.
-export function crumbTrail(steps, { copyButton, name = "Breadcrumb", endsAtPage = true } = {}) {
+export function crumbTrail(steps, { name = "Breadcrumb", endsAtPage = true } = {}) {
   const stepOf = ({ label, href, code, beside }, isLast) => {
     const isLink = href && !isLast, className = "crumbs-step" + (code ? " crumbs-code" : "");
     const el = h(isLink ? "a" : beside ? "button" : "span", { class: className, ...(isLink ? { href, "data-nav": "" } : beside ? { type: "button", "aria-label": beside.name } : {}) }, label);
     return beside ? menuButton(el, beside.rows, { name: beside.name, hover: true, maxHeight: menuMaxHeight }) : el;
   };
   return h("nav", { class: "crumbs", "aria-label": name }, h("ol", {}, steps.map((held, i) => {
-    const isLast = endsAtPage && i === steps.length - 1, step = stepOf(held, isLast);
-    return h("li", { "aria-current": isLast ? "page" : null, ...(isLast && !held.beside ? cutWords(step) : {}) }, step, isLast && copyButton ? h("span", { class: "crumbs-copy" }, copyButton) : null);
+    const isLast = endsAtPage && i === steps.length - 1, parts = (held.parts ?? [held]).map((part) => ({ step: stepOf({ ...held, ...part }, isLast), copyButton: part.copyButton }));
+    return h("li", { "aria-current": isLast ? "page" : null, ...(isLast && !held.beside ? cutWords(parts.at(-1).step) : {}) },
+      parts.map(({ step, copyButton }) => [step, copyButton ? h("span", { class: "crumbs-copy" }, copyButton) : null]));
   })));
 }

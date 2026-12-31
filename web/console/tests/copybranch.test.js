@@ -1,5 +1,5 @@
-// Tests of Copy branch name (lib/code.js copyBranchName), the button beside a branch's name that copies the name. Run
-// with `node --test web/console/tests/`.
+// Tests of Copy branch name and Copy branch reference (lib/code.js), the buttons beside a branch's name and its number
+// that copy the name and the reference. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -25,7 +25,7 @@ globalThis.setInterval = () => 0;
 // copied holds what the button put on the clipboard.
 const copied = [];
 Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText: async (text) => { copied.push(text); } } } });
-const { copyBranchName } = await import("../public/assets/lib/code.js");
+const { copyBranchName, copyBranchReference } = await import("../public/assets/lib/code.js");
 
 test("copyBranchName", async (t) => {
   const cases = [
@@ -45,4 +45,12 @@ test("copyBranchName", async (t) => {
       assert.deepEqual(copied, [c.branch]);
     });
   }
+});
+
+test("copyBranchReference", async () => {
+  copied.length = 0;
+  const button = copyBranchReference({ slug: "acme" }, { slug: "web" }, 412);
+  assert.equal(button.getAttribute("aria-label"), "Copy branch reference acme/web#412");
+  await button.onclick();
+  assert.deepEqual(copied, ["acme/web#412"]);
 });

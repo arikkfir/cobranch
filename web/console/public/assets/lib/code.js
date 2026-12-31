@@ -85,6 +85,13 @@ export function copyIcon(text, label, glyph = "copy") {
 // copyBranchName is Copy branch name: a ghost icon button beside a branch's name that copies the name.
 export const copyBranchName = (name) => copyIcon(name, "Copy branch name " + name);
 
+// copyBranchReference is Copy branch reference: the same button beside the number of a branch of org's repo, which copies the
+// reference that names the branch anywhere, such as acme/website#412.
+export function copyBranchReference(org, repo, number) {
+  const reference = org.slug + "/" + repo.slug + "#" + number;
+  return copyIcon(reference, "Copy branch reference " + reference);
+}
+
 // copyTagName is Copy tag name: the same button beside a tag's name.
 export const copyTagName = (name) => copyIcon(name, "Copy tag name " + name);
 

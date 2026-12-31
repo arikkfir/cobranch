@@ -312,7 +312,9 @@ test("the crumbs lead to each page above this one, which is the last", async (t)
       markup: '<li><a class="crumbs-step" href="/acme" data-nav="">Acme</a></li><li><a class="crumbs-step" href="/acme/settings" data-nav="">Settings</a></li><li aria-current="page"><span class="crumbs-step">Members</span></li>' },
     { name: "a step whose name is code, and one with no page of its own", steps: [{ label: "api", href: "/acme/api", code: true }, { label: "Branches" }, { label: "main", code: true }],
       markup: '<li><a class="crumbs-step crumbs-code" href="/acme/api" data-nav="">api</a></li><li><span class="crumbs-step">Branches</span></li><li aria-current="page"><span class="crumbs-step crumbs-code">main</span></li>' },
-    { name: "with a button that copies the last", steps: [{ label: "KF-42", code: true }], options: { copyButton: "Copy" }, markup: '<li aria-current="page"><span class="crumbs-step crumbs-code">KF-42</span><span class="crumbs-copy">Copy</span></li>' },
+    { name: "with a button that copies the last", steps: [{ label: "KF-42", code: true, copyButton: "Copy" }], markup: '<li aria-current="page"><span class="crumbs-step crumbs-code">KF-42</span><span class="crumbs-copy">Copy</span></li>' },
+    { name: "a step above the last whose name has parts, each before the button that copies it", steps: [{ label: "#4 fix/x", href: "/acme/api/4", code: true, parts: [{ label: "#4", copyButton: "Copy 1" }, { label: "fix/x", copyButton: "Copy 2" }] }, { label: "Review" }],
+      markup: '<li><a class="crumbs-step crumbs-code" href="/acme/api/4" data-nav="">#4</a><span class="crumbs-copy">Copy 1</span><a class="crumbs-step crumbs-code" href="/acme/api/4" data-nav="">fix/x</a><span class="crumbs-copy">Copy 2</span></li><li aria-current="page"><span class="crumbs-step">Review</span></li>' },
     { name: "above a page whose title names it", steps: [{ label: "Acme", href: "/acme" }, { label: "api", href: "/acme/api", code: true }], options: { endsAtPage: false },
       markup: '<li><a class="crumbs-step" href="/acme" data-nav="">Acme</a></li><li><a class="crumbs-step crumbs-code" href="/acme/api" data-nav="">api</a></li>' },
   ];

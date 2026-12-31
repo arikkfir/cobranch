@@ -79,7 +79,7 @@
 .crumbs li { display: flex; align-items: center; flex: none; gap: var(--space-8); }
 .crumbs li + li::before { content: "/"; content: "/" / ""; } /* which no screen reader says, where the browser knows how */
 .crumbs li[aria-current] { flex: 0 1 auto; min-width: 0; }
-.crumbs li:not([aria-current]):has(> .crumbs-step[aria-haspopup]) { flex: 0 8 auto; min-width: 0; }
+.crumbs li:not([aria-current]):has(> :is(.crumbs-step[aria-haspopup], .crumbs-copy)) { flex: 0 8 auto; min-width: 0; }
 .crumbs li[aria-current] > .crumbs-step { color: var(--color-fg-default); }
 .crumbs-step { overflow: hidden; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; text-decoration: none; text-overflow: ellipsis; }
 a.crumbs-step:hover { text-decoration: underline; }
@@ -87,7 +87,8 @@ button.crumbs-step { cursor: pointer; }
 .crumbs-step[aria-haspopup] { margin: calc(-1 * var(--space-4)) 0; padding: var(--space-4) 0; } /* a taller one to press, in the same line */
 .crumbs-step[aria-haspopup]:is(:hover, [aria-expanded="true"]) { color: var(--color-fg-default); }
 .crumbs-code { font: var(--text-code-regular); }
-.crumbs-copy { margin: calc(-1 * var(--space-2)) 0; }
+.crumbs-copy { margin: calc(-1 * var(--space-4)) 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4)); } /* close to what it copies, in the line, which it doesn't grow */
+.crumbs-step:has(+ .crumbs-copy + .crumbs-step) { flex: none; } /* of a name in parts only the last is cut, as a branch's is and its number isn't */
 
 /* Phone header: the island's ends at the top of a phone, or, inside a place, the way back, the name of what the page is in
    and what else can be done there. */
