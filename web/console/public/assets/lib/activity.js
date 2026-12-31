@@ -92,6 +92,12 @@ const queryOf = ({ filter }, rest) => new URLSearchParams([...(filter.types ?? [
 const isFiltered = ({ filter }) => Boolean(filter.types || filter.authors.length || filter.open);
 const passes = ({ filter: { types, authors, open } }, { type, thread, review }) => (!types || types.includes(type)) && !(open && type === "review_comment" && thread.resolvedAt)
   && (!authors.length || [review?.reviewer, ...(thread?.messages ?? []).map((m) => m.author)].some((person) => authors.includes(person?.id)));
+// keeps is whether a's filter keeps the entry of key, one that a has, as it is now: a comment resolved since leaves the open
+// ones, unless its reader is writing an answer there.
+function keeps(a, key) {
+  const entry = a.entries.get(key), v = entry.thread && a.board.views.get(key);
+  return Boolean(v?.reply) || passes(a, v ? { ...entry, thread: v.t } : entry);
+}
 
 // load reads the first page of a, by its filter, in place of what shows, and follows a from there. A read that fails is
 // tried again, longer and longer after, unless the API refused it. It settles once a was read or was refused, or another
@@ -257,12 +263,13 @@ function showNews(a) {
   }));
 }
 
-// draw puts a's entries in its list, each in the element it had, but the review comments that show in their review's result
-// alone.
+// draw puts the entries that a's filter keeps in its list, each in the element it had, but the review comments that show in
+// their review's result alone. The focus that goes with one goes to the heading.
 function draw(a) {
-  a.comments = Map.groupBy([...a.entries.values()].filter(({ thread }) => thread?.reviewID).sort((one, other) => (one.thread.id < other.thread.id ? -1 : 1)), ({ thread }) => thread.reviewID);
+  const kept = a.order.filter((key) => keeps(a, key)), hadFocus = a.list.contains(document.activeElement);
+  a.comments = Map.groupBy(kept.map((key) => a.entries.get(key)).filter(({ thread }) => thread?.reviewID).sort((one, other) => (one.thread.id < other.thread.id ? -1 : 1)), ({ thread }) => thread.reviewID);
   const reviewIDs = new Set([...a.entries.values()].map(({ review }) => review?.id)), nodes = [];
-  const order = a.order.filter((key) => !isRowAlone(a, key, reviewIDs));
+  const order = kept.filter((key) => !isRowAlone(a, key, reviewIDs));
   for (let n = 0; n < order.length;) {
     let end = n;
     while (a.entries.get(order[end])?.type === "action") end++;
@@ -272,6 +279,7 @@ function draw(a) {
     n += run.length;
   }
   putChildren(a.list, nodes);
+  if (hadFocus && !a.list.contains(document.activeElement)) a.heading.firstElementChild.focus({ preventScroll: true });
   a.more.hidden = !a.next;
   a.empty.hidden = nodes.length > 0 || !isFiltered(a);
   if (!a.empty.hidden) a.empty.replaceChildren(activityEmpty("Nothing here passes this filter", emptyWords(a)));
@@ -347,7 +355,7 @@ function emptyWords({ s, filter: { types, authors, open }, counts, types: offere
   const name = s.readers.name, named = (kinds) => andList(kinds.map((type) => wordsFor(type, open).toLowerCase()), " and no ");
   if (!authors.length) return name + " has no " + named(types ?? offered) + ".";
   const written = offered.filter((type) => writtenTypes.includes(type)), kept = written.filter((type) => !types || types.includes(type));
-  return andList(authors.map((id) => nameIn(counts, id, "Someone")), " or ") + " wrote " + (written.length === 1 ? "no message" : kept.length === written.length && !open ? "nothing" : "no " + named(kept)) + " on " + name + ".";
+  return andList(authors.map((id) => nameIn(counts, id, "Someone")), " or ") + " wrote " + (written.length === 1 ? "no message" : !kept.length || (kept.length === written.length && !open) ? "nothing" : "no " + named(kept)) + " on " + name + ".";
 }
 // wordsFor name the entries of type, of which open keeps the open review comments alone.
 const wordsFor = (type, open) => (open && type === "review_comment" ? "Open review comments" : typeWords[type]);
@@ -428,6 +436,7 @@ async function reveal(a) {
       isWhole = v || !isFiltered(a);
       if (!isWhole) { await setFilter(a, noFilter); v = find(); }
     }
+    if (v && !keeps(a, v.t.id)) { await setFilter(a, noFilter); v = find(); }
   } catch (err) {
     a.fail(err);
     return false;

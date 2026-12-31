@@ -64,6 +64,19 @@ test("only the open comments, in the address too", async () => {
   assert.deepEqual(reads().filter((path) => !path.includes("/updates")), ["branches/feature%2Fx/timeline?counts=true", "branches/feature%2Fx/timeline?types=review_comment&open=true&counts=true"]);
 });
 
+test("a comment resolved among the open ones leaves them", async () => {
+  const resolved = { ...answered.thread, version: 2, resolvedAt: minute(10), resolvedBy: dana };
+  const page = await branchPageOf(stoppedAt("review"), { viewer: moderator, search: "?types=review_comment&open=true", answers: { ...answers, "/timeline": timelineOf([answered, unanswered]), "/chat/threads/t1": resolved } });
+  await page.press("Resolve");
+  assert.deepEqual(shownIn(page), ["comment src/worker_test.go"]);
+  assert.equal(wordsOf(document.activeElement), "Activity");
+});
+
+test("what somebody wrote, of what nobody writes", async () => {
+  const { page } = await branchPageOf(stoppedAt("review"), { search: "?types=action&authors=" + critic.id, answers: { "/timeline": { ...timelineOf([]), counts: { ...timelineOf([]).counts, authors: [{ author: critic, entryCount: 0 }] } } } });
+  assert.match(wordsOf(page.querySelector(".page-activity")), /Critic wrote nothing on #7\./);
+});
+
 test("the activity goes on from one stop's page to the next, and starts anew on another branch's", async () => {
   const b = stoppedAt("review"), first = await branchPageOf(b, { answers }), el = first.page.querySelector(".page-activity").firstElementChild;
   const next = await branchPageOf(b, { answers, search: "?tab=push", again: true });
