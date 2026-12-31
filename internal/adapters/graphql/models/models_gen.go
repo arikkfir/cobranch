@@ -2532,7 +2532,7 @@ type MovingBranches struct {
 type Mutation struct {
 }
 
-// The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing instructions, which the task starts from, and email, which its commits carry, and the issue or the private conversation whose chat it talks in.
+// The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing instructions, which the task starts from, and email, which its commits carry, and the issue, the delivery or the private conversation whose chat it talks in.
 type MyTask struct {
 	OrganizationSlug string `json:"organizationSlug"`
 	Task             *Task  `json:"task"`
@@ -2544,6 +2544,8 @@ type MyTask struct {
 	IssueNumber *int `json:"issueNumber,omitempty"`
 	// The key of the organization's issues, which with issueNumber names the issue the task works on, such as ACME in ACME-42; null for none.
 	IssueKey *string `json:"issueKey,omitempty"`
+	// The number, in the task's repository, of the delivery whose chat the task talks in; null for none.
+	DeliveryNumber *int `json:"deliveryNumber,omitempty"`
 	// The private conversation the task talks in, its assigner's; null for none.
 	Conversation *MyTaskConversation `json:"conversation,omitempty"`
 }

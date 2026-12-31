@@ -1234,7 +1234,7 @@ type ServerInterface interface {
 	// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
 	// (GET /orgs/{org}/repos/{repo}/conversation/updates)
 	ListRepositoryConversationUpdates(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, params ListRepositoryConversationUpdatesParams)
-	// StartDeliveryChatThread Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file and ask no agents, so an anchor or an asked agent answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartDeliveryChatThread Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads)
 	StartDeliveryChatThread(w http.ResponseWriter, r *http.Request, org externalRef0.Org, repo externalRef0.Repo, number externalRef0.DeliveryNumber)
 	// GetDeliveryChatThread One of the delivery's chat threads, with its messages in the order they were posted; takes repo.read.
@@ -14298,7 +14298,7 @@ type StrictServerInterface interface {
 	// ListRepositoryConversationUpdates The changes to the viewer's conversation about the repository after a cursor, in order, each with its thread and message as they are now; takes repo.read, checked at every read. With none yet, it waits up to wait seconds for one, so a client follows the conversation by asking again after the answer's updatesCursor. Applying them in order, replacing threads and messages by ID, holds the conversation as it is.
 	// (GET /orgs/{org}/repos/{repo}/conversation/updates)
 	ListRepositoryConversationUpdates(ctx context.Context, request ListRepositoryConversationUpdatesRequestObject) (ListRepositoryConversationUpdatesResponseObject, error)
-	// StartDeliveryChatThread Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file and ask no agents, so an anchor or an asked agent answers 400. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
+	// StartDeliveryChatThread Starts a thread on the delivery's chat for the viewer, with its first message; takes messages.post. A delivery's threads point at no file, so an anchor answers 400. An agent it asks works in the delivery's repository. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread answers 409.
 	// (POST /orgs/{org}/repos/{repo}/deliveries/{number}/chat/threads)
 	StartDeliveryChatThread(ctx context.Context, request StartDeliveryChatThreadRequestObject) (StartDeliveryChatThreadResponseObject, error)
 	// GetDeliveryChatThread One of the delivery's chat threads, with its messages in the order they were posted; takes repo.read.

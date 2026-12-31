@@ -158,7 +158,7 @@ A branch's chat is its review comments and discussion, an issue's chat is its co
 | `edit_branch_message`, `delete_branch_message` | Changes the body of one of the caller's messages; deletes a message, which keeps its place marked deleted |
 | `…_archived_branch_…` | The same for an archived branch's chat, by its `archivedBranchID` |
 | `…_issue_…` | The same for an issue's chat, by its `number` |
-| `start_delivery_thread`, `get_delivery_thread`, `post_delivery_message`, `get_delivery_message`, `edit_delivery_message`, `delete_delivery_message` | The same for a delivery's messages, by its `number`: they point at no lines and ask no agent |
+| `start_delivery_thread`, `get_delivery_thread`, `post_delivery_message`, `get_delivery_message`, `edit_delivery_message`, `delete_delivery_message` | The same for a delivery's messages, by its `number`: they point at no lines |
 | `…_repository_conversation_…`, `…_organization_conversation_…`, `…_agent_conversation_…` | The same for the caller's own conversations; a thread with an agent asks it |
 | `list_branch_timeline`, `list_archived_branch_timeline`, `list_issue_timeline`, `list_delivery_timeline` | The activity of a branch, an archived branch, an issue or a delivery, a page newest first: what happened to it, its messages and its reviews. `types`, `authors` and `open` filter it, and `counts` counts its entries |
 | `…_timeline_updates` | The entries of an activity that are new or changed after `updatesCursor`, which its page answers, to follow it |

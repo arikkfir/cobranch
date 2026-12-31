@@ -1733,8 +1733,8 @@ components:
       type: object
       description: >-
         The task a task token works, the slug of its organization, which the harness's calls name, its agent's standing
-        instructions, which the task starts from, and email, which its commits carry, and the issue or the private
-        conversation whose chat it talks in.
+        instructions, which the task starts from, and email, which its commits carry, and the issue, the delivery
+        or the private conversation whose chat it talks in.
       required: [organizationSlug, task, agentInstructions, agentEmail]
       properties:
         organizationSlug:
@@ -1756,6 +1756,10 @@ components:
           description: >-
             The key of the organization's issues, which with issueNumber names the issue the task works on, such as ACME
             in ACME-42; absent for none.
+        deliveryNumber:
+          type: integer
+          format: int64
+          description: The number, in the task's repository, of the delivery whose chat the task talks in; absent for none.
         conversation:
           $ref: "#/components/schemas/MyTaskConversation"
         branchArchived:

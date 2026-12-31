@@ -1,6 +1,7 @@
 package restclient
 
 import (
+	"cmp"
 	"context"
 	"reflect"
 	"strings"
@@ -22,9 +23,13 @@ func TestConversations(t *testing.T) {
 		name string
 		chat harness.Chat
 		path string
+		// followed is the path that the cursor and the updates are read at; path when empty.
+		followed string
 	}{
 		{name: "archived branch", chat: harness.Chat{Repo: "website", Branch: "sso-retries", ArchivedBranchID: archived},
 			path: "/v1/orgs/acme/repos/website/archived-branches/" + archived.String() + "/chat"},
+		{name: "delivery", chat: harness.Chat{Repo: "website", DeliveryNumber: 214}, path: "/v1/orgs/acme/repos/website/deliveries/214/chat",
+			followed: "/v1/orgs/acme/repos/website/deliveries/214/timeline"},
 		{name: "organization", chat: harness.Chat{InConversation: true}, path: "/v1/orgs/acme/conversation"},
 		{name: "repository", chat: harness.Chat{InConversation: true, Repo: "website"}, path: "/v1/orgs/acme/repos/website/conversation"},
 		{name: "agent", chat: harness.Chat{InConversation: true, AgentID: agentID}, path: "/v1/orgs/acme/agents/" + agentID.String() + "/conversation"},
@@ -39,8 +44,8 @@ func TestConversations(t *testing.T) {
 				"GET " + tt.path + "/threads/" + threadID.String(),
 				`POST ` + tt.path + `/threads {"body":"Starting.","id":"` + message.String() + `"}`,
 				"POST " + tt.path + "/threads/" + threadID.String() + `/messages {"body":"Done.","id":"` + message.String() + `"}`,
-				"GET " + tt.path,
-				"GET " + tt.path + "/updates",
+				"GET " + cmp.Or(tt.followed, tt.path),
+				"GET " + cmp.Or(tt.followed, tt.path) + "/updates",
 			}
 			if len(a.chats) != len(want) {
 				t.Fatalf("the API took %q", a.chats)
@@ -85,6 +90,15 @@ func TestWorkInAConversation(t *testing.T) {
 	w, err := c.Work(context.Background())
 	if err != nil || w.Conversation == nil || *w.Conversation != (agents.Conversation{AgentID: agentID}) || w.BranchArchived {
 		t.Errorf("Work() = %+v, %v; want the conversation with Scout, on no archived branch", w.Conversation, err)
+	}
+}
+
+// TestWorkOnADelivery reads the task asked on a delivery: which one.
+func TestWorkOnADelivery(t *testing.T) {
+	t.Parallel()
+	c, _ := client(t, &api{deliveryNumber: ptr(int64(214))})
+	if w, err := c.Work(context.Background()); err != nil || w.DeliveryNumber != 214 {
+		t.Errorf("Work() = delivery %d, %v; want 214", w.DeliveryNumber, err)
 	}
 }
 
