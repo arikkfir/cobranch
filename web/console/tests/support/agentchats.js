@@ -14,10 +14,10 @@ export const scrolledPage = new ScrolledPage();
 export const org = { id: "o1", slug: "acme", name: "Acme", issueKey: "ACME", viewerPermissions: ["org.read"] };
 export const noa = { id: "u1", displayName: "Noa Levi", username: "noa" };
 const agentOf = (n, name, extra = {}) => ({ id: "01a2c449-0000-7000-8000-00000000000" + n, name, username: name.toLowerCase(), ...extra });
-export const builder = agentOf(1, "Builder"), critic = agentOf(2, "Critic"), retired = agentOf(3, "Scribe", { retiredAt: "2026-12-18T09:00:00Z" });
+export const builder = agentOf(1, "Builder"), critic = agentOf(2, "Critic"), retired = agentOf(3, "Scribe", { retiredAt: "2026-12-18T09:00:00Z" }), tied = agentOf(4, "Mender", { repositoryID: "r1", repositorySlug: "web" });
 state.setMe({ ...noa, emails: [] });
-state.setAgents(org, [builder, critic, retired], true);
-answers["/orgs/acme/agents"] = { agents: [builder, critic, retired] };
+state.setAgents(org, [builder, critic, retired, tied], true);
+answers["/orgs/acme/agents"] = { agents: [builder, critic, retired, tied] };
 
 export const pathOf = (agent) => "/acme/agents/" + agent.id + "/conversation";
 export const chatOf = (agent) => "/orgs" + pathOf(agent);

@@ -1,4 +1,4 @@
-import { micros, taskStatuses, usd } from "./agent.js";
+import { micros, taskStatuses, usd, worksIn } from "./agent.js";
 import { api, apiPage } from "./api.js";
 import { readArtifact } from "./artifacts.js";
 import { orgPages } from "./assets.js";
@@ -147,10 +147,10 @@ export const deliverySubject = (org, repo, path, number) => ({
 
 // agentSubject is the viewer's chat with agent, one of the organization's (asks), in the chat over any page
 // (lib/agentchat.js) and on its own page (lib/agentchatpage.js): nobody else reads it, and every message there asks the
-// agent, which takes agents.assign and an agent that isn't retired (ask). The agent's task there sees its tasks and its queue.
+// agent, which takes agents.assign and an agent that works anywhere in the organization (ask). The agent's task there sees its tasks and its queue.
 export const agentSubject = (org, agent, can) => ({
   key: "agent:" + org.slug + "/" + agent.id, title: agent.name, chat: "/orgs/" + org.slug + "/agents/" + agent.id + "/conversation",
-  post: true, moderate: true, ask: can("agents.assign") && !agent.retiredAt, asks: agent,
+  post: true, moderate: true, ask: can("agents.assign") && worksIn(agent), asks: agent,
 });
 
 // shownLineCount is how many of the lines that a review comment is on an activity shows.
@@ -171,10 +171,10 @@ const together = (...drafts) => ({ words: joined(...drafts.map((draft) => draft?
 // stands on the canvas and doesn't name its lines, since it shows there, its row says how it starts, o.folded(t)
 // folds one that isn't resolved, and o.actions(v) adds to its actions. With o.draftReply, a thread's reply box also offers Add to review,
 // which hands o.draftReply(v, body) what was written, to send with the viewer's review, rather than posting it.
-// With o.chat, { faceSize, onTask }, a chat with an agent's, one thread shows at a time, whole, its messages in the look of an
+// With o.chat, { faceSize, onTask, onSettled }, a chat with an agent's, one thread shows at a time, whole, its messages in the look of an
 // activity's, their writers' avatars of faceSize: every message there asks the agent (s.asks), and the last that the agent said
 // of a task says how the task stands. onTask(t, isNews) hears of task t as it is read and as it changes, isNews when
-// its state did. show(v) follows the tasks of a thread
+// its state did, and onSettled() once a message was sent, or couldn't be, or a task couldn't be read. show(v) follows the tasks of a thread
 // as it comes to show, and writerOf(v) is the composer that answers it, null for a viewer who may not ask. o.drawn(v) then hears of each message drawn too.
 // With o.nested, an activity's (lib/activity.js), each reply stands under the message it answers (lib/replytree.js), and any
 // can be answered; a thread is a card of its own, and o.isNew(m) says of a reply that it came while the viewer read. One on
@@ -221,8 +221,11 @@ export function threadBoard(s, o) {
       e.askedStates.forEach((asked) => taskState(asked, t));
       e.threads.forEach(settle);
     });
-    o.chat?.onTask(t, isNews);
-  }, () => { askedTasks.get(n).isRead = true; });
+    o.chat?.onTask?.(t, isNews);
+  }, () => {
+    askedTasks.get(n).isRead = true;
+    o.chat?.onSettled?.();
+  });
   // turnsOf is how many turns the agent took on task n so far, null for a viewer who may not read its transcript.
   const turnsOf = async (n, e) => {
     e.transcript ??= keepTranscript();
@@ -693,7 +696,7 @@ export function threadBoard(s, o) {
         if (now?.isWriting()) return now.takeBack(sent, err);
         leave(sent, drafts.get(threadID));
         failed(err, false);
-      });
+      }).then(() => o.chat?.onSettled?.());
     };
     // Nested, the @ that starts a mention has a button of its own, and the composer says who reads what it sends.
     const mentionButton = o.nested ? iconButton("at-sign", "Mention someone", { onclick: () => {
@@ -796,7 +799,7 @@ export function threadBoard(s, o) {
 // threadPages is a conversation's threads as the API answers them, a page at a time, the newest first: first is the page
 // read already, show shows one, and hears whether it is the last, more is the button that reads the next, hidden once
 // there is none, and fail says why one couldn't be read. find reads on until found answers something, for the thread that
-// an address names, and answers it, or null once there is no page left.
+// an address names, and answers it, or null once there is no page left or signal stops it.
 export function threadPages(first, { show, more, fail }) {
   let next = null;
   const showPage = (p) => {
@@ -810,8 +813,8 @@ export function threadPages(first, { show, more, fail }) {
   };
   more.onclick = () => readNext().catch(fail);
   showPage(first);
-  return { find: async (found) => {
-    while (!found() && next) await readNext();
+  return { find: async (found, signal) => {
+    while (!found() && next && !signal.aborted) await readNext();
     return found();
   } };
 }

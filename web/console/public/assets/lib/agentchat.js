@@ -29,10 +29,10 @@ import { islandChat, phoneChat, showAnswered } from "./ui/shell.js";
 const phone = matchMedia("(max-width: 767px)");
 
 let page = null; // { org, can } of the page on screen, or null where its viewer has no chat
-let opened = null; // { agents, talk, isChoosing } while it is open: the agents to chat with, what the viewer says to one, and whether they choose another
+let opened = null; // { agents, talk, isChoosing, askedID } while it is open: the agents to chat with, what the viewer says to one, whether they choose another, and the ID of the one that they chose last
 let openingCount = 0; // how many times it opened or closed, by which what was read for one that closed is dropped
 let answeredID = null; // the ID of the agent that answered since the viewer last saw its chat
-let ownPage = null; // { el, focus }, the page of an agent's chats drawn last
+let ownPage = null; // { shows, focus }, the page of an agent's chats drawn last
 const talks = new Map(); // what the viewer says to each agent that shows or still works, by its ID (talkWith)
 const drafts = new Map(); // what they wrote to each and didn't send, by its ID, here or on its page (lib/chat.js threadBoard)
 const toggles = []; // the buttons that open it
@@ -58,7 +58,7 @@ export const agentsToAsk = async (org, can) => (can("agents.assign") ? (await re
 // a viewer who can't ask it.
 export const introOf = (org, agent, isOwnPage = false) => agentChatIntro(agentAvatar(agent.name, { size: 40 }), "Ask " + agent.name + " anything",
   `Only you two read it. ${isOwnPage ? "Name" : "It isn’t about the page you are on, so name"} what you mean, like ${org.issueKey ? org.issueKey + "-42 or " : ""}#412.`);
-export const whyNot = (agent) => composerNote(agent.retiredAt ? agent.name + " is retired, and takes no more work." : "Asking an agent takes the Assign tasks permission.");
+export const whyNot = (agent) => composerNote(agent.retiredAt ? agent.name + " is retired, and takes no more work." : agent.repositoryID ? agent.name + " works in " + agent.repositorySlug + " alone: ask it on a branch there." : "Asking an agent takes the Assign tasks permission.");
 export const chatPage = (org, id) => agentPage(org, id) + "/conversation";
 
 // setChatPage gives the chat org, the organization of the page on screen, where the viewer acts with can. A visitor has none,
@@ -73,12 +73,12 @@ export function setChatPage(org, can) {
   page = held;
   for (const button of toggles) button.hidden = !page;
 }
-// setOwnPage says that el shows all the chats with the agent of ID id: the chat closes, leaving its drafts to that page,
-// which the buttons and the shortcut then go to, by focus.
-export function setOwnPage(el, id, focus) {
+// setOwnPage says that a page shows all the chats with the agent of ID id: the chat closes, leaving its drafts to
+// chatsPage, { shows, focus }, whose focus the buttons and the shortcut then call as long as it shows, by shows.
+export function setOwnPage(id, chatsPage) {
   close(false);
   talks.get(id)?.stop();
-  ownPage = { el, focus };
+  ownPage = chatsPage;
 }
 
 // chatWith opens the chat with the agent of ID id, and startChat a new one that starts with words.
@@ -102,7 +102,7 @@ function showAnswer(id) {
 }
 
 async function open({ agentID = null, words = "" } = {}) {
-  if (ownPage && shows(ownPage.el)) return ownPage.focus();
+  if (ownPage?.shows()) return ownPage.focus();
   closeMenu();
   if (opened) close(false);
   const n = ++openingCount, { org, can } = page, from = document.activeElement;
@@ -114,9 +114,9 @@ async function open({ agentID = null, words = "" } = {}) {
     const agents = await agentsToAsk(org, can);
     if (n !== openingCount) return;
     opened.agents = agents;
-    const agent = [agentID, answeredID, lastAgent(org)].map((id) => agents.find((a) => a.id === id)).find(Boolean) ?? agents[0];
+    const find = (id) => agents.find((a) => a.id === id), agent = agentID ? find(agentID) : find(answeredID) ?? find(lastAgent(org)) ?? agents[0];
     if (agent) await showTalk(agent, words);
-    else draw(agentChatIntro(agentAvatar("", { size: 40, state: "free" }), "No agent to ask", org.name + " has no agent yet, or none that you may ask. Whoever manages agents can add one."));
+    else draw(agentChatIntro(agentAvatar("", { size: 40, state: "free" }), "No agent to ask", agentID ? "This agent is retired, or you may not ask it." : org.name + " has no agent yet, or none that you may ask. Whoever manages agents can add one."));
   } catch (err) {
     if (n === openingCount) draw(agentChatNotices(notice("danger", null, "The chat couldn’t be read: " + err.message)));
   }
@@ -174,9 +174,11 @@ function letGo(talk) {
 
 // showTalk shows what the viewer says to agent, the latest of it, or, with words, a new chat that starts with them.
 async function showTalk(agent, words = "") {
-  const { org, can } = page, n = openingCount, before = opened.talk;
-  const talk = talks.get(agent.id) ?? await talkWith(org, agent, can);
-  if (n !== openingCount) return letGo(talk);
+  const { org, can } = page, asking = opened, before = opened.talk;
+  asking.askedID = agent.id;
+  const latest = talks.has(agent.id) ? null : (await apiPage(agentSubject(org, agent, can).chat + "?limit=1")).data;
+  if (opened !== asking || asking.askedID !== agent.id) return; // closed since, or another was chosen
+  const talk = talks.get(agent.id) ?? talkWith(org, agent, can, latest);
   Object.assign(opened, { talk, isChoosing: false });
   if (before && before !== talk) letGo(before);
   keepLastAgent(org, agent.id);
@@ -222,11 +224,11 @@ function choicesOf(org, agents, current) {
   return agentChatChoices(choices, "Every agent of " + org.name + " that you may ask.");
 }
 
-// talkWith is what the viewer says to agent, one of org's, and what it answers, read and followed until stop: parts, what
+// talkWith is what the viewer says to agent, one of org's, and what it answers, from latest on, the page of the chat that
+// holds its latest thread, followed until stop: parts, what
 // shows of it, shown, which hears that they do, and startWith, which starts a new chat with words in its composer.
-async function talkWith(org, agent, can) {
+function talkWith(org, agent, can, latest) {
   const stopped = new AbortController(), { signal } = stopped, s = agentSubject(org, agent, can);
-  const { data } = await apiPage(s.chat + "?limit=1");
   const { error, fail, live } = conversationNotices(), foot = agentChatFoot(), intro = introOf(org, agent), messages = agentChatMessages(intro);
   const atEnd = () => messages.scrollHeight - messages.scrollTop - messages.clientHeight < 24, toEnd = () => { messages.scrollTop = messages.scrollHeight; };
   const pageLink = iconButton("maximize-2", "All your chats with " + agent.name, { size: 32, href: chatPage(org, agent.id), "data-nav": "" });
@@ -237,7 +239,7 @@ async function talkWith(org, agent, can) {
       if (isShown()) return;
       if (isNews && (t.state === "waiting" || !activeTask(t))) showAnswer(agent.id);
       letGo(talk);
-    } } });
+    }, onSettled: () => { if (!isShown()) letGo(talk); } } });
   const showThread = (shownView) => {
     for (const v of board.views.values()) v.el.hidden = v !== shownView;
     intro.hidden = !!shownView;
@@ -257,10 +259,10 @@ async function talkWith(org, agent, can) {
   const talk = { agent, parts: [agentChatNotices(error, live), messages, foot], pageLink, isWorking: board.isWorking,
     shown: () => { fitText(foot.querySelector("textarea")); toEnd(); },
     startWith: (words) => { showThread(null); if (words) newBox.fill(words); },
-    stop: () => { stopped.abort(); talks.delete(agent.id); } };
+    stop: () => { stopped.abort(); if (talks.get(agent.id) === talk) talks.delete(agent.id); } };
   talks.set(agent.id, talk);
-  data.threads.forEach((t) => board.place(t));
+  latest.threads.forEach((t) => board.place(t));
   showThread([...board.views.values()][0] ?? null);
-  followChat(s.chat, data.updatesCursor, board.apply, live, signal);
+  followChat(s.chat, latest.updatesCursor, board.apply, live, signal);
   return talk;
 }

@@ -2,7 +2,7 @@
 // four parts, each at an address of its own: what it is on now (lib/agentnow.js), the issues it holds (lib/agentissues.js),
 // its tasks (lib/agenttasks.js) and how it is set up (lib/agentsetup.js). Its words are lib/sentences/agent.js's.
 
-import { agentItem, agentPage, spendReport } from "./agent.js";
+import { agentItem, agentPage, spendReport, worksIn } from "./agent.js";
 import { stands } from "./agentcards.js";
 import { chatWith } from "./agentchat.js";
 import { assignTask } from "./agentdialogs.js";
@@ -59,7 +59,7 @@ export async function showAgent(org, main, can, id, part, kept = {}) {
 function topOf({ org, agent, issues, standing, viewer, refresh }) {
   const key = (issue) => link(h("code", {}, issue.identifier), issueHref(org, issue), { inSentence: true, "data-nav": "" }), more = agentMore(standing, waitingIssues(issues).filter(viewer.directs), key);
   return hero(agentNow(standing), null, { size: "m", lead: agentAvatar(agent.name, { size: 64, state: stands[standing.state].avatarState }), under: more.length ? more : null,
-    end: viewer.gives ? [secondaryButton("Chat with " + agent.name, { size: "l", onclick: () => chatWith(agent.id) }), aiButton("Give it work", { size: "l", glyph: "sparkles", disabled: !agent.model, title: agent.model ? "" : agent.name + " needs a model first", onclick: () => assignTask(org, [agent], agent, refresh) })] : null });
+    end: viewer.gives ? [worksIn(agent) ? secondaryButton("Chat with " + agent.name, { size: "l", onclick: () => chatWith(agent.id) }) : null, aiButton("Give it work", { size: "l", glyph: "sparkles", disabled: !agent.model, title: agent.model ? "" : agent.name + " needs a model first", onclick: () => assignTask(org, [agent], agent, refresh) })] : null });
 }
 
 // tilesOf are the parts of an agent's page as its Tiles, each with a few words on what it holds. Its issues are for a viewer
