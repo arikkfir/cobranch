@@ -391,7 +391,7 @@ flowchart LR
 | What if something comes?    | At the top it shows at once. While its reader is further down, or writes there, it waits behind a pill, "2 new, from Noa and Builder", and nothing they read moves. A message that came so is marked New                                          |
 | How do I find something?    | The filter keeps types of entries and people. It is in the page's address (`types`, `authors`, `open`), so a link and a reload keep it. Actions and changes hide while it asks for a person, and its menu says so                                 |
 | Where do replies stand?     | Under the message they answer, four levels deep. A deeper one stays at the fourth and quotes what it answers. A thread of more than five replies shows the two that came last with what they answer, and the rest behind "Show 9 earlier replies" |
-| Who reads what I write?     | The composer says it: "KF-42 everyone who reads it", or "everyone, visitors too" for an issue of a public repository                                                                                                                              |
+| Who reads what I write?     | The mark under the words says it: "KF-42 everyone who reads it", "everyone, visitors too" for an issue of a public repository, or "Only Noa and you". A press on it opens the choice ([Messages for some](#messages-for-some))                    |
 | What if I may not write?    | A line in the composer's place says which permission it takes, or that members write there, with Sign in for a stranger                                                                                                                           |
 | What becomes of the unsent? | It waits, by the thread it answers, until the Console loads again                                                                                                                                                                                 |
 
@@ -399,6 +399,26 @@ flowchart LR
 - **It is one read and one wait.** The first page of the timeline comes with its counts, and `/timeline/updates` holds one request for all that is written after it, in place of the issue's events and its comments, which the page followed apart.
 - **A subject brings its own words:** the path of its timeline, the types of entries that it has, the line of each event, who may write and what a reader is told. The rest doesn't know what an issue is.
 - **A message isn't resolved.** The API keeps that for its threads, and the activity shows the button on review comments alone.
+
+#### Messages for some
+
+Whoever writes a message chooses who reads it, before it is posted: everyone who reads the subject, or those they name (`lib/readermenu.js`, `lib/readers.js`). [Who reads a message](./activity.mdx#who-reads-a-message) says what that means for everyone else.
+
+```mermaid
+flowchart LR
+  Mark["The mark under the words<br/>says who will read them"] -->|a press| Menu["The menu<br/>everyone, or only those I name"]
+  Menu -->|"names them"| Mark
+  Words["The words mention<br/>somebody not named"] --> Warning["A line over the words<br/>Dan Cohen won't read this"]
+  Warning -->|"Let Dan read it"| Mark
+  Mark -->|send| Message["The message<br/>with the same mark"]
+```
+
+- **The mark turns amber, with a lock,** once a message is for some, in the composer and on the message alike, so nobody takes one for a message to everyone. It names up to three, "Only Noa, Dan and you", then says how many others, and its title names them all.
+- **A reply starts with the readers of the message it answers,** and its menu offers those alone. The warning has no button for someone a reply can't let in.
+- **Those named stay named for the next message.** Whoever goes on writing to the same few would otherwise tell everyone. The unsent words keep them too.
+- **With nobody named it isn't sent.** The menu opens instead, on its field.
+- **The warning is for a message for some.** Where one is for everyone who reads the subject, the Console can't tell whether somebody mentioned is among them, as no API says so.
+- **A review comment has no choice,** since it is always for everyone who reads its branch.
 
 #### Reviews in a branch's activity
 
