@@ -80,6 +80,9 @@ type RepoSlugs struct {
 // but images, which the viewer's browser fetches: the code browsing design's Markdown, which an adapter implements.
 type Renderer interface {
 	Render(ctx context.Context, src []byte, doc Document) (string, error)
+	// MentionedIDs answers whom src, a text someone wrote in organization orgID, mentions: each member and agent of the
+	// organization that Render links in it, once.
+	MentionedIDs(ctx context.Context, src []byte, orgID uuid.UUID) ([]uuid.UUID, error)
 }
 
 // DiffRenderer is a Renderer that also renders a Markdown file's change: what a Service needs to answer

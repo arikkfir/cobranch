@@ -70,6 +70,18 @@ test("a day in full: what needs the viewer, what moves, what landed, and who wor
   assert.equal(textOf(".today-main"), "Main is live");
 });
 
+test("the messages that mention the viewer show who, where and their words, and lead to each", async () => {
+  const at = "2026-12-29T09:00:00Z", dana = { id: "dana", username: "dana", displayName: "Dana Mor", kind: "user" };
+  answers["/orgs/acme/today"] = { ...today(), mentions: { count: 3, mentions: [
+    { messageID: "m1", url: "https://console.test/acme/issues/ACME-57#message-m1", author: dana, text: "@Noa can this wait?", mentionedAt: at, issue: { identifier: "ACME-57", title: "Move the export" } },
+    { messageID: "m2", url: "https://console.test/acme/web/branches/feature%2F412#message-m2", author: dana, text: "@Noa look", mentionedAt: at, branch: { repository: "web", number: 412, name: "feature/412" } },
+    { messageID: "m3", url: "https://console.test/acme/web/deliveries/214#message-m3", text: "@Noa it is live", mentionedAt: at, delivery: { repository: "web", number: 214, target: "production" } }] } };
+  await drawToday();
+  assert.deepEqual(textsOf("h2"), ["Mentioned you 3"]);
+  assert.deepEqual(textsOf(".event-words"), ["Dana Mor mentioned you on ACME-57 Move the export@Noa can this wait?", "Dana Mor mentioned you on #412 feature/412@Noa look", "Someone since gone mentioned you on delivery 214 to production@Noa it is live"]);
+  assert.deepEqual(main.querySelectorAll("a.event-subject").map((a) => a.getAttribute("href")), ["/acme/issues/ACME-57#message-m1", "/acme/web/branches/feature%2F412#message-m2", "/acme/web/deliveries/214#message-m3"]);
+});
+
 test("things beyond the cards that fit are rows, those of every page read", async () => {
   Object.assign(answers, { "/orgs/acme/today": today({ branches: [1, 2, 3, 4].map((number) => moving(number, "review")), issues: [waiting(61, "resume"), waiting(62, "answer", { question: "For `how` long?" })] }) });
   await drawToday();

@@ -2,7 +2,7 @@ package graphql
 
 import (
 	"context"
-	"slices"
+	"reflect"
 	"testing"
 
 	"github.com/google/uuid"
@@ -58,7 +58,7 @@ func TestSubmitReviewCommentsMutation(t *testing.T) {
 			want: []string{`"submitReview":{"state":"CHANGES_REQUESTED"}`}, check: func(t *testing.T, f *orgFixture, _ string) {
 				want := []code.ReviewComment{{Anchor: code.Anchor{SHA: shaOf("a"), Path: "src/main.go", StartLine: 3, EndLine: 4}, Body: "Rename this"}}
 				in := f.codeStore.Submitted[f.codeStore.ReviewList[f.website.ID][0].ID]
-				if in.Branch != "feature" || !slices.Equal(in.Comments, want) {
+				if in.Branch != "feature" || !reflect.DeepEqual(in.Comments, want) {
 					t.Errorf("submitted %+v, want comments %+v on feature", in, want)
 				}
 			}},
@@ -82,7 +82,7 @@ func TestSubmitReviewRepliesMutation(t *testing.T) {
 			want: []string{`"submitReview":{"state":"APPROVED"}`}, check: func(t *testing.T, f *orgFixture, _ string) {
 				want := []code.ReviewReply{{ThreadID: uuid.MustParse(threadID), Body: "Fixed, thanks"}}
 				in := f.codeStore.Submitted[f.codeStore.ReviewList[f.website.ID][0].ID]
-				if in.Branch != "feature" || !slices.Equal(in.Replies, want) {
+				if in.Branch != "feature" || !reflect.DeepEqual(in.Replies, want) {
 					t.Errorf("submitted %+v, want replies %+v on feature", in, want)
 				}
 			}},

@@ -111,3 +111,41 @@ func TestCitationsThroughTheAPI(t *testing.T) {
 		}
 	}
 }
+
+// TestMentionedOnToday checks a mention from its message to its opening, for the seeded people (stacktest): Max mentions
+// Olivia, who finds it on Today until she opens it, and Nia, who belongs to no organization, and is told nothing.
+func TestMentionedOnToday(t *testing.T) {
+	t.Parallel()
+	s := newLeakStack(t)
+	if rec := s.send("max", http.MethodPost, websitePath+"/branches/feature/chat/threads", `{"body":"Hi\n\n@olivia and @nia, look"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("Max posts: %d: %s", rec.Code, rec.Body)
+	}
+	mentions := func(caller string) orgsapi.Mentions {
+		var today orgsapi.OrganizationToday
+		decodeInto(t, s.call(caller, http.MethodGet, "/v1/orgs/acme/today"), &today)
+		return today.Mentions
+	}
+	got := mentions("olivia")
+	if got.Count != 1 || len(got.Mentions) != 1 || got.Mentions[0].Text != "@olivia and @nia, look" || got.Mentions[0].Branch == nil || got.Mentions[0].Branch.Name != "feature" {
+		t.Fatalf("Olivia's mentions = %+v, want Max's words on feature", got)
+	}
+	path := "/v1/orgs/acme/mentions/" + got.Mentions[0].MessageID.String() + "/opened"
+	for _, tt := range []struct {
+		caller     string
+		wantStatus int
+		wantCount  int64
+	}{
+		{"nia", http.StatusNotFound, 1},
+		{"anyone", http.StatusUnauthorized, 1},
+		{"max", http.StatusNoContent, 1},
+		{"olivia", http.StatusNoContent, 0},
+		{"olivia", http.StatusNoContent, 0},
+	} {
+		if rec := s.call(tt.caller, http.MethodPut, path); rec.Code != tt.wantStatus {
+			t.Errorf("%s opens it: %d: %s, want %d", tt.caller, rec.Code, rec.Body, tt.wantStatus)
+		}
+		if got := mentions("olivia").Count; got != tt.wantCount {
+			t.Errorf("once %s opens it, Olivia has %d, want %d", tt.caller, got, tt.wantCount)
+		}
+	}
+}

@@ -41,6 +41,9 @@ func (s *Service) drafted(ctx context.Context, v Viewer, subj Subject, thread *T
 	if content.ReaderIDs, err = s.readers(ctx, v, subj, content.ReaderIDs, answered, anchored); err != nil {
 		return draft{}, err
 	}
+	if content.MentionedIDs, err = s.mentionedIDs(ctx, subj, content.Body); err != nil {
+		return draft{}, err
+	}
 	d := draft{content: content}
 	if d.task, err = s.asking(ctx, v, subj, agentID, content); err != nil {
 		return draft{}, err

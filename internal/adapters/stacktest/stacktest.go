@@ -145,7 +145,7 @@ func (s *Stack) wire(ctx context.Context) {
 	s.Publication = publication.NewService(postgres.NewPublicationStore(s.Pool), authorizer).WithNotifier(changes)
 	s.Mirrors = mirrors.NewService(postgres.NewMirrorStore(s.Pool), authorizer).WithChecks(s.Publication).WithNotifier(changes)
 	s.Webhooks = webhooks.NewService(postgres.NewWebhookStore(s.Pool), authorizer, nil).WithNotifier(changes)
-	s.Overview = overview.NewService(postgres.NewOverviewStore(s.Pool), authorizer, s.Repos, s.Publication, reviewers.NewService(postgres.NewReviewerStore(s.Pool), authorizer), s.Code, s.Issues).WithNotifier(changes)
+	s.Overview = overview.NewService(postgres.NewOverviewStore(s.Pool), authorizer, s.Repos, s.Publication, reviewers.NewService(postgres.NewReviewerStore(s.Pool), authorizer), s.Code, s.Issues, s.Chats).WithNotifier(changes)
 }
 
 // migrate brings the database at url to Cobranch's schema, then adds the demo data.

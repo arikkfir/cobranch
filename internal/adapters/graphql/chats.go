@@ -25,6 +25,7 @@ type Chats interface {
 	Organization(ctx context.Context, v chats.Viewer, orgID uuid.UUID) (chats.Subject, error)
 	Repository(ctx context.Context, v chats.Viewer, orgID, repoID uuid.UUID) (chats.Subject, error)
 	Agent(ctx context.Context, v chats.Viewer, orgID, agentID uuid.UUID) (chats.Subject, error)
+	OpenMention(ctx context.Context, v chats.Viewer, orgID, messageID uuid.UUID) error
 	Threads(ctx context.Context, v chats.Viewer, subj chats.Subject, before uuid.UUID, limit int) (chats.Page, error)
 	StartThread(ctx context.Context, v chats.Viewer, subj chats.Subject, in chats.ThreadInput) (chats.Thread, error)
 	Post(ctx context.Context, v chats.Viewer, subj chats.Subject, threadID uuid.UUID, in chats.MessageInput) (chats.Message, error)

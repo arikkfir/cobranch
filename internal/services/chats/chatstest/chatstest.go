@@ -39,6 +39,7 @@ type Store struct {
 	messages   map[uuid.UUID]*chats.Message
 	asks       map[uuid.UUID]uuid.UUID
 	updates    []update
+	mentions   []mention
 	// conversations are the conversations that hold threads, by ID.
 	conversations map[uuid.UUID]chats.Subject
 	Names         map[uuid.UUID]string
@@ -65,6 +66,14 @@ type update struct {
 	kind    chats.UpdateKind
 	thread  uuid.UUID
 	message *uuid.UUID
+}
+
+// mention is a principal's mention in a message of the subject's chat.
+type mention struct {
+	principalID, messageID uuid.UUID
+	subject                chats.Subject
+	at                     time.Time
+	opened                 bool
 }
 
 var _ chats.Store = (*Store)(nil)
@@ -479,6 +488,7 @@ func (s *Store) StartThread(_ context.Context, by chats.Poster, subj chats.Subje
 	s.messages[messageID] = &chats.Message{ID: messageID, ThreadID: id, Body: content.Body, Author: s.principal(by.ID), Task: s.task(by.TaskID),
 		Artifact: s.card(content.ArtifactID), Readers: readers, ReadersMessageID: readersMessageID, CreatedAt: s.Now, Version: 1}
 	s.ask(messageID, by)
+	s.mention(subj, messageID, content.MentionedIDs)
 	s.record(subj, chats.ThreadStarted, id, &messageID)
 	return s.withMessages(s.threads[id].Thread), true, nil
 }
@@ -549,6 +559,7 @@ func (s *Store) Post(_ context.Context, by chats.Poster, subj chats.Subject, thr
 		Artifact: s.card(content.ArtifactID), AnsweredMessageID: &answered, Readers: readers, ReadersMessageID: readersMessageID,
 		CreatedAt: s.Now, Version: 1}
 	s.ask(id, by)
+	s.mention(subj, id, content.MentionedIDs)
 	s.threads[threadID].Version++
 	s.record(subj, chats.MessagePosted, threadID, &id)
 	return s.view(s.messages[id]), true, nil
@@ -561,8 +572,54 @@ func (s *Store) ask(messageID uuid.UUID, by chats.Poster) {
 	}
 }
 
-// Edit changes the body of a live message of the subject's, at version or at any version, or chats.ErrChanged.
-func (s *Store) Edit(_ context.Context, _ uuid.UUID, subj chats.Subject, id uuid.UUID, version int64, body string) (chats.Message, error) {
+// mention has message id of the subject's mention principalIDs alone, but its author.
+func (s *Store) mention(subj chats.Subject, id uuid.UUID, principalIDs []uuid.UUID) {
+	s.mentions = slices.DeleteFunc(s.mentions, func(m mention) bool { return m.messageID == id && !slices.Contains(principalIDs, m.principalID) })
+	for _, principalID := range principalIDs {
+		isTold := slices.ContainsFunc(s.mentions, func(m mention) bool { return m.messageID == id && m.principalID == principalID })
+		if !isTold && principalID != s.messages[id].Author.ID {
+			s.mentions = append(s.mentions, mention{principalID: principalID, messageID: id, subject: subj, at: s.Now})
+		}
+	}
+}
+
+// UnopenedMentions lists the latest limit of principalID's mentions that they haven't opened, on issues of issueScopeIDs,
+// or on any for nil, and on what the repositories of repoIDs hold.
+func (s *Store) UnopenedMentions(_ context.Context, principalID, orgID uuid.UUID, issueScopeIDs, repoIDs []uuid.UUID, limit int) (chats.Mentions, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out chats.Mentions
+	for _, m := range slices.Backward(s.mentions) {
+		subj := m.subject
+		isRead := slices.Contains(repoIDs, subj.RepoID)
+		if subj.OfIssue() {
+			isRead = issueScopeIDs == nil || slices.Contains(issueScopeIDs, subj.IssueRepoID) || slices.Contains(issueScopeIDs, subj.IssueID)
+		}
+		if m.principalID != principalID || subj.OrgID != orgID || m.opened || !isRead {
+			continue
+		}
+		if out.Count++; len(out.Mentions) < limit {
+			out.Mentions = append(out.Mentions, chats.Mention{Message: s.view(s.messages[m.messageID]), Subject: subj, At: m.at})
+		}
+	}
+	return out, nil
+}
+
+// OpenMention marks the mention of principalID in a message as opened.
+func (s *Store) OpenMention(_ context.Context, principalID, orgID, messageID uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, m := range s.mentions {
+		if m.principalID == principalID && m.subject.OrgID == orgID && m.messageID == messageID {
+			s.mentions[i].opened = true
+		}
+	}
+	return nil
+}
+
+// Edit changes the body of a live message of the subject's, and whom it mentions, at version or at any version, or
+// chats.ErrChanged.
+func (s *Store) Edit(_ context.Context, _ uuid.UUID, subj chats.Subject, id uuid.UUID, version int64, body string, mentionedIDs []uuid.UUID) (chats.Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, err := s.message(subj, id); err != nil {
@@ -580,6 +637,7 @@ func (s *Store) Edit(_ context.Context, _ uuid.UUID, subj chats.Subject, id uuid
 	}
 	at := s.Now
 	m.Body, m.EditedAt, m.Version = body, &at, m.Version+1
+	s.mention(subj, id, mentionedIDs)
 	s.threads[m.ThreadID].Version++
 	s.record(subj, chats.MessageEdited, m.ThreadID, &id)
 	return s.view(m), nil
@@ -601,6 +659,7 @@ func (s *Store) Delete(_ context.Context, actor uuid.UUID, subj chats.Subject, i
 	}
 	at := s.Now
 	m.Body, m.DeletedAt, m.DeletedBy, m.Version = "", &at, s.principal(actor), m.Version+1
+	s.mention(subj, id, nil)
 	s.threads[m.ThreadID].Version++
 	s.record(subj, chats.MessageDeleted, m.ThreadID, &id)
 	return nil

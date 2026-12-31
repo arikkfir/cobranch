@@ -150,3 +150,33 @@ func TestMentionsNowhere(t *testing.T) {
 		})
 	}
 }
+
+// TestMentionedIDs checks that a text names the people and agents that its render shows as mentions, each once, and
+// nobody where there is nobody to look up.
+func TestMentionedIDs(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		src    string
+		org    uuid.UUID
+		failed error
+		want   []uuid.UUID
+	}{
+		{name: "each once, in their order", src: "@scout and @Dana, and @scout again\n", org: mentionOrg, want: []uuid.UUID{scout.ID, dana.ID}},
+		{name: "nobody holds it", src: "@nobody\n", org: mentionOrg},
+		{name: "code and a link's text", src: "`@dana` [@scout](https://example.org)\n", org: mentionOrg},
+		{name: "a mention its writer spelled as HTML", src: `<a class="mention" data-id="` + dana.ID.String() + `" href="/@dana">Dana</a>` + "\n", org: mentionOrg},
+		{name: "another organization's", src: "@dana\n", org: uuid.New()},
+		{name: "a lookup that fails", src: "@dana\n", org: mentionOrg, failed: errors.New("down")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			m := &mentionable{org: mentionOrg, held: map[string]code.Mention{"dana": dana, "scout": scout}, failed: tt.failed}
+			got, err := markdown.New(nil, nil).WithReferences(m).MentionedIDs(t.Context(), []byte(tt.src), tt.org)
+			if !errors.Is(err, tt.failed) || !slices.Equal(got, tt.want) {
+				t.Errorf("MentionedIDs() = %v, %v; want %v, %v", got, err, tt.want, tt.failed)
+			}
+		})
+	}
+}

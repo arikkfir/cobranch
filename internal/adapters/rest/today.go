@@ -5,6 +5,7 @@ import (
 	"net/url"
 
 	"cobranch.dev/internal/adapters/rest/orgsapi"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/overview"
@@ -58,7 +59,8 @@ func organizationToday(t overview.Today) orgsapi.OrganizationToday {
 	out := orgsapi.OrganizationToday{
 		Moving: orgsapi.MovingBranches{Count: t.Branches.Count, NeedsViewerCount: t.Branches.NeedsViewerCount,
 			Branches: mapAll(t.Branches.Branches, func(b code.Attention) orgsapi.MovingBranch { return movingBranch(b, t.BranchIssues[b.ID]) })},
-		Landed: orgsapi.LandedBranches{Count: t.Landed.Count, Branches: mapAll(t.Landed.Branches, branchSummary)},
+		Mentions: orgsapi.Mentions{Count: t.Mentions.Count, Mentions: mapAll(t.Mentions.Mentions, mention)},
+		Landed:   orgsapi.LandedBranches{Count: t.Landed.Count, Branches: mapAll(t.Landed.Branches, branchSummary)},
 		Mains: mapAll(t.Mains, func(m overview.RepositoryMain) orgsapi.RepositoryMain {
 			return orgsapi.RepositoryMain{Repository: m.Repo, Main: mainStanding(m.Main)}
 		}),
@@ -71,6 +73,36 @@ func organizationToday(t overview.Today) orgsapi.OrganizationToday {
 		})}
 	}
 	return out
+}
+
+// mention is m as the API shows it, with what its message is on.
+func mention(m chats.Mention) orgsapi.Mention {
+	out := orgsapi.Mention{MessageID: m.Message.ID, Url: m.Message.URL, Author: principal(m.Message.Author), Text: m.Message.Body, MentionedAt: m.At.UTC()}
+	switch m.Subject.Kind() {
+	case chats.KindIssue:
+		out.Issue = &orgsapi.MentionIssue{Identifier: m.Subject.IssueIdentifier, Title: m.IssueTitle}
+	case chats.KindDelivery:
+		out.Delivery = &orgsapi.MentionDelivery{Repository: m.Subject.RepoSlug, Number: int64(m.Subject.Number), Target: m.TargetName}
+	default:
+		out.Branch = &orgsapi.MentionBranch{Repository: m.Subject.RepoSlug, Number: m.BranchNumber, Name: m.Subject.Branch}
+	}
+	return out
+}
+
+// OpenMention takes the viewer's mention in a message off their mentions.
+func (a api) OpenMention(ctx context.Context, req orgsapi.OpenMentionRequestObject) (orgsapi.OpenMentionResponseObject, error) {
+	v, err := viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	org, err := a.org(ctx, v, req.Org)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.chats.OpenMention(ctx, v, org.ID, req.MessageID); err != nil {
+		return nil, fail(err, "organization")
+	}
+	return orgsapi.OpenMention204Response{}, nil
 }
 
 // movingBranch is b, which works on linked, as the API shows it.

@@ -144,6 +144,8 @@ for (const { name, drawn, markup } of [
     drawn: eventsOf([eventRow({ name: "Builder", when: { at: "2026-12-29T10:00:00Z", words: "10:00", exactly: "today" }, more: "In two parts.", aside: h("b", {}, "waits"), amount: "$1" }, " finished ", eventSubject("KF-1", { href: "/i" })), eventRow({}, eventSubject("KF-2"))], { onLine: true }),
     markup: `<ol class="events events-on-line"><li class="event"><span class="event-words"><span class="event-name">Builder</span> finished <a class="event-subject" href="/i">KF-1</a><span class="event-more">In two parts.</span></span><span class="event-aside"><b>waits</b></span>` +
       `<span class="event-amount">$1</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="today">10:00</time></li><li class="event"><span class="event-words"><span class="event-subject">KF-2</span></span></li></ol>` },
+  { name: "Events on their page", drawn: eventsOf([eventRow({ name: "Dana", more: "Can you look?" }, " mentioned you")], { onPage: true }),
+    markup: `<ol class="events events-on-page"><li class="event"><span class="event-words"><span class="event-name">Dana</span> mentioned you<span class="event-more">Can you look?</span></span></li></ol>` },
   { name: "what an Event names in code", drawn: eventSubject("main", { code: true, href: "/b" }), markup: `<a class="event-subject event-subject-code" href="/b">main</a>` },
   { name: "an Event of nobody", drawn: eventRow({ when: { at: "2026-12-29T10:00:00Z", words: "now", exactly: "10:00" } }, "It was created"),
     markup: `<li class="event"><span class="event-words">It was created</span><time class="event-time" datetime="2026-12-29T10:00:00Z" title="10:00">now</time></li>` },

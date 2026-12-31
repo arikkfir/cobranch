@@ -212,7 +212,7 @@ func (f *orgFixture) addIssues() {
 	f.store.AddUser(f.scout.ID, f.scout.Name)
 	f.issues = issues.NewService(f.issueStore, markdown.New(nil, nil), auth.NewAuthorizer(f.store)).WithAgents(f.agents, f.agentStore, issuestest.Comments{Store: f.chatStore, Issues: f.issueStore}).WithFiles(f.artifacts)
 	f.issues.SetClock(func() time.Time { return now })
-	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(f.store), f.repos, f.publication, f.reviewers, f.code, f.issues)
+	f.overview = overview.NewService(f.overviewStore, auth.NewAuthorizer(f.store), f.repos, f.publication, f.reviewers, f.code, f.issues, f.chats)
 }
 
 // addChats gives the fixture the chats' service, with the Console at https://cobranch.test, over a store that knows the

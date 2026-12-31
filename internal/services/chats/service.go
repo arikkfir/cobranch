@@ -75,9 +75,9 @@ type Store interface {
 	Post(ctx context.Context, by Poster, subj Subject, threadID, id uuid.UUID, content MessageContent) (Message, bool, error)
 	// Artifact finds an artifact as a card names it, or repos.ErrNotFound.
 	Artifact(ctx context.Context, id uuid.UUID) (ArtifactRef, error)
-	// Edit changes the body of a live message of the subject's, at version or at any version for AnyVersion, or
-	// ErrChanged.
-	Edit(ctx context.Context, actor uuid.UUID, subj Subject, id uuid.UUID, version int64, body string) (Message, error)
+	// Edit changes the body of a live message of the subject's, which mentions mentionedIDs from then on, at version or at
+	// any version for AnyVersion, or ErrChanged.
+	Edit(ctx context.Context, actor uuid.UUID, subj Subject, id uuid.UUID, version int64, body string, mentionedIDs []uuid.UUID) (Message, error)
 	// Delete deletes a live message of the subject's for actor, at version or at any version for AnyVersion, or
 	// ErrChanged.
 	Delete(ctx context.Context, actor uuid.UUID, subj Subject, id uuid.UUID, version int64) error
@@ -94,6 +94,12 @@ type Store interface {
 	// did: not once the thread left its conversation, while a task works in it, or once the agent is gone. A task that waits
 	// for an answer without a pod doesn't work, and its next pod follows the thread.
 	MoveAskedThread(ctx context.Context, t AskedThread) (bool, error)
+	// UnopenedMentions lists the latest limit of principalID's mentions in the organization that they haven't opened, and
+	// counts them all: those on issues in the scopes of issueScopeIDs, repositories and single issues, or on any for nil,
+	// and those on branches and deliveries of the repositories of repoIDs.
+	UnopenedMentions(ctx context.Context, principalID, orgID uuid.UUID, issueScopeIDs, repoIDs []uuid.UUID, limit int) (Mentions, error)
+	// OpenMention marks the mention of principalID in a message as opened, unless it is, or there is none.
+	OpenMention(ctx context.Context, principalID, orgID, messageID uuid.UUID) error
 	// Transact runs fn in one transaction that acts for actor, which the store's changes and the agents' store's join
 	// through fn's context: none of them commits unless fn succeeds.
 	Transact(ctx context.Context, actor uuid.UUID, fn func(ctx context.Context) error) error
@@ -732,7 +738,10 @@ func (s *Service) Edit(ctx context.Context, v Viewer, subj Subject, threadID, id
 	case stale(version, m.Version):
 		err = ErrChanged
 	case m.Body != body:
-		m, err = s.store.Edit(ctx, v.ID, subj, id, version, body)
+		var mentionedIDs []uuid.UUID
+		if mentionedIDs, err = s.mentionedIDs(ctx, subj, body); err == nil {
+			m, err = s.store.Edit(ctx, v.ID, subj, id, version, body, mentionedIDs)
+		}
 	}
 	if err == nil {
 		err = s.render(ctx, subj, &m)

@@ -189,6 +189,35 @@ func TestSubmitReviewReplies(t *testing.T) {
 	}
 }
 
+// TestSubmitReviewMentions checks that the store learns whom each comment and reply of a review mentions, and that a
+// review whose mentions can't be found isn't submitted.
+func TestSubmitReviewMentions(t *testing.T) {
+	t.Parallel()
+	mia, rae := uuid.New(), uuid.New()
+	for _, failed := range []error{nil, errors.New("down")} {
+		f := newAnnotators()
+		f.store.BranchList[f.repo] = []code.Branch{{Name: "feature", Head: sha(3)}}
+		f.store.SlugList[f.repo] = [2]string{"acme", "website"}
+		f.service = code.NewService(f.store, nil, &codetest.Renderer{Mentionable: map[string]uuid.UUID{"mia": mia, "rae": rae}, Fail: failed}, auth.NewAuthorizer(f.orgs))
+		got, err := f.service.SubmitReview(t.Context(), f.dev, f.repo, sha(3), code.ReviewInput{State: code.ReviewNeutral, Branch: "feature",
+			Comments: []code.ReviewComment{{Anchor: code.Anchor{SHA: sha(3), Path: "cmd/main.go", StartLine: 1, EndLine: 1}, Body: "Is it @mia's?"}},
+			Replies:  []code.ReviewReply{{ThreadID: uuid.Must(uuid.NewV7()), Body: "Ask @rae"}, {ThreadID: uuid.Must(uuid.NewV7()), Body: "Fixed"}}})
+		if !errors.Is(err, failed) {
+			t.Fatalf("SubmitReview() = %v, want %v", err, failed)
+		}
+		if failed != nil {
+			if len(f.store.Submitted) != 0 {
+				t.Errorf("the store took %+v, want no review", f.store.Submitted)
+			}
+			continue
+		}
+		in := f.store.Submitted[got.ID]
+		if !slices.Equal(in.Comments[0].MentionedIDs, []uuid.UUID{mia}) || !slices.Equal(in.Replies[0].MentionedIDs, []uuid.UUID{rae}) || in.Replies[1].MentionedIDs != nil {
+			t.Errorf("the store took %+v; want Mia mentioned in the comment, Rae in the first reply", in)
+		}
+	}
+}
+
 // checkSubmitted checks that got is v's review in of commit at, by a principal of kind wantKind, and that a Reader finds it.
 func checkSubmitted(t *testing.T, f *annotators, v code.Viewer, at string, in code.ReviewInput, wantKind auth.Kind, got code.Review) {
 	t.Helper()

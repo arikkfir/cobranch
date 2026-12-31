@@ -1,6 +1,7 @@
 package markdown
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"regexp"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -138,6 +140,36 @@ func (r *Renderer) mentioned(ctx context.Context, texts []*html.Node, doc code.D
 	}
 	trace.SpanFromContext(ctx).SetAttributes(attribute.Int("cobranch.markdown.mentions", len(found)))
 	return nil
+}
+
+// MentionedIDs answers whom src mentions, as Render links them (code.Renderer).
+func (r *Renderer) MentionedIDs(ctx context.Context, src []byte, orgID uuid.UUID) ([]uuid.UUID, error) {
+	if r.references == nil || !bytes.ContainsRune(src, '@') {
+		return nil, nil
+	}
+	ctx, span := tracer.Start(ctx, "markdown.Renderer.MentionedIDs", trace.WithAttributes(attribute.Int("cobranch.markdown.size", len(src))))
+	defer span.End()
+	body, err := r.render(ctx, src, code.Document{MentionOrgID: orgID})
+	if err != nil {
+		span.SetStatus(codes.Error, err.Error())
+		span.RecordError(err)
+		return nil, err
+	}
+	var ids []uuid.UUID
+	for n := range body.Descendants() {
+		if class, _ := attr(n.Attr, "class"); n.DataAtom != atom.A || class != "mention" {
+			continue
+		}
+		mentionedID, _ := attr(n.Attr, "data-id")
+		id, err := uuid.Parse(mentionedID)
+		if err != nil {
+			return nil, fmt.Errorf("reading whom a mention names: %w", err)
+		}
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
 }
 
 // referenceTexts appends to texts, and answers, n's descendant text nodes that may name something: those outside a

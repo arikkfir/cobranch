@@ -95,6 +95,17 @@ func (f *timelineFixture) concurrentChanges(t *testing.T) map[string]func(ctx co
 		"posting on the branch again": f.replies(branch, thread),
 		"posting on the issue":        f.replies(issue, f.startThread(t, issue)),
 		"posting on the delivery":     f.replies(delivery, f.startThread(t, delivery)),
+		"opening a mention, then taking it out": func(ctx context.Context, n int) error {
+			id := v7()
+			if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.max}, branch, thread, id, chats.MessageContent{Body: "Hi", MentionedIDs: []uuid.UUID{f.olivia, f.nia}}); err != nil {
+				return err
+			}
+			if err := f.s.OpenMention(ctx, f.olivia, f.acme.ID, id); err != nil {
+				return err
+			}
+			_, err := f.s.Edit(ctx, f.max, branch, id, chats.AnyVersion, strconv.Itoa(n), nil)
+			return err
+		},
 		"resolving the thread": func(ctx context.Context, n int) error {
 			_, err := f.s.Resolve(ctx, f.max, branch, thread, chats.AnyVersion, n%2 == 0)
 			return err
@@ -161,10 +172,10 @@ func (f *timelineFixture) startThread(t *testing.T, s chats.Subject) uuid.UUID {
 	return id
 }
 
-// replies posts a reply of Max's to the thread each time.
+// replies posts a reply of Max's to the thread each time, which mentions Olivia.
 func (f *timelineFixture) replies(s chats.Subject, thread uuid.UUID) func(ctx context.Context, n int) error {
 	return func(ctx context.Context, n int) error {
-		_, _, err := f.s.Post(ctx, chats.Poster{ID: f.max}, s, thread, v7(), chats.MessageContent{Body: strconv.Itoa(n)})
+		_, _, err := f.s.Post(ctx, chats.Poster{ID: f.max}, s, thread, v7(), chats.MessageContent{Body: strconv.Itoa(n), MentionedIDs: []uuid.UUID{f.olivia}})
 		return err
 	}
 }

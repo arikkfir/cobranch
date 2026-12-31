@@ -36,11 +36,11 @@ func (f *agentFixture) asTask(readerIDs ...uuid.UUID) context.Context {
 		Credential: auth.Credential{Kind: auth.CredentialTaskToken, PrincipalID: f.scout.ID, Task: auth.TaskGrant{ID: v7(), OrgID: f.acme.ID, ReaderIDs: readerIDs}}})
 }
 
-// whisper has Max post body for readerIDs in the subject's chat, asking Scout for task when it isn't nil: in a new
+// whisper has Max post body for readerIDs in the subject's chat, mentioning Nia, asking Scout for task when it isn't nil: in a new
 // thread when thread is uuid.Nil. It answers the thread and the message.
 func (f *agentFixture) whisper(t *testing.T, subj chats.Subject, thread uuid.UUID, task *agents.Task, readerIDs ...uuid.UUID) (uuid.UUID, chats.Message) {
 	t.Helper()
-	by, content := chats.Poster{ID: f.max}, chats.MessageContent{Body: "Between us", ReaderIDs: readerIDs}
+	by, content := chats.Poster{ID: f.max}, chats.MessageContent{Body: "Between us", ReaderIDs: readerIDs, MentionedIDs: []uuid.UUID{f.nia}}
 	if task != nil {
 		by.AskedTaskID = task.ID
 	}
@@ -71,10 +71,10 @@ func (f *agentFixture) whisper(t *testing.T, subj chats.Subject, thread uuid.UUI
 	return thread, m
 }
 
-// everyones has Olivia start a thread for everyone in the subject's chat, and answers it.
+// everyones has Olivia start a thread for everyone in the subject's chat, mentioning Nia, and answers it.
 func (f *chatFixture) everyones(t *testing.T, subj chats.Subject) uuid.UUID {
 	t.Helper()
-	thread, _, err := f.s.StartThread(asReader(f.olivia), chats.Poster{ID: f.olivia}, subj, v7(), v7(), nil, chats.MessageContent{Body: "For everyone"})
+	thread, _, err := f.s.StartThread(asReader(f.olivia), chats.Poster{ID: f.olivia}, subj, v7(), v7(), nil, chats.MessageContent{Body: "For everyone", MentionedIDs: []uuid.UUID{f.nia}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestThreadAnswered(t *testing.T) {
 }
 
 // TestReadersAloneFindTheRows checks that whatever a query asks for, the rows of a message for Max and Nia, its
-// thread's, its entry's, its event's and its readers', are there for each of them, and for a task both of them see, and
+// thread's, its entry's, its event's, its readers' and its mention's, are there for each of them, and for a task both of them see, and
 // for nobody else: no one signed in, Olivia, who owns the organization, nor a task that somebody else sees too.
 func TestReadersAloneFindTheRows(t *testing.T) {
 	t.Parallel()
@@ -144,9 +144,9 @@ func TestReadersAloneFindTheRows(t *testing.T) {
 	thread := f.everyones(t, f.feature)
 	f.whisper(t, f.feature, uuid.Nil, nil, f.max, f.nia)
 	f.whisper(t, f.feature, thread, nil, f.max, f.nia)
-	tables := []string{"chat_messages", "chat_threads", "timeline_entries", "events", "chat_message_readers"}
-	// Of the messages, threads, entries of threads, events of the chat and readers: those for everyone, and all.
-	everyones, all := []int{1, 1, 1, 1, 0}, []int{3, 2, 2, 3, 4}
+	tables := []string{"chat_messages", "chat_threads", "timeline_entries", "events", "chat_message_readers", "mentions"}
+	// Of the messages, threads, entries of threads, events of the chat, readers and mentions: those for everyone, and all.
+	everyones, all := []int{1, 1, 1, 1, 0, 1}, []int{3, 2, 2, 3, 4, 3}
 	for _, tt := range []struct {
 		name string
 		ctx  context.Context

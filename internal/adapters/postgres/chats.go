@@ -590,7 +590,7 @@ func insertThread(ctx context.Context, q *queries.Queries, by chats.Poster, subj
 	} else if err != nil {
 		return fmt.Errorf("inserting message %s: %w", messageID, err)
 	}
-	return nil
+	return insertMentions(ctx, q, messageID, content.MentionedIDs)
 }
 
 // nameReaders names readerIDs as the readers of a message about to be posted, and answers its own ID, or nil for a
@@ -657,14 +657,8 @@ func (s *ChatStore) Post(ctx context.Context, by chats.Poster, subj chats.Subjec
 		if err != nil {
 			return "", chatEvent{}, err
 		}
-		_, err = q.InsertChatMessage(ctx, queries.InsertChatMessageParams{ID: id, ThreadID: threadID, OrgID: subj.OrgID, AuthorID: &by.ID, Body: content.Body,
-			TaskID: taskOf(by), AskedTaskID: idOrNil(by.AskedTaskID), ArtifactID: idOrNil(content.ArtifactID), AnsweredMessageID: idOrNil(content.AnsweredMessageID),
-			ReadersMessageID: readersMessageID})
-		if errors.Is(err, pgx.ErrNoRows) {
-			return "", chatEvent{}, chats.ErrIDTaken
-		}
-		if err != nil {
-			return "", chatEvent{}, fmt.Errorf("inserting message %s: %w", id, err)
+		if err := insertReply(ctx, q, by, subj.OrgID, threadID, id, readersMessageID, content); err != nil {
+			return "", chatEvent{}, err
 		}
 		if err := touchThread(ctx, q, id); err != nil {
 			return "", chatEvent{}, err
@@ -674,6 +668,21 @@ func (s *ChatStore) Post(ctx context.Context, by chats.Poster, subj chats.Subjec
 		return chats.MessagePosted, chatEvent{Thread: threadID, Message: &id, ReadersMessageID: readersMessageID}, err
 	})
 	return out, created, err
+}
+
+// insertReply inserts message id of by's in the thread, for the readers of message readersMessageID or for everyone, and
+// whom it mentions, or answers chats.ErrIDTaken.
+func insertReply(ctx context.Context, q *queries.Queries, by chats.Poster, orgID, threadID, id uuid.UUID, readersMessageID *uuid.UUID, content chats.MessageContent) error {
+	_, err := q.InsertChatMessage(ctx, queries.InsertChatMessageParams{ID: id, ThreadID: threadID, OrgID: orgID, AuthorID: &by.ID, Body: content.Body,
+		TaskID: taskOf(by), AskedTaskID: idOrNil(by.AskedTaskID), ArtifactID: idOrNil(content.ArtifactID), AnsweredMessageID: idOrNil(content.AnsweredMessageID),
+		ReadersMessageID: readersMessageID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return chats.ErrIDTaken
+	}
+	if err != nil {
+		return fmt.Errorf("inserting message %s: %w", id, err)
+	}
+	return insertMentions(ctx, q, id, content.MentionedIDs)
 }
 
 // answerable reports whether a message of the subject's thread may answer the message id: one of the thread's, deleted
@@ -689,9 +698,9 @@ func answerable(ctx context.Context, q *queries.Queries, subj chats.Subject, thr
 	return err
 }
 
-// Edit changes the body of a live message of the subject's, at version or at any version for chats.AnyVersion, or
+// Edit changes the body of a live message of the subject's, and whom it mentions, at version or at any version for chats.AnyVersion, or
 // answers chats.ErrChanged, chats.ErrPlan for an agent's plan, or chats.ErrPlanReply for the reply to one (chats.Store).
-func (s *ChatStore) Edit(ctx context.Context, actor uuid.UUID, subj chats.Subject, id uuid.UUID, version int64, body string) (chats.Message, error) {
+func (s *ChatStore) Edit(ctx context.Context, actor uuid.UUID, subj chats.Subject, id uuid.UUID, version int64, body string, mentionedIDs []uuid.UUID) (chats.Message, error) {
 	var out chats.Message
 	err := s.changeChat(ctx, actor, subj, "editing the message", func(ctx context.Context, q *queries.Queries) (chats.UpdateKind, chatEvent, error) {
 		if _, err := chatMessage(ctx, q, subj, id); err != nil {
@@ -712,6 +721,9 @@ func (s *ChatStore) Edit(ctx context.Context, actor uuid.UUID, subj chats.Subjec
 		}
 		if err != nil {
 			return "", chatEvent{}, fmt.Errorf("editing message %s: %w", id, err)
+		}
+		if err := changeMentions(ctx, q, id, mentionedIDs); err != nil {
+			return "", chatEvent{}, err
 		}
 		if err := touchThread(ctx, q, id); err != nil {
 			return "", chatEvent{}, err
@@ -750,6 +762,9 @@ func (s *ChatStore) Delete(ctx context.Context, actor uuid.UUID, subj chats.Subj
 		}
 		if err != nil {
 			return "", chatEvent{}, fmt.Errorf("deleting message %s: %w", id, err)
+		}
+		if err := changeMentions(ctx, q, id, nil); err != nil {
+			return "", chatEvent{}, err
 		}
 		if err := touchThread(ctx, q, id); err != nil {
 			return "", chatEvent{}, err

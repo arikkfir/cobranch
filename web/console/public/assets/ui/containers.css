@@ -559,6 +559,18 @@ a.standing:hover .standing-title { text-decoration: underline; }
 .events-on-line .event-words { align-self: auto; padding-top: var(--space-4); color: var(--color-fg-default); font: var(--text-body-regular); }
 .events-on-line :is(.event-name, .principal) { color: var(--color-fg-default); font: var(--text-body-semibold); }
 .events-on-line :is(.event-amount, .event-time) { align-self: auto; min-width: 56px; padding-top: var(--space-6); text-align: right; }
+
+/* Event on its page: what somebody said to the viewer, on the page's own ground, with their words under it. */
+.events-on-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: var(--space-4) var(--space-16) var(--space-4) 0; }
+.events-on-page > .event { align-items: center; gap: var(--space-12); padding: 0; }
+.events-on-page :is(.event-words, .event-time) { align-self: auto; }
+.events-on-page .event-words { color: var(--color-fg-default); font: var(--text-body-regular); }
+.events-on-page :is(.event-name, .principal) { color: var(--color-fg-default); font: var(--text-body-semibold); }
+.events-on-page .event-subject { margin-right: var(--space-4); color: var(--color-fg-link); white-space: nowrap; }
+.events-on-page .event-subject-code { font: var(--text-code-small-medium); }
+.events-on-page .event-more { display: -webkit-box; margin-top: var(--space-2); overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.events-on-page .event-time { color: var(--color-fg-muted); font: var(--text-small-regular); }
+
 .event-aside { display: flex; flex: none; }
 .events-on-line .event-aside { padding-top: 3px; }
 .events-on-line .event-aside:has(> .list-row-aside) { padding-top: var(--space-6); }

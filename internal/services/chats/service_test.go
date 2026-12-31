@@ -91,6 +91,17 @@ func (renderer) Render(_ context.Context, src []byte, doc code.Document) (string
 	return "<p>" + string(src) + "</p><!-- " + doc.Org + "/" + doc.Repo + "@" + doc.Ref + ":" + doc.Commit + " -->", nil
 }
 
+// MentionedIDs answers the IDs that src's words of @ and an ID name.
+func (renderer) MentionedIDs(_ context.Context, src []byte, _ uuid.UUID) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	for word := range strings.FieldsSeq(string(src)) {
+		if id, err := uuid.Parse(strings.TrimPrefix(word, "@")); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
 // fixture is a repository whose feature branch is at commit 2, and a viewer per built-in repository role: Rae reads it,
 // Dev develops, Mia maintains it, and the CI's API key automates; Nia holds nothing there.
 type fixture struct {

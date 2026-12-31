@@ -5,7 +5,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/url"
-	"slices"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -82,7 +82,7 @@ func TestSubmitReviewCommentsAPI(t *testing.T) {
 				in := f.codeStore.Submitted[r.Id]
 				want := code.ReviewComment{Anchor: code.Anchor{SHA: shaOf("a"), Path: "src/main.go", StartLine: 3, EndLine: 4}, Body: "Rename this"}
 				if r.State != "changes_requested" || in.Branch != "feature" || len(in.Comments) != 2 || in.Comments[0].Anchor.SHA != shaOf("c") ||
-					in.Comments[1] != want {
+					!reflect.DeepEqual(in.Comments[1], want) {
 					t.Errorf("review = %s, submitted %+v", body, in)
 				}
 			}},
@@ -107,7 +107,7 @@ func TestSubmitReviewRepliesAPI(t *testing.T) {
 				r := decode[commonapi.Review](t, body)
 				in := f.codeStore.Submitted[r.Id]
 				want := []code.ReviewReply{{ThreadID: uuid.MustParse(threadID), Body: "Fixed, thanks"}}
-				if r.State != "approved" || in.Branch != "feature" || !slices.Equal(in.Replies, want) {
+				if r.State != "approved" || in.Branch != "feature" || !reflect.DeepEqual(in.Replies, want) {
 					t.Errorf("review = %s, submitted %+v", body, in)
 				}
 			}},

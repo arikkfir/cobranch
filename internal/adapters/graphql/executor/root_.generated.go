@@ -6215,10 +6215,70 @@ type OrganizationToday {
   moving: MovingBranches!
   "The issues whose agents wait for the viewer; null for a viewer who reads no issues."
   issues: WaitingIssues
+  "The messages of issues, branches and deliveries that mention the viewer, who hasn't opened them, of those the viewer reads."
+  mentions: Mentions!
   landed: LandedBranches!
   "Where the main of each repository the viewer reads runs, by the repository's slug."
   mains: [RepositoryMain!]!
   answered: Answered!
+}
+
+"The messages that mention the viewer, who hasn't opened them."
+type Mentions {
+  "All of them."
+  count: Int64!
+  "The 50 of them that mentioned the viewer last, the latest first."
+  mentions: [Mention!]!
+}
+
+"A message that mentions the viewer, and the issue, the branch or the delivery it is on."
+type Mention {
+  messageID: ID!
+  "Where the Console opens the message."
+  url: String!
+  "Who posted it; null once they are gone."
+  author: PrincipalRef
+  "The line of the message that mentions the viewer, its first 1,000 characters, in Markdown."
+  text: String!
+  "When the message, or an edit of it, mentioned them."
+  mentionedAt: Time!
+  "The issue it is on; null for one on a branch or a delivery."
+  issue: MentionIssue
+  "The branch it is on, live or archived; null for one on an issue or a delivery."
+  branch: MentionBranch
+  "The delivery it is on; null for one on an issue or a branch."
+  delivery: MentionDelivery
+}
+
+"The issue that a mention is on."
+type MentionIssue {
+  "The issue's identifier, such as ACME-42."
+  identifier: String!
+  title: String!
+}
+
+"The branch that a mention is on."
+type MentionBranch {
+  "The repository's slug."
+  repository: String!
+  "The branch's number in its repository."
+  number: Int!
+  name: String!
+}
+
+"The delivery that a mention is on."
+type MentionDelivery {
+  "The repository's slug."
+  repository: String!
+  "The delivery's number in its repository."
+  number: Int64!
+  "The name of the target it delivers to, such as production."
+  target: String!
+}
+
+extend type Mutation {
+  "Takes the viewer's mention in a message off their mentions, which Organization.today lists, once they opened the message, and answers true. Opening it again, or a message that doesn't mention the viewer, changes nothing. Takes org.read, and no visitor."
+  openMention(organizationID: ID!, messageID: ID!): Boolean!
 }
 
 "A page of the branches that wait for the viewer, then of those that move."
@@ -9475,6 +9535,72 @@ func (ec *executionContext) childFields_MembersSummary(ctx context.Context, fiel
 	return nil, fmt.Errorf("no field named %q was found under type MembersSummary", field.Name)
 }
 
+func (ec *executionContext) childFields_Mention(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "messageID":
+		return ec.fieldContext_Mention_messageID(ctx, field)
+	case "url":
+		return ec.fieldContext_Mention_url(ctx, field)
+	case "author":
+		return ec.fieldContext_Mention_author(ctx, field)
+	case "text":
+		return ec.fieldContext_Mention_text(ctx, field)
+	case "mentionedAt":
+		return ec.fieldContext_Mention_mentionedAt(ctx, field)
+	case "issue":
+		return ec.fieldContext_Mention_issue(ctx, field)
+	case "branch":
+		return ec.fieldContext_Mention_branch(ctx, field)
+	case "delivery":
+		return ec.fieldContext_Mention_delivery(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Mention", field.Name)
+}
+
+func (ec *executionContext) childFields_MentionBranch(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "repository":
+		return ec.fieldContext_MentionBranch_repository(ctx, field)
+	case "number":
+		return ec.fieldContext_MentionBranch_number(ctx, field)
+	case "name":
+		return ec.fieldContext_MentionBranch_name(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MentionBranch", field.Name)
+}
+
+func (ec *executionContext) childFields_MentionDelivery(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "repository":
+		return ec.fieldContext_MentionDelivery_repository(ctx, field)
+	case "number":
+		return ec.fieldContext_MentionDelivery_number(ctx, field)
+	case "target":
+		return ec.fieldContext_MentionDelivery_target(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MentionDelivery", field.Name)
+}
+
+func (ec *executionContext) childFields_MentionIssue(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "identifier":
+		return ec.fieldContext_MentionIssue_identifier(ctx, field)
+	case "title":
+		return ec.fieldContext_MentionIssue_title(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MentionIssue", field.Name)
+}
+
+func (ec *executionContext) childFields_Mentions(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "count":
+		return ec.fieldContext_Mentions_count(ctx, field)
+	case "mentions":
+		return ec.fieldContext_Mentions_mentions(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type Mentions", field.Name)
+}
+
 func (ec *executionContext) childFields_MergeQueue(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "branches":
@@ -10083,6 +10209,8 @@ func (ec *executionContext) childFields_OrganizationToday(ctx context.Context, f
 		return ec.fieldContext_OrganizationToday_moving(ctx, field)
 	case "issues":
 		return ec.fieldContext_OrganizationToday_issues(ctx, field)
+	case "mentions":
+		return ec.fieldContext_OrganizationToday_mentions(ctx, field)
 	case "landed":
 		return ec.fieldContext_OrganizationToday_landed(ctx, field)
 	case "mains":

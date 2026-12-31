@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/live/livetest"
@@ -25,7 +26,7 @@ func dayStart(at time.Time) time.Time {
 }
 
 // TestToday checks what Today puts together for each viewer: the moving branches with their issues, the issues that wait
-// unless they read none, the landed branches, the mains of the repositories they read, and what they answered since the
+// unless they read none, the landed branches, the messages that mention them, the mains of the repositories they read, and what they answered since the
 // day began in the zone.
 func TestToday(t *testing.T) {
 	t.Parallel()
@@ -65,22 +66,23 @@ func TestToday(t *testing.T) {
 			if since := f.store.AskedSince; !since.Equal(dayStart(before.In(tt.wantZone))) && !since.Equal(dayStart(time.Now().In(tt.wantZone))) {
 				t.Errorf("Today() counts since %v; want since the day began in %v", since, tt.wantZone)
 			}
-			if today.Branches.Count != 1 || len(today.BranchIssues[branchID]) != 1 || today.Landed.Count != 4 || today.Answered.ReviewCount != 2 ||
+			if today.Branches.Count != 1 || len(today.BranchIssues[branchID]) != 1 || today.Landed.Count != 4 || today.Answered.ReviewCount != 2 || today.Mentions.Count != 5 ||
 				(today.Issues == nil) != tt.noIssues || (today.Issues != nil && today.Issues.Count != 3) {
-				t.Errorf("Today() = %+v; want a branch of one issue, 4 landed, 2 reviews, and the issues that wait: %t", today, !tt.noIssues)
+				t.Errorf("Today() = %+v; want a branch of one issue, 4 landed, 2 reviews, 5 mentions, and the issues that wait: %t", today, !tt.noIssues)
 			}
 		})
 	}
 }
 
 // onToday gives v a day: website live and secret nowhere, a moving branch of branchID with an issue, 4 landed ones, 3
-// issues that wait unless they read none, and what they answered.
+// issues that wait unless they read none, 5 mentions, and what they answered.
 func (f *fixture) onToday(v overview.Viewer, branchID uuid.UUID, noIssues bool) {
 	f.store.Standings[f.website] = overview.RepositoryStanding{Repo: "website", Main: overview.Main{Environments: []overview.MainEnvironment{{Commit: "a", Health: code.Healthy}}}}
 	f.store.Standings[f.secret] = overview.RepositoryStanding{Repo: "secret"}
 	f.store.AnsweredBy[v.ID] = overview.Answered{ReviewCount: 2, PlanCount: 1}
 	f.branches.Moving = code.MovingPage{Count: 1, Branches: []code.Attention{{RepoBranch: code.RepoBranch{RepoID: f.website, Branch: code.Branch{ID: branchID}}}}}
 	f.branches.Landed = code.LandedBranches{Count: 4}
+	f.mentions.Set(v.ID, chats.Mentions{Count: 5})
 	f.issues.Linked = map[uuid.UUID][]issues.RelatedIssue{branchID: {{Number: 12}}}
 	if !noIssues {
 		f.issues.Waits = &issues.WaitingIssues{Count: 3}
@@ -109,7 +111,7 @@ func TestTodayRefused(t *testing.T) {
 	}
 }
 
-// TestFollowToday checks that a follower of Today hears of a change of the organization's, and that who doesn't read
+// TestFollowToday checks that a follower of Today hears of a change of the organization's and of a mention of theirs, and that who doesn't read
 // the organization can't follow it.
 func TestFollowToday(t *testing.T) {
 	t.Parallel()
@@ -132,6 +134,11 @@ func TestFollowToday(t *testing.T) {
 	notifier.Wake(f.org)
 	if got := next(t, todays); got.Answered.ReviewCount != 1 {
 		t.Errorf("after a review = %d reviews; want 1", got.Answered.ReviewCount)
+	}
+	f.mentions.Set(f.max.ID, chats.Mentions{Count: 1})
+	notifier.Wake(f.max.ID)
+	if got := next(t, todays); got.Mentions.Count != 1 {
+		t.Errorf("after a mention = %d mentions; want 1", got.Mentions.Count)
 	}
 }
 
