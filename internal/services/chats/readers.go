@@ -64,8 +64,8 @@ func (s *Service) readers(ctx context.Context, v Viewer, subj Subject, namedIDs 
 	case ofReview:
 		return nil, refusedReaders("readers.not_allowed", "a review comment, and every reply to one, is for everyone who reads the branch")
 	}
-	answeredIDs := answered.readerIDs()
-	if namedIDs == nil {
+	answeredIDs, named := answered.readerIDs(), namedIDs != nil
+	if !named {
 		if taskReaderIDs == nil {
 			return answeredIDs, nil
 		}
@@ -73,9 +73,9 @@ func (s *Service) readers(ctx context.Context, v Viewer, subj Subject, namedIDs 
 	}
 	readerIDs := uniqueIDs(append(slices.Clone(namedIDs), v.ID))
 	switch {
-	case len(readerIDs) > MaxReaders+1: // its poster is one
+	case named && len(readerIDs) > MaxReaders+1: // its poster is one
 		return nil, refusedReaders("readers.too_many", fmt.Sprintf("a message names at most %d readers", MaxReaders))
-	case len(readerIDs) == 1:
+	case named && len(readerIDs) == 1:
 		return nil, refusedReaders("readers.alone", "name someone else to read the message, or leave its readers out")
 	case answeredIDs != nil && !within(readerIDs, answeredIDs), taskReaderIDs != nil && !within(readerIDs, taskReaderIDs):
 		return nil, refusedReaders("readers.wider", "a reply is for readers of the message it answers, and a task's messages for those of the message that asked for it")

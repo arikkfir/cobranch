@@ -198,6 +198,23 @@ func TestReadersAtTheMost(t *testing.T) {
 	}
 }
 
+// TestReaderLeftAlone tests that an agent still answers what asked it once every other reader of the message is gone.
+func TestReaderLeftAlone(t *testing.T) {
+	t.Parallel()
+	f := newAskFixture(t)
+	th, err := f.service.StartThread(signedIn(f.mem), f.mem, f.issue, chats.ThreadInput{Body: "Look", Ask: f.agent, ReaderIDs: []uuid.UUID{f.agent}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, builder := working(f.agent, auth.TaskGrant{ID: f.only(t).ID, OrgID: f.org, AssignerID: f.mem.ID, ThreadID: th.ID, ReaderIDs: []uuid.UUID{f.agent}})
+	if m, err := f.service.Post(ctx, builder, f.issue, th.ID, chats.MessageInput{Body: "Found it."}); err != nil || !slices.Equal(idsOf(m.Readers...), []uuid.UUID{f.agent}) {
+		t.Errorf("the agent's reply = %+v, %v; want one for it alone", m.Readers, err)
+	}
+	if _, err := f.service.Post(ctx, builder, f.issue, th.ID, chats.MessageInput{Body: "Found it.", ReaderIDs: []uuid.UUID{f.agent}}); !is(err, invalid("readers.alone")) {
+		t.Errorf("a reply that names the agent alone = %v; want readers.alone", err)
+	}
+}
+
 // TestReadersOfTasks tests what an agent posts while it works a task that a message for Oz, Mem and Builder asked for.
 func TestReadersOfTasks(t *testing.T) {
 	t.Parallel()
