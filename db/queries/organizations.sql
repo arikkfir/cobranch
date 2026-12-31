@@ -143,9 +143,10 @@ INSERT INTO organization_slugs (slug, org_id) VALUES ($1, $2)
 ON CONFLICT (slug) DO UPDATE SET org_id = EXCLUDED.org_id WHERE organization_slugs.org_id = EXCLUDED.org_id;
 
 -- LockOrganization holds a live organization's row until the transaction ends, so changes to who may act there
--- happen one at a time, and none once it is being deleted.
+-- happen one at a time, and none once it is being deleted. It locks FOR NO KEY UPDATE, for the reason
+-- LockOrganizationVersion gives.
 -- name: LockOrganization :one
-SELECT id FROM organizations WHERE id = $1 AND deleting_at IS NULL FOR UPDATE;
+SELECT id FROM organizations WHERE id = $1 AND deleting_at IS NULL FOR NO KEY UPDATE;
 
 -- name: HoldsRole :one
 SELECT EXISTS (SELECT 1 FROM grants WHERE principal_id = $1 AND role_id = $2 AND scope = 'organization' AND scope_id = @org_id::uuid);

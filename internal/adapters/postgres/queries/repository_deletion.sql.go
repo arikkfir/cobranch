@@ -92,7 +92,7 @@ SELECT b.id FROM branches b
 WHERE b.archived_at IS NULL
   AND b.id IN (SELECT l.branch_id FROM branch_issues l JOIN issues i ON i.id = l.issue_id WHERE i.repo_id = $1::uuid AND NOT l.unlinked)
 ORDER BY b.id
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 // LockRepositoryIssueBranches locks the live branches linked to the issues of a repository, by ID, as every link change

@@ -397,7 +397,7 @@ FROM branches b
     JOIN repositories r ON r.id = b.repo_id
     JOIN organizations o ON o.id = b.org_id
 WHERE b.id = $1 AND b.archived_at IS NULL
-FOR UPDATE OF b
+FOR NO KEY UPDATE OF b
 `
 
 type LockBranchTextRow struct {
@@ -411,8 +411,7 @@ type LockBranchTextRow struct {
 }
 
 // LockBranchText locks a live branch, so its links change one change at a time, and reads its text: its name, its
-// description and its organization's issue key. No row once it was deleted. A link's insert waits for the lock, since
-// its key refers to the branch.
+// description and its organization's issue key. No row once it was deleted.
 func (q *Queries) LockBranchText(ctx context.Context, id uuid.UUID) (LockBranchTextRow, error) {
 	row := q.db.QueryRow(ctx, lockBranchText, id)
 	var i LockBranchTextRow
@@ -432,7 +431,7 @@ const lockIssueBranches = `-- name: LockIssueBranches :many
 SELECT b.id FROM branches b
 WHERE b.archived_at IS NULL AND b.id IN (SELECT l.branch_id FROM branch_issues l WHERE l.issue_id = ANY ($1::uuid[]) AND NOT l.unlinked)
 ORDER BY b.id
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 // LockIssueBranches locks the live branches linked to the issues issue_ids names and answers their IDs, by ID, as every

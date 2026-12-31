@@ -5,7 +5,7 @@ SELECT b.id, b.org_id, b.head, b.status, a.principal_id, a.version
 FROM branches b
 LEFT JOIN auto_merges a ON a.branch_id = b.id
 WHERE b.repo_id = @repo_id AND b.name = @name AND b.archived_at IS NULL
-FOR UPDATE OF b;
+FOR NO KEY UPDATE OF b;
 
 -- AutoMergeNamed finds the repository's live branch of a name with its auto-merge, if on, and who holds it.
 -- name: AutoMergeNamed :one

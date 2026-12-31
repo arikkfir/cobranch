@@ -106,7 +106,7 @@ SELECT b.id, b.org_id, b.repo_id, b.name FROM branches b JOIN auto_merges a ON a
 JOIN drives d ON d.agent_id = a.principal_id AND d.issue_id = @issue_id AND d.state <> 'ended'
 WHERE b.archived_at IS NULL AND b.id IN (SELECT l.branch_id FROM branch_issues l WHERE l.issue_id = @issue_id AND NOT l.unlinked)
 ORDER BY b.id
-FOR UPDATE OF b;
+FOR NO KEY UPDATE OF b;
 
 -- BranchHead answers the head of a repository's live branch.
 -- name: BranchHead :one

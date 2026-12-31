@@ -143,7 +143,7 @@ func postToChat(ctx context.Context, q *queries.Queries, actor, repoID, reviewID
 	if err := holdChat(ctx, q, subj); err != nil {
 		return uuid.Nil, err
 	}
-	if archived, err := q.BranchArchived(ctx, subj.BranchID); err != nil {
+	if archived, err := q.HoldBranch(ctx, subj.BranchID); err != nil {
 		return uuid.Nil, fmt.Errorf("reading whether branch %s is archived: %w", in.Branch, err)
 	} else if archived {
 		return uuid.Nil, chats.ErrBranchArchived

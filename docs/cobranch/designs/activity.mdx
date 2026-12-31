@@ -100,6 +100,8 @@ Triggers write the entries, each named `write_timeline`. What the entries of a r
 
 The triggers wait for the commit because an entry's foreign key holds its branch. Every transaction locks the run queue and the annotations before the branches ([job queues](./job-queues.mdx)). An entry written at once would hold the branch first, and two transactions could wait for each other.
 
+The commit is no safe place by itself: a transaction that writes there holds what it wrote before. So a transaction that changes a branch, a repository or an organization locks its row `FOR NO KEY UPDATE`, which an entry that refers to the row doesn't wait for. Only a deletion locks it `FOR UPDATE` ([why](../root-causes/2026-12-31-posting-a-message-sometimes-fails.mdx)).
+
 ## How it is read
 
 One read answers a page of a timeline, newest first, and one follow answers what changed since. Both take what reading the subject takes: `repo.read`, or `issues.read` on an issue.

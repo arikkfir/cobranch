@@ -290,11 +290,12 @@ func (q *Queries) ListenPushes(ctx context.Context) error {
 }
 
 const lockRepository = `-- name: LockRepository :one
-SELECT org_id FROM repositories WHERE id = $1 AND deleting_at IS NULL FOR UPDATE
+SELECT org_id FROM repositories WHERE id = $1 AND deleting_at IS NULL FOR NO KEY UPDATE
 `
 
 // LockRepository locks a repository's row for a push, so pushes into one repository apply one at a time: no row once
-// it is being deleted, which waits for the push it holds.
+// it is being deleted, which waits for the push it holds. It locks FOR NO KEY UPDATE, for the reason LockLiveBranches
+// gives.
 func (q *Queries) LockRepository(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, lockRepository, id)
 	var org_id uuid.UUID
@@ -473,7 +474,7 @@ func (q *Queries) RefsOf(ctx context.Context, repoID uuid.UUID) ([]RefsOfRow, er
 }
 
 const restoreBranch = `-- name: RestoreBranch :one
-WITH archived AS (SELECT b.id, b.name FROM branches b WHERE b.id = $3 AND b.repo_id = $4 AND b.head = $5 AND b.archived_at IS NOT NULL FOR UPDATE)
+WITH archived AS (SELECT b.id, b.name FROM branches b WHERE b.id = $3 AND b.repo_id = $4 AND b.head = $5 AND b.archived_at IS NOT NULL FOR NO KEY UPDATE)
 UPDATE branches b SET name = $1, archived_at = NULL, archived_by = NULL, archive_cause = NULL, archived_base = NULL,
     updated_at = $2::timestamptz, status = NULL, checks = NULL, pending_push_id = NULL, conflict_paths = '{}'
 FROM archived WHERE b.id = archived.id

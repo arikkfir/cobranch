@@ -65,15 +65,14 @@ WHERE b.repo_id = ANY (@repo_ids::uuid[]) AND l.branch_id = ANY (@branch_ids::uu
 ORDER BY l.branch_id, l.verb = 'part-of', i.number;
 
 -- LockBranchText locks a live branch, so its links change one change at a time, and reads its text: its name, its
--- description and its organization's issue key. No row once it was deleted. A link's insert waits for the lock, since
--- its key refers to the branch.
+-- description and its organization's issue key. No row once it was deleted.
 -- name: LockBranchText :one
 SELECT b.id, b.org_id, b.name, b.description, r.id AS repo_id, r.slug AS repo_slug, o.issue_key
 FROM branches b
     JOIN repositories r ON r.id = b.repo_id
     JOIN organizations o ON o.id = b.org_id
 WHERE b.id = $1 AND b.archived_at IS NULL
-FOR UPDATE OF b;
+FOR NO KEY UPDATE OF b;
 
 -- IssueIDs finds the IDs and the kinds of an organization's issues by their numbers.
 -- name: IssueIDs :many
@@ -98,7 +97,7 @@ DELETE FROM branch_issues WHERE branch_id = $1 AND issue_id = $2;
 SELECT b.id FROM branches b
 WHERE b.archived_at IS NULL AND b.id IN (SELECT l.branch_id FROM branch_issues l WHERE l.issue_id = ANY (@issue_ids::uuid[]) AND NOT l.unlinked)
 ORDER BY b.id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- PushedBranches lists the live branches of a push's repository that the push created, moved or merged, leaving out
 -- the branches only Cobranch writes. They come by ID, the order in which every link change locks branches, so two

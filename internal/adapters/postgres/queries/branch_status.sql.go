@@ -15,7 +15,7 @@ const branchesAt = `-- name: BranchesAt :many
 SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, merged_head, changed_paths, conflict_paths FROM branches
 WHERE repo_id = $1 AND head = $2 AND archived_at IS NULL AND base IS NOT NULL
 ORDER BY id
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type BranchesAtRow struct {
@@ -73,7 +73,7 @@ SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, me
 WHERE (id = $1 OR (repo_id = $2 AND head = $3::text))
   AND archived_at IS NULL AND base IS NOT NULL AND pending_push_id IS NULL
 ORDER BY id
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type BranchesCommentedOnRow struct {
@@ -133,7 +133,7 @@ WHERE b.archived_at IS NULL AND b.base IS NOT NULL AND b.pending_push_id IS NULL
   AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE jsonb_typeof(b.checks) WHEN 'array' THEN b.checks ELSE '[]' END) c
     WHERE c->>'kind' = 'reviewer' AND lower(c->>'name') = ANY($1::text[]))
 ORDER BY b.id
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type BranchesNamingRow struct {
@@ -192,7 +192,7 @@ SELECT b.id, b.repo_id, b.name, b.head, b.base, b.ahead, b.behind, b.merges, b.p
 WHERE b.id = ANY ($1::uuid[]) AND b.archived_at IS NULL AND b.pending_push_id IS NULL
   AND EXISTS (SELECT 1 FROM merge_requirements r WHERE r.repo_id = b.repo_id AND r.branch = b.base AND r.linked_issue)
 ORDER BY b.id
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type BranchesRequiringIssueRow struct {
@@ -250,7 +250,7 @@ const branchesWaitingFor = `-- name: BranchesWaitingFor :many
 SELECT id, repo_id, name, head, base, ahead, behind, merges, pending_push_id, merged_head, changed_paths, conflict_paths FROM branches
 WHERE pending_push_id = $1 AND archived_at IS NULL
 ORDER BY id
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type BranchesWaitingForRow struct {
@@ -412,12 +412,14 @@ func (q *Queries) LiveBranchIDs(ctx context.Context, repoID uuid.UUID, names []s
 }
 
 const lockLiveBranches = `-- name: LockLiveBranches :exec
-SELECT id FROM branches WHERE repo_id = $1 AND archived_at IS NULL ORDER BY id FOR UPDATE
+SELECT id FROM branches WHERE repo_id = $1 AND archived_at IS NULL ORDER BY id FOR NO KEY UPDATE
 `
 
 // LockLiveBranches locks a repository's live branches, by ID, as every transaction that changes their status locks
 // them, so that those transactions never wait for each other in a circle. One that locks a run or an annotation, or
-// may queue runs, takes the repository's run queue first (LockRunQueue).
+// may queue runs, takes the repository's run queue first (LockRunQueue). A branch that stays is locked FOR NO KEY UPDATE,
+// here and everywhere, which the rows that other transactions write with a key to it, such as a message's entry in its
+// activity, don't wait for: they are written at commit, when those transactions hold locks this one may still need.
 func (q *Queries) LockLiveBranches(ctx context.Context, repoID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockLiveBranches, repoID)
 	return err
@@ -490,7 +492,7 @@ const orgBranches = `-- name: OrgBranches :many
 SELECT b.id, b.repo_id, b.name, b.head, b.base, b.ahead, b.behind, b.merges, b.pending_push_id, b.merged_head, b.changed_paths, b.conflict_paths FROM branches b
 WHERE b.org_id = $1 AND b.archived_at IS NULL AND b.base IS NOT NULL AND b.pending_push_id IS NULL
 ORDER BY b.id
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type OrgBranchesRow struct {

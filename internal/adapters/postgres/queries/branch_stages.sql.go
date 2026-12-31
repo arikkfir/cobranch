@@ -34,7 +34,7 @@ WITH RECURSIVE environments_of_main AS (
     SELECT b.id FROM branches b JOIN held ON held.id = b.id
     WHERE b.delivered_at IS NULL
     ORDER BY b.id
-    FOR UPDATE OF b
+    FOR NO KEY UPDATE OF b
 )
 UPDATE branches b SET delivered_at = CASE WHEN EXISTS (SELECT 1 FROM environments_of_main) THEN now() ELSE b.merged_at END
 FROM locked WHERE b.id = locked.id
@@ -141,7 +141,7 @@ const lockBranchStage = `-- name: LockBranchStage :one
 SELECT b.id, b.org_id, b.repo_id, r.slug AS repo_slug, b.name, b.head, b.merged_head, b.archived_at, b.reviewed_at, b.delivered_at, b.stage
 FROM branches b JOIN repositories r ON r.id = b.repo_id
 WHERE b.id = $1
-FOR UPDATE OF b
+FOR NO KEY UPDATE OF b
 `
 
 type LockBranchStageRow struct {
@@ -214,7 +214,7 @@ WITH marked AS (
       AND NOT EXISTS (SELECT 1 FROM commits c LEFT JOIN pushes pu ON pu.id = c.first_push_id
           WHERE c.repo_id = $1 AND c.sha = $2::text AND (c.author_id = $3 OR pu.pusher_id = $3))
     ORDER BY b.id
-    FOR UPDATE OF b
+    FOR NO KEY UPDATE OF b
 )
 UPDATE branches b SET reviewed_at = now()
 FROM marked WHERE b.id = marked.id
