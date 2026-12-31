@@ -1,5 +1,5 @@
-/* The Palette, of Getting around (ui/shell.css), as Figma's Components page draws it: a search field where the Ask bar
-   stands, and over it the rows that its words find, each a Menu item of ui/overlay.css. The builders of lib/ui/palette.js
+/* The Palette, of Getting around (ui/shell.css), as Figma's Components page draws it: a search field near the
+   window's foot, and over it the rows that its words find, each a Menu item of ui/overlay.css. The builders of lib/ui/palette.js
    write these classes, and no page does. Both parts lie on opaque grounds, so that they read alike over anything. */
 .palette { display: flex; flex-direction: column; gap: var(--space-10); }
 .palette-results { box-sizing: border-box; min-height: 0; padding: var(--space-6); overflow-y: auto; border-radius: var(--radius-3xl); background: var(--color-bg-surface); box-shadow: var(--shadow-floating); }

@@ -14887,6 +14887,25 @@ func (ec *executionContext) marshalOPaths2ᚖcobranchᚗdevᚋinternalᚋadapter
 	return ec._Paths(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalOPrincipalRef2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐPrincipalRefᚄ(ctx context.Context, sel ast.SelectionSet, v []*models.PrincipalRef) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNPrincipalRef2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐPrincipalRef(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
 func (ec *executionContext) marshalOPrincipalRef2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐPrincipalRef(ctx context.Context, sel ast.SelectionSet, v *models.PrincipalRef) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null

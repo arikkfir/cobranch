@@ -39,6 +39,7 @@ import (
 	"cobranch.dev/internal/services/reviewers"
 	"cobranch.dev/internal/services/secrets"
 	"cobranch.dev/internal/services/timeline"
+	"cobranch.dev/internal/services/webhooks"
 )
 
 // The demo data's people, organizations and repositories (db/seeds), by the IDs its seeds give them. Olivia owns Acme;
@@ -98,6 +99,7 @@ type Stack struct {
 	Publication *publication.Service
 	Artifacts   *artifacts.Service
 	Overview    *overview.Service
+	Webhooks    *webhooks.Service
 }
 
 // New returns the services over a copy of the seeded database, with public access allowed and Acme and website
@@ -142,6 +144,7 @@ func (s *Stack) wire(ctx context.Context) {
 	s.Secrets = secrets.NewService(postgres.NewSecretStore(s.Pool), authorizer, nil).WithNotifier(changes)
 	s.Publication = publication.NewService(postgres.NewPublicationStore(s.Pool), authorizer).WithNotifier(changes)
 	s.Mirrors = mirrors.NewService(postgres.NewMirrorStore(s.Pool), authorizer).WithChecks(s.Publication).WithNotifier(changes)
+	s.Webhooks = webhooks.NewService(postgres.NewWebhookStore(s.Pool), authorizer, nil).WithNotifier(changes)
 	s.Overview = overview.NewService(postgres.NewOverviewStore(s.Pool), authorizer, s.Repos, s.Publication, reviewers.NewService(postgres.NewReviewerStore(s.Pool), authorizer), s.Code, s.Issues).WithNotifier(changes)
 }
 

@@ -1,9 +1,7 @@
 /* What every page in the shell has around it (lib/layout.js): its room under the island and a phone's bars, which are
-   ui/shell.css's, the way past them, the line that says a page is loading, the conversation, and the heading a group
+   ui/shell.css's, the way past them, the line that says a page is loading, the chat with an agent, and the heading a group
    of pages shares above its Facets. Tokens only (tokens.css). */
 
-/* A conversation's width, beside the page or over it. It is no token of the design system's. */
-:root { --conversation-width: 340px; }
 /* An activity's, at the page's end: about a third of the window (lib/activity.js). */
 :root { --activity-width: clamp(440px, calc(80px + 100vw * 7 / 24), 720px); }
 
@@ -19,36 +17,23 @@ html:has(> body.app-body-shell .app-signed-out) { --inset-top: var(--island-inse
   .app-phone { display: block; }
 }
 
-/* The ask bar (lib/askbar.js) at the window's foot, while the page's conversation doesn't show, and what it covers there
-   with the room of a focus ring. On a phone a round button beside the bar of places opens it over the page, in their
-   place. More than one line of words lies over the page for as long as they are written, and so does what the bar says
-   failed, which shows without the bar too. */
-:root { --ask-bar-offset: var(--space-24); --ask-bar-height: calc(var(--size-control-lg) + 2 * var(--space-10) + 2px); }
-@media screen and (min-width: 768px) { html:has(> body.app-body-shell .app-ask-bar:not([hidden])) { --inset-bottom: calc(var(--ask-bar-offset) + var(--ask-bar-height) + var(--space-4)); } }
-.app-ask-bar { position: fixed; z-index: var(--layer-ask-bar); right: var(--space-24); bottom: var(--ask-bar-offset); left: var(--space-24); display: flex; flex-direction: column; gap: var(--space-10); max-width: 720px; margin: 0 auto; }
-@media screen and (min-width: 768px) { .app-body:has(> .app-conversation:not([hidden], .app-conversation-page)) > .app-ask-bar { right: calc(var(--app-content-padding) + var(--conversation-width) + var(--space-24)); } } /* what failed, clear of a conversation */
-/* The palette, in the bar's place and over all that the shell holds: what it stands over is out of sight meanwhile. */
-.app-palette { position: fixed; z-index: var(--layer-popover); right: var(--space-24); bottom: var(--ask-bar-offset); left: var(--space-24); max-width: 720px; max-height: calc(100dvh - var(--inset-top) - var(--ask-bar-offset)); margin: 0 auto; }
-.app-body:has(> .app-palette:not([hidden])) > .app-ask-bar { visibility: hidden; }
+/* The palette, at the window's foot and over all that the shell holds. */
+.app-palette { position: fixed; z-index: var(--layer-popover); right: var(--space-24); bottom: var(--space-24); left: var(--space-24); max-width: 720px; max-height: calc(100dvh - var(--inset-top) - var(--space-24)); margin: 0 auto; }
 .app-phone-foot { position: fixed; z-index: var(--layer-island); right: 0; bottom: var(--phone-bar-offset); left: 0; display: flex; justify-content: center; gap: var(--space-10); padding: 0 var(--space-8); pointer-events: none; }
 .app-phone-foot > * { pointer-events: auto; }
 @media screen and (max-width: 767px) {
-  .app-ask-bar { right: var(--space-16); bottom: var(--phone-bar-offset); left: var(--space-16); max-width: 480px; }
-  .app-ask-bar:not(.app-ask-bar-open) { bottom: var(--inset-bottom); }
-  .app-ask-bar:not(.app-ask-bar-open) > .app-ask-bar-composer { display: none; }
   .app-palette { right: var(--space-16); bottom: var(--phone-bar-offset); left: var(--space-16); max-width: 480px; max-height: calc(100dvh - var(--inset-top) - var(--phone-bar-offset)); }
-  .app-phone-foot:has(> [aria-expanded="true"]), .app:has(.app-palette:not([hidden])) .app-phone-foot { visibility: hidden; }
+  .app:has(.app-palette:not([hidden])) .app-phone-foot { visibility: hidden; }
 }
 
-/* The page and the conversation beside it, at least as high as the window. The document scrolls the page. The insets hold
-   the room of a focus ring, which the room over the page counts as its own. The page is as wide as
-   the window between its paddings, the room of a conversation beside it included. Under the page is the credit, on a
+/* The page, at least as high as the window. The document scrolls it. The insets hold the room of a focus ring, which the room
+   over the page counts as its own. The page is as wide as the window between its paddings. Under the page is the credit, on a
    public one. */
 body.app-body-shell { min-height: 0; }
 .app-body { --app-content-padding: var(--space-40); display: flex; flex-direction: column; min-height: 100dvh; padding-block: var(--inset-top) var(--inset-bottom); }
 .app-content { flex: 1 0 auto; padding: calc(var(--space-56) - var(--space-4)) var(--app-content-padding) var(--app-content-padding); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-24); }
 /* A paragraph and a fact's value keep to the width of running text, unless their class says another. */
-:where(.app-content, .app-conversation) :where(p, dd) { max-width: var(--text-width); }
+:where(.app-content, .app-agent-chat) :where(p, dd) { max-width: var(--text-width); }
 .app-credit { flex: none; padding: 0 var(--space-16) var(--space-24); color: var(--color-fg-muted); font: var(--text-caption-regular); text-align: center; }
 .app-crumbs { display: flex; align-items: center; gap: var(--space-16); min-width: 0; margin-bottom: calc(var(--space-14) - var(--space-24)); }
 .app-crumbs > nav { flex: 1; min-width: 0; }
@@ -85,46 +70,30 @@ body.app-body-shell { min-height: 0; }
 /* Its Facets start 20 under the header, with the 4 that they keep for a focus ring. */
 .app-page-heading > nav:last-child { margin-top: var(--space-16); }
 
-/* The conversation (lib/conversationhost.js): who and what it is about, its threads, and the composer, out of sight until
-   it is read, with its room kept. Beside the page it is a Card at the end of the row, level with the breadcrumbs, that
-   stays in the window as the page scrolls; over the page it floats at the window's edge. Either is as high as what it
-   holds, up to the window's foot. */
-.app-conversation { position: fixed; z-index: var(--layer-conversation); display: flex; flex-direction: column; box-sizing: border-box; width: var(--conversation-width); background: var(--color-bg-surface); }
-.app-conversation-beside, .app-conversation-over { border-radius: var(--radius-4xl); }
-.app-conversation-beside { top: calc(var(--inset-top) + var(--space-56) - var(--space-4)); right: var(--app-content-padding); max-height: calc(100dvh - var(--inset-top) - var(--space-56) + var(--space-4) - var(--space-32)); box-shadow: var(--shadow-raised); }
-.app-conversation-over { top: calc(var(--inset-top) + var(--space-8)); right: var(--space-16); max-height: calc(100dvh - var(--inset-top) - var(--space-8) - var(--space-16)); box-shadow: var(--shadow-floating); }
-.app-conversation[aria-busy="true"] { visibility: hidden; }
-/* As the page itself, it is what the document scrolls, under the heading that the page draws. */
-.app-conversation-page { position: static; display: block; width: 100%; padding: var(--space-24) var(--app-content-padding) var(--app-content-padding); background: none; }
-.app-body:has(> .app-conversation-page:not([hidden])) > .app-content { flex: none; padding-bottom: 0; }
-@media screen { .app-body:has(> .app-conversation-beside:not([hidden])) > .app-content { padding-right: calc(var(--app-content-padding) + var(--conversation-width) + var(--space-40)); } }
-.app-conversation-header { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--space-10); flex: none; padding: var(--space-16) var(--space-20) var(--space-14); }
-.app-conversation-title { display: flex; align-items: baseline; gap: var(--space-8); min-width: 0; }
-.app-conversation-title strong { flex: none; color: var(--color-fg-default); font: var(--text-body-large-semibold); letter-spacing: var(--text-body-large-semibold-tracking); }
-.app-conversation-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-muted); font: var(--text-caption-regular); }
-code.app-conversation-subject { font: var(--text-code-small-regular); color: var(--color-fg-muted); }
-.app-conversation-scope { grid-column: 1; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-subtle); font: var(--text-caption-regular); }
-.app-conversation-page-link { grid-area: 1 / 2 / span 2; }
-.app-conversation-close { grid-area: 1 / 3 / span 2; }
+/* The chat with an agent (lib/agentchat.js), over the page: at the window's foot, clear of the page's activity where that
+   stands beside the page. It is out of sight until it is read. */
+.app-agent-chat { position: fixed; z-index: var(--layer-chat); right: var(--app-content-padding); bottom: var(--space-24); width: 400px; height: min(620px, 100dvh - var(--inset-top) - var(--space-8) - var(--space-24)); }
+.app-agent-chat[aria-busy="true"] { visibility: hidden; }
+@media screen and (min-width: 1200px) { .app-body:has(> .app-content .page-activity) > .app-agent-chat { right: calc(var(--app-content-padding) + var(--activity-width) + var(--space-24)); } }
 
 /* A browser prints what is fixed on each sheet of paper, over the page's own words. Paper has no shell, so no room is
    kept for one, and its width, a phone's or not, never lays a page out as a phone does. It has margins of its own, and
    nothing on it scrolls: what is wider than it is shows whole, and the browser shrinks the page to fit, by a third at most. */
 @media print {
-  .app-ask-bar, .app-palette, .app-phone-foot, .app-conversation:not(.app-conversation-page), .app-popover { display: none; }
+  .app-palette, .app-phone-foot, .app-agent-chat, .app-popover { display: none; }
   .app-body { --app-content-padding: 0px; padding-block: 0; }
   .app-content { padding-top: 0; }
   .app-content > main.page { display: flex; flex-direction: column; } /* in a grid, what a browser moves whole to the next sheet lies over what follows it */
   .app-content > main.page > * { flex: none; }
 }
 
-/* On a phone a conversation lies over all of the page. */
+/* On a phone the chat covers the window. */
 @media screen and (max-width: 767px) {
   .app-body { --app-content-padding: var(--space-16); }
   .app-content { padding-top: calc(var(--space-14) - var(--space-4)); }
   .app-crumbs > nav, .app-crumbs:not(:has(> .app-crumbs-tools)), .app-crumbs:has(> .app-crumbs-tools-wide) { display: none; } /* the header has the way back in their stead */
   .app-crumbs-tools { flex: 1; justify-content: space-between; margin-block: 0; }
-  .app-conversation:not(.app-conversation-page) { inset: 0; width: auto; max-height: none; padding-block: var(--inset-top) var(--inset-bottom); border: 0; border-radius: 0; }
+  .app-agent-chat { z-index: var(--layer-popover); inset: 0; width: auto; height: auto; }
 }
 
 /* The activity of what a page is about stands at the page's end, level with the breadcrumbs, and its list scrolls by itself. In a

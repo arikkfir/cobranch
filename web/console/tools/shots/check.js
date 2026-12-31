@@ -17,14 +17,14 @@ const undrawnPagesLimit = 8;
 // A page in the shell that follows nothing, so that every request it holds open is the shell's. The shell shows there
 // what it shows on every other page: its viewer's organization, of which a demo user has one, or none.
 const shellPath = "/help";
-// The keys that open and close the conversation of a page that has one.
-const conversationKeys = "ControlOrMeta+j";
+// The keys that open and close the chat with an agent over a page.
+const chatKeys = "ControlOrMeta+j";
 // The keys that open the palette, on a page of an organization.
 const paletteKeys = "ControlOrMeta+k";
 // The widths of the window, in pixels, at which no page may scroll sideways, and the shell is the one for them: 1440 and
-// 390, which the design draws, 1101, the narrowest with a conversation beside the page, 1024, 768 and 767, the narrowest that isn't a phone's and the widest that is,
-// and 360, a small phone's.
-const windowWidths = [1440, 1101, 1024, 768, 767, 390, 360];
+// 390, which the design draws, 1200, the narrowest with an activity beside the page, 1101, the narrowest with an issue's panel
+// beside the list, 1024, 768 and 767, the narrowest that isn't a phone's and the widest that is, and 360, a small phone's.
+const windowWidths = [1440, 1200, 1101, 1024, 768, 767, 390, 360];
 
 // The pages drawn outside the Console's shell, whose main part is their one landmark.
 const pathsOutsideShell = ["/authorize", "/new", "/sign-in"];
@@ -118,18 +118,16 @@ const sidewaysWidth = () => new Promise((resolve) => requestAnimationFrame(() =>
 })));
 
 // misplacedParts runs in the page: what the shell shows that isn't for the window's width, the island in a phone's, or a
-// phone's header and bar in a wider one, which a page's own actions may stand in for,
-// the issue's panel where one of those lies over it, and a page that has a conversation without
-// either that or the ask bar, a phone's button for it included, or with both.
+// phone's header and bar in a wider one, which a page's own actions may stand in for, the issue's panel where one of those
+// lies over it, and the chat with an agent where the window cuts it.
 function misplacedParts(isPhone) {
   const shownBoxes = (selector) => [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect()).filter(({ height }) => height);
   const [island, header, bar] = [".app-wide .island", ".app-phone .phone-header", ".app-phone .phone-bar, .app-phone .phone-actions"].map((selector) => shownBoxes(selector)[0]);
   const parts = { island: [island, !isPhone], "phone's header": [header, isPhone], "phone's bar": [bar, isPhone] };
   const problems = !document.querySelector(".app-wide") ? [] : Object.entries(parts).filter(([, [box, isExpected]]) => !box === isExpected).map(([name, [box]]) => `${box ? "shows" : "lacks"} the ${name}`);
-  const conversationCount = shownBoxes(".app-conversation").length, askBarCount = shownBoxes(".app-ask-bar > .ask-bar, .app-phone .ask-button[aria-expanded=false]").length;
-  if (shownBoxes(':is(.app-wide, .app-phone) [aria-label="Conversation"][aria-pressed]').length && conversationCount + askBarCount !== 1) problems.push(`shows ${conversationCount} conversations and ${askBarCount} ask bars`);
   const top = (island ?? header)?.bottom ?? 0, bottom = bar?.top ?? innerHeight;
-  return problems.concat(shownBoxes(".issue-side").filter((panel) => panel.top < top || (isPhone && panel.bottom > bottom)).map(() => "has the shell over the issue's panel"));
+  return problems.concat(shownBoxes(".issue-side").filter((panel) => panel.top < top || (isPhone && panel.bottom > bottom)).map(() => "has the shell over the issue's panel"),
+    shownBoxes(".app-agent-chat > .agent-chat").filter((chat) => chat.top < 0 || chat.left < 0 || chat.right > innerWidth || chat.bottom > innerHeight).map(() => "cuts the chat with an agent"));
 }
 
 // shellHoldings answers the API's paths of the requests that the shell on page holds open, as heldPaths does: with its
@@ -162,14 +160,14 @@ function noteListsNotWaiting(page, paths) {
   });
 }
 
-// holdingText says how many requests a page or its conversation holds, for a line of the run.
-const holdingText = ({ paths, budget }) => (budget === conversationBudget ? "its conversation holds " : "holds ") + paths.length;
+// holdingText says how many requests a page, its activity or the chat over it holds, for a line of the run.
+const holdingText = ({ paths, holder }) => (holder ? holder + " holds " : "holds ") + paths.length;
 
 // check opens a page in context, light, and turns it dark once it is drawn. It answers its holdings, none for a page that
 // didn't draw, its problems and its styles' variables. The pages opened in context before it leave it the files the
 // browser keeps, and nothing they stored. A holding is the API's paths of the requests the
-// page holds open besides those at shellPaths, with the budget they come out of: one of the page, and one of its
-// conversation, when it has one that opens and closes, or of the activity in its place.
+// page holds open besides those at shellPaths, with the budget they come out of: one of the page, one of its
+// activity, when it has one, and one of the chat with an agent that opens over it, by their holder's name.
 async function check(context, { user, path, shellPaths }) {
   const page = await context.newPage();
   const holdings = [], problems = [], notWaitingPaths = new Set();
@@ -192,8 +190,7 @@ async function check(context, { user, path, shellPaths }) {
     const shownPath = withoutIDs(page.url().slice(consoleURL.length));
     const holdingNow = async () => {
       const paths = pathsBesides(await heldPaths(), shellPaths);
-      const conversationShown = await page.getByRole("complementary", { name: "Conversation" }).isVisible();
-      return { paths, conversationShown, budget: budgetOf(shownPath.split("#")[0]) };
+      return { paths, budget: budgetOf(shownPath.split("#")[0]) };
     };
     holdings.push(await holdingNow());
     if (shownPath !== withoutIDs(movedPaths[path] ?? path)) problems.push("showed " + page.url());
@@ -214,16 +211,12 @@ async function check(context, { user, path, shellPaths }) {
     }
     // Last, since everything above is of the page as it opened.
     const [asOpened] = holdings;
-    await page.keyboard.press(conversationKeys);
-    const afterKeys = await holdingNow();
-    if (afterKeys.conversationShown !== asOpened.conversationShown) {
-      const [alone, together] = asOpened.conversationShown ? [afterKeys, asOpened] : [asOpened, afterKeys];
-      holdings.splice(0, 1, alone, { paths: pathsBesides(together.paths, alone.paths), budget: conversationBudget });
-    }
-    const { activityPaths, pagePaths } = splitActivity(holdings[0].paths);
-    if (activityPaths.length) holdings.splice(0, 1, { ...holdings[0], paths: pagePaths }, { paths: activityPaths, budget: conversationBudget });
-    // What follows is of the page with its conversation, if it has one.
-    if (asOpened.conversationShown) await page.keyboard.press(conversationKeys);
+    const { activityPaths, pagePaths } = splitActivity(asOpened.paths);
+    if (activityPaths.length) holdings.splice(0, 1, { ...asOpened, paths: pagePaths }, { paths: activityPaths, budget: conversationBudget, holder: "its activity" });
+    // What follows is of the page under the chat, but on the page of an agent's chats, which it doesn't open over.
+    await page.keyboard.press(chatKeys);
+    const together = await holdingNow();
+    if (await page.locator(".app-agent-chat").getByRole("region", { name: "Chat with an agent" }).isVisible()) holdings.push({ paths: pathsBesides(together.paths, asOpened.paths), budget: conversationBudget, holder: "the chat over it" });
     for (const width of windowWidths) {
       await page.setViewportSize({ width, height: 900 });
       const pixels = await page.evaluate(sidewaysWidth);

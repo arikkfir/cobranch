@@ -1,12 +1,10 @@
-// Tests of what a thread shows of its messages and of the lines it is on (lib/chat.js threadBoard), and of where the
-// focus goes as a viewer works in it; what its end says is in threadstatus.test.js. And of what stands in the place of a
-// conversation that is gone. Run with `node --test web/console/tests/`.
+// Tests of what a thread shows of its messages, and in a chat with an agent of its tasks (lib/chat.js threadBoard), and of where the
+// focus goes as a viewer works in it; what its end says is in threadstatus.test.js. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rulesOf, sourceOf } from "./support/stylesheet.js";
 import { api, asked, boardOf, builder, noa, omer, said, settled, threadOf } from "./support/threads.js";
 import { orgPages } from "../public/assets/lib/assets.js";
-import { conversation } from "../public/assets/lib/chat.js";
 
 const anchor = { sha: "9f3c2e1d00", path: "graph/worker.go", startLine: 142, endLine: 144 };
 const resolved = { resolvedAt: "2026-12-18T10:00:00Z", resolvedBy: omer };
@@ -15,41 +13,39 @@ const textOf = (el) => el?.textContent ?? null;
 // buttonIn is the button in el that says or is called words.
 const buttonIn = (el, words) => el.querySelectorAll("button").find((button) => (button.getAttribute("aria-label") || button.textContent) === words);
 
-test("where a thread says which lines it is on", async (t) => {
-  // under is what stands under each of its messages, and row what its row says, once it is folded.
+test("what stands for a resolved thread, once it is folded", async (t) => {
   const cases = [
-    { name: "on no lines", thread: {}, under: [null, null], row: null },
-    { name: "on lines: under the first message", thread: { anchor }, under: ["worker.go:142–144", null], row: null },
-    { name: "from a review", thread: { anchor, reviewID: "r1" }, under: ["worker.go:142–144From a review", null], row: null },
-    { name: "from a review, on no lines", thread: { reviewID: "r1" }, under: ["From a review", null], row: null },
-    { name: "on lines that are gone", thread: { anchor, outdated: true }, under: ["worker.go:142–144OutdatedThe lines changed after 9f3c2e1; this thread is about that version.", null], row: null },
-    { name: "on lines whose place others took", thread: { anchor, outdated: true, position: { ...anchor, changed: true } },
-      under: ["worker.go:142–144OutdatedThe lines changed after 9f3c2e1; this thread is about that version.", null], row: null },
-    { name: "on lines that only moved", thread: { anchor, outdated: true, position: anchor }, under: ["worker.go:142–144", null], row: null },
-    { name: "resolved: in its row", thread: { anchor, ...resolved }, under: [null, null], row: /^Resolved by Omer Katz · .+ · 2 messagesworker\.go:142–144Show$/ },
-    { name: "resolved, from a review", thread: { anchor, reviewID: "r1", ...resolved }, under: [null, null], row: /2 messagesworker\.go:142–144From a reviewShow$/ },
-    { name: "resolved, on no lines", thread: resolved, under: [null, null], row: /^Resolved by Omer Katz · .+ · 2 messagesShow$/ },
-    { name: "in a diff, which shows them", thread: { anchor, reviewID: "r1", outdated: true }, options: { inline: true }, under: [null, null], row: null },
-    { name: "in a diff, resolved: how it starts", thread: { anchor, reviewID: "r1", ...resolved }, options: { inline: true }, under: [null, null], row: /^Resolved by Omer Katz · .+ · 2 messages · Omer Katz: Words\.Show$/ },
+    { name: "in a conversation", options: {}, want: /^Resolved by Omer Katz · .+ · 2 messages · Omer Katz: Words\.Show$/ },
+    { name: "on a line", options: { inline: true }, want: /^Resolved by Omer Katz · .+ · 2 messages · Omer Katz: Words\.Show$/ },
   ];
-  for (const c of cases) {
-    const check = ({ list, row }) => {
-      assert.deepEqual(list.children.map((message) => textOf(message.querySelector(".thread-anchor"))), c.under);
-      if (c.row) assert.match(row.textContent, c.row);
-      else assert.equal(row.hidden, true);
-    };
-    await t.test(c.name, async () => check((await boardOf(threadOf(two, c.thread), {}, c.options)).view));
-    await t.test(c.name + ", once its thread and its first message are drawn again", async () => {
-      const { board, view } = await boardOf(threadOf(two, c.options ? { anchor } : {}), {}, c.options);
-      board.apply({ kind: "message.edited", thread: threadOf(undefined, { version: 2, ...c.thread }), message: { ...two[0], version: 2 } });
-      check(view);
+  for (const { name, options, want } of cases) {
+    await t.test(name, async () => {
+      const { board, view } = await boardOf(threadOf(two, { anchor }), {}, options);
+      assert.equal(view.row.hidden, true);
+      board.place(threadOf(undefined, { anchor, version: 2, ...resolved }));
+      assert.match(view.row.textContent, want);
     });
   }
 });
 
-test("the lines a thread is on lead to them", async () => {
-  const { view } = await boardOf(threadOf(two, { anchor })), lines = view.list.querySelector(".thread-lines");
-  assert.deepEqual([lines.getAttribute("href"), lines.getAttribute("title")], ["/acme/web/blob/9f3c2e1d00/graph/worker.go#L142-L144", "graph/worker.go:142–144 at 9f3c2e1"]);
+test("how the tasks of a chat with an agent stand", async (t) => {
+  const task = { number: 7, version: 1, agent: builder, spentUSD: "0.09" }, chat = { faceSize: 24, onTask() {} };
+  const question = said("m1", noa, { askedTaskNumber: 7, askedAgent: builder }), answer = (id) => said(id, builder, { taskNumber: 7 });
+  // lines are what stands under each message of its task, and links where they lead.
+  const cases = [
+    { name: "asked, and answered by none yet: under what asked for it", messages: [question], task: { ...task, state: "queued" }, want: ["Task #7Queued"] },
+    { name: "answered: under the last answer, with what it cost", messages: [question, answer("m2"), answer("m3")], task: { ...task, state: "succeeded" }, want: ["", "", "Task #7Answered$0.09"] },
+    { name: "failed before it answered, and why", messages: [question], task: { ...task, state: "failed", reason: "Out of budget" }, want: ["Task #7Failed$0.09"], title: "Out of budget" },
+  ];
+  for (const c of cases) {
+    await t.test(c.name, async () => {
+      api.task = c.task;
+      const { view } = await boardOf(threadOf(c.messages), { ask: true, asks: builder }, { chat }), line = view.list.querySelector(".message-task");
+      assert.deepEqual(view.list.children.map((message) => textOf(message.querySelector(".message-task")) ?? ""), c.want);
+      assert.deepEqual([line.querySelector("a").getAttribute("href"), line.querySelector(".message-task-state").getAttribute("title") ?? null], ["/acme/agents/a1/tasks/7", c.title ?? null]);
+      assert.deepEqual([view.list.querySelector(".message-asked"), view.foot.hidden], [null, true], "each message asks the same agent, and the composer answers the thread");
+    });
+  }
 });
 
 test("Show opens a resolved thread, and Hide folds it", async () => {
@@ -199,10 +195,4 @@ test("the focus goes to what follows the control that a viewer used, which its u
     await press(buttonIn(view.foot, "Reopen"));
     assert.equal(document.activeElement, buttonIn(view.foot, "Resolve"));
   });
-});
-
-test("a conversation that is gone says so, with nowhere to write", async () => {
-  const el = await conversation({ chat: "/orgs/acme/issues/9/chat", post: true }, AbortSignal.abort());
-  assert.equal(el.querySelector(".conversation-empty").textContent, "This conversation is goneWhat it was about was deleted, or you can't see it any more.");
-  assert.equal(el.querySelector("form"), null);
 });

@@ -215,6 +215,11 @@ func card(artifact uuid.UUID) *uuid.UUID {
 // chatMessage is m as the harness reads it.
 func chatMessage(m chatsclient.ChatMessage) harness.ChatMessage {
 	out := harness.ChatMessage{ID: m.Id, At: m.CreatedAt, Body: m.Body, Deleted: m.DeletedAt != nil, Task: deref(m.TaskNumber, 0)}
+	if m.Readers != nil {
+		for _, p := range *m.Readers {
+			out.ReaderIDs = append(out.ReaderIDs, p.Id)
+		}
+	}
 	if m.Author != nil {
 		out.Author = m.Author.DisplayName
 	}

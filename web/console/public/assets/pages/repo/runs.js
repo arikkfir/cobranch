@@ -1,13 +1,11 @@
+import { startChat } from "../../lib/agentchat.js";
 import { api } from "../../lib/api.js";
-import { branchSubject } from "../../lib/chat.js";
 import { copyIcon } from "../../lib/code.js";
 import { h } from "../../lib/dom.js";
 import { shortSHA } from "../../lib/format.js";
 import { keepInAddress, listPath } from "../../lib/listpath.js";
-import { candidateFor } from "../../lib/mergequeue.js";
 import { repositoryRun } from "../../lib/run.js";
 import { go } from "../../lib/router.js";
-import { compose } from "../../lib/conversationhost.js";
 import { runList } from "../../lib/runlist.js";
 import { runStatuses } from "../../lib/runs.js";
 import { runsCaption } from "../../lib/sentences/repository.js";
@@ -21,23 +19,11 @@ import { menuButton, menuDivider, menuItem } from "../../lib/ui/overlay.js";
 export const nav = { label: "Jobs", order: 20 };
 // A run's page has a title of its own, how the run stands, so the repository's heading stays out of it.
 export const heading = (rest) => !rest.length;
-export const hint = "Ask why a job failed, or what it does";
 export const told = (standing) => ({ note: runsCaption(standing), count: standing.runningRunCount || null });
 export const accepts = (rest) => rest.length <= 1;
 // crumbs name the Jobs list, or a run by its number until its page reads its job's name.
 export const crumbs = ({ rest }) => [{ label: rest.length ? "#" + rest[0] : "Jobs" }];
 export const list = ({ root, rest }) => rest.length ? root + "/runs" : null;
-// subject is a run's branch's conversation, on the run's page; a tag's run has none. A merge queue candidate's run
-// shows the queued branch's conversation. It opens over the page.
-export const placement = "over";
-export const subject = ({ org, repo, path, at, rest, can }) => rest.length ? api("GET", path + "/runs/" + encodeURIComponent(rest[0]))
-  .then((r) => {
-    // A visitor's candidate names no queued branch, so its run shows no conversation.
-    const ref = r.ref.startsWith("refs/heads/") ? r.ref.slice("refs/heads/".length) : null;
-    const candidate = candidateFor(r.candidate, ref);
-    const branch = candidate ? candidate.branch : ref;
-    return branch ? branchSubject(org, repo, path, at, branch, can) : null;
-  }) : null;
 export default async (ctx) => ctx.rest.length ? repositoryRun(ctx) : [await jobsList(ctx)];
 
 // filterNames are the Jobs list's filters, which the address names: a text, a job, a branch and a status.
@@ -152,7 +138,7 @@ async function firstRun(repo, path, orgCan) {
   const isConfigured = await api("GET", path + "/tree?ref=main").then((d) => d.entries.some((e) => e.name === "cobranch.yaml"), (err) => err.code !== "ref.not_found");
   const sentence = noRuns(repo.slug, isConfigured);
   if (isConfigured) return [sentence];
-  const ask = () => compose("Write a cobranch.yaml with the jobs this repository needs, and get them green on a branch.", true);
+  const ask = () => startChat("Write a cobranch.yaml with the jobs that repository " + repo.slug + " needs, and get them green on a branch.");
   return [sentence, h("div", { class: "runs-first" }, card({ title: ["A first ", h("code", {}, "cobranch.yaml")], actions: copyIcon(firstJob, "Copy it") }, cardBody(well(firstJob, { code: true }))),
     orgCan("agents.assign") ? card({}, emptyState("bot", "Or let an agent write it", "It reads the code, writes the jobs it needs, and gets them green on a branch before it asks you to look.", aiButton("Ask an agent for it", { glyph: "sparkles", onclick: ask }), { tone: "ai" })) : null)];
 }

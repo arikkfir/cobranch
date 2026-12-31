@@ -7,9 +7,9 @@ import "./support/dom.js";
 import { h } from "../public/assets/lib/dom.js";
 import { icon } from "../public/assets/lib/icons.js";
 import { aiButton, ghostButton, iconButton, primaryButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
-import { answering, artifactCard, askedState, asMention, askMenu, askMenuNote, askMenuRow, cardComposer, composer, composerAsk, composerCardNote, composerNote, composerReaders, composerSend, composerText, conversationColumns, conversationEmpty, conversationFrame, conversationHeading,
-  conversationMessages, conversationThreads, fitText, markLinked, message, messageAsked, messageAsks, messageBody, messageDeleted, messageForm, messageQuote, messageReply, openThread, openThreadFoot, openThreadHeader, showAsked, showAskedState, showOnPhone, statusReply, thread, threadAnchor, threadCount,
-  threadEnd, threadFold, threadFoot, threadLines, threadList, threadMessages, threadReplies, threadReply, threadRow, threadRows } from "../public/assets/lib/ui/conversation.js";
+import { answering, artifactCard, askedState, asMention, askMenu, askMenuNote, askMenuRow, cardComposer, composer, composerAsk, composerCardNote, composerNote, composerReaders, composerSend, composerText, conversationColumns, conversationHeading,
+  fitText, markLinked, message, messageAsked, messageAsks, messageBody, messageDeleted, messageForm, messageQuote, messageReply, messageTask, openThread, openThreadFoot, openThreadHeader, showAsked, showAskedState, showMessageTask, showOnPhone, statusReply, thread, threadCount,
+  threadEnd, threadFold, threadFoot, threadList, threadMessages, threadReplies, threadReply, threadRow, threadRows } from "../public/assets/lib/ui/conversation.js";
 import { statusWord } from "../public/assets/lib/ui/status.js";
 
 const glyph = (name) => icon(name).outerHTML;
@@ -21,8 +21,6 @@ const linkedMessage = () => {
   return el;
 };
 const header = (rest = "") => `<div class="message-header"><span class="message-author">Noa Levi</span>${rest}</div>`;
-const lines = () => threadLines("worker.go:142", { href: "/worker.go#L142", title: "graph/worker.go:142 at 9f3c2e1" });
-const linesMarkup = `<a class="thread-lines" href="/worker.go#L142" title="graph/worker.go:142 at 9f3c2e1">${glyph("file")}<code>worker.go:142</code></a>`;
 const textMarkup = `<textarea class="composer-text" rows="1" placeholder="Message Acme" aria-label="New thread"></textarea>`;
 // asking is a Composer whose message asks the agents called names, one after the other.
 const asking = (...names) => {
@@ -38,6 +36,7 @@ const answers = (asks = null) => {
   return form;
 };
 const taskAt = (tone, word) => { const el = askedState({ href: "/7" }); showAskedState(el, tone, word, "Task #7"); return el; };
+const taskOf = () => { const el = messageTask(); showMessageTask(el, { tone: "ai", glyph: "loader-circle", words: "Working", note: "turn 2", title: "It runs" }, h("a", { href: "/7" }, "Task #7")); return el; };
 const readersMarkup = `<span class="composer-readers">${glyph("users")}<code>KF-42</code><span>everyone<span class="composer-readers-more"> who reads it</span></span></span>`;
 const answersMarkup = (asked = "") => `<form class="composer-card">${asked}<div class="composer-field">${textMarkup}</div><div class="composer-card-end">${readersMarkup}<span class="composer-card-sends">${composerSend("Send").outerHTML}</span></div></form>`;
 const foldButton = (word, open) => `<button class="button button-ghost button-xs" type="button" aria-expanded="${open}">${word}</button>`;
@@ -66,6 +65,7 @@ for (const { name, drawn, markup } of [
     markup: `<form class="message-form"><textarea></textarea><div class="message-form-actions">${ghostButton("Cancel").outerHTML}${primaryButton("Save").outerHTML}</div></form>` },
   { name: "whom a Message asked", drawn: messageAsked(named(), h("a", { href: "/7" }, "#7"), statusWord("ai", "loader-circle", "Working")),
     markup: `<p class="message-asked"><span class="message-asked-agent">${glyph("sparkles")}Asked <a class="principal" href="/@builder">Builder</a></span><a href="/7">#7</a>${statusWord("ai", "loader-circle", "Working").outerHTML}</p>` },
+  { name: "the task that a Message said it in", drawn: taskOf(), markup: `<p class="message-task tone-ai">${glyph("loader-circle")}<a href="/7">Task #7</a><span class="message-task-state" title="It runs">Working</span><span>turn 2</span></p>` },
   { name: "an Artifact card, for whom may open it", drawn: artifactCard("Two secrets share a limit", "Markdown · only you", "/artifacts/1"),
     markup: `<div class="artifact-card">${glyph("file")}<div class="artifact-card-words"><span class="artifact-card-title" title="Two secrets share a limit">Two secrets share a limit</span>` +
       `<span class="artifact-card-note">Markdown · only you</span></div>${secondaryButton("Open", { size: "xs", href: "/artifacts/1", "data-nav": "", "aria-label": "Open Two secrets share a limit" }).outerHTML}</div>` },
@@ -73,9 +73,6 @@ for (const { name, drawn, markup } of [
     markup: `<div class="artifact-card">${glyph("file")}<div class="artifact-card-words"><span class="artifact-card-title" title="Notes">Notes</span><span class="artifact-card-note">Document</span></div></div>` },
   { name: "Answering, whose dots say nothing", drawn: answering(h("i", {}, "B"), "Builder is answering you"),
     markup: `<div class="answering"><span class="answering-face"><i>B</i></span><span class="answering-dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="answering-words">Builder is answering you</span></div>` },
-  { name: "Answering, whose task a link opens", drawn: answering(h("i", {}, "B"), "Builder is answering you", { href: "/tasks/7", title: "Task #7" }),
-    markup: `<div class="answering"><span class="answering-face"><i>B</i></span><span class="answering-dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="answering-words">Builder is answering you</span>` +
-      `<a class="answering-task" href="/tasks/7" title="Task #7">Watch it work</a></div>` },
   { name: "a Status reply where nobody was asked", drawn: statusReply("unasked", "Nobody will answer this."),
     markup: `<div class="status-reply">${glyph("info")}<p class="status-reply-words">Nobody will answer this.</p></div>` },
   { name: "a Status reply on a task that failed, and when", drawn: statusReply("failed", ["Task ", h("a", { href: "/7" }, "#7"), " failed."], h("time", {}, "2 minutes ago")),
@@ -88,14 +85,12 @@ for (const { name, drawn, markup } of [
     markup: `<article class="thread" aria-label="Thread" id="thread-1"><div class="thread-messages"></div><div class="thread-end" role="status"></div><div class="thread-foot">${ghostButton("Reply").outerHTML}</div></article>` },
   { name: "a Thread on a line of a change", drawn: thread({ label: "Thread on worker.go:142", onLine: true }, threadMessages()),
     markup: `<article class="thread thread-on-line" aria-label="Thread on worker.go:142"><div class="thread-messages"></div></article>` },
-  { name: "the lines a Thread is on, from a review", drawn: threadAnchor({ lines: lines(), inReview: true }),
-    markup: `<div class="thread-anchor">${linesMarkup}<span title="A comment of a review, which opened this thread.">From a review</span></div>` },
-  { name: "the lines a Thread is on, which changed since", drawn: threadAnchor({ lines: lines(), outdated: true, note: "The lines changed." }),
-    markup: `<div class="thread-anchor">${linesMarkup}${statusWord("warning", "history", "Outdated", { size: "s" }).outerHTML}<p class="thread-note">The lines changed.</p></div>` },
-  { name: "a resolved Thread, folded", drawn: threadFold({ resolved: true, words: "Resolved by Noa · 2 messages", anchor: threadAnchor({ lines: lines() }), open: false, toggle() {} }),
-    markup: `<div class="thread-fold thread-fold-resolved">${glyph("circle-check")}<div class="thread-fold-words"><span>Resolved by Noa · 2 messages</span><div class="thread-anchor">${linesMarkup}</div></div>${foldButton("Show", false)}</div>` },
+  { name: "a Thread of a chat with an agent", drawn: thread({ label: "Thread", inChat: true }, threadMessages()),
+    markup: `<article class="thread thread-chat" aria-label="Thread"><div class="thread-messages"></div></article>` },
+  { name: "a resolved Thread, folded", drawn: threadFold({ resolved: true, words: "Resolved by Noa · 2 messages", open: false, toggle() {} }),
+    markup: `<div class="thread-fold thread-fold-resolved">${glyph("circle-check")}<div class="thread-fold-words">Resolved by Noa · 2 messages</div>${foldButton("Show", false)}</div>` },
   { name: "a Thread on lines that a diff doesn't show, open", drawn: threadFold({ resolved: false, words: "Outdated · 1 message", open: true, toggle() {} }),
-    markup: `<div class="thread-fold">${glyph("clock")}<div class="thread-fold-words"><span>Outdated · 1 message</span></div>${foldButton("Hide", true)}</div>` },
+    markup: `<div class="thread-fold">${glyph("clock")}<div class="thread-fold-words">Outdated · 1 message</div>${foldButton("Hide", true)}</div>` },
   { name: "a Composer that asks an agent", drawn: composer(composerText("New thread", "Message Acme"), { end: [composerAsk()] }),
     markup: `<form class="composer"><div class="composer-field">${textMarkup}</div><div class="composer-end">` +
       `${aiButton("Ask", { size: "m", glyph: "sparkles", "aria-haspopup": "menu", title: "Ask one of the organization's agents" }).outerHTML}</div></form>` },
@@ -132,32 +127,26 @@ for (const { name, drawn, markup } of [
   { name: "an option of an Ask menu, for a text that keeps the focus", drawn: askMenuRow(h("i", {}, "NL"), "Noa Levi", "@noa", { role: "option", id: "o1", "aria-selected": "true" }),
     markup: `<div class="ask-menu-row" role="option" id="o1" aria-selected="true"><i>NL</i><span class="ask-menu-words"><strong>Noa Levi</strong><span>@noa</span></span></div>` },
   { name: "an Ask menu's note", drawn: askMenuNote("No agents yet."), markup: `<p class="ask-menu-note">No agents yet.</p>` },
-  { name: "a Conversation", drawn: conversationFrame([h("p", {}, "Reconnecting…"), null], conversationMessages(conversationThreads()), composerNote("Members write here.")),
-    markup: `<div class="conversation"><div class="conversation-notices"><p>Reconnecting…</p></div><div class="conversation-messages"><div class="conversation-threads"></div></div>` +
-      `<div class="conversation-foot">${composerNote("Members write here.").outerHTML}</div></div>` },
-  { name: "a Conversation without threads, where nobody writes", drawn: conversationFrame([], conversationMessages(conversationEmpty("Nothing yet.")), null),
-    markup: `<div class="conversation"><div class="conversation-notices"></div><div class="conversation-messages"><div class="conversation-empty">Nothing yet.</div></div></div>` },
   { name: "a Thread row, of the thread that shows", drawn: threadRow({ title: "Two secrets", words: "They share a limit.", people: "You and Builder", when: h("time", {}, "yesterday"), isCurrent: true, href: "#thread-t1" }),
     markup: `<a class="thread-row" aria-current="true" href="#thread-t1"><span class="thread-row-title">Two secrets</span><span class="thread-row-words">They share a limit.</span>` +
       `<span class="thread-row-foot"><span class="thread-row-people">You and Builder</span><time>yesterday</time></span></a>` },
-  { name: "a Thread row of a resolved thread, whose title says all of it", drawn: threadRow({ title: "Two secrets", isResolved: true, people: "You", when: h("time", {}, "yesterday"), href: "#thread-t1" }),
-    markup: `<a class="thread-row" href="#thread-t1"><span class="thread-row-title">Two secrets</span>` +
-      `<span class="thread-row-foot">${statusWord("success", "circle-check", "Resolved", { size: "s" }).outerHTML}<span class="thread-row-people">You</span><time>yesterday</time></span></a>` },
-  { name: "a Thread list", drawn: threadList(threadCount(), ghostButton("New thread"), threadRows(), ghostButton("Older threads"), "The ask bar writes here too."),
-    markup: `<nav class="thread-list" aria-label="Threads"><div class="thread-list-head"><p class="thread-list-count"></p>${ghostButton("New thread").outerHTML}</div><ul class="thread-list-rows"></ul>${ghostButton("Older threads").outerHTML}<p class="thread-list-note">The ask bar writes here too.</p></nav>` },
-  { name: "an Open thread, resolved", drawn: openThread(openThreadHeader({ back: ghostButton("Threads"), title: "Two secrets", people: "You and Builder", resolved: "Resolved by you", action: secondaryButton("Reopen") }), "Words.", openThreadFoot()),
+  { name: "a Thread row of one message", drawn: threadRow({ title: "Two secrets", people: "You", when: h("time", {}, "yesterday"), href: "#thread-t1" }),
+    markup: `<a class="thread-row" href="#thread-t1"><span class="thread-row-title">Two secrets</span><span class="thread-row-foot"><span class="thread-row-people">You</span><time>yesterday</time></span></a>` },
+  { name: "a Thread list", drawn: threadList(threadCount(), ghostButton("New thread"), threadRows(), ghostButton("Older threads"), "The island writes here too."),
+    markup: `<nav class="thread-list" aria-label="Chats"><div class="thread-list-head"><p class="thread-list-count"></p>${ghostButton("New thread").outerHTML}</div><ul class="thread-list-rows"></ul>${ghostButton("Older threads").outerHTML}<p class="thread-list-note">The island writes here too.</p></nav>` },
+  { name: "an Open thread", drawn: openThread(openThreadHeader({ back: ghostButton("Threads"), title: "Two secrets", people: "You and Builder" }), "Words.", openThreadFoot()),
     markup: `<section class="open-thread"><header class="open-thread-header">${ghostButton("Threads").outerHTML}<h2 class="open-thread-title" tabindex="-1">Two secrets</h2>` +
-      `${statusWord("success", "circle-check", "Resolved", { size: "s", title: "Resolved by you" }).outerHTML}<span class="open-thread-people">You and Builder</span>${secondaryButton("Reopen").outerHTML}</header>` +
+      `<span class="open-thread-people">You and Builder</span></header>` +
       `<div class="open-thread-body">Words.</div><div class="open-thread-foot"></div></section>` },
-  { name: "an Open thread that is still to start, where nobody writes", drawn: openThread(openThreadHeader({ title: "New thread" }), "Nothing yet.", null),
-    markup: `<section class="open-thread"><header class="open-thread-header"><h2 class="open-thread-title" tabindex="-1">New thread</h2></header><div class="open-thread-body">Nothing yet.</div></section>` },
-  { name: "a Conversation page's heading and its columns", drawn: h("div", {}, conversationHeading("Places", "Line"), conversationColumns("Reconnecting…", "List", "Card")),
+  { name: "an Open thread that is still to start, where nobody writes", drawn: openThread(openThreadHeader({ title: "New chat", people: "Only you and Builder" }), "Nothing yet.", null),
+    markup: `<section class="open-thread"><header class="open-thread-header"><h2 class="open-thread-title" tabindex="-1">New chat</h2><span class="open-thread-people">Only you and Builder</span></header><div class="open-thread-body">Nothing yet.</div></section>` },
+  { name: "the heading and the columns of the page of an agent's chats", drawn: h("div", {}, conversationHeading("Places", "Line"), conversationColumns("Reconnecting…", "List", "Card")),
     markup: `<div><div class="conversation-heading">PlacesLine</div><div class="conversation-columns"><div class="conversation-columns-notices">Reconnecting…</div>ListCard</div></div>` },
 ]) {
   test(name, () => assert.equal(drawn.outerHTML, markup));
 }
 
-test("a Conversation page says which of its two parts a phone shows", () => {
+test("the page of an agent's chats says which of its two parts a phone shows", () => {
   const columns = conversationColumns(null, "List", "Card");
   showOnPhone(columns, true);
   assert.equal(columns.className, "conversation-columns conversation-columns-thread");
@@ -205,15 +194,6 @@ test("a Composer's text grows with what is written", () => {
   text.scrollHeight = 0;
   fitText(text);
   assert.equal(text.style.height, "auto", "one that isn't drawn has no height to take");
-});
-
-test("a Composer's text is as high as its words take beside the agent they ask", () => {
-  const form = asking(), text = form.querySelector(".composer-text");
-  for (const [name, height] of [["Builder", 76], [null, 54]]) {
-    text.scrollHeight = height;
-    showAsked(form, name, () => {});
-    assert.equal(text.style.height, height + "px", String(name));
-  }
 });
 
 test("the × beside the agent a message asks clears it", () => {

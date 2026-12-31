@@ -28,6 +28,10 @@ var tracer = otel.Tracer("cobranch.dev/internal/services/chats")
 // delivery or conversation, and wakes the servers that follow it once its transaction commits; a change to the chat of a branch
 // deleted for good, of a deleted issue or delivery, or of a conversation whose subject or owner is gone, is repos.ErrNotFound. An
 // archived branch's chat takes changes as a live one's does. A change to a conversation makes it, the first time.
+//
+// What it reads of a message for some people alone is for them alone: it answers the message, a thread that starts with
+// one, a thread's version and an update as whoever ctx acts for reads them (auth.ReaderIDs), and nothing of it to
+// anyone else.
 type Store interface {
 	// Subject finds a repository's branch by name as a chat's subject: the live one, or else the one of that name archived
 	// last; repos.ErrNotFound when no branch had the name.
@@ -53,16 +57,21 @@ type Store interface {
 	ThreadsByID(ctx context.Context, subj Subject, ids []uuid.UUID) ([]Thread, error)
 	// Thread finds one of the subject's threads with its messages, or repos.ErrNotFound.
 	Thread(ctx context.Context, subj Subject, id uuid.UUID) (Thread, error)
+	// ThreadAnswered finds one of the subject's threads, or repos.ErrNotFound, with one message alone, whose readers a
+	// reply to messageID starts with: that message, or for uuid.Nil the thread's first, which it leaves out when that is
+	// for everyone; none for a message the thread doesn't have.
+	ThreadAnswered(ctx context.Context, subj Subject, id, messageID uuid.UUID) (Thread, error)
 	// Message finds a message of one of the subject's threads, or repos.ErrNotFound.
 	Message(ctx context.Context, subj Subject, id uuid.UUID) (Message, error)
 	// StartThread starts the subject's thread id with its first message, messageID, for by, and answers it and true;
 	// or, when a thread of id is there, answers it and false, and ErrIDTaken when it isn't the subject's. A thread an
 	// agent's task starts in its branch's chat, or its issue's, becomes the one the task talks in, when it talks in
-	// none yet.
+	// none yet. A content for some names readers who are there, or is refused with ErrNotReader.
 	StartThread(ctx context.Context, by Poster, subj Subject, id, messageID uuid.UUID, anchor *Anchor, content MessageContent) (Thread, bool, error)
 	// Post posts message id to one of the subject's threads for by, and answers it and true; or, when a message of id
 	// is there, answers it and false, and ErrIDTaken when it isn't the thread's. A content that
-	// answers a message the thread doesn't have is refused with ErrNoAnswered.
+	// answers a message the thread doesn't have is refused with ErrNoAnswered, and one for some that names readers who
+	// aren't there with ErrNotReader.
 	Post(ctx context.Context, by Poster, subj Subject, threadID, id uuid.UUID, content MessageContent) (Message, bool, error)
 	// Artifact finds an artifact as a card names it, or repos.ErrNotFound.
 	Artifact(ctx context.Context, id uuid.UUID) (ArtifactRef, error)
@@ -528,8 +537,8 @@ func (s *Service) Message(ctx context.Context, v Viewer, subj Subject, threadID,
 // StartThread starts a thread on the chat for the viewer with its first message, perhaps anchored to lines of a file at
 // one of the repository's commits, perhaps asking one of the organization's agents, whose task then talks in the
 // thread; it takes messages.post, and agents.assign to ask. An issue's threads and a delivery's have no anchor. In an agent's conversation, a thread asks that agent unless it asks another. Its first message may name one of
-// the organization's artifacts the viewer reads as its card. Starting the viewer's thread again by its ID answers it
-// as it is; an ID of another thread is ErrIDTaken.
+// the organization's artifacts the viewer reads as its card, and who alone reads the thread (readers). Starting the
+// viewer's thread again by its ID answers it as it is; an ID of another thread is ErrIDTaken.
 func (s *Service) StartThread(ctx context.Context, v Viewer, subj Subject, in ThreadInput) (Thread, error) {
 	ctx, span := tracer.Start(ctx, "chats.Service.StartThread", trace.WithAttributes(subjectAttributes(subj)...))
 	defer span.End()
@@ -546,11 +555,8 @@ func (s *Service) StartThread(ctx context.Context, v Viewer, subj Subject, in Th
 	if in.Ask == uuid.Nil && subj.Kind() == KindAgent && s.agents != nil {
 		in.Ask = subj.AgentID
 	}
-	task, err := s.asking(ctx, v, subj, in.Ask, in.Body)
+	d, err := s.drafted(ctx, v, subj, nil, in.Anchor != nil, MessageContent{Body: in.Body, ArtifactID: in.ArtifactID, ReaderIDs: in.ReaderIDs}, in.Ask)
 	if err != nil {
-		return Thread{}, recordFailure(span, "starting the thread", err)
-	}
-	if err := s.card(ctx, v, subj, in.ArtifactID); err != nil {
 		return Thread{}, recordFailure(span, "starting the thread", err)
 	}
 	id, err := orNew(in.ID)
@@ -563,16 +569,16 @@ func (s *Service) StartThread(ctx context.Context, v Viewer, subj Subject, in Th
 	}
 	span.SetAttributes(attribute.String("cobranch.chat.thread.id", id.String()))
 	var t Thread
-	err = s.record(ctx, v, task, func(ctx context.Context) (uuid.UUID, bool, error) {
+	err = s.record(ctx, v, d.task, func(ctx context.Context) (Message, bool, error) {
 		var created bool
 		var err error
-		t, created, err = s.store.StartThread(ctx, asker(ctx, v, task), subj, id, messageID, in.Anchor, MessageContent{Body: in.Body, ArtifactID: in.ArtifactID})
+		t, created, err = s.store.StartThread(ctx, asker(ctx, v, d.task), subj, id, messageID, in.Anchor, d.content)
 		if err == nil && !created && (t.StartedBy == nil || t.StartedBy.ID != v.ID) {
 			err = ErrIDTaken
 		}
-		return id, created, err
+		return Message{ID: messageID, ThreadID: id, ReadersMessageID: t.ReadersMessageID}, created, err
 	})
-	if err == nil && task != nil {
+	if err == nil && d.task != nil {
 		t, err = s.store.Thread(ctx, subj, id)
 	}
 	if err == nil {
@@ -645,7 +651,7 @@ func (s *Service) card(ctx context.Context, v Viewer, subj Subject, id uuid.UUID
 // whose task then talks in the thread, once no other task talks there; it takes messages.post, and
 // agents.assign to ask. It answers the message of the thread it names, or the thread's first; one the thread doesn't
 // have is AnsweredMessageID's message.not_found. It may name one of the organization's artifacts the viewer reads as
-// its card.
+// its card, and who alone reads it (readers).
 // Posting the viewer's message to the thread again by its ID answers it as it is; an ID of another message is
 // ErrIDTaken.
 func (s *Service) Post(ctx context.Context, v Viewer, subj Subject, threadID uuid.UUID, in MessageInput) (Message, error) {
@@ -665,11 +671,13 @@ func (s *Service) Post(ctx context.Context, v Viewer, subj Subject, threadID uui
 	if err := ValidateBody(in.Body); err != nil {
 		return Message{}, recordFailure(span, "posting the message", err)
 	}
-	task, err := s.asking(ctx, v, subj, in.Ask, in.Body)
+	thread, err := s.store.ThreadAnswered(ctx, subj, threadID, in.AnsweredMessageID)
 	if err != nil {
 		return Message{}, recordFailure(span, "posting the message", err)
 	}
-	if err := s.card(ctx, v, subj, in.ArtifactID); err != nil {
+	d, err := s.drafted(ctx, v, subj, &thread, false,
+		MessageContent{Body: in.Body, ArtifactID: in.ArtifactID, AnsweredMessageID: in.AnsweredMessageID, ReaderIDs: in.ReaderIDs}, in.Ask)
+	if err != nil {
 		return Message{}, recordFailure(span, "posting the message", err)
 	}
 	id, err := orNew(in.ID)
@@ -677,17 +685,16 @@ func (s *Service) Post(ctx context.Context, v Viewer, subj Subject, threadID uui
 		return Message{}, recordFailure(span, "posting the message", err)
 	}
 	var m Message
-	err = s.record(ctx, v, task, func(ctx context.Context) (uuid.UUID, bool, error) {
+	err = s.record(ctx, v, d.task, func(ctx context.Context) (Message, bool, error) {
 		var created bool
 		var err error
-		m, created, err = s.store.Post(ctx, asker(ctx, v, task), subj, threadID, id,
-			MessageContent{Body: in.Body, ArtifactID: in.ArtifactID, AnsweredMessageID: in.AnsweredMessageID})
+		m, created, err = s.store.Post(ctx, asker(ctx, v, d.task), subj, threadID, id, d.content)
 		if err == nil && !created && (m.Author == nil || m.Author.ID != v.ID) {
 			err = ErrIDTaken
 		}
-		return threadID, created, err
+		return m, created, err
 	})
-	if err == nil && task != nil {
+	if err == nil && d.task != nil {
 		m, err = s.store.Message(ctx, subj, id)
 	}
 	if err == nil {

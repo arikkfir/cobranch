@@ -95,6 +95,16 @@ func publicationChanges() []publicationChange {
 		{name: "a label an issue bears", statement: "UPDATE labels SET description = 'Changed' WHERE org_id = $2 AND name = 'leak'", wantStale: true},
 		{name: "an issue's comment", statement: `INSERT INTO chat_messages (id, thread_id, org_id, author_id, body)
 			SELECT uuidv7(), t.id, $2, $3, 'Changed' FROM chat_threads t JOIN issues i ON i.id = t.issue_id WHERE i.repo_id = $1`, wantStale: true},
+		{name: "an issue's comment for some alone", change: func(t *testing.T, f *jobsFixture) {
+			t.Helper()
+			var thread uuid.UUID
+			if err := f.pool.QueryRow(context.Background(), "SELECT thread_id FROM chat_messages WHERE body = 'comment-secret'").Scan(&thread); err != nil {
+				t.Fatal(err)
+			}
+			whisperedRow(context.Background(), t, f.pool, thread, f.olivia, f.max, "Changed for some", time.Now())
+		}},
+		{name: "an edit of one", statement: "UPDATE chat_messages SET body = 'Changed again' WHERE body = 'Changed for some'"},
+		{name: "a deletion of one", statement: "DELETE FROM chat_messages WHERE body = 'Changed again'"},
 		{name: "a branch chat's message", statement: "UPDATE chat_messages SET body = 'Changed' WHERE body = 'thread-secret'", wantStale: true},
 		{name: "a review, as its store writes it", change: func(t *testing.T, f *jobsFixture) {
 			t.Helper()

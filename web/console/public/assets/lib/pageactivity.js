@@ -2,7 +2,7 @@
 
 import { activity } from "./activity.js";
 import { linkedMessage, linkedThread } from "./chat.js";
-import { hasActivity } from "./conversationhost.js";
+import { hasActivity } from "./shownactivity.js";
 import { h } from "./dom.js";
 import { replaceKeeping } from "./keepstate.js";
 import { visiting } from "./organization.js";

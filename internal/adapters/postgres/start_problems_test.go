@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"cobranch.dev/internal/adapters/postgres/postgrestest"
 	"cobranch.dev/internal/services/admin"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/deliverer"
@@ -33,7 +34,7 @@ func failedStart(reason string, since time.Time, attemptCount int, stalled bool)
 func (f *jobsFixture) stalls(t *testing.T) []string {
 	t.Helper()
 	store := NewWebhookStore(f.pool)
-	settleTransactions(t, f.gitFixture, store)
+	postgrestest.Settle(t, f.pool)
 	snapshot, err := store.TransactionSnapshot(context.Background(), f.acme.ID)
 	if err != nil {
 		t.Fatal(err)

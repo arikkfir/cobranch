@@ -8,7 +8,6 @@ import { taskPage } from "./agent.js";
 import { api } from "./api.js";
 import { artifactPage, artifactPath, deleteArtifact, editArtifact, holdersOf, isAgent, reachWords, roleWords, shareArtifact } from "./artifactdialogs.js";
 import { artifactHref, isPublic, kinds, readArtifact, updatedLabel } from "./artifacts.js";
-import { privateSubject } from "./chat.js";
 import { copyBranchName } from "./code.js";
 import { h } from "./dom.js";
 import { when, whenExactly } from "./format.js";
@@ -33,32 +32,15 @@ import { pill, statusDisc } from "./ui/status.js";
 // artifactItem is artifact a as one of the section Artifacts (lib/sections.js).
 export const artifactItem = (org, a) => ({ key: a.id, title: a.title, href: artifactHref(org, a), updatedAt: a.updatedAt });
 
-// reading is the read of the artifact the page shows, and whether the viewer reads its repository, which its subject
-// starts and its body takes, so the two make one call each: { key, read, repo }.
-let reading = null;
-
 // repoOf is the repository of an artifact that the viewer reads, as they read it, or null: an artifact is shared with
-// people who may not read its repository, who are led to its organization's conversation and page instead.
+// people who may not read its repository, who are led to its organization's page instead.
 const repoOf = (org, a) => (a.repository ? api("GET", "/orgs/" + org.slug + "/repos/" + encodeURIComponent(a.repository.slug))
   .then((repository) => repository, () => null) : Promise.resolve(null));
 
-// read reads one of the organization's artifacts and the repository of it that the viewer reads, or takes the reads the
-// page's subject started.
+// read reads one of the organization's artifacts and the repository of it that the viewer reads.
 function read(org, id) {
-  const key = org.slug + "/" + id;
-  const pendingRead = reading && reading.key === key ? reading : null;
-  reading = null;
-  if (pendingRead) return pendingRead;
   const r = readArtifact(org.slug, id);
   return { read: r, repo: r.then((a) => repoOf(org, a), () => null) };
-}
-
-// artifactSubject is the conversation of an artifact's page: the viewer's own about its repository, where they ask an
-// agent to revise it, or about its organization for one attached to none or to a repository the viewer doesn't read.
-export function artifactSubject(org, can, id) {
-  reading = { key: org.slug + "/" + id, ...read(org, id) };
-  return reading.repo.then((repo) => (repo ? privateSubject("repo:" + org.slug + "/" + repo.slug, repo.slug, true,
-    "/orgs/" + org.slug + "/repos/" + repo.slug + "/conversation", can) : null));
 }
 
 // rawHref is the REST API's link to a version's body, which serves it sandboxed, as an attachment when download is set.

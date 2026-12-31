@@ -24,21 +24,23 @@ func (q *Queries) DeleteGrant(ctx context.Context, principalID uuid.UUID, roleID
 }
 
 const insertEvent = `-- name: InsertEvent :exec
-INSERT INTO events (actor_id, kind, subject_id, details, org_id, client_id, client_name)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO events (actor_id, kind, subject_id, details, org_id, client_id, client_name, readers_message_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type InsertEventParams struct {
-	ActorID    uuid.UUID
-	Kind       string
-	SubjectID  *uuid.UUID
-	Details    []byte
-	OrgID      *uuid.UUID
-	ClientID   *string
-	ClientName *string
+	ActorID          uuid.UUID
+	Kind             string
+	SubjectID        *uuid.UUID
+	Details          []byte
+	OrgID            *uuid.UUID
+	ClientID         *string
+	ClientName       *string
+	ReadersMessageID *uuid.UUID
 }
 
-// InsertEvent appends an event, with the app its actor acted through, if any.
+// InsertEvent appends an event, with the app its actor acted through, if any, and the message whose readers alone read
+// it, null for one about no message for some.
 func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error {
 	_, err := q.db.Exec(ctx, insertEvent,
 		arg.ActorID,
@@ -48,6 +50,7 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 		arg.OrgID,
 		arg.ClientID,
 		arg.ClientName,
+		arg.ReadersMessageID,
 	)
 	return err
 }

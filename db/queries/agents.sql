@@ -73,9 +73,10 @@ WHERE repo_id = @repo_id AND archived_at IS NULL AND (id = sqlc.narg(id)::uuid O
 -- name: ArchivedTaskBranch :one
 SELECT name, head FROM branches WHERE repo_id = @repo_id AND id = @id AND archived_at IS NOT NULL;
 
--- ThreadBranch answers the branch a chat thread belongs to.
+-- ThreadBranch answers the branch a chat thread for everyone belongs to: a task assigned to a thread for some would show it
+-- to everyone.
 -- name: ThreadBranch :one
-SELECT branch_id FROM chat_threads WHERE id = $1;
+SELECT branch_id FROM chat_threads WHERE id = $1 AND readers_message_id IS NULL;
 
 -- NextTaskNumber gives an organization's next task number, under its counter's row lock until the transaction ends.
 -- name: NextTaskNumber :one
@@ -86,26 +87,28 @@ RETURNING last;
 -- InsertTask records a task, Queued.
 -- name: InsertTask :exec
 INSERT INTO agent_tasks (id, org_id, number, agent_id, kind, assigned_by, title, instructions, repo_id, branch_id, thread_id, issue_id, drive_id,
-    sha, private, run_id)
+    sha, private, readers_message_id, run_id)
 VALUES (@id, @org_id, @number, @agent_id, @kind, sqlc.narg(assigned_by), @title, @instructions, sqlc.narg(repo_id), sqlc.narg(branch_id),
-    sqlc.narg(thread_id), sqlc.narg(issue_id), sqlc.narg(drive_id), sqlc.narg(sha), @private, sqlc.narg(run_id));
+    sqlc.narg(thread_id), sqlc.narg(issue_id), sqlc.narg(drive_id), sqlc.narg(sha), @private, sqlc.narg(readers_message_id), sqlc.narg(run_id));
 
--- ActiveThreadTask finds the number of a task that talks in the thread and has yet to end.
+-- ActiveThreadTask finds the number of a task that talks in the thread, with the readers of message readers_message_id, or
+-- with everyone for null, and has yet to end.
 -- name: ActiveThreadTask :one
-SELECT number FROM agent_tasks WHERE thread_id = $1 AND state IN ('queued', 'running', 'waiting') ORDER BY number LIMIT 1;
+SELECT number FROM agent_tasks WHERE thread_id = @thread_id AND readers_message_id IS NOT DISTINCT FROM sqlc.narg(readers_message_id)::uuid AND state IN ('queued', 'running', 'waiting') ORDER BY number LIMIT 1;
 
 -- Tasks lists at most lim of an organization's tasks, newest first, numbered below before when it isn't null, of the
 -- agent, the states, the repository and the issue when they're given, naming no repository or one of readable_repo_ids,
 -- and, of the kinds in issue_kinds, only those about an issue of one of issue_scope_ids, with the names of their agents,
 -- assigners, cancellers, repositories and branches, their runs' numbers, what each spent and the most it may spend: its
 -- agent's cap, or 0 for none; the issue each is about, null for none, and which of its tasks it is; what its pod waits
--- for; and the organization's slug.
+-- for; and the organization's slug. A task asked in a message for some comes to others too, for the service to redact, but
+-- when a repository, a branch or an issue is given, which would tell where the message is.
 -- name: Tasks :many
 SELECT sqlc.embed(t), ag.name AS agent_name, agp.username AS agent_username, asg.display_name AS assigner_name, asg.username AS assigner_username,
     cn.display_name AS canceller_name, cn.username AS canceller_username,
     rp.slug AS repo_slug, b.name AS branch_name, coalesce(b.number, 0)::integer AS branch_number, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens,
     coalesce(ag.cap, 0)::bigint AS cap, jr.number AS run_number, o.slug AS org_slug, i.repo_id AS issue_repo_id, i.id AS subject_issue_id,
-    i.number AS issue_number, i.title AS issue_title, o.issue_key, it.task_index,
+    i.number AS issue_number, i.title AS issue_title, o.issue_key, it.task_index, reads_message(t.readers_message_id) AS is_reader,
     tp.wait_since, tp.wait_reason, tp.wait_fails_at, tp.wait_stalled_at
 FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principals agp ON agp.id = t.agent_id
     JOIN organizations o ON o.id = t.org_id
@@ -123,7 +126,8 @@ FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principal
     CROSS JOIN LATERAL (
         SELECT ((SELECT count(*) FROM agent_tasks n WHERE n.issue_id = i.id AND n.number <= t.number)
             + (SELECT count(*) FROM chat_threads nt JOIN agent_tasks n ON n.thread_id = nt.id
-                WHERE nt.issue_id = i.id AND n.issue_id IS NULL AND n.number <= t.number))::bigint AS task_index
+                WHERE nt.issue_id = i.id AND n.issue_id IS NULL AND n.number <= t.number
+                    AND (n.readers_message_id IS NULL OR reads_message(n.readers_message_id))))::bigint AS task_index
     ) it
 WHERE t.org_id = @org_id
     AND (sqlc.narg(agent_id)::uuid IS NULL OR t.agent_id = sqlc.narg(agent_id)::uuid)
@@ -132,7 +136,9 @@ WHERE t.org_id = @org_id
     AND (sqlc.narg(branch_id)::uuid IS NULL OR t.branch_id = sqlc.narg(branch_id)::uuid)
     AND (sqlc.narg(issue_id)::uuid IS NULL OR i.id = sqlc.narg(issue_id)::uuid)
     AND (t.repo_id IS NULL OR t.repo_id = ANY (@readable_repo_ids::uuid[]))
-    AND (NOT (t.kind = ANY (@issue_kinds::text[])) OR coalesce(i.repo_id = ANY (@issue_scope_ids::uuid[]) OR i.id = ANY (@issue_scope_ids::uuid[]), false))
+    AND (NOT (t.kind = ANY (@issue_kinds::text[])) OR coalesce(i.repo_id = ANY (@issue_scope_ids::uuid[]) OR i.id = ANY (@issue_scope_ids::uuid[]), false)
+        OR (t.readers_message_id IS NOT NULL AND NOT reads_message(t.readers_message_id)))
+    AND (t.readers_message_id IS NULL OR reads_message(t.readers_message_id) OR num_nonnulls(sqlc.narg(repo_id)::uuid, sqlc.narg(branch_id)::uuid, sqlc.narg(issue_id)::uuid) = 0)
     AND (sqlc.narg(before)::bigint IS NULL OR t.number < sqlc.narg(before)::bigint)
 ORDER BY t.number DESC LIMIT @lim;
 
@@ -144,7 +150,7 @@ SELECT sqlc.embed(t), ag.name AS agent_name, agp.username AS agent_username, asg
     cn.display_name AS canceller_name, cn.username AS canceller_username,
     rp.slug AS repo_slug, b.name AS branch_name, coalesce(b.number, 0)::integer AS branch_number, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens,
     coalesce(ag.cap, 0)::bigint AS cap, jr.number AS run_number, o.slug AS org_slug, i.repo_id AS issue_repo_id, i.id AS subject_issue_id,
-    i.number AS issue_number, i.title AS issue_title, o.issue_key, it.task_index,
+    i.number AS issue_number, i.title AS issue_title, o.issue_key, it.task_index, reads_message(t.readers_message_id) AS is_reader,
     tp.wait_since, tp.wait_reason, tp.wait_fails_at, tp.wait_stalled_at
 FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principals agp ON agp.id = t.agent_id
     JOIN organizations o ON o.id = t.org_id
@@ -162,7 +168,8 @@ FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principal
     CROSS JOIN LATERAL (
         SELECT ((SELECT count(*) FROM agent_tasks n WHERE n.issue_id = i.id AND n.number <= t.number)
             + (SELECT count(*) FROM chat_threads nt JOIN agent_tasks n ON n.thread_id = nt.id
-                WHERE nt.issue_id = i.id AND n.issue_id IS NULL AND n.number <= t.number))::bigint AS task_index
+                WHERE nt.issue_id = i.id AND n.issue_id IS NULL AND n.number <= t.number
+                    AND (n.readers_message_id IS NULL OR reads_message(n.readers_message_id))))::bigint AS task_index
     ) it
 WHERE t.org_id = @org_id AND t.number = @number;
 

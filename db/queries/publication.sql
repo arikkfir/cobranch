@@ -195,20 +195,20 @@ WHERE l.id IN (SELECT il.label_id FROM issue_labels il JOIN issues i ON i.id = i
 ORDER BY l.id;
 
 -- PublishedIssueComments lists a page of the messages on the chats of the issues attached to the repository, by ID,
--- each with its issue's number; never deleted ones.
+-- each with its issue's number; never deleted ones, nor those for some people alone.
 -- name: PublishedIssueComments :many
 SELECT m.id, m.body, i.number AS issue_number
 FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id JOIN issues i ON i.id = t.issue_id
-WHERE i.repo_id = @repo_id AND m.id > @after_id AND m.deleted_at IS NULL
+WHERE i.repo_id = @repo_id AND m.id > @after_id AND m.deleted_at IS NULL AND m.readers_message_id IS NULL
 ORDER BY m.id LIMIT @row_limit;
 
 -- PublishedBranchComments lists a page of the messages on the chats of the repository's branches, its reviews' threads
--- among them, by ID, each with its branch's name and the commit its thread points at; never deleted ones. A person's
--- private conversation about the repository isn't a branch's.
+-- among them, by ID, each with its branch's name and the commit its thread points at; never deleted ones, nor those for
+-- some people alone. A person's private conversation about the repository isn't a branch's.
 -- name: PublishedBranchComments :many
 SELECT m.id, m.body, t.sha, b.name AS branch_name
 FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id JOIN branches b ON b.id = t.branch_id
-WHERE t.repo_id = @repo_id AND m.id > @after_id AND m.deleted_at IS NULL
+WHERE t.repo_id = @repo_id AND m.id > @after_id AND m.deleted_at IS NULL AND m.readers_message_id IS NULL
 ORDER BY m.id LIMIT @row_limit;
 
 -- PublishedReviews lists a page of the repository's reviews, by ID.

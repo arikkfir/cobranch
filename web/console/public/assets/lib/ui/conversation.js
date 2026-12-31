@@ -5,7 +5,7 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { aiButton, ghostButton, iconButton, secondaryButton } from "./actions.js";
-import { pill, statusWord } from "./status.js";
+import { pill } from "./status.js";
 
 // asMention draws el, who a text names, as a Mention: an agent's name in violet, a person's in the text's own colour. el
 // comes from lib/principal.js, whose card it opens, on the page or in a rendered document's frame.
@@ -27,7 +27,7 @@ export const agentMark = (attrs) => h(attrs.href ? "a" : "span", { class: "messa
 // it was edited since. agent marks an agent's (agentMark), with the attributes of its link, if any. content is its body
 // (messageBody, messageDeleted or messageForm) and what goes under it. actions, what the viewer may do with it, float
 // over its corner while they point at it or work in it. onLine is its size on a line of a change, and nested its look in an
-// activity, where actions stand after the time, and isNew says that it came while its reader read; markLinked marks the
+// activity and in a chat with an agent, where actions stand after the time, and isNew says that it came while its reader read; markLinked marks the
 // message that the page's address names.
 export const message = ({ avatar, name, label, when, edited = null, agent = null, actions = [], onLine = false, nested = false, isNew = false, ...attrs }, ...content) =>
   h("article", { class: "message" + (onLine ? " message-on-line" : nested ? " message-nested" : ""), "aria-label": label, ...attrs }, avatar, h("div", { class: "message-words" },
@@ -60,6 +60,20 @@ export function showAskedState(el, tone, word, title = null) {
   el.replaceChildren(word);
 }
 
+// messageTask is a Message task, the line under a Message of a chat with an agent on the task that it started or answers
+// from; putTask puts el there, and showMessageTask has it say how the task stands: words in a tone, by the icon glyph, after
+// task, a link to it, with note, what it cost or the turn that it is at, and title, the reason that it gave.
+export const messageTask = () => h("p", { class: "message-task", hidden: true });
+export function putTask(message, el) {
+  const words = message.querySelector(".message-words");
+  if (words.lastElementChild !== el) words.append(el);
+}
+export function showMessageTask(el, { tone, glyph, words, note = null, title = null }, task) {
+  el.className = "message-task tone-" + tone;
+  el.hidden = false;
+  el.replaceChildren(icon(glyph), task, h("span", { class: "message-task-state", title }, words), ...(note ? [h("span", {}, note)] : []));
+}
+
 // artifactCard is an Artifact card, for the artifact called title that a message brought: note is its format and who
 // reads it, and href its page, for a viewer who may open it.
 export const artifactCard = (title, note, href = null) => h("div", { class: "artifact-card" }, icon("file"),
@@ -69,10 +83,8 @@ export const artifactCard = (title, note, href = null) => h("div", { class: "art
 // answeringDots are the three dots that beat while an agent works, beside the words that say so.
 export const answeringDots = () => h("span", { class: "answering-dots", "aria-hidden": "true" }, h("span"), h("span"), h("span"));
 
-// answering is Answering, at a thread's end while an agent works on its answer: face is the agent's avatar, and task the
-// attributes of a link to the task it works on, if any.
-export const answering = (face, words, task = null) => h("div", { class: "answering" }, h("span", { class: "answering-face" }, face), answeringDots(), h("span", { class: "answering-words" }, words),
-  task ? h("a", { class: "answering-task", ...task }, "Watch it work") : null);
+// answering is Answering, at a thread's end while an agent works on its answer: face is the agent's avatar.
+export const answering = (face, words) => h("div", { class: "answering" }, h("span", { class: "answering-face" }, face), answeringDots(), h("span", { class: "answering-words" }, words));
 
 // The icon that leads a Status reply, by why nobody answers: nobody was asked, or the task ended so.
 const statusGlyphs = { unasked: "info", failed: "circle-alert", cancelled: "circle-slash", succeeded: "info" };
@@ -84,9 +96,9 @@ export const statusReply = (why, words, when = null) => h("div", { class: "statu
 
 // thread is a Thread, of parts: its messages (threadMessages), or the row they fold into (threadFold), its end
 // (threadEnd), which holds a Status reply or Answering and reads out what comes there, and what the viewer may do
-// (threadFoot). label is what assistive technology calls it, onLine its look on a line of a change, and nested the card it
-// is in an activity.
-export const thread = ({ label, onLine = false, nested = false, ...attrs }, ...parts) => h("article", { class: "thread" + (onLine ? " thread-on-line" : nested ? " thread-nested" : ""), "aria-label": label, ...attrs }, parts);
+// (threadFoot). label is what assistive technology calls it, onLine its look on a line of a change, nested the card it
+// is in an activity, and inChat its look in a chat with an agent.
+export const thread = ({ label, onLine = false, nested = false, inChat = false, ...attrs }, ...parts) => h("article", { class: "thread" + (onLine ? " thread-on-line" : nested ? " thread-nested" : inChat ? " thread-chat" : ""), "aria-label": label, ...attrs }, parts);
 export const threadMessages = () => h("div", { class: "thread-messages" });
 export const threadEnd = () => h("div", { class: "thread-end", role: "status" });
 export const threadFoot = (...actions) => h("div", { class: "thread-foot" }, actions);
@@ -96,18 +108,10 @@ export const threadFoot = (...actions) => h("div", { class: "thread-foot" }, act
 export const threadReplies = () => h("div", { class: "thread-replies" });
 export const threadReply = () => h("div", { class: "thread-reply" });
 
-// threadLines are the lines of a file that a thread is on, as a link to them; threadAnchor holds them under the thread's
-// first message, or in its row (threadFold), with whether a review opened it, and whether its branch changed them since,
-// which note explains.
-export const threadLines = (words, attrs) => h("a", { class: "thread-lines", ...attrs }, icon("file"), h("code", {}, words));
-export const threadAnchor = ({ lines, inReview, outdated, note }) => h("div", { class: "thread-anchor" }, lines,
-  inReview ? h("span", { title: "A comment of a review, which opened this thread." }, "From a review") : null, outdated ? statusWord("warning", "history", "Outdated", { size: "s" }) : null,
-  note ? h("p", { class: "thread-note" }, note) : null);
-
 // threadFold is the row that a resolved thread's messages fold into, or that those of one on lines a diff doesn't show do:
-// why, in words, over its anchor (threadAnchor), and Show, which calls toggle, as Hide does once they are open.
-export const threadFold = ({ resolved, words, anchor = null, open, toggle }) => h("div", { class: "thread-fold" + (resolved ? " thread-fold-resolved" : "") }, icon(resolved ? "circle-check" : "clock"),
-  h("div", { class: "thread-fold-words" }, h("span", {}, words), anchor), ghostButton(open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(open), onclick: toggle }));
+// why, in words, and Show, which calls toggle, as Hide does once they are open.
+export const threadFold = ({ resolved, words, open, toggle }) => h("div", { class: "thread-fold" + (resolved ? " thread-fold-resolved" : "") }, icon(resolved ? "circle-check" : "clock"),
+  h("div", { class: "thread-fold-words" }, words), ghostButton(open ? "Hide" : "Show", { size: "xs", "aria-expanded": String(open), onclick: toggle }));
 
 // threadPlace stands over a review comment of an activity: the file it is on, name, whose link attrs has, if any, and note, the
 // lines and the commit; isOpen says that it holds the merge. beneath are the lines, or why they don't show.
@@ -175,15 +179,13 @@ export function cardComposer(text, { field = text, marks = [], end = [], cancel 
 export const composerReaders = (name, words, firstWords = words) => h("span", { class: "composer-readers" }, icon("users"), name ? h("code", {}, name) : null, h("span", {}, firstWords, words === firstWords ? null : h("span", { class: "composer-readers-more" }, words.slice(firstWords.length))));
 
 // showAsked shows before form's text the agent that its message asks, by name, whose × calls clear; without a name, that
-// it asks nobody. In the Ask bar the name takes from the words' width, so they are fitted again. A cardComposer also says
-// what comes of it.
+// it asks nobody. A cardComposer also says what comes of it.
 export function showAsked(form, name, clear) {
   form.querySelector(".composer-asked")?.remove();
   if (name && form.classList.contains("composer-card")) {
     form.querySelector(".composer-field").before(h("div", { class: "composer-asked composer-asked-card" },
       h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, "Asks " + name), iconButton("x", "Ask nobody", { size: 24, onclick: clear })), h("span", {}, "It answers here, in your name.")));
   } else if (name) form.querySelector(".composer-field").before(h("div", { class: "composer-asked" }, h("span", { class: "composer-asked-agent" }, icon("sparkles"), h("span", {}, name), iconButton("x", "Ask nobody", { size: 24, onclick: clear }))));
-  fitText(form.querySelector(".composer-text"));
 }
 
 // composerNote stands in a Composer's place for a reader who may not write, and says who may.
@@ -193,34 +195,23 @@ export const composerCardNote = (words, action = null) => h("div", { class: "com
 
 // askMenu is an Ask menu, which lib/menu.js or lib/mentionmenu.js opens over its composer, as wide as it: under each Menu
 // heading (lib/ui/overlay.js) an askMenuRow for each agent or person, whose attributes say its role, an item of a menu
-// unless it is an option of a list; or an askMenuNote, where there is none. An askMenuNobody after them sends to no agent.
-// isWide is for one over the Ask bar (lib/ui/askbar.js), wider than a conversation is.
-export const askMenu = (name, rows, { isWide = false, class: layoutClass, ...attrs } = {}) =>
-  h("div", { class: ["ask-menu", isWide && "ask-menu-wide", layoutClass].filter(Boolean).join(" "), role: "menu", "aria-label": name, tabindex: "-1", ...attrs }, rows);
+// unless it is an option of a list; or an askMenuNote, where there is none.
+export const askMenu = (name, rows, { class: layoutClass, ...attrs } = {}) =>
+  h("div", { class: "ask-menu" + (layoutClass ? " " + layoutClass : ""), role: "menu", "aria-label": name, tabindex: "-1", ...attrs }, rows);
 export const askMenuRow = (face, name, note, attrs = {}) => h(attrs.role === "option" ? "div" : "button", { class: "ask-menu-row", ...(attrs.role === "option" ? {} : { type: "button", role: "menuitem" }), ...attrs },
   face, h("span", { class: "ask-menu-words" }, h("strong", {}, name), note ? h("span", {}, note) : null));
-export const askMenuNobody = (words, note, attrs) => askMenuRow(h("span", { class: "ask-menu-nobody" }, icon("message-square")), words, note, attrs);
 export const askMenuNote = (words) => h("p", { class: "ask-menu-note" }, words);
-
-// conversationFrame is a Conversation, in the room of whatever holds it: notices on how it stands, then its messages, which
-// scroll, over foot, its composer or what stands in its place. conversationMessages holds the threads
-// (conversationThreads), the oldest first, or conversationEmpty, an Empty state, until there is one.
-export const conversationFrame = (notices, messages, foot) => h("div", { class: "conversation" }, h("div", { class: "conversation-notices" }, notices), messages, foot ? h("div", { class: "conversation-foot" }, foot) : null);
-export const conversationMessages = (...parts) => h("div", { class: "conversation-messages" }, parts);
-export const conversationThreads = () => h("div", { class: "conversation-threads" });
-export const conversationEmpty = (state) => h("div", { class: "conversation-empty" }, state);
 
 // threadRow is a Thread row, one thread of a list of them, a link to it: its title, words, what was said last in it, unless
 // the title says it all, who takes part, and when it was last written in, a time. isCurrent is whether the thread shows.
-export const threadRow = ({ title, words = "", isResolved = false, people, when, isCurrent = false, ...attrs }) => h("a", { class: "thread-row", "aria-current": isCurrent ? "true" : null, ...attrs },
+export const threadRow = ({ title, words = "", people, when, isCurrent = false, ...attrs }) => h("a", { class: "thread-row", "aria-current": isCurrent ? "true" : null, ...attrs },
   h("span", { class: "thread-row-title" }, title), words ? h("span", { class: "thread-row-words" }, words) : null,
-  h("span", { class: "thread-row-foot" }, isResolved ? resolvedWord() : null, h("span", { class: "thread-row-people" }, people), when));
-const resolvedWord = (attrs) => statusWord("success", "circle-check", "Resolved", { size: "s", ...attrs });
+  h("span", { class: "thread-row-foot" }, h("span", { class: "thread-row-people" }, people), when));
 
-// threadList is a Thread list, a conversation's threads beside the one that shows: how many, in words, with start, the
+// threadList is a Thread list, the chats with an agent, each a thread, beside the one that shows: how many, in words, with start, the
 // button that starts one, then rows, an item for each (threadItem), more, the button that reads older ones, and note,
 // words on where else its viewer writes, if any.
-export const threadList = (count, start, rows, more, note = null) => h("nav", { class: "thread-list", "aria-label": "Threads" }, h("div", { class: "thread-list-head" }, count, start), rows, more,
+export const threadList = (count, start, rows, more, note = null) => h("nav", { class: "thread-list", "aria-label": "Chats" }, h("div", { class: "thread-list-head" }, count, start), rows, more,
   note ? h("p", { class: "thread-list-note" }, note) : null);
 export const threadCount = () => h("p", { class: "thread-list-count" });
 export const threadRows = () => h("ul", { class: "thread-list-rows" });
@@ -230,15 +221,14 @@ export const threadItem = () => h("li", {});
 // its body, and at its foot, which stays in the window, its composer.
 export const openThread = (header, body, foot) => h("section", { class: "open-thread" }, header, h("div", { class: "open-thread-body" }, body), foot);
 export const openThreadFoot = () => h("div", { class: "open-thread-foot" });
-// openThreadHeader says what the thread is about, who takes part, and how it was resolved, in resolved, over what the
-// viewer may do with it. back is the link to the list on a phone, which shows one of the two at a time.
-export const openThreadHeader = ({ back, title, people = "", resolved = null, action = null }) => h("header", { class: "open-thread-header" }, back,
-  h("h2", { class: "open-thread-title", tabindex: "-1" }, title), resolved ? resolvedWord({ title: resolved }) : null, people ? h("span", { class: "open-thread-people" }, people) : null, action);
+// openThreadHeader says what the thread is about, and who takes part. back is the link to the list on a phone, which shows
+// one of the two at a time.
+export const openThreadHeader = ({ back, title, people }) => h("header", { class: "open-thread-header" }, back, h("h2", { class: "open-thread-title", tabindex: "-1" }, title), h("span", { class: "open-thread-people" }, people));
 
-// conversationHeading is a Conversation page's heading: places, the switch between conversations, over line, its Hero.
+// conversationHeading is the heading of the page of an agent's chats: places, the switch between agents, over line, its Hero.
 export const conversationHeading = (places, line) => h("div", { class: "conversation-heading" }, places, line);
 
-// conversationColumns is a Conversation page's own arrangement: notices on how the conversation stands, then the list of its
+// conversationColumns is that page's own arrangement: notices on how it stands, then the list of its
 // threads beside the one that shows. showsThread says which of them a phone shows (showOnPhone).
 export const conversationColumns = (notices, list, card) => h("div", { class: "conversation-columns" }, h("div", { class: "conversation-columns-notices" }, notices), list, card);
 export const showOnPhone = (columns, showsThread) => columns.classList.toggle("conversation-columns-thread", showsThread);

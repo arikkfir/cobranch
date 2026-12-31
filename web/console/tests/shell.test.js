@@ -10,12 +10,11 @@ import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { iconButton } from "../public/assets/lib/ui/actions.js";
 import { menuItem } from "../public/assets/lib/ui/overlay.js";
-import { crumbTrail, island, islandDonate, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneHeader } from "../public/assets/lib/ui/shell.js";
+import { crumbTrail, island, islandChat, islandDonate, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneChat, phoneHeader, showAnswered } from "../public/assets/lib/ui/shell.js";
 
 const { body } = document;
 const shown = () => body.querySelector(".app-popover");
 const rowsOf = (el) => el.querySelectorAll("[role^=menuitem]").map((row) => row.textContent);
-const conversationButton = () => iconButton("message-square", "Conversation", { size: 36 });
 const phoneSearch = () => iconButton("search", "Search", { size: 36 });
 const placeOf = (el, name) => el.querySelectorAll("nav a, a.phone-bar-place").find((a) => a.textContent === name);
 
@@ -23,7 +22,7 @@ const placeOf = (el, name) => el.querySelectorAll("nav a, a.phone-bar-place").fi
 const all = [["Today", "house"], ["Issues", "circle-dot"], ["Repositories", "folder-git-2"], ["Agents", "bot"], ["Artifacts", "file"]];
 const placesOf = (names, says = "") => all.filter(([name]) => names.includes(name)).map(([name, glyph]) => ({ name, glyph, href: "/acme/" + name.toLowerCase(), ...(name === "Today" ? {} : { rows: () => menuItem("All " + name.toLowerCase() + says) }) }));
 const everyPlace = all.map(([name]) => name);
-const member = (now = {}) => ({ homeHref: "/", conversation: conversationButton(), organization: { name: "Acme", rows: () => menuItem("Settings") }, places: placesOf(everyPlace), currentHref: "/acme/today",
+const member = (now = {}) => ({ homeHref: "/", chat: islandChat("⌘J"), organization: { name: "Acme", rows: () => menuItem("Settings") }, places: placesOf(everyPlace), currentHref: "/acme/today",
   viewer: { name: "Noa Levi", rows: () => menuItem("Sign out") }, ...now });
 const visitor = (now = {}) => ({ homeHref: "/", organization: { name: "Acme" }, places: [{ name: "Repositories", href: "/acme/repositories", glyph: "folder-git-2" }], currentHref: "/acme/repositories", viewer: { signInHref: "/sign-in" }, ...now });
 
@@ -38,9 +37,8 @@ const pressDown = (link) => { link.focus(); link.dispatchEvent({ type: "keydown"
 
 // said is what el holds, in order: each link by where it leads, each button by its name, with what it opens and how it
 // stands, and the words that are neither.
-const said = (el) => el.querySelectorAll("a, button, .island-name, .phone-header-parent, .island-divider, .island-room").flatMap((part) => {
+const said = (el) => el.querySelectorAll("a, button, .island-name, .phone-header-parent, .island-divider").flatMap((part) => {
   if (part.matches("hr")) return "|";
-  if (part.matches(".island-room")) return part.children.every((child) => child.hidden) ? "(room)" : [];
   if (part.matches("span")) return part.closest("button") ? [] : part.textContent;
   const name = part.getAttribute("aria-label") ?? part.textContent;
   return [name, part.getAttribute("href") && "to " + part.getAttribute("href"), part.getAttribute("aria-haspopup") && "opens", part.getAttribute("aria-current") && "current"].filter(Boolean).join(" ");
@@ -48,27 +46,35 @@ const said = (el) => el.querySelectorAll("a, button, .island-name, .phone-header
 
 test("what stands on the island and on a phone's bars, for whom", async (t) => {
   const home = "Cobranch: home to /";
-  const hidden = conversationButton();
-  hidden.hidden = true;
   const cases = [
     { name: "a member's island", el: () => island(member()).el, want: [home, "Acme opens", "|", "Today to /acme/today current", "Issues to /acme/issues opens", "Repositories to /acme/repositories opens", "Agents to /acme/agents opens",
-      "Artifacts to /acme/artifacts opens", "Conversation", "Your account, Noa Levi opens"] },
-    { name: "a member who may not see the agents", el: () => island(member({ places: placesOf(["Today", "Issues"]) })).el, want: [home, "Acme opens", "|", "Today to /acme/today current", "Issues to /acme/issues opens", "Conversation", "Your account, Noa Levi opens"] },
-    { name: "a page with no conversation, whose button leaves its room", el: () => island(member({ conversation: hidden, places: [] })).el, want: [home, "Acme opens", "|", "(room)", "Conversation", "Your account, Noa Levi opens"] },
-    { name: "a page that is none of the places", el: () => island(member({ places: placesOf(["Issues"]), currentHref: null })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "Conversation", "Your account, Noa Levi opens"] },
-    { name: "Search, before the conversation's room", el: () => island(member({ search: islandSearch("⌘K"), places: placesOf(["Issues"]) })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "|", "Search", "Conversation", "Your account, Noa Levi opens"] },
-    { name: "ways to donate, after Search", el: () => island(member({ search: islandSearch("⌘K"), donate: islandDonate([]), places: placesOf(["Issues"]) })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "|", "Search", "Donate opens", "Conversation", "Your account, Noa Levi opens"] },
+      "Artifacts to /acme/artifacts opens", "|", "Chat", "Your account, Noa Levi opens"] },
+    { name: "a member who may not see the agents", el: () => island(member({ places: placesOf(["Today", "Issues"]) })).el, want: [home, "Acme opens", "|", "Today to /acme/today current", "Issues to /acme/issues opens", "|", "Chat", "Your account, Noa Levi opens"] },
+    { name: "a page that is none of the places", el: () => island(member({ places: placesOf(["Issues"]), currentHref: null })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "|", "Chat", "Your account, Noa Levi opens"] },
+    { name: "Search, after Chat", el: () => island(member({ search: islandSearch("⌘K"), places: placesOf(["Issues"]) })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "|", "Chat", "Search", "Your account, Noa Levi opens"] },
+    { name: "ways to donate, after Search", el: () => island(member({ search: islandSearch("⌘K"), donate: islandDonate([]), places: placesOf(["Issues"]) })).el, want: [home, "Acme opens", "|", "Issues to /acme/issues opens", "|", "Chat", "Search", "Donate opens", "Your account, Noa Levi opens"] },
     { name: "a visitor's island", el: () => island(visitor()).el, want: [home, "Acme", "|", "Repositories to /acme/repositories current", "|", "Sign in to /sign-in"] },
-    { name: "a phone's header at a place", el: () => phoneHeader(member()).el, want: [home, "Acme opens", "Conversation", "Your account, Noa Levi opens"] },
-    { name: "a phone's header with Search", el: () => phoneHeader(member({ search: phoneSearch() })).el, want: [home, "Acme opens", "Search", "Conversation", "Your account, Noa Levi opens"] },
-    { name: "a phone's header with Search, inside a place", el: () => phoneHeader(member({ search: phoneSearch(), parent: { name: "Issues", href: "/acme/issues" } })).el, want: ["Back to Issues to /acme/issues", "Issues", "Search", "Conversation"] },
-    { name: "a phone's header inside a place", el: () => phoneHeader(member({ parent: { name: "Issues / KF-61", href: "/acme/issues" }, more: () => [] })).el, want: ["Back to Issues / KF-61 to /acme/issues", "Issues / KF-61", "Conversation", "More opens"] },
-    { name: "a phone's header inside a place with nothing else to do", el: () => phoneHeader(member({ parent: { name: "Issues", href: "/acme/issues" } })).el, want: ["Back to Issues to /acme/issues", "Issues", "Conversation"] },
+    { name: "a phone's header at a place", el: () => phoneHeader(member()).el, want: [home, "Acme opens", "Your account, Noa Levi opens"] },
+    { name: "a phone's header with Search", el: () => phoneHeader(member({ search: phoneSearch() })).el, want: [home, "Acme opens", "Search", "Your account, Noa Levi opens"] },
+    { name: "a phone's header with Search, inside a place", el: () => phoneHeader(member({ search: phoneSearch(), parent: { name: "Issues", href: "/acme/issues" } })).el, want: ["Back to Issues to /acme/issues", "Issues", "Search"] },
+    { name: "a phone's header inside a place", el: () => phoneHeader(member({ parent: { name: "Issues / KF-61", href: "/acme/issues" }, more: () => [] })).el, want: ["Back to Issues / KF-61 to /acme/issues", "Issues / KF-61", "More opens"] },
+    { name: "a phone's header inside a place with nothing else to do", el: () => phoneHeader(member({ parent: { name: "Issues", href: "/acme/issues" } })).el, want: ["Back to Issues to /acme/issues", "Issues"] },
     { name: "a visitor's phone header", el: () => phoneHeader(visitor()).el, want: [home, "Acme", "Sign in to /sign-in"] },
     { name: "a visitor's phone header inside a place, where they still sign in", el: () => phoneHeader(visitor({ parent: { name: "Repositories", href: "/acme" } })).el, want: ["Back to Repositories to /acme", "Repositories", "Sign in to /sign-in"] },
     { name: "a phone's bar", el: () => phoneBar(member({ places: placesOf(["Today", "Issues"]), currentHref: "/acme/issues" })).el, want: ["Today to /acme/today", "Issues to /acme/issues opens current"] },
   ];
   for (const { name, el, want } of cases) await t.test(name, () => assert.deepEqual(said(el()), want));
+});
+
+test("the buttons that open the chat with an agent say once one answered there", () => {
+  for (const button of [islandChat("⌘J"), phoneChat()]) {
+    const now = () => [button.getAttribute("aria-label"), button.classList.contains("chat-answered")];
+    assert.deepEqual(now(), ["Chat", false]);
+    showAnswered(button, true);
+    assert.deepEqual(now(), ["Chat, an agent answered", true]);
+    showAnswered(button, false);
+    assert.deepEqual(now(), ["Chat", false]);
+  }
 });
 
 test("a press of Sign in is heard before it is followed", () => {
@@ -157,17 +163,16 @@ test("the focus stays where it was as what holds changes", async (t) => {
     { name: "the mark, beside the organization's name", build: island, held: {}, label: "Cobranch: home", now: { organization: { name: "Globex" } }, isSame: true },
     { name: "Sign in, which leads back to another page", build: phoneHeader, held: { viewer: { signInHref: "/sign-in" } }, label: "Sign in", now: { viewer: { signInHref: "/sign-in?next=/acme" } } },
     { name: "the avatar, once its viewer signed out", build: island, held: {}, label: "Your account, Noa Levi", now: { viewer: { signInHref: "/sign-in" } }, want: "Sign in" },
-    { name: "a phone's conversation button, going inside a place", build: phoneHeader, held: {}, label: "Conversation", now: inside, isSame: true },
     { name: "a phone's Search, going inside a place", build: phoneHeader, held: {}, label: "Search", now: inside, isSame: true },
-    { name: "and back", build: phoneHeader, held: inside, label: "Conversation", now: {}, isSame: true },
+    { name: "and back", build: phoneHeader, held: inside, label: "Search", now: {}, isSame: true },
     { name: "a phone's More, as the page's parent is renamed", build: phoneHeader, held: inside, label: "More", now: { ...inside, parent: { name: "Epics", href: "/acme/epics" } }, isSame: true },
     { name: "a phone's way back", build: phoneHeader, held: inside, label: "Back to Issues", now: { parent: { name: "Epics", href: "/acme/epics" } }, want: "Back to Epics" },
   ];
   const labelOf = (part) => part.getAttribute("aria-label") ?? part.textContent;
   for (const { name, build, held, label, now, want = label, isSame = false } of cases) {
     await t.test(name, () => {
-      const conversation = conversationButton(), search = phoneSearch();
-      const { el, show } = build(member({ search, conversation, ...held }));
+      const chat = islandChat("⌘J"), search = phoneSearch();
+      const { el, show } = build(member({ search, chat, ...held }));
       body.append(el);
       const had = el.querySelectorAll("a, button").find((part) => labelOf(part) === label);
       // As in a browser, one that is taken out loses the focus, wherever it is put.
@@ -175,7 +180,7 @@ test("the focus stays where it was as what holds changes", async (t) => {
       const { remove } = had;
       had.remove = () => { blurCount++; remove.call(had); };
       had.focus();
-      show(member({ search, conversation, ...now }));
+      show(member({ search, chat, ...now }));
       assert.deepEqual([labelOf(document.activeElement), document.activeElement === had, blurCount], [want, isSame, isSame ? 0 : 1]);
     });
   }

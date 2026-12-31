@@ -21,7 +21,7 @@ repoPages.set("archived", await import("../public/assets/pages/repo/archived.js"
 const member = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read"] }, visitor = { ...member, viewerPermissions: [] };
 const nobody = () => false;
 // page is a page the shell drew: its main element, with crumbs after its organization's.
-const page = (org, ...crumbs) => frame({ org: null, can: nobody, crumbs: [{ label: org.name, href: "/acme" }, ...crumbs], subject: null });
+const page = (org, ...crumbs) => frame({ org: null, can: nobody, crumbs: [{ label: org.name, href: "/acme" }, ...crumbs] });
 // trail is the breadcrumbs of the page drawn last, which stand beside those of the page before until it shows; a page outside
 // the shell has none.
 const trail = () => app.querySelectorAll(".crumbs").at(-1);
@@ -94,7 +94,7 @@ test("a page names itself once it has read what it shows, unless the viewer left
     "/orgs/acme/issues/2": { number: 2, identifier: "ACME-2", title: "Search", repository: { slug: "web" } }, "/orgs/acme/issues/2/timeline": { entries: [], updatesCursor: "1", counts: { types: [], authors: [], keptCount: 0 } }, "/orgs/acme/issues/2/relations": { relations: [] },
     "/orgs/acme/issues/2/branches": { branches: [] }, "/orgs/acme/issues/2/artifacts": { artifacts: [] }, "/orgs/acme/repos": { repositories: [repo] } });
   const agents = { label: "Agents", href: "/acme/agents" };
-  const repositoryPage = (sub, of) => showRepository(member, nobody, { label: "Acme", href: "/acme" }, null, "web", sub, [of]);
+  const repositoryPage = (sub, of) => showRepository(member, nobody, { label: "Acme", href: "/acme" }, "web", sub, [of]);
   const cases = [
     { name: "an agent's page", path: "/orgs/acme/agents/a1", draw: () => showAgent(member, page(member, agents, { label: "Agent" }), nobody, "a1", ""),
       want: { crumbs: ["Acme → /acme", "Agents → /acme/agents", "Builder"], title: "Builder · Cobranch" } },

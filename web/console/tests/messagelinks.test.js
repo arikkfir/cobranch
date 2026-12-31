@@ -1,12 +1,11 @@
-// Tests of opening a message's link (#message-<id>), in the page's conversation (lib/chat.js conversation) and on the lines
-// of an archived branch's diff (lib/diff.js, lib/diffthreads.js): the thread that holds the message opens, resolved or
-// outdated too, the message comes into view, in a file that With comments leaves out too, and is marked; a message the
-// conversation doesn't hold says so. The page that reviews a live branch's change has its own tests (change.test.js). A
-// link the address names after the conversation drew moves the mark, or clears it and the notice once it
-// names none, a Markdown file's thread shows its lines without changing the viewer's view, and a link to a branch only
-// archived opens it, on the tab and at the message the link names (lib/branch.js noLiveBranch). And Copy link,
-// which copies the link the API answers. And a link inside a message, which keeps its title,
-// and opens in the Console, at its whole address, only when it names one of its pages. Run with `node --test web/console/tests/`.
+// Tests of opening a message's link (#message-<id>) on the lines of an archived branch's diff (lib/diff.js,
+// lib/diffthreads.js): the thread that holds the message opens, resolved or outdated too, and the message comes into view, in
+// a file that With comments leaves out too, and is marked. The page that reviews a live branch's change has its own tests
+// (change.test.js), and so have an activity (activity.test.js) and the chats with an agent (agentchatpage.test.js). A Markdown
+// file's thread shows its lines without changing the viewer's view, and a link to a branch only archived opens it, on the tab
+// and at the message the link names (lib/branch.js noLiveBranch). And Copy link, which copies the link the API answers. And a
+// link inside a message, which keeps its title, and opens in the Console, at its whole address, only when it names one of its
+// pages. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ScrolledPage } from "./support/scrolledpage.js";
@@ -100,8 +99,8 @@ Object.defineProperty(globalThis, "navigator", { configurable: true, value: { cl
 
 const branch = "/orgs/acme/repos/web/branches/x";
 const at = { blob: (sha, path) => "/acme/web/blob/" + sha + "/" + path };
-// subject is the branch's conversation, as the host shows it.
-const subject = { key: "branch:acme/web/x", placement: "beside", chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true, at };
+// subject is what is said about the branch.
+const subject = { key: "branch:acme/web/x", activityHref: "/acme/web/branches/x", chat: branch + "/chat", timeline: branch + "/timeline", post: true, moderate: true, at };
 const ada = { id: "p1", displayName: "Ada", username: "ada" };
 const message = (id, extra = {}) => ({ id, version: 1, body: "About " + id + ".", author: ada, createdAt: "2026-12-18T09:00:00Z", ...extra });
 const resolved = { resolvedAt: "2026-12-18T10:00:00Z" };
@@ -130,52 +129,25 @@ globalThis.fetch = (url) => {
   if (u.pathname.endsWith("/archived-branches")) return answer({ branches: archivedBranches });
   return new Promise(() => {}); // the chat's updates, a Markdown file's preview and a page drawn after a redirect, which never come
 };
-const { conversation, messageNodes } = await import("../public/assets/lib/chat.js");
+const { messageNodes } = await import("../public/assets/lib/chat.js");
 const { diffCards } = await import("./support/diffcards.js");
 const { noLiveBranch } = await import("../public/assets/lib/branch.js");
 const { follow } = await import("../public/assets/lib/markdown.js");
 const place = await import("../public/assets/lib/place.js");
 const { config, setConfig } = await import("../public/assets/lib/state.js");
-const { converse, conversationElement, setOpen } = await import("../public/assets/lib/conversationhost.js");
 
 // addressing has the viewer arrive at the page's address with anchor hash; opening, at the link of message id.
 const addressing = (hash) => { Object.assign(globalThis.location, { hash, href: "http://console.test/acme/web/branches/x" + hash }); place.arrive(); };
 const opening = (id) => addressing("#message-" + id);
 
-// shown is what a link shows: how many messages are marked, whether the thread of the one marked is open, what the
-// message brought into view last says ("Deleted" for one deleted), and whether the conversation says the message isn't there.
+// shown is what a link shows: how many messages are marked, whether the thread of the one marked is open, and what the
+// message brought into view last says ("Deleted" for one deleted).
 const shown = (el) => {
   const linked = all(el, hasClass("message-linked"));
   const thread = linked[0] ? linked[0].closest(".thread-messages") : null;
-  const missing = find(el, hasClass("notice-info"));
   const said = scrolled.length ? textOf(find(scrolled.at(-1), (p) => p.tagName === "p")).replace(/^Deleted.*/, "Deleted") : null;
-  return { marked: linked.length, open: !!thread && !thread.hidden, inView: said, missing: !!missing && !missing.hidden };
+  return { marked: linked.length, open: !!thread && !thread.hidden, inView: said };
 };
-
-test("opening a message's link in its conversation", async (t) => {
-  const cases = [
-    { name: "a reply in an open thread opens, comes into view and is marked", pages: [[thread("t1")]], id: "t1m2",
-      want: { marked: 1, open: true, inView: "About t1m2.", missing: false } },
-    { name: "a reply in a resolved thread opens it", pages: [[thread("t1", resolved)]], id: "t1m2",
-      want: { marked: 1, open: true, inView: "About t1m2.", missing: false } },
-    { name: "a message on an older page shows once the conversation reads it", pages: [[thread("t2")], [thread("t1")]], id: "t1m2",
-      want: { marked: 1, open: true, inView: "About t1m2.", missing: false } },
-    { name: "a deleted message opens as deleted, marked", pages: [[thread("t1", {}, deleted)]], id: "t1m2",
-      want: { marked: 1, open: true, inView: "Deleted", missing: false } },
-    { name: "a message the conversation doesn't hold says so", pages: [[thread("t1")]], id: "gone",
-      want: { marked: 0, open: false, inView: null, missing: true } },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      pages = c.pages;
-      scrolled.length = 0;
-      opening(c.id);
-      const el = await conversation(subject, new AbortController().signal);
-      for (let i = 0; i < 5; i++) await tick();
-      assert.deepEqual(shown(el), c.want);
-    });
-  }
-});
 
 test("opening a message's link on a change's lines", async (t) => {
   const outdated = { outdated: true, position: undefined, anchor: { sha: "old", path: "a.go", startLine: 9, endLine: 9 } };
@@ -196,8 +168,7 @@ test("opening a message's link on a change's lines", async (t) => {
       opening(c.id);
       const { el: parts } = await diffCards(branch + "/diff", at, { chat: subject });
       for (let i = 0; i < 3; i++) await tick();
-      const { marked, open, inView } = shown(parts);
-      assert.deepEqual({ marked, open, inView }, c.want);
+      assert.deepEqual(shown(parts), c.want);
     });
   }
 });
@@ -220,55 +191,6 @@ test("a message's link brings it into view on the lines once each time the viewe
       c.before();
       await drawn();
       assert.deepEqual(scrolled.map((el) => textOf(find(el, (p) => p.tagName === "p"))), c.want);
-    });
-  }
-});
-
-// linkShown is what the messages marked say, and whether the conversation says the message a link names isn't there.
-const linkShown = (el) => ({ marked: all(el, hasClass("message-linked")).map((m) => textOf(find(m, (p) => p.tagName === "p"))),
-  missing: !!find(el, (b) => hasClass("notice-info")(b) && !b.hidden) });
-
-test("a link the address names after the conversation drew moves the mark", async (t) => {
-  const cases = [
-    { name: "another message's link marks it, and only it", from: "#message-t1m1", to: "#message-t1m2", want: { marked: ["About t1m2."], missing: false } },
-    { name: "a thread's link marks no message", from: "#message-t1m1", to: "#thread-t1", want: { marked: [], missing: false } },
-    { name: "a message's link marks it in a conversation drawn without one", from: "", to: "#message-t1m2", want: { marked: ["About t1m2."], missing: false } },
-    { name: "a message's link after one the conversation doesn't hold hides the notice", from: "#message-gone", to: "#message-t1m2",
-      want: { marked: ["About t1m2."], missing: false } },
-    { name: "an address without a link marks nothing", from: "#message-t1m1", to: "", want: { marked: [], missing: false } },
-    { name: "an address without a link hides the notice", from: "#message-gone", to: "", want: { marked: [], missing: false } },
-  ];
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      pages = [[thread("t1")]];
-      addressing(c.from);
-      const el = await conversation(subject, new AbortController().signal);
-      for (let i = 0; i < 5; i++) await tick();
-      addressing(c.to);
-      await el.reveal();
-      assert.deepEqual(linkShown(el), c.want);
-    });
-  }
-});
-
-test("the conversation forgets the message a link named once the page's address names none", async (t) => {
-  const cases = [
-    { name: "the message marked", from: "#message-t1m1", want: { marked: [], missing: false } },
-    { name: "the notice a message the conversation doesn't hold showed", from: "#message-gone", want: { marked: [], missing: false } },
-  ];
-  setOpen(true);
-  for (const c of cases) {
-    await t.test(c.name, async () => {
-      pages = [[thread("t1")]];
-      // Each case's own conversation, which the host draws anew.
-      const page = { ...subject, key: subject.key + c.from };
-      addressing(c.from);
-      converse(page);
-      for (let i = 0; i < 8; i++) await tick();
-      addressing("");
-      converse(page);
-      for (let i = 0; i < 3; i++) await tick();
-      assert.deepEqual(linkShown(conversationElement()), c.want);
     });
   }
 });
@@ -345,7 +267,8 @@ test("Copy link copies the link the API answers", async (t) => {
       pages = [[{ ...thread("t1"), messages: [message("t1m1", { url: c.url })] }]];
       copied.length = 0;
       Object.assign(globalThis.location, { hash: "", href: "http://console.test/acme/web/branches/x" });
-      const el = await conversation(subject, new AbortController().signal);
+      const { el } = await diffCards(branch + "/diff", at, { chat: subject });
+      for (let i = 0; i < 3; i++) await tick();
       const button = find(el, (b) => b.tagName === "button" && b.getAttribute("aria-label") === "Copy link");
       if (button) button.click();
       await tick();

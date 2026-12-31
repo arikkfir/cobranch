@@ -233,6 +233,12 @@ func event(ctx context.Context, q *queries.Queries, actorID uuid.UUID, kind stri
 // orgEvent appends to the activity log an event that happened in organization orgID, or in none when nil, with the
 // app the actor acted through (actingApp).
 func orgEvent(ctx context.Context, q *queries.Queries, orgID *uuid.UUID, actorID uuid.UUID, kind string, subjectID uuid.UUID, details map[string]any) error {
+	return readersEvent(ctx, q, orgID, actorID, kind, subjectID, nil, details)
+}
+
+// readersEvent is orgEvent of an event that the readers of message readersMessageID alone read, or everyone who reads
+// the organization's when it is nil.
+func readersEvent(ctx context.Context, q *queries.Queries, orgID *uuid.UUID, actorID uuid.UUID, kind string, subjectID uuid.UUID, readersMessageID *uuid.UUID, details map[string]any) error {
 	if details == nil {
 		details = map[string]any{}
 	}
@@ -240,7 +246,7 @@ func orgEvent(ctx context.Context, q *queries.Queries, orgID *uuid.UUID, actorID
 	if err != nil {
 		return fmt.Errorf("encoding the event's details: %w", err)
 	}
-	params := queries.InsertEventParams{ActorID: actorID, Kind: kind, SubjectID: &subjectID, Details: encoded, OrgID: orgID}
+	params := queries.InsertEventParams{ActorID: actorID, Kind: kind, SubjectID: &subjectID, Details: encoded, OrgID: orgID, ReadersMessageID: readersMessageID}
 	if app, ok := actingApp(ctx, actorID); ok {
 		params.ClientID, params.ClientName = &app.ID, &app.Name
 	}

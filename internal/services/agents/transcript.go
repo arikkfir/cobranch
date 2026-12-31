@@ -227,7 +227,8 @@ func (s *Service) Work(ctx context.Context, v Viewer) (Work, error) {
 }
 
 // readable finds one of the organization's tasks whose transcript v reads: the task's own token reads it; others take
-// what reading the task takes, and, for a task that names no repository, being its assigner or org.principals.manage.
+// what reading the task takes, and, for a task that names no repository, being its assigner, a reader of the message for
+// some that asked for it, or org.principals.manage.
 func (s *Service) readable(ctx context.Context, v Viewer, orgID uuid.UUID, number int64) (Task, error) {
 	if id, ok := working(ctx, v); ok {
 		t, err := s.store.Task(ctx, orgID, number)
@@ -236,7 +237,7 @@ func (s *Service) readable(ctx context.Context, v Viewer, orgID uuid.UUID, numbe
 		}
 	}
 	t, err := s.Task(ctx, v, orgID, number)
-	if err != nil || t.RepoID != uuid.Nil || (t.AssignedBy != nil && t.AssignedBy.ID == v.ID) {
+	if err != nil || t.RepoID != uuid.Nil || t.ReadersMessageID != uuid.Nil || (t.AssignedBy != nil && t.AssignedBy.ID == v.ID) {
 		return t, err
 	}
 	if _, err := s.require(ctx, v, orgID, orgs.PermPrincipalsManage); err != nil {

@@ -1,5 +1,4 @@
 import { activitySpecimens } from "../lib/activityspecimens.js";
-import { askBarSpecimens } from "../lib/askbarspecimens.js";
 import { logo, mark, markSmall } from "../lib/brand.js";
 import { containerSpecimens } from "../lib/containerspecimens.js";
 import { h } from "../lib/dom.js";
@@ -31,8 +30,7 @@ import { pill } from "../lib/ui/status.js";
 // file, a family at a time, and /help/components draws them all and the brand's marks, in the file's order and under its
 // names, so a reviewer holds the page beside the file's Components page, in either theme, and a designer finds which code a
 // component is. A family with builders (lib/ui/) is drawn by them, in each state the file draws; the others by their classes
-// alone (components.css), until their slice. What differs from Figma is a bug here or in the file. The conversation's header
-// (lib/shell.css) is drawn around the page, not on it.
+// alone (components.css), until their slice. What differs from Figma is a bug here or in the file.
 
 export const view = (rest) => ({ components: "help.components" })[rest[0]] || "help";
 export const crumbs = ({ rest }) => rest[0] === "components" ? [{ label: "Help", href: base + "help" }, { label: "Components" }] : [{ label: "Help" }];
@@ -49,7 +47,7 @@ const families = () => [
   { name: "Actions", sections: [actions()] },
   { name: "Choices and fields", sections: [choices(), options(), fields(), sentenceSpecimens()] },
   { name: "Status and people", sections: statusSpecimens() },
-  { name: "Getting around", sections: [...shellSpecimens(), ...askBarSpecimens(), ...paletteSpecimens()] },
+  { name: "Getting around", sections: [...shellSpecimens(), ...paletteSpecimens()] },
   { name: "Overlays", sections: overlaySpecimens() },
   { name: "Containers", sections: containerSpecimens() },
   { name: "Data", sections: dataSpecimens() },

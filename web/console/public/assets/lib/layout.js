@@ -1,10 +1,10 @@
 // The app shell every signed-in page sits in: the island, or on a phone its header and its bar of places, which stand as
-// the document scrolls the page under them, the breadcrumbs and the heading over the page, the ask bar, the
-// palette, and the conversation's host; and the Panel a page outside it draws (signing in, the welcome, a page that couldn't load).
+// the document scrolls the page under them, the breadcrumbs and the heading over the page, the
+// palette, and the chat with an agent; and the Panel a page outside it draws (signing in, the welcome, a page that
+// couldn't load).
 
-import { askBarButton, askBarElement, isWritingInAskBar, leaveAskBar } from "./askbar.js";
+import { agentChatElement, islandChatButton, isWritingInChat, leaveChat, phoneChatButton, setChatPage } from "./agentchat.js";
 import { credit } from "./brand.js";
-import { closeOverPage, conversationElement, conversationToggle, converse, leave, showGiven } from "./conversationhost.js";
 import { app, h } from "./dom.js";
 import { currentHref, shellOf } from "./island.js";
 import { replaceKeeping } from "./keepstate.js";
@@ -14,6 +14,7 @@ import { arrival, openAtPlace } from "./place.js";
 import { previewNotice, previewing } from "./preview.js";
 import { endProgress } from "./progress.js";
 import { setScrollTop } from "./scroll.js";
+import { stopGoneActivities } from "./shownactivity.js";
 import { base, config, me } from "./state.js";
 import { dropPendingPage, showPage } from "./swap.js";
 import { setTheme, theme, themes } from "./theme.js";
@@ -28,12 +29,13 @@ let outsideArrival = null;
 // that it still held back (lib/swap.js), and ends the line of the move there. It opens at its top, whatever page the
 // document scrolled before it, and one that draws itself again, as the welcome does, stays where it is read.
 export function showOutside({ class: className }, ...nodes) {
-  leave();
+  setChatPage(null);
   closeMenu();
   closePalette(false);
   dropPendingPage();
   document.body.className = className;
   app.replaceChildren(...nodes);
+  stopGoneActivities();
   endProgress();
   if (outsideArrival !== arrival) setScrollTop(0);
   outsideArrival = arrival;
@@ -68,12 +70,12 @@ export function themeSwitch({ size = "m", isNamed = true, onSaved = () => {} } =
 // (lib/tabs.js), each a link to its page.
 export const pageHeading = ({ facets, class: layoutClass, ...header }) => h("div", { class: "app-page-heading" + (layoutClass ? " " + layoutClass : "") }, pageHeader(header), facets);
 
-// The shell's elements, which every page shown in it keeps, the ask bar and the palette among them, and the conversation's host above all: it keeps following its conversation
-// while the viewer moves between pages. island, header and bar show what they are told (lib/ui/shell.js).
+// The shell's elements, which every page shown in it keeps, the palette among them, and the chat with an agent, which stays
+// open while the viewer moves between pages. island, header and bar show what they are told (lib/ui/shell.js).
 let shell = null;
 // latest is what the page that the shell drew last gave it: main, its main element, org, can, crumbs, its breadcrumbs,
-// trail, the element that holds them, subject, the conversation's, and held, what the island and a phone's header and bar
-// hold (lib/island.js shellOf), and list, as frame takes it; then pathname, the address it is at, and isLeft, once the
+// trail, the element that holds them, and held, what the island and a phone's header and bar hold (lib/island.js shellOf), and
+// list, as frame takes it; then pathname, the address it is at, and isLeft, once the
 // viewer moves on from it.
 let latest = null;
 // movedFrom is what had the focus as the viewer last moved to another address, until the page there takes it.
@@ -105,10 +107,10 @@ function build() {
   const { island: held, phone } = latest.held;
   const content = h("div", { class: "app-content" });
   const donate = config.donationLinks?.length ? islandDonate(config.donationLinks) : null;
-  const parts = { island: island({ homeHref: base, search: searchButton(), donate, conversation: conversationToggle(), ...held }), header: phoneHeader({ homeHref: base, search: phoneSearchButton(), conversation: conversationToggle(), ...phone }), bar: phoneBar(phone), actions: phoneActions() };
+  const parts = { island: island({ homeHref: base, chat: islandChatButton(), search: searchButton(), donate, ...held }), header: phoneHeader({ homeHref: base, search: phoneSearchButton(), ...phone }), bar: phoneBar(phone), actions: phoneActions() };
   const skip = secondaryButton("Skip to the page", { class: "app-skip", href: "#page", onclick: (e) => { e.preventDefault(); focusPage(); } });
-  const root = h("div", { class: me ? "app" : "app app-signed-out" }, skip, h("div", { class: "app-wide" }, parts.island.el), h("div", { class: "app-phone" }, parts.header.el, h("div", { class: "app-phone-foot" }, parts.bar.el, parts.actions.el, askBarButton())),
-    h("div", { class: "app-body" }, content, me ? null : h("footer", { class: "app-credit" }, credit), askBarElement(), paletteElement(), conversationElement()));
+  const root = h("div", { class: me ? "app" : "app app-signed-out" }, skip, h("div", { class: "app-wide" }, parts.island.el), h("div", { class: "app-phone" }, parts.header.el, h("div", { class: "app-phone-foot" }, parts.bar.el, parts.actions.el, phoneChatButton())),
+    h("div", { class: "app-body" }, content, me ? null : h("footer", { class: "app-credit" }, credit), paletteElement(), agentChatElement()));
   return { root, content, ...parts };
 }
 
@@ -123,25 +125,23 @@ function focusPage(options) {
   heading.focus(options);
 }
 
-// showMove says at once that the viewer moves to the address shown, whose page is still to be read: what is open closes, a
-// conversation or an ask bar that covers the page too, and the place that the address is in becomes the current one.
+// showMove says at once that the viewer moves to the address shown, whose page is still to be read: what is open closes, a chat
+// that covers the page too, and the place that the address is in becomes the current one.
 export function showMove() {
   movedFrom = document.activeElement;
   if (latest) latest.isLeft = true;
   closeMenu();
   closePalette(false);
-  closeOverPage();
-  leaveAskBar();
+  leaveChat();
   if (shell?.root.isConnected) tellShell();
 }
 
 // takeFocus has a page that shows after a move take the focus, in the field that it says comes first (autofocus), which a
 // browser heeds only as the Console loads, or else at its head, unless its viewer put it elsewhere meanwhile, or writes in
-// the conversation or in the ask bar, which stay as the page changes.
+// the chat, which stays as the page changes.
 function takeFocus() {
   const focused = document.activeElement;
-  const isWriting = isWritingInAskBar() || (!conversationElement().hidden && conversationElement().contains(focused) && focused.matches("textarea, input"));
-  if (movedFrom && !isWriting && [movedFrom, document.body].includes(focused)) {
+  if (movedFrom && !isWritingInChat() && [movedFrom, document.body].includes(focused)) {
     const field = shown("main [autofocus]:enabled");
     if (field) field.focus();
     else focusPage({ preventScroll: true });
@@ -188,14 +188,13 @@ export const nameCrumb = (main, last) => recrumb(main, [...(latest?.crumbs ?? []
 // with can, or of no organization when org is null; the breadcrumbs, each { label, href, code }, the last the page shown,
 // whose trailHidden says that they name the browser's tab and a phone's way back alone, under a title that says as much,
 // and whose isTitled says it of that last one alone, so that the others still lead up from the page;
-// the heading above the page, when its group of pages has one (pageHeading); and its conversation's subject, as a page's
-// module names it (lib/conversationhost.js); and list, the address of the list that the page is one of, "above" for the page
+// the heading above the page, when its group of pages has one (pageHeading); and list, the address of the list that the page is one of, "above" for the page
 // above it in its breadcrumbs, or nothing. A preview's page says so first, under its breadcrumbs.
-export function frame({ org, can, crumbs, subject, head, list }) {
+export function frame({ org, can, crumbs, head, list }) {
   const main = h("main", { class: "page" });
   // A page that draws itself again keeps what its viewer did to it (lib/keepstate.js).
   main.replaceChildren = (...nodes) => replaceKeeping(main, nodes);
-  latest = { main, org, can, crumbs, trail: h("div", { class: "app-crumbs", hidden: Boolean(crumbs.at(-1)?.trailHidden) }, trailOf(crumbs)), subject, list, held: shellOf(org, can), pathname: location.pathname, isLeft: false };
+  latest = { main, org, can, crumbs, trail: h("div", { class: "app-crumbs", hidden: Boolean(crumbs.at(-1)?.trailHidden) }, trailOf(crumbs)), list, held: shellOf(org, can), pathname: location.pathname, isLeft: false };
   shell ??= build();
   // What opened from the page before goes with it. What opened from the island since the move stays.
   closeMenuIn(shell.content);
@@ -203,12 +202,12 @@ export function frame({ org, can, crumbs, subject, head, list }) {
   const isDrawn = shell.root.isConnected;
   if (!isDrawn) app.replaceChildren(shell.root);
   const notice = previewing() && org ? previewNotice(org) : null;
-  showPage(shell.content, [latest.trail, notice, head, main].filter(Boolean), main, isDrawn, { isRedraw: () => !movedFrom, onShow: () => { showGiven(); takeFocus(); } });
+  showPage(shell.content, [latest.trail, notice, head, main].filter(Boolean), main, isDrawn, { isRedraw: () => !movedFrom, onShow: () => { stopGoneActivities(); takeFocus(); } });
   tellShell();
   nameWindow();
   setPalettePage(org, can);
+  setChatPage(org, can);
   openAtPlace(main);
-  converse(subject, can("agents.assign"));
   return main;
 }
 
@@ -217,7 +216,7 @@ export function frame({ org, can, crumbs, subject, head, list }) {
 export function frameAddress(org, can) {
   const address = location.pathname.slice(base.length);
   const crumbs = address ? [...(org ? [{ label: org.name, href: base + org.slug }] : []), { label: address, code: true }] : [{ label: "Home" }];
-  return frame({ org, can, crumbs, subject: null });
+  return frame({ org, can, crumbs });
 }
 
 // frameAgain draws the shell for what stands in the place of a page that can't show, and answers its main element, with
@@ -225,8 +224,8 @@ export function frameAddress(org, can) {
 // null while there is no shell yet.
 export function frameAgain() {
   if (!latest) return null;
-  const { org, can, crumbs, subject, list, pathname } = latest;
-  return { org, can, main: pathname === location.pathname ? frame({ org, can, crumbs, subject, list }) : frameAddress(org, can) };
+  const { org, can, crumbs, list, pathname } = latest;
+  return { org, can, main: pathname === location.pathname ? frame({ org, can, crumbs, list }) : frameAddress(org, can) };
 }
 
 // hasDrawn is whether the page of the address shown drew something in the shell since the viewer moved there.

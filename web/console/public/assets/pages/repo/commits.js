@@ -1,6 +1,5 @@
 import { annotationIcons } from "../../lib/annotations.js";
 import { api, apiPage } from "../../lib/api.js";
-import { branchSubject } from "../../lib/chat.js";
 import { copyIcon, refPicker } from "../../lib/code.js";
 import { commitLanes } from "../../lib/commitlanes.js";
 import { h } from "../../lib/dom.js";
@@ -22,13 +21,6 @@ export const under = "branches";
 // Its own sentence opens it, in place of the repository's heading.
 export const heading = false;
 export const crumbs = () => [{ label: "Commits" }];
-// subject is the branch's conversation, on its history, which opens over it; a tag's or a commit's has none.
-export const placement = "over";
-export const subject = ({ org, repo, path, at, rest, can }) => {
-  const ref = rest.join("/") || "main";
-  return api("GET", path + "/branches/" + encodeURIComponent(ref)).then(() => branchSubject(org, repo, path, at, ref, can), () => null);
-};
-
 // The commits of a repository, as the screens of the section Commits draw them, a page at a time, the newest first: main as
 // a line of merges, each a stop that opens to the commits it brought, or, where no branch landed, or as ?parents=all asks,
 // each commit under its day, beside the lines that the commits are on, as those of another branch, a tag or a commit show;

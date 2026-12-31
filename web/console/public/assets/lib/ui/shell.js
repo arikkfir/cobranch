@@ -3,7 +3,7 @@
 // they are given and know no page: lib/menu.js says how a menu opens, and the shell what its rows are.
 //
 // The island and the phone's bars stand as the page changes. Each builder answers el, and show, which is told each time all
-// that holds now but what is the builder's alone (homeHref, search, conversation), and draws again only what changed. An
+// that holds now but what is the builder's alone (homeHref, search, chat), and draws again only what changed. An
 // organization is { name, rows }, without rows where it opens no menu, as while signed out. A place is { name, href, glyph,
 // rows }, a link to its page whose menu opens beside it, or without rows a link alone. A viewer is { name, rows }, or,
 // signed out, { signInHref, onSignIn }, whose onSignIn hears the press. Every rows answers a menu's rows as it opens, and is given what has it asked again while the
@@ -72,8 +72,16 @@ const viewerPart = (viewer, { avatarSize, signInSize }) => ["viewer", viewer, ({
   return opensRows(button, latest, { ...opening, name: "Your account", align: "end" });
 }];
 
-// roomOf is the room of conversation, the button that opens the page's, where there is one.
-const roomOf = (conversation) => (conversation ? h("div", { class: "island-room" }, conversation) : null);
+// islandChat is the island's Chat, which opens the chat with an agent, with its shortcut, the Key keyName; a narrow island has
+// its icon alone. phoneChat is the round button that does so on a phone, beside the bar of places. showAnswered has either
+// say, by a dot, that an agent answered there.
+export const islandChat = (keyName, attrs) => ghostButton([h("span", { class: "island-chat-words" }, "Chat"), key(keyName, { class: "island-chat-words" }), answeredDot()], { size: "s", glyph: "sparkles", class: "island-chat", "aria-label": "Chat", ...attrs });
+export const phoneChat = (attrs) => h("button", { class: "phone-chat", type: "button", "aria-label": "Chat", ...attrs }, icon("sparkles"), answeredDot());
+const answeredDot = () => h("span", { class: "chat-answered-dot" });
+export function showAnswered(button, isAnswered) {
+  button.classList.toggle("chat-answered", isAnswered);
+  button.setAttribute("aria-label", isAnswered ? "Chat, an agent answered" : "Chat");
+}
 
 // islandSearch is the island's Search, which opens what finds a thing by its name, with its shortcut, the Key keyName; a
 // narrow island has its icon alone.
@@ -101,12 +109,12 @@ function placesIn(el, link) {
 
 const divider = () => h("hr", { class: "island-divider" });
 
-// island is the Island: organization's name beside the mark, places, the one at currentHref the current one, search and
-// viewer. search is an islandSearch, which hides with its divider where there is nothing to find, donate an islandDonate, where the installation has ways to, and conversation is the button that opens the page's conversation, an Icon button of 36, which its page hides where there is
-// none; homeHref is where the mark leads.
-export function island({ homeHref, search, donate, conversation, ...held }) {
+// island is the Island: organization's name beside the mark, places, the one at currentHref the current one, chat, search and
+// viewer. chat is an islandChat and search an islandSearch, which hide with their divider where there is nobody to chat with
+// and nothing to find, donate an islandDonate, where the installation has ways to; homeHref is where the mark leads.
+export function island({ homeHref, chat, search, donate, ...held }) {
   const start = h("div", { class: "island-start" }), nav = h("nav", { class: "island-places", "aria-label": "Places" }), end = h("div", { class: "island-end" });
-  const el = h("header", { class: "island" }, start, divider(), nav, search ? [divider(), search] : null, donate ?? null, roomOf(conversation), end);
+  const el = h("header", { class: "island" }, start, divider(), nav, chat || search ? divider() : null, chat ?? null, search ?? null, donate ?? null, end);
   const showStart = standing(start), showPlaces = placesIn(nav, ({ name }, attrs) => ghostButton(name, { size: "m", ...attrs })), showEnd = standing(end);
   const show = ({ organization, places, currentHref, viewer }) => {
     const isSignedOut = Boolean(viewer.signInHref);
@@ -122,20 +130,19 @@ export function island({ homeHref, search, donate, conversation, ...held }) {
 // phoneHeader is the Phone header: the island's ends, or, on a page inside a place, the way back to parent, { name, href,
 // child }, whose child is the page's own name where nothing under the header says it, and what else can be done on the page,
 // which more answers the rows of. Whoever is signed out keeps Sign in there, which
-// returns to the page. search is the Icon button of 36 that does what the island's does. conversation and homeHref are as
-// the island's.
-export function phoneHeader({ homeHref, search, conversation, ...held }) {
+// returns to the page. search is the Icon button of 36 that does what the island's does, and homeHref is as the island's.
+export function phoneHeader({ homeHref, search, ...held }) {
   const start = h("div", { class: "island-start" }), end = h("div", { class: "island-end" }), el = h("header", { class: "phone-header" });
-  const room = roomOf(conversation), roomPart = room && ["room", null, () => room], searchPart = search && ["search", null, () => search];
+  const searchPart = search && ["search", null, () => search];
   const showStart = standing(start), showEnd = standing(end), showParts = standing(el);
   const show = ({ organization, viewer, parent, more }) => {
     showStart(startOf(homeHref, organization));
     showEnd([viewerPart(viewer, { avatarSize: 36, signInSize: "m" })]);
     showParts(parent ? [
       ["back", parent, ({ name, href }) => iconButton("arrow-left", "Back to " + name, { type: "outlined", size: 36, href, "data-nav": "" })],
-      ["parent", parent, ({ name, child }) => h("span", { class: "phone-header-parent" }, name + (child ? " / " + child : ""))], searchPart, roomPart, viewer.signInHref && ["end", null, () => end],
+      ["parent", parent, ({ name, child }) => h("span", { class: "phone-header-parent" }, name + (child ? " / " + child : ""))], searchPart, viewer.signInHref && ["end", null, () => end],
       more && ["more", more, (_, latest) => moreButton("More", (redraw) => latest()(redraw), { type: "soft", size: 36 })],
-    ] : [["start", null, () => start], searchPart, roomPart, ["end", null, () => end]]);
+    ] : [["start", null, () => start], searchPart, ["end", null, () => end]]);
   };
   show(held);
   return { el, show };

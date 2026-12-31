@@ -1,5 +1,5 @@
 // Tests of what a thread's end says of its answer (lib/chat.js threadBoard): that an agent works on it, why the task its
-// last message asked for ended without one, or, in a conversation that only the viewer reads, why nobody will answer; and
+// last message asked for ended without one, or, in a chat with an agent, that nobody works on it; and
 // that a status that says the same stays as its task moves on. Run with `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -17,15 +17,13 @@ test("a thread's end", async (t) => {
     { name: "says that a task ended without an answer", messages: [asked(omer)], task: { ...running, state: "succeeded" }, want: "Builder ended task #7 without answering here." },
     { name: "says nothing once the agent answered", messages: [asked(omer), said("m2", builder, { taskNumber: 7 })], task: { ...running, state: "succeeded" }, want: "" },
     { name: "says nothing where others read the conversation", messages: [said("m1", noa)], want: "" },
-    { name: "says that asking takes a permission", messages: [said("m1", noa)], subject: { alone: true }, want: "Nobody will answer this: only you read this conversation, and asking an agent takes the Assign tasks permission." },
-    { name: "says that there are no agents to ask", messages: [said("m1", noa)], subject: { alone: true, ask: true }, want: "Nobody will answer this: the organization has no agents yet. An admin creates one to ask it here." },
-    { name: "says that the message asks no agent", messages: [said("m1", noa)], subject: { alone: true, ask: true }, agents: [builder],
-      want: "Nobody will answer this: it asks no agent. Pick one with Ask, or type @, to give it a task in this thread." },
+    { name: "says that the agent of a chat went on to nothing", messages: [said("m1", noa)], subject: { ask: true, asks: builder }, options: { chat: { faceSize: 24, onTask() {} } }, want: "Builder isn’t working on this. Write again, and it answers." },
+    { name: "says nothing of it to who may not ask it", messages: [said("m1", noa)], subject: { ask: false, asks: builder }, options: { chat: { faceSize: 24, onTask() {} } }, want: "" },
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      Object.assign(api, { task: c.task, agents: c.agents || [] });
-      assert.equal((await boardOf(threadOf(c.messages), c.subject)).view.status.textContent, c.want);
+      Object.assign(api, { task: c.task });
+      assert.equal((await boardOf(threadOf(c.messages), c.subject, c.options)).view.status.textContent, c.want);
     });
   }
 });
@@ -62,15 +60,14 @@ test("a status that says something else takes its place", async () => {
 
 test("a list whose newest messages show still shows them once a status comes under one", async (t) => {
   const cases = [
-    { name: "why nobody will answer", messages: [said("m1", noa)], subject: { alone: true, ask: true } },
     { name: "why a task failed", messages: [asked(omer)], task: { ...running, state: "failed" } },
   ];
-  for (const { name, messages, subject, task = null } of cases) {
+  for (const { name, messages, task } of cases) {
     for (const isAtEnd of [true, false]) {
       await t.test(name + (isAtEnd ? "" : ", but not one whose reader is further up"), async () => {
-        Object.assign(api, { task, agents: [] });
+        api.task = task;
         const shownAsKept = []; // whether the status shows by the time the list is held at its end
-        const { view } = await boardOf(threadOf(messages), subject, { atBottom: () => isAtEnd, keepDown: (was) => { if (was) shownAsKept.push(!!document.querySelector(".status-reply")); } });
+        const { view } = await boardOf(threadOf(messages), {}, { atBottom: () => isAtEnd, keepDown: (was) => { if (was) shownAsKept.push(!!document.querySelector(".status-reply")); } });
         assert.notEqual(view.status.textContent, "");
         assert.equal(shownAsKept.at(-1), isAtEnd ? true : undefined);
       });

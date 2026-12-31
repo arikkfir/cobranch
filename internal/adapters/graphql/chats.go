@@ -82,6 +82,9 @@ func chatMessage(m chats.Message) *models.ChatMessage {
 		id := m.AnsweredMessageID.String()
 		out.AnsweredMessageID = &id
 	}
+	if m.ReadersMessageID != uuid.Nil {
+		out.Readers = mapAll(m.Readers, func(p chats.Principal) *models.PrincipalRef { return commitPrincipal(&p) })
+	}
 	return out
 }
 
@@ -236,6 +239,9 @@ func (r *Resolver) postMessage(ctx context.Context, v chats.Viewer, subj chats.S
 	if in.AnsweredMessageID, err = answeredID(ctx, input.AnsweredMessageID); err != nil {
 		return nil, err
 	}
+	if in.ReaderIDs, err = readerIDs(ctx, input.ReaderIDs); err != nil {
+		return nil, err
+	}
 	m, err := r.Chats.Post(ctx, v, subj, threadID, in)
 	if err != nil {
 		return nil, fail(ctx, err, "thread", "posting the message")
@@ -322,6 +328,24 @@ func chatInput(ctx context.Context, in models.ChatThreadInput) (chats.ThreadInpu
 			return chats.ThreadInput{}, err
 		}
 		out.ArtifactID = id
+	}
+	out.ReaderIDs, err = readerIDs(ctx, in.ReaderIDs)
+	return out, err
+}
+
+// readerIDs are the principals a new message names as its readers, nil for none; one that isn't an ID is refused as one
+// who isn't there.
+func readerIDs(ctx context.Context, ids []string) ([]uuid.UUID, error) {
+	if ids == nil {
+		return nil, nil
+	}
+	out := make([]uuid.UUID, len(ids))
+	for i, id := range ids {
+		parsedID, err := uuid.Parse(id)
+		if err != nil {
+			return nil, fail(ctx, chats.ErrNotReader, "", "")
+		}
+		out[i] = parsedID
 	}
 	return out, nil
 }

@@ -45,14 +45,6 @@ export async function repositoryFiles(ctx, isFile) {
 const refs = (path) => Promise.all([readTagged(path + "/branches"), api("GET", path + "/tags")])
   .then(([b, t]) => ({ branches: b.data.branches, tag: b.tag, tags: t.tags }));
 
-// filesBranch is the branch whose files the parts of a directory's or a file's URL show, or null for a tag's or a
-// commit's: the conversation there is its chat (lib/conversationhost.js).
-export async function filesBranch(path, parts) {
-  const { branches, tags } = await refs(path);
-  const [ref] = splitRef(parts, [...branches.map((b) => b.name), ...tags.map((t) => t.name)]);
-  return branches.some((b) => b.name === ref) ? ref : null;
-}
-
 // splitRef splits the parts of a directory's or a file's URL into its ref and its path: by the longest branch or
 // tag name of names that its first parts make, or else its first part, main when there is none.
 function splitRef(parts, names) {

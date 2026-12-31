@@ -7,7 +7,7 @@ import { filterIn, showInAddress } from "./activityfilter.js";
 import { api } from "./api.js";
 import { eventLine } from "./branchevents.js";
 import { archivedSubject, branchSubject, headAuthorOf, linkedMessage, linkedThread, messageNodes } from "./chat.js";
-import { hasActivity, keepActivity } from "./conversationhost.js";
+import { hasActivity, keepActivity } from "./shownactivity.js";
 import { h } from "./dom.js";
 import { ago, commitLink, plural, whenExactly } from "./format.js";
 import { visiting } from "./organization.js";

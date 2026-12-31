@@ -19,8 +19,8 @@ const pageStops = { lists: null, own: null, words: null, issues: null, standing:
 // every few seconds (a run's progress, a delivery's), which goes on while the page follows its lists anew, the words that it
 // says again as time passes (lib/runs.js keptCurrent), the issues of its view (lib/viewbar.js), how those stand
 // (lib/viewhead.js), what the side panel beside them shows (lib/issuepanel.js), the issues of the epic it shows
-// (lib/epic.js), and the activity of what the page and the panel are about (lib/activity.js). The conversation follows its own,
-// across pages (lib/conversationhost.js).
+// (lib/epic.js), and the activity of what the page and the panel are about (lib/activity.js). The chat with an agent follows its own,
+// across pages (lib/agentchat.js).
 export const follows = (stop, kind = "lists") => { if (pageStops[kind]) pageStops[kind].abort(); pageStops[kind] = stop; };
 // unfollow stops everything the page follows live: the Console draws another.
 export const unfollow = () => Object.keys(pageStops).forEach((kind) => follows(null, kind));

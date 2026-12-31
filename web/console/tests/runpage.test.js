@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 import { answers, asked, settled, statuses } from "./support/shell.js";
 
-const { default: page, heading, hint } = await import("../public/assets/pages/repo/runs.js");
+const { default: page, heading } = await import("../public/assets/pages/repo/runs.js");
 const { expiry } = await import("../public/assets/lib/runside.js");
 const { setConfig, unfollow } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
@@ -67,7 +67,6 @@ const event = (name, data) => "event: " + name + "\ndata: " + JSON.stringify(dat
 
 test("the page of a run has a sentence of its own for a title, and the list of them has not", () => {
   assert.deepEqual([[], ["40"]].map(heading), [true, false]);
-  assert.equal(hint, "Ask why a job failed, or what it does");
 });
 
 test("a run that isn't there says so", async () => {

@@ -6,8 +6,8 @@ import { join } from "node:path";
 
 // shellLimit is that of the shell: the viewer's organizations, and one list of the menu that is open.
 export const shellLimit = 2;
-// pageBudget is that of every page that the table doesn't name, and conversationBudget that of the conversation beside a
-// page or over it, or of the activity in its place: what is new in it, and on an issue its agent's plan.
+// pageBudget is that of every page that the table doesn't name, and conversationBudget that of the activity on a
+// page, or of the chat with an agent over it: what is new in it, and on an issue its agent's plan.
 const pageBudget = { limit: 3 };
 export const conversationBudget = { limit: 2 };
 
@@ -38,7 +38,7 @@ function readTable(title) {
 export const exceptions = readTable("Pages over the budget").flatMap((row) =>
   [...row.Address.matchAll(/`([^`]+)`/g)].map(([, address]) => ({ limit: Number(row.Holds), address, pattern: patternOf(address) })));
 
-// budgetOf is the budget of the page at path, whose limit is how many requests the page may hold besides its conversation's.
+// budgetOf is the budget of the page at path, whose limit is how many requests the page may hold besides its activity's.
 export const budgetOf = (path) => exceptions.find((budget) => budget.pattern.test(path)) ?? pageBudget;
 
 // splitActivity are paths, those of the requests that a page holds, apart: activityPaths, what is new in its activity, and
@@ -49,7 +49,7 @@ export function splitActivity(paths) {
 }
 
 // pathsBesides are paths, those of the requests held open, without otherPaths: each of these once, since a page may
-// follow a list that its shell or its conversation follows too. One of otherPaths that isn't held takes out one that
+// follow a list that its shell or the chat over it follows too. One of otherPaths that isn't held takes out one that
 // differs in its query alone, since an issue list follows its groups in turns, and may have moved on in between. It goes
 // by how many there are, as nothing tells whose a list at the same address is.
 export function pathsBesides(paths, otherPaths) {

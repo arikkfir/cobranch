@@ -1,5 +1,5 @@
+import { goToThread } from "./agentchatpage.js";
 import { consolePages, orgPages, repoPages } from "./assets.js";
-import { goToThread } from "./conversationhost.js";
 import { showMove, shownList } from "./layout.js";
 import { isSameList } from "./listpath.js";
 import { showFailure } from "./pagefailure.js";

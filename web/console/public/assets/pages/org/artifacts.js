@@ -1,4 +1,4 @@
-import { artifactItem, artifactSubject, showArtifact } from "../../lib/artifact.js";
+import { artifactItem, showArtifact } from "../../lib/artifact.js";
 import { addArtifact } from "../../lib/artifactdialogs.js";
 import { audienceOf, audienceWord, changedAt, filteredArtifacts, formatOf, taskOf, waysToArtifacts, writerOf } from "../../lib/artifactlist.js";
 import { artifactHref, kinds, listedOnly, readArtifacts, titleOf, updatedLabel } from "../../lib/artifacts.js";
@@ -20,9 +20,6 @@ export const nav = { label: "Artifacts", order: 60, icon: "file", inMenu: "phone
 export const allowed = (can, sub) => can("org.read") || !!sub;
 export const crumbs = ({ root, sub }) => sub ? [{ label: "Artifacts", href: root + "/artifacts" }, { label: titleOf(sub) }] : [{ label: "Artifacts" }];
 export const list = ({ sub }) => !!sub && "above";
-// subject is, on an artifact's page, the viewer's conversation about its repository, where they ask an agent to revise it.
-export const subject = ({ org, can, sub }) => (sub ? artifactSubject(org, can, sub) : null);
-export const hint = ({ sub }) => (sub ? null : "Find an artifact, or have an agent write one");
 
 // The organization's artifacts the viewer may list or read, or, under /artifacts/<id>, one of them.
 export default ({ org, main, can, sub }) => (sub ? showArtifact(org, main, can, sub) : showArtifacts(org, main, can));

@@ -51,9 +51,6 @@ export const crumbs = ({ org, sub }) => visiting(org) ? [{ label: sub, code: tru
   ...(namesIssue(sub) ? [{ label: sub, code: true }] : [])];
 // list is the issues that the page of an issue is under, or the epics.
 export const list = ({ sub }) => namesIssue(sub) && "above";
-// hasActivity is whether the page has an activity of its own in place of a conversation: an issue's does.
-export const hasActivity = ({ sub }) => namesIssue(sub);
-export const hint = "Ask about these issues, or give an agent work";
 
 export default ({ org, main, can, sub, rest }) => showIssues(org, main, can, sub, rest);
 

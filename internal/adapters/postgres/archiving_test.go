@@ -67,7 +67,8 @@ func (f *archiveFixture) updatedAt(t *testing.T, name string) time.Time {
 	return at
 }
 
-// activity writes what keeps website's branches from idling: a message on discussed, a review of reviewed's head,
+// activity writes what keeps website's branches from idling: a message on discussed, whose later one for some keeps
+// it from nothing, a review of reviewed's head,
 // an agent task at work on busy and one that ended on idle, which keeps it from nothing.
 func (f *archiveFixture) activity(t *testing.T, reviewedHead string) {
 	t.Helper()
@@ -85,6 +86,7 @@ func (f *archiveFixture) activity(t *testing.T, reviewedHead string) {
 		SELECT $1, org_id, repo_id, id, $3, $4 FROM branches WHERE repo_id = $2 AND name = 'discussed'`, thread, f.website.ID, f.olivia, f.pushedAt)
 	exec("INSERT INTO chat_messages (id, thread_id, org_id, author_id, body, created_at) VALUES ($1, $2, $3, $4, 'Still on it', $5)",
 		v7(), thread, f.acme.ID, f.olivia, f.pushedAt.Add(10*24*time.Hour))
+	whisperedRow(ctx, t, f.pool, thread, f.olivia, f.nia, "Between us", f.pushedAt.Add(40*24*time.Hour))
 	exec(`INSERT INTO reviews (id, org_id, repo_id, sha, reviewer_id, state, submitted_at) VALUES ($1, $2, $3, $4, $5, 'neutral', $6)`,
 		v7(), f.acme.ID, f.website.ID, reviewedHead, f.olivia, f.pushedAt.Add(20*24*time.Hour))
 	for number, task := range map[int]string{1: "busy", 2: "idle"} {

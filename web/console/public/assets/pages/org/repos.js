@@ -1,4 +1,4 @@
-import { compose } from "../../lib/conversationhost.js";
+import { startChat } from "../../lib/agentchat.js";
 import { h } from "../../lib/dom.js";
 import { leadsTo } from "../../lib/island.js";
 import { replaceKeeping } from "../../lib/keepstate.js";
@@ -8,7 +8,7 @@ import { organizationRow, stageNames } from "../../lib/repositoryrows.js";
 import { noneMatches, noRepositories, publicStanding, repositoriesStanding, visitorNote, whatDotsAre } from "../../lib/sentences/repositories.js";
 import { base, me } from "../../lib/state.js";
 import { chooseSegment, primaryButton, secondaryButton, segmentedControl, settingButton, showSetting } from "../../lib/ui/actions.js";
-import { emptyCard, emptyState, hero, hint as hintLine, waysForward } from "../../lib/ui/containers.js";
+import { emptyCard, emptyState, hero, hint, waysForward } from "../../lib/ui/containers.js";
 import { railRows } from "../../lib/ui/data.js";
 import { clearSearch, searchField } from "../../lib/ui/forms.js";
 import { menuButton, menuDivider, menuItem } from "../../lib/ui/overlay.js";
@@ -53,7 +53,6 @@ const reposPath = (org) => "/orgs/" + org.slug + "/repos";
 const standingsPath = (org) => "/orgs/" + org.slug + "/standings";
 export const view = "organization.repositories";
 export const crumbs = [{ label: "Repositories" }];
-export const hint = "Ask about your repositories, or start a new one";
 
 // The organization's repositories that the viewer may read (Figma "The list"), a row each with its branches on their way to
 // main, under what they come to and their filters. It follows them, and how they stand, while it shows. For a visitor, whose
@@ -69,7 +68,7 @@ export async function showRepositories({ org, main, can }, form) {
   const listed = repositories.map((r) => ({ organization: org, repository: r, summary: r.summary, pushedAt: r.summary?.lastPushAt, standing: standingOf.get(r.slug) ?? emptyStanding }));
   const drawn = h("div", { class: "repositories" }, visitor ? publicOpening(org, listed) : openingOf(listed, can("repos.create") && !form ? newRepository(org) : null), form?.(),
     listed.length ? filteredRepositories(listed, visitor) : visitor || form ? null : waysToFirst(org, can),
-    visitor && listed.length ? hintLine("globe", visitorNote(me, org.name)) : null);
+    visitor && listed.length ? hint("globe", visitorNote(me, org.name)) : null);
   replaceKeeping(main, [drawn]);
   const still = () => drawn.isConnected;
   followLists([[reposPath(org), tag], [standingsPath(org), standingsTag]], still, () => drawAgain(() => showRepositories({ org, main, can }, form), still));
@@ -99,12 +98,12 @@ function publicOpening(org, listed) {
 const newRepository = (org) => primaryButton("New repository", { size: "l", glyph: "plus", href: base + org.slug + "/new", "data-nav": "" });
 
 // waysToFirst are the ways to an organization's first repository, for a viewer who may make one: by hand, or by an agent,
-// for whom the ask starts in the composer. Anyone else reads why they see none.
+// for whom the ask starts in a chat. Anyone else reads why they see none.
 function waysToFirst(org, can) {
   if (!can("repos.create")) return emptyState("folder-git-2", "None is shared with you", "None of " + org.name + "\u2019s repositories is open to you yet. Ask one of its owners for a role on one.", null, { large: true });
   return waysForward(emptyState("folder-git-2", "Start empty", "You get a repository with nothing in it, and the commands that push to it.", newRepository(org), { tone: "info" }),
     ...(can("agents.assign") ? [emptyState("bot", "Let an agent start it", "Say what it should be. An agent whose role may make one pushes the first branch, and it waits for your review like any other.",
-      secondaryButton("Describe it", { size: "l", onclick: () => compose("Make a repository for ", true) }), { tone: "ai" })] : []));
+      secondaryButton("Describe it", { size: "l", onclick: () => startChat("Make a repository for ") }), { tone: "ai" })] : []));
 }
 
 // orders are the orders of the list, by what the page's address calls each: its name, and how it compares two repositories. One

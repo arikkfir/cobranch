@@ -11,8 +11,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // ServerEnv names the variable that holds the test server's URL. CI sets it; without it, tests that need a database
@@ -202,6 +204,26 @@ func dropTemplate(ctx context.Context, serverURL, name string) error {
 		return fmt.Errorf("dropping template %s: %w", name, err)
 	}
 	return nil
+}
+
+// Settle waits until every transaction of the server that began before it has ended, so that a read of what changed
+// takes every change so far, and one from now on takes none of them again: the transactions of the tests that run beside
+// this one, a template's migration included, hold both back until they end.
+func Settle(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	ctx := context.Background()
+	var mark, oldestRunningID int64
+	if err := pool.QueryRow(ctx, "SELECT pg_current_xact_id()::text::bigint").Scan(&mark); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(2 * time.Minute); oldestRunningID <= mark; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("transaction %d still running two minutes after %d began", oldestRunningID, mark)
+		}
+		if err := pool.QueryRow(ctx, "SELECT pg_snapshot_xmin(pg_current_snapshot())::text::bigint").Scan(&oldestRunningID); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // Main runs the tests of m, drops the template databases FromTemplate built for them, and returns the code the test

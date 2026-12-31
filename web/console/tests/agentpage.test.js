@@ -171,6 +171,13 @@ test("an agent on nothing", async (t) => {
   }
 });
 
+test("an agent that works in one repository alone has no chat here", async () => {
+  assert.ok(buttonOf(await drawn(), "Chat with Builder"));
+  answers[prefix + "/agents/a1"] = { ...builder, repositoryID: "r1", repositorySlug: "docs" };
+  const main = await drawn();
+  assert.deepEqual([buttonOf(main, "Chat with Builder"), !!buttonOf(main, "Give it work")], [undefined, true]);
+});
+
 test("the issues it holds, each with how it stands on it, why it holds it and what that came to", async () => {
   const planned = heldOf({ state: "needs_you", needs: "approval" }, { number: 62, identifier: "KF-62", title: "Say why", epic: { number: 60, identifier: "KF-60" } });
   answers[prefix + "/issues"] = { issues: [heldOf({ state: "working" }), planned] };
