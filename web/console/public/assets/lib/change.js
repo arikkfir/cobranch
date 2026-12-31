@@ -39,7 +39,7 @@ let shownFile = { arrival: null, path: null };
 // changePage is the page of the change of the branch b, which has a base.
 export async function changePage(ctx, b) {
   const { org, repo, path, at, can } = ctx, isLive = !b.archivedAt, title = isLive ? "Review" : "Its change";
-  ctx.recrumb([{ label: repo.slug, href: ctx.root, code: true }, { label: (b.number ? "#" + b.number + " " : "") + b.name, href: at.branchPage(b.name), code: true },
+  ctx.recrumb([{ label: repo.slug, href: ctx.root, code: true }, { label: "Branches", href: ctx.root + "/branches" + (isLive ? "" : "?state=archived") }, { label: (b.number ? "#" + b.number + " " : "") + b.name, href: at.branchPage(b.name), code: true },
     { label: title, windowTitle: title + " · " + b.name, tools: issueLinks(org, b.issues) }]);
   const drafting = isLive ? reviewDrafting(path, b, can) : null, whitespace = chosenWhitespace();
   const isRead = isLive ? b.ahead !== 0 : hasChange(b), marksChange = me && isLive && isRead; // only a signed-in viewer keeps marks

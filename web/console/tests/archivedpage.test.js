@@ -74,7 +74,7 @@ test("its change, read on a page of its own", async (t) => {
   for (const [name, b, says] of [["it never merged", lost, "Two commits change 1 file. It was archived without merging."], ["it merged", merged, "It changed 1 file. It’s merged."]]) await t.test(name, async () => {
     const page = await archivedPageOf(b, { search: "?tab=changes", answers });
     assert.equal(page.texts("h1")[0], says);
-    assert.deepEqual(page.named.crumbs.map(({ label, href }) => [label, href]), [["web", "/acme/web"], ["#7 feature/x", "/acme/web/archived/b7"], ["Its change", undefined]]);
+    assert.deepEqual(page.named.crumbs.map(({ label, href }) => [label, href]), [["web", "/acme/web"], ["Branches", "/acme/web/branches?state=archived"], ["#7 feature/x", "/acme/web/archived/b7"], ["Its change", undefined]]);
     assert.deepEqual([page.texts(".diff-thread").length, page.texts(".change-review").length, page.button("Mark read"), view()], [1, 0, undefined, "repository.changes"]);
   });
   await t.test("one with nothing that main lacked shows its page", async () => assert.equal((await archivedPageOf({ ...lost, aheadCount: 0 }, { search: "?tab=changes" })).title(), "Review"));
