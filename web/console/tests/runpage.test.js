@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 import { answers, asked, settled, statuses } from "./support/shell.js";
 
-const { default: page, heading } = await import("../public/assets/pages/repo/runs.js");
+const { default: page, heading, crumbs: crumbsOf } = await import("../public/assets/pages/repo/runs.js");
 const { expiry } = await import("../public/assets/lib/runside.js");
 const { setConfig, unfollow } = await import("../public/assets/lib/state.js");
 setConfig({ restURL: "https://api.test" });
@@ -55,7 +55,7 @@ function answer(r, { steps = [], logs = [], artifacts = [], runs = [r], branch =
 // each its path, and same, which hears what the list holds now (ctx.follow).
 async function shown(permissions = ["org.read", "repo.read", "jobs.run", "agents.assign"], number = 40) {
   const crumbs = [], followed = [], may = (permission) => permissions.includes(permission);
-  const [el] = await page({ org: { slug: "acme" }, repo: { slug: "web", visibility: "private" }, path, root, at, rest: [String(number)], orgCan: may, can: may, fail: assert.fail, recrumb: (now) => crumbs.push(...now.map(({ label, href }) => label + (href ? " \u2192 " + href : ""))), follow: (list, _tag, same) => followed.push({ list, same }), nameCrumb() {} });
+  const [el] = await page({ org: { slug: "acme" }, repo: { slug: "web", visibility: "private" }, path, root, at, rest: [String(number)], orgCan: may, can: may, fail: assert.fail, follow: (list, _tag, same) => followed.push({ list, same }), nameCrumb: (step) => crumbs.push(...[...crumbsOf({ root, rest: [String(number)] }).slice(0, -1), step].map(({ label, href }) => label + (href ? " \u2192 " + href : ""))) });
   document.body.replaceChildren(el);
   return { el, crumbs, followed };
 }
@@ -84,7 +84,8 @@ test("a run that failed says why, opens the log that says so, and offers what he
   });
   passes = [run("succeeded", { number: 39, ref: "refs/heads/main", endedAt: ago(7200) })];
   const { el, crumbs } = await shown();
-  assert.deepEqual(crumbs, ["web \u2192 /acme/web", "#7 feature/a \u2192 /acme/web/branches/feature/a", "ci/test #40"]);
+  assert.deepEqual(crumbs, ["Runs \u2192 /acme/web/runs", "ci/test #40"]);
+  assert.ok([...el.querySelectorAll(".run-side a")].some((a) => a.getAttribute("href") === "/acme/web/branches/feature/a"), "What ran leads to its branch");
   assert.equal(el.querySelector("h1").textContent, "ci/test failed after 1 min 05 s. Container test exited 1. The same job passed on main 2 hours ago.");
   assert.deepEqual(words(el, ".hero-lead-toned.tone-danger"), ["ci/test failed after 1 min 05 s."]);
   assert.deepEqual(buttons(el, ".run-actions"), ["Run it again"]);

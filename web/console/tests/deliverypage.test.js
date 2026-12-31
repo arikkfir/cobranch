@@ -80,7 +80,7 @@ test("a delivery that failed opens the root that did, with why and its log, and 
     logs: [{ root: "network", container: "deploy", text: "applied\n" }, { root: "app", container: "deploy", text: Array.from({ length: 100 }, (_, i) => "line " + (i + 1)).join("\n") + "\n" }] });
   const { el, crumbs } = await shown();
   assert.equal(titleOf(el), "Delivery 18 failed after 1 min 05 s. app failed, so smoke didn\u2019t run.");
-  assert.deepEqual(crumbs, ["web \u2192 /acme/web", "Delivery \u2192 /acme/web/environments", "Production \u2192 /acme/web/environments/e1", "18"]);
+  assert.deepEqual(crumbs, ["web \u2192 /acme/web", "Deliveries \u2192 /acme/web/environments", "Production \u2192 /acme/web/environments/e1", "18"]);
   assert.deepEqual(words(el, ".line-stop-word"), ["network", "app", "smoke"]);
   assert.deepEqual(picked(el), ["app"]);
   assert.equal(el.querySelector(".report-card-title").textContent, "app failed after 40 s.");

@@ -3,7 +3,7 @@ import { api, apiPage } from "../../lib/api.js";
 import { copyIcon, refPicker } from "../../lib/code.js";
 import { commitLanes } from "../../lib/commitlanes.js";
 import { h } from "../../lib/dom.js";
-import { fileCrumbs } from "../../lib/filecrumbs.js";
+import { filePageCrumbs } from "../../lib/filecrumbs.js";
 import { hasLines, kindOf } from "../../lib/filekind.js";
 import { dayName, shortSHA } from "../../lib/format.js";
 import { commitRowOf, shaLink } from "../../lib/history.js";
@@ -62,12 +62,12 @@ const failing = (err) => { throw err; };
 // noCommits stands where commits would, with why none show and what to do about it.
 const noCommits = ({ glyph, title, text }, action, titleTag = "h3") => emptyCard(glyph, title, partsOf(text), action, { titleTag });
 
-// crumbsOf are the way to the commits of ref: from the repository, through its branch, or through the directories to the
+// crumbsOf are the way to the commits of ref: from the repository, through its branches to its own, or through the directories to the
 // file f, whose page it then is, or to a directory. The ref picker stands at their end.
 function crumbsOf(ctx, ref, { file, branch, isMain }, picker, f) {
   const { repo, at, root } = ctx, own = { label: "Commits", tools: [picker] };
-  if (!file) return [{ label: repo.slug, href: root, code: true }, ...(branch && !isMain ? [{ label: "#" + branch.number + " " + ref, href: at.branchPage(ref), code: true }] : []), own];
-  const steps = fileCrumbs(ctx, ref, file);
+  if (!file) return [{ label: repo.slug, href: root, code: true }, ...(branch && !isMain ? [{ label: "Branches", href: root + "/branches" }, { label: "#" + branch.number + " " + ref, href: at.branchPage(ref), code: true }] : []), own];
+  const steps = filePageCrumbs(ctx, ref, file);
   return f ? [...steps.slice(0, -1), { ...steps.at(-1), tools: [picker] }] : [...steps, own];
 }
 

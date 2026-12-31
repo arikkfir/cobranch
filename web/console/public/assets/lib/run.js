@@ -40,7 +40,7 @@ let followedPath = null;
 // run's state changes. How the job's last runs went is said again in place as they change, and a run that ended before what it
 // left was kept draws again once it is (awaitKept).
 export async function repositoryRun(ctx) {
-  const { path, at, rest, can, fail, recrumb, root, repo } = ctx, runPath = path + "/runs/" + encodeURIComponent(rest[0]);
+  const { path, at, rest, can, fail, nameCrumb } = ctx, runPath = path + "/runs/" + encodeURIComponent(rest[0]);
   let r;
   try {
     r = await unlessLeft(api("GET", runPath));
@@ -51,7 +51,7 @@ export async function repositoryRun(ctx) {
   const streamed = r.definition.kind !== "agent" && active.includes(r.state);
   const read = await unlessLeft(readOf(ctx, r, runPath, streamed));
   const name = r.job.displayName + " #" + r.number;
-  recrumb([{ label: repo.slug, href: root, code: true }, refCrumb(at, r, read.branch), { label: name, code: true, windowTitle: name }]);
+  nameCrumb({ label: name, code: true });
   const view = { ...read, r, live: streamed ? new Map() : null, card: null, picked: undefined };
   const mayStart = can("jobs.run"), title = h("div"), line = h("div"), main = h("div", { class: "run-main" }), side = h("div", { class: "run-side" });
   const showPicked = pickedShower(line);
@@ -107,7 +107,7 @@ export async function repositoryRun(ctx) {
 }
 
 // readOf reads what the page of r says beside r itself, all at once. What can't be read is left out: a commit's subject; the
-// steps, but those that the logs name; the artifacts; the job's last runs; whether it passed on main; its newest run on the branch; the branch's number; and
+// steps, but those that the logs name; the artifacts; the job's last runs; whether it passed on main; its newest run on the branch; the branch while it lives; and
 // the findings in its logs, for someone who may decide them. Logs that can't be read are the error, which says why in their
 // place. The steps and the logs of a run whose stream the page follows come from there.
 async function readOf({ org, repo, path, can }, r, runPath, streamed) {
@@ -129,15 +129,6 @@ async function readOf({ org, repo, path, can }, r, runPath, streamed) {
     runTask(org, r),
   ]);
   return { hasPod, commit, steps, logs, found, artifacts, runs: last.data.runs, runsPath, runsTag: last.tag, pass, newest, branch: live, task, isWhole: followedPath === runPath };
-}
-
-// refCrumb is the crumb between the repository and r: the branch it ran for, by its number too while b, that branch, lives,
-// the branch whose merge its queue's candidate tests, or its tag.
-function refCrumb(at, r, b) {
-  const isTag = r.ref.startsWith("refs/tags/"), ref = r.ref.replace(/^refs\/(heads|tags)\//, ""), candidate = candidateFor(r.candidate, isTag ? null : ref);
-  if (isTag) return { label: ref, href: at.tree(ref), code: true };
-  if (candidate) return candidate.branch ? { label: candidate.branch, href: at.branchPage(candidate.branch), code: true } : { label: "Merge queue" };
-  return b ? { label: (b.number ? "#" + b.number + " " : "") + ref, href: at.branchPage(ref), code: true } : { label: ref, code: true };
 }
 
 // leadHero is the sentence that the page opens with (sentences/run.js runLead), beside actions. A run that it names is a
