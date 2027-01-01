@@ -147,7 +147,7 @@ A log tool answers a log's last 200 lines as `text`, or 200 from line `fromLine`
 
 ### Conversation and reviews
 
-A branch, an issue and a delivery each have an activity: what happened to them, their messages, which are threads of Markdown, and a branch's review comments, which are threads on lines of a file, and reviews. Each person also has a conversation of their own with each agent, which only they read. Those about an organization or a repository, from before, still answer until 31 January 2027, so that you can copy what you want to keep: `list_organization_conversation_threads` and `list_repository_conversation_threads` read them. Each holder has its own tools, by the same names.
+A branch, an issue and a delivery each have an activity: what happened to them, their messages, which are threads of Markdown, and a branch's review comments, which are threads on lines of a file, and reviews. Each person also has a conversation of their own with each agent, which only they read. Each holder has its own tools, by the same names.
 
 | Tool | What it does |
 | --- | --- |
@@ -160,13 +160,13 @@ A branch, an issue and a delivery each have an activity: what happened to them, 
 | `…_archived_branch_…` | The same for an archived branch's chat, by its `archivedBranchID` |
 | `…_issue_…` | The same for an issue's chat, by its `number` |
 | `start_delivery_thread`, `get_delivery_thread`, `post_delivery_message`, `get_delivery_message`, `edit_delivery_message`, `delete_delivery_message` | The same for a delivery's messages, by its `number`: they point at no lines |
-| `…_repository_conversation_…`, `…_organization_conversation_…`, `…_agent_conversation_…` | The same for the caller's own conversations, with a list of their threads, newest first, and of the changes after its `updatesCursor`; a thread with an agent asks it |
+| `…_agent_conversation_…` | The same for the caller's own conversations with agents, with a list of their threads, newest first, and of the changes after its `updatesCursor`; a thread asks its agent |
 | `list_reviews`, `get_review` | The reviews of a commit, such as a branch's head; one review |
 | `submit_review` | Reviews a commit: approved, changes_requested or neutral, with comments on lines that open threads on the branch's chat, and replies to threads already open there, posted with it |
 | `request_review` | Asks one of the agents reviewing a branch's head, by username or the only one, to review it again |
 | `get_viewed_files`, `update_viewed_files` | The files of a branch the caller marked Viewed; marks files or, with `null`, takes their marks off |
 
-A message that names `askedAgentID` asks one of the organization's agents, whose task answers in the thread. A reply answers its thread's first message, or the one `answeredMessageID` names. The deprecated tools work until 31 January 2027. Resolving a thread and editing or deleting a message take `ifMatch`: its `version`, as the activity shows it, or its `etag`. Reading a branch's activity or a delivery's takes `repo.read`, reading an issue's `issues.read`, and writing in any of them `messages.post`, and resolving another's thread or deleting another's message `messages.moderate`, but a review's comment on a branch whose head you wrote or pushed, which `messages.post` resolves; submitting a review takes `reviews.submit`.
+A message that names `askedAgentID` asks one of the organization's agents, whose task answers in the thread. A reply answers its thread's first message, or the one `answeredMessageID` names. Resolving a thread and editing or deleting a message take `ifMatch`: its `version`, as the activity shows it, or its `etag`. Reading a branch's activity or a delivery's takes `repo.read`, reading an issue's `issues.read`, and writing in any of them `messages.post`, and resolving another's thread or deleting another's message `messages.moderate`, but a review's comment on a branch whose head you wrote or pushed, which `messages.post` resolves; submitting a review takes `reviews.submit`.
 
 ### Organizations, members and keys
 

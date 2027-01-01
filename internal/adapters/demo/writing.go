@@ -113,32 +113,35 @@ func (s *story) keepArtifacts(ctx context.Context) error {
 	return wrap("having Theo read all of Rosa's artifacts", s.artifacts.ShareMine(owner.calling(ctx), owner.User, author.ID, artifacts.RoleViewer))
 }
 
-// talk has Rosa ask the agents in each conversation of her own: about the organization, about the storefront, and with
-// Builder.
+// talk has Rosa ask Builder in her own conversation with it, and the storefront's own agent, which works in its
+// repository alone, on a branch there.
 func (s *story) talk(ctx context.Context) error {
 	linkChecker, err := s.repositoryAgent(ctx)
 	if err != nil {
 		return err
 	}
+	viewer := s.people[rosa].User
+	conversation, err := s.chats.Agent(ctx, viewer, s.org.ID, s.builder)
+	if err != nil {
+		return fmt.Errorf("finding the conversation with Builder: %w", err)
+	}
+	branchChat, err := s.chats.Branch(ctx, viewer, s.storefront.ID, giftNotesBranch)
+	if err != nil {
+		return fmt.Errorf("finding the chat of %s: %w", giftNotesBranch, err)
+	}
 	for _, asked := range []struct {
-		conversation     func(ctx context.Context, v chats.Viewer) (chats.Subject, error)
+		subject          chats.Subject
 		agentID          uuid.UUID
 		question, answer string
 	}{
-		{func(ctx context.Context, v chats.Viewer) (chats.Subject, error) {
-			return s.chats.Organization(ctx, v, s.org.ID)
-		}, s.builder,
+		{conversation, s.builder,
 			"What is left before customers find their last box?", "The orders are kept in the browser on my branch, which passes and waits for you to merge it. The page doesn't list them yet: that is my next commit."},
-		{func(ctx context.Context, v chats.Viewer) (chats.Subject, error) {
-			return s.chats.Repository(ctx, v, s.org.ID, s.storefront.ID)
-		}, linkChecker, "Does every link of the page and the README lead somewhere?",
+		{branchChat, linkChecker, "Does every link of the page and the README lead somewhere?",
 			"Yes. `index.html` links its stylesheet and its script, which are both there, and the README's table names only files that exist."},
-		{func(ctx context.Context, v chats.Viewer) (chats.Subject, error) {
-			return s.chats.Agent(ctx, v, s.org.ID, s.builder)
-		}, s.builder,
+		{conversation, s.builder,
 			"Why the browser's storage, and not a cookie?", "A cookie travels with every request and holds four kilobytes, about twenty orders. The storage stays in the browser and holds five megabytes."},
 	} {
-		if err := s.ask(ctx, asked.conversation, asked.agentID, asked.question, asked.answer); err != nil {
+		if err := s.ask(ctx, asked.subject, asked.agentID, asked.question, asked.answer); err != nil {
 			return err
 		}
 	}
@@ -158,13 +161,9 @@ func (s *story) repositoryAgent(ctx context.Context) (uuid.UUID, error) {
 	return all[i].ID, nil
 }
 
-// ask has Rosa ask the agent of agentID question in a conversation, and the agent's task answer it.
-func (s *story) ask(ctx context.Context, conversation func(ctx context.Context, v chats.Viewer) (chats.Subject, error), agentID uuid.UUID, question, answer string) error {
+// ask has Rosa ask the agent of agentID question in the chat of subject, and the agent's task answer it.
+func (s *story) ask(ctx context.Context, subject chats.Subject, agentID uuid.UUID, question, answer string) error {
 	asker := *s.people[rosa]
-	subject, err := conversation(asker.calling(ctx), asker.User)
-	if err != nil {
-		return fmt.Errorf("finding the conversation: %w", err)
-	}
 	thread, err := s.chats.StartThread(asker.calling(ctx), asker.User, subject, chats.ThreadInput{Body: question, Ask: agentID})
 	if err != nil {
 		return fmt.Errorf("asking an agent: %w", err)

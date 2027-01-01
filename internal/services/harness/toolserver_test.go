@@ -153,8 +153,6 @@ func TestPromptNamesTools(t *testing.T) {
 			want: []string{delivery, "read_delivery_logs", history, artifact}, not: []string{describes}},
 		{name: "a task in a conversation with its agent", work: agents.Work{Conversation: &agents.Conversation{AgentID: scout}},
 			want: []string{"list_tasks", "create_organization_artifact"}, not: []string{describes, history}},
-		{name: "a task in a conversation with a repository", work: agents.Work{Conversation: &agents.Conversation{RepoSlug: "website"}}, want: []string{history, artifact},
-			not: []string{"list_tasks", describes}},
 		{name: "an issue's task, whose artifacts are the organization's", work: agents.Work{IssueNumber: 42, Task: agents.Task{RepoSlug: "website"}},
 			want: []string{"create_organization_artifact", history, "Give its ID to post_message"}, not: []string{artifact, describes}},
 		{name: "a task without a chat", want: []string{"create_organization_artifact"}, not: []string{"post_message"}},

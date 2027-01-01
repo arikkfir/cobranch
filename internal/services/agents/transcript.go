@@ -169,11 +169,9 @@ func (w Work) WorkspaceID() uuid.UUID {
 	return w.Task.ID
 }
 
-// Conversation names the private conversation a task talks in, its assigner's: about the task's organization, about
-// the repository RepoSlug names, or with the agent AgentID names, the other empty.
+// Conversation names the private conversation a task talks in, its assigner's with the agent AgentID names.
 type Conversation struct {
-	RepoSlug string
-	AgentID  uuid.UUID
+	AgentID uuid.UUID
 }
 
 // Branch is the branch the task's work goes to: the branch the task names, or, for a task in a repository that names

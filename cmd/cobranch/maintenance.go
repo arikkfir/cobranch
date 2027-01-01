@@ -18,7 +18,6 @@ import (
 	"cobranch.dev/internal/adapters/litellm"
 	"cobranch.dev/internal/adapters/postgres"
 	"cobranch.dev/internal/services/auth"
-	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/mirrors"
@@ -32,7 +31,7 @@ import (
 
 // runMaintenance deletes what expired, sign-in flows, sessions, Git credentials, invitations and join requests, purges the deleted
 // organizations and repositories whose environments are torn down, archives the branches the repositories' policies name, records
-// the merges that main's environments hold but no delivery recorded, moves the threads that asked an agent into its chat, starts the
+// the merges that main's environments hold but no delivery recorded, starts the
 // publication checks public mirrors wait for that nothing started, syncs the model catalog from its URL, given one, deletes the
 // files no artifact names any more, and, given a
 // number of packs to compact at, deletes the packs nobody lists any more and compacts the repositories that have too
@@ -56,7 +55,7 @@ func runMaintenance(ctx context.Context, lookup config.Lookup, logs io.Writer) e
 	}
 	defer pool.Close()
 	return errors.Join(deleteExpired(ctx, pool), purgeOrganizations(ctx, pool), purgeRepositories(ctx, pool), archiveBranches(ctx, pool),
-		deliverMerges(ctx, pool), moveAskedThreads(ctx, pool), checkPublicMirrors(ctx, pool), syncModelCatalog(ctx, cfg.ModelCatalogURL, pool), maintainStore(ctx, cfg, pool))
+		deliverMerges(ctx, pool), checkPublicMirrors(ctx, pool), syncModelCatalog(ctx, cfg.ModelCatalogURL, pool), maintainStore(ctx, cfg, pool))
 }
 
 // purgeOrganizations deletes the rows of the deleted organizations whose environments are torn down, or that waited for
@@ -106,19 +105,6 @@ func deliverMerges(ctx context.Context, pool *pgxpool.Pool) error {
 	slog.InfoContext(ctx, "Recorded the merges main's environments hold", "branches", deliveredCount)
 	if err != nil {
 		return fmt.Errorf("recording the merges main's environments hold: %w", err)
-	}
-	return nil
-}
-
-// moveAskedThreads moves the threads of the conversations about organizations and repositories that asked an agent into
-// their owners' conversations with it, once no pod works in them
-// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/conversations.mdx, "Rollout").
-func moveAskedThreads(ctx context.Context, pool *pgxpool.Pool) error {
-	service := chats.NewService(postgres.NewChatStore(pool), nil, nil, auth.NewAuthorizer(postgres.NewOrgStore(pool)))
-	movedCount, err := service.MoveAskedThreads(ctx)
-	slog.InfoContext(ctx, "Moved the threads that asked an agent into its chat", "threads", movedCount)
-	if err != nil {
-		return fmt.Errorf("moving the threads that asked an agent: %w", err)
 	}
 	return nil
 }

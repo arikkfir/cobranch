@@ -2,6 +2,7 @@ package demo
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -12,7 +13,6 @@ import (
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/auth"
-	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/jobs"
@@ -87,8 +87,7 @@ func testScreens(t *testing.T, cfg Config) {
 			return count(page.Issues, err)
 		}},
 		{"artifacts", func() (int, error) { return count(r.artifacts.ListOrganization(ctx, v, r.orgID, artifacts.Filter{})) }},
-		{"answers about the organization", func() (int, error) { return r.answers(ctx)(r.chats.Organization(ctx, v, r.orgID)) }},
-		{"answers about the storefront", func() (int, error) { return r.answers(ctx)(r.chats.Repository(ctx, v, r.orgID, r.storefrontID)) }},
+		{"answers of the agents", func() (int, error) { return r.answers(ctx) }},
 		{"reviewers", func() (int, error) { return count(r.reviewers.List(ctx, v, r.orgID)) }},
 		{"secrets", func() (int, error) { return count(r.secrets.List(ctx, v, r.orgID, r.storefrontID)) }},
 		{"mirrors", func() (int, error) { return count(r.mirrors.List(ctx, v, r.orgID, r.storefrontID)) }},
@@ -149,16 +148,25 @@ func (r reader) plans(ctx context.Context, state issues.PlanState) (int, error) 
 	return count(slices.DeleteFunc(drive.Plans, func(p issues.Plan) bool { return p.State != state }), err)
 }
 
-// answers returns what counts the answers in the newest thread of a conversation, once that is found.
-func (r reader) answers(ctx context.Context) func(conversation chats.Subject, err error) (int, error) {
-	return func(conversation chats.Subject, err error) (int, error) {
+// answers counts the answers in the newest thread of each of Rosa's conversations with the agents.
+func (r reader) answers(ctx context.Context) (int, error) {
+	all, err := r.agents.Agents(ctx, r.viewer, r.orgID)
+	if err != nil {
+		return 0, fmt.Errorf("listing the agents: %w", err)
+	}
+	var answerCount int
+	for _, agent := range all {
+		conversation, err := r.chats.Agent(ctx, r.viewer, r.orgID, agent.ID)
 		if err != nil {
-			return 0, err
+			return 0, fmt.Errorf("finding the conversation with %s: %w", agent.Name, err)
 		}
 		page, err := r.chats.Threads(ctx, r.viewer, conversation, uuid.Nil, 1)
-		if len(page.Threads) == 0 {
-			return count(page.Threads, err)
+		if err != nil {
+			return 0, fmt.Errorf("listing the threads with %s: %w", agent.Name, err)
 		}
-		return count(page.Threads[0].Messages[1:], err)
+		for _, thread := range page.Threads {
+			answerCount += len(thread.Messages[1:])
+		}
 	}
+	return answerCount, nil
 }

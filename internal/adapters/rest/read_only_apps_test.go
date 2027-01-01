@@ -38,7 +38,7 @@ func TestReadOnlyApps(t *testing.T) {
 			wantStatus: 403, wantCode: "app.read_only"},
 		{name: "ask to join as an app that only reads", viewer: reading(nia), method: "POST", path: fixed("/v1/orgs/acme/join-requests"), body: `{}`,
 			wantStatus: 403, wantCode: "app.read_only"},
-		{name: "post in a conversation as an app that only reads", viewer: reading(maxim), method: "POST", path: fixed("/v1/orgs/acme/conversation/threads"),
+		{name: "post in a conversation as an app that only reads", viewer: reading(maxim), method: "POST", path: fixed("/v1/orgs/acme/agents/" + uuid.NewString() + "/conversation/threads"),
 			body: `{"body":"hi"}`, wantStatus: 403, wantCode: "app.read_only"},
 		{name: "accept an invitation as an app that writes", viewer: writing(nia), method: "POST", path: invitation("accept"), wantStatus: 200},
 		{name: "invite as an app that writes", viewer: writing(olivia), method: "POST", path: fixed("/v1/orgs/acme/invitations"),

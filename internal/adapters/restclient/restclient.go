@@ -70,8 +70,8 @@ func (c *API) Work(ctx context.Context) (agents.Work, error) {
 	my := resp.JSON200
 	w := agents.Work{Task: task(my.Task), OrgSlug: my.OrganizationSlug, AgentInstructions: my.AgentInstructions, AgentEmail: my.AgentEmail,
 		IssueNumber: deref(my.IssueNumber, 0), IssueKey: deref(my.IssueKey, ""), DeliveryNumber: deref(my.DeliveryNumber, 0), BranchArchived: deref(my.BranchArchived, false)}
-	if c := my.Conversation; c != nil {
-		w.Conversation = &agents.Conversation{RepoSlug: deref(c.RepositorySlug, ""), AgentID: deref(c.AgentID, uuid.Nil)}
+	if c := my.Conversation; c != nil && c.AgentID != nil {
+		w.Conversation = &agents.Conversation{AgentID: *c.AgentID}
 	}
 	if d := my.Drive; d != nil {
 		w.Drive = &agents.WorkDrive{ID: d.Id, BranchTaskNumber: deref(d.BranchTaskNumber, 0)}

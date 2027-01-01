@@ -4,8 +4,8 @@
 // issue's comments are a chat of its own, whose threads point at no file
 // (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments"), as are a delivery's
 // messages. Beside them, each
-// person has a private conversation, a chat only they read, about their organization, each of its repositories and
-// each of its agents (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/conversations.mdx).
+// person has a private conversation, a chat only they read, with each of their organization's agents
+// (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/conversations.mdx).
 package chats
 
 import (
@@ -45,31 +45,29 @@ type Principal = code.Principal
 type Kind string
 
 // The kinds of chats: a branch's, an issue's and a delivery's, which their subjects' readers share, and a person's
-// private conversations about an organization, one of its repositories or one of its agents.
+// private conversations with an organization's agents.
 const (
-	KindBranch       Kind = "branch"
-	KindIssue        Kind = "issue"
-	KindDelivery     Kind = "delivery"
-	KindOrganization Kind = "organization"
-	KindRepository   Kind = "repository"
-	KindAgent        Kind = "agent"
+	KindBranch   Kind = "branch"
+	KindIssue    Kind = "issue"
+	KindDelivery Kind = "delivery"
+	KindAgent    Kind = "agent"
 )
 
 // Subject is what a chat belongs to: one of a repository's branches, by its row, so a branch archived and pushed again
 // is another, with a chat of its own; one of an organization's issues, whose comments it holds; one of a repository's deliveries; or a person's private
-// conversation about the organization, one of its repositories or one of its agents. The service answers it to a
+// conversation with one of an organization's agents. The service answers it to a
 // viewer who reads the repository or the issue, or whose conversation it is and who reads what it is about, and every
 // operation on it checks that again.
 type Subject struct {
 	OrgID uuid.UUID
-	// RepoID is the branch's or the delivery's repository, or the repository a conversation is about; uuid.Nil otherwise.
+	// RepoID is the branch's or the delivery's repository; uuid.Nil otherwise.
 	RepoID uuid.UUID
 	// BranchID is the branch's; uuid.Nil for any other chat.
 	BranchID uuid.UUID
-	// Branch is the branch's name, without refs/heads/, or for a repository's conversation its default branch and for a
+	// Branch is the branch's name, without refs/heads/, or for a
 	// delivery the branch it delivers, where its messages' relative links lead; empty for a delivery of tags.
 	Branch string
-	// Head is the object that branch is at, or the commit a delivery delivers; empty for a repository or a delivery
+	// Head is the object that branch is at, or the commit a delivery delivers; empty for a delivery
 	// without it.
 	Head string
 	// HeadAuthorID and HeadPusherID are who is behind the commit the branch is at: its author's principal and the
@@ -97,8 +95,7 @@ type Subject struct {
 	// otherwise.
 	AgentID   uuid.UUID
 	AgentName string
-	// OrgSlug and RepoSlug are the slugs of the subject's organization and of the branch's repository, or the repository's a
-	// conversation is about, where messages' relative links lead.
+	// OrgSlug and RepoSlug are the slugs of the subject's organization and of the branch's repository, where messages' relative links lead.
 	OrgSlug  string
 	RepoSlug string
 }
@@ -119,12 +116,8 @@ func (s Subject) ID() uuid.UUID {
 // Kind is what the chat belongs to.
 func (s Subject) Kind() Kind {
 	switch {
-	case s.ConversationID != uuid.Nil && s.AgentID != uuid.Nil:
-		return KindAgent
-	case s.ConversationID != uuid.Nil && s.RepoID != uuid.Nil:
-		return KindRepository
 	case s.ConversationID != uuid.Nil:
-		return KindOrganization
+		return KindAgent
 	case s.IssueID != uuid.Nil:
 		return KindIssue
 	case s.DeliveryID != uuid.Nil:
@@ -145,8 +138,8 @@ func (s Subject) Private() bool {
 
 // MessagePath is the address of message m on the Console's page that shows the subject's chat, from the Console's
 // root: the branch's page, on Files changed for a thread on lines, which the diff shows beside them; the archived
-// branch's, by its ID, since its name is free for another; the issue's; the delivery's; the organization's or the repository's page
-// for a conversation about it, the agent's for one with it. The fragment #message- and m's ID ends it, which that page
+// branch's, by its ID, since its name is free for another; the issue's; the delivery's; the agent's
+// for a conversation with it. The fragment #message- and m's ID ends it, which that page
 // opens, or the Conversation page it leads to: the conversation opens at m, and a diff that shows m's thread opens it
 // there too.
 func (s Subject) MessagePath(m Message) string {
@@ -157,10 +150,6 @@ func (s Subject) MessagePath(m Message) string {
 		page = org + "/issues/" + url.PathEscape(cmp.Or(s.IssueIdentifier, strconv.Itoa(s.Number)))
 	case KindDelivery:
 		page = org + "/" + url.PathEscape(s.RepoSlug) + "/environments/" + s.EnvironmentID.String() + "/" + strconv.Itoa(s.Number)
-	case KindOrganization:
-		page = org
-	case KindRepository:
-		page = org + "/" + url.PathEscape(s.RepoSlug)
 	case KindAgent:
 		page = org + "/agents/" + s.AgentID.String()
 	default:
@@ -187,12 +176,13 @@ func pathOf(name string) string {
 // conversationNamespace is the namespace of the conversations' IDs.
 var conversationNamespace = uuid.MustParse("6b9a3f5e-2c4d-4e1a-9f0b-8d7c6e5a4b3c")
 
-// ConversationID is the ID of owner's private conversation about the organization orgID, about its repository repoID,
-// or with its agent agentID; repoID and agentID are uuid.Nil but for the conversation that names one. It comes from
-// the owner and the subject alone, so a conversation's events and followers name it before its first thread makes it.
-func ConversationID(owner, orgID, repoID, agentID uuid.UUID) uuid.UUID {
+// ConversationID is the ID of owner's private conversation with agentID, an agent of the organization orgID. It comes
+// from the three alone, so a conversation's events and followers name it before its first thread makes it. The third
+// part of what it hashes stays uuid.Nil, where the ID of a conversation about a repository had the repository's: the
+// stored conversations keep their IDs.
+func ConversationID(owner, orgID, agentID uuid.UUID) uuid.UUID {
 	name := make([]byte, 0, 4*len(owner))
-	for _, id := range []uuid.UUID{owner, orgID, repoID, agentID} {
+	for _, id := range []uuid.UUID{owner, orgID, uuid.Nil, agentID} {
 		name = append(name, id[:]...)
 	}
 	return uuid.NewSHA1(conversationNamespace, name)

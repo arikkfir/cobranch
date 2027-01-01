@@ -146,8 +146,7 @@ const taskByID = `-- name: TaskByID :one
 SELECT t.id, t.org_id, t.number, t.agent_id, t.kind, t.assigned_by, t.title, t.instructions, t.repo_id, t.branch_id, t.thread_id, t.state, t.reason, t.summary, t.cancelled_by, t.created_at, t.started_at, t.ended_at, t.version, t.issue_id, t.sha, t.private, t.cap_reached, t.run_id, t.drive_id, t.readers_message_id, ag.name AS agent_name, agp.username AS agent_username, asg.display_name AS assigner_name, asg.username AS assigner_username,
     cn.display_name AS canceller_name, cn.username AS canceller_username,
     rp.slug AS repo_slug, b.name AS branch_name, o.slug AS org_slug, o.issue_key, ag.instructions AS agent_instructions,
-    i.number AS issue_number, ti.number AS thread_issue_number, dl.number AS thread_delivery_number, th.conversation_id, cr.slug AS conversation_repo_slug,
-    cv.agent_id AS conversation_agent_id, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens, coalesce(ag.cap, 0)::bigint AS cap,
+    i.number AS issue_number, ti.number AS thread_issue_number, dl.number AS thread_delivery_number, cv.agent_id AS conversation_agent_id, sp.spent, sp.input_tokens, sp.output_tokens, sp.cache_read_tokens, sp.cache_write_tokens, coalesce(ag.cap, 0)::bigint AS cap,
     jr.number AS run_number, coalesce(b.archived_at IS NOT NULL, false)::boolean AS branch_archived,
     coalesce((SELECT min(d.number) FROM agent_tasks d WHERE d.drive_id = t.drive_id AND d.kind <> 'plan'), 0)::bigint AS drive_branch_task_number,
     tp.wait_since, tp.wait_reason, tp.wait_fails_at, tp.wait_stalled_at
@@ -158,7 +157,7 @@ FROM agent_tasks t JOIN agents ag ON ag.principal_id = t.agent_id JOIN principal
     LEFT JOIN issues i ON i.id = t.issue_id LEFT JOIN job_runs jr ON jr.id = t.run_id LEFT JOIN agent_task_pods tp ON tp.task_id = t.id
     LEFT JOIN chat_threads th ON th.id = t.thread_id LEFT JOIN issues ti ON ti.id = th.issue_id
     LEFT JOIN deliveries dl ON dl.id = th.delivery_id
-    LEFT JOIN conversations cv ON cv.id = th.conversation_id LEFT JOIN repositories cr ON cr.id = cv.repo_id
+    LEFT JOIN conversations cv ON cv.id = th.conversation_id
     CROSS JOIN LATERAL (
         SELECT coalesce(sum(s.cost), 0)::bigint AS spent, coalesce(sum(s.input_tokens), 0)::bigint AS input_tokens,
             coalesce(sum(s.output_tokens), 0)::bigint AS output_tokens,
@@ -185,8 +184,6 @@ type TaskByIDRow struct {
 	IssueNumber           *int32
 	ThreadIssueNumber     *int32
 	ThreadDeliveryNumber  *int64
-	ConversationID        *uuid.UUID
-	ConversationRepoSlug  *string
 	ConversationAgentID   *uuid.UUID
 	Spent                 int64
 	InputTokens           int64
@@ -206,8 +203,7 @@ type TaskByIDRow struct {
 // TaskByID finds a task by its ID, with the names Task gives it, its organization's slug and issue key, its agent's
 // standing instructions, the number of its issue, the number of its drive's first task that doesn't plan, 0 for none, and
 // what its pod waits for; and of the chat its thread is in, the
-// issue's number for an issue's chat, the delivery's for a delivery's, and the conversation, the slug of the repository it is about and the agent it is
-// with for a private conversation.
+// issue's number for an issue's chat, the delivery's for a delivery's, and the agent a private conversation is with.
 func (q *Queries) TaskByID(ctx context.Context, id uuid.UUID) (TaskByIDRow, error) {
 	row := q.db.QueryRow(ctx, taskByID, id)
 	var i TaskByIDRow
@@ -252,8 +248,6 @@ func (q *Queries) TaskByID(ctx context.Context, id uuid.UUID) (TaskByIDRow, erro
 		&i.IssueNumber,
 		&i.ThreadIssueNumber,
 		&i.ThreadDeliveryNumber,
-		&i.ConversationID,
-		&i.ConversationRepoSlug,
 		&i.ConversationAgentID,
 		&i.Spent,
 		&i.InputTokens,

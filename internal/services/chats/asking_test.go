@@ -49,7 +49,7 @@ func newAskFixture(t *testing.T) *askFixture {
 	return f
 }
 
-// subject is the chat of kind Mem posts in: feature's, ACME-7's, or Mem's own conversation of that kind.
+// subject is the chat of kind Mem posts in: feature's, ACME-7's, its delivery's, or Mem's own conversation with Builder.
 func (f *askFixture) subject(t *testing.T, kind chats.Kind) chats.Subject {
 	t.Helper()
 	switch kind {
@@ -60,7 +60,7 @@ func (f *askFixture) subject(t *testing.T, kind chats.Kind) chats.Subject {
 	case chats.KindDelivery:
 		return f.store.SetDelivery(chats.Subject{OrgID: f.org, RepoID: f.repo, Number: 1, OrgSlug: "acme", RepoSlug: "website"})
 	}
-	return f.mine(t, f.mem, kind)
+	return f.mine(t, f.mem)
 }
 
 // only is the one task the agents' store keeps, or fails the test.
@@ -85,10 +85,6 @@ func TestAskInEveryChat(t *testing.T) {
 		}},
 		{kind: chats.KindDelivery, want: func(f *askFixture) agents.Task { return agents.Task{Kind: chats.KindTask, RepoID: f.repo} }},
 		{kind: chats.KindIssue, want: func(*askFixture) agents.Task { return agents.Task{Kind: chats.KindIssueTask} }},
-		{kind: chats.KindOrganization, want: func(*askFixture) agents.Task { return agents.Task{Kind: chats.KindTask, Private: true} }},
-		{kind: chats.KindRepository, want: func(f *askFixture) agents.Task {
-			return agents.Task{Kind: chats.KindTask, RepoID: f.repo, Private: true}
-		}},
 		{kind: chats.KindAgent, want: func(*askFixture) agents.Task { return agents.Task{Kind: chats.KindTask, Private: true} }},
 	}
 	for _, tc := range tests {
@@ -118,18 +114,18 @@ func TestAskByDefaultInAnAgentsConversation(t *testing.T) {
 	t.Parallel()
 	f := newAskFixture(t)
 	ctx := context.Background()
-	th, err := f.service.StartThread(ctx, f.mem, f.mine(t, f.mem, chats.KindAgent), chats.ThreadInput{Body: "What's in your queue?"})
+	th, err := f.service.StartThread(ctx, f.mem, f.mine(t, f.mem), chats.ThreadInput{Body: "What's in your queue?"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if task := f.only(t); task.Agent.ID != f.agent || task.ThreadID != th.ID {
 		t.Errorf("task = %+v; want Builder's in thread %s", task, th.ID)
 	}
-	if _, err := f.service.StartThread(ctx, f.mem, f.mine(t, f.mem, chats.KindOrganization), chats.ThreadInput{Body: "A note"}); err != nil {
+	if _, err := f.service.StartThread(ctx, f.mem, f.feature, chats.ThreadInput{Body: "A note"}); err != nil {
 		t.Fatal(err)
 	}
 	if kept := f.tasks.KeptTasks(); len(kept) != 1 {
-		t.Errorf("tasks after a thread about acme = %d; want 1: a thread asks nobody elsewhere", len(kept))
+		t.Errorf("tasks after a thread on feature = %d; want 1: a thread asks nobody elsewhere", len(kept))
 	}
 }
 
@@ -142,11 +138,11 @@ func TestAskRefused(t *testing.T) {
 		agent   func(*askFixture) uuid.UUID
 		wantErr error
 	}{
-		{name: "a viewer who assigns no tasks", kind: chats.KindOrganization, viewer: func(f *askFixture) chats.Viewer { return f.gus },
+		{name: "a viewer who assigns no tasks", kind: chats.KindAgent, viewer: func(f *askFixture) chats.Viewer { return f.gus },
 			agent: func(f *askFixture) uuid.UUID { return f.agent }, wantErr: auth.ErrForbidden},
 		{name: "no agent of the organization", kind: chats.KindBranch, viewer: func(f *askFixture) chats.Viewer { return f.mem },
 			agent: func(*askFixture) uuid.UUID { return uuid.New() }, wantErr: invalid("ask.invalid")},
-		{name: "an agent that can't read the repository", kind: chats.KindRepository, viewer: func(f *askFixture) chats.Viewer { return f.mem },
+		{name: "an agent that can't read the repository", kind: chats.KindBranch, viewer: func(f *askFixture) chats.Viewer { return f.mem },
 			agent: func(f *askFixture) uuid.UUID { return f.scout }, wantErr: invalid("ask.unreadable")},
 		{name: "an agent that can't read the issues", kind: chats.KindIssue, viewer: func(f *askFixture) chats.Viewer { return f.mem },
 			agent: func(f *askFixture) uuid.UUID { return f.scout }, wantErr: invalid("ask.unreadable")},
@@ -164,7 +160,7 @@ func TestAskRefused(t *testing.T) {
 			v := tc.viewer(f)
 			subj := f.subject(t, tc.kind)
 			if v.ID != f.mem.ID {
-				subj = f.mine(t, v, tc.kind)
+				subj = f.mine(t, v)
 			}
 			_, err := f.service.StartThread(context.Background(), v, subj, chats.ThreadInput{Body: "Look", Ask: tc.agent(f)})
 			if !is(err, tc.wantErr) {
@@ -181,7 +177,7 @@ func TestAskOnceTheThreadsTaskEnds(t *testing.T) {
 	t.Parallel()
 	f := newAskFixture(t)
 	ctx := context.Background()
-	subj := f.mine(t, f.mem, chats.KindRepository)
+	subj := f.feature
 	th, err := f.service.StartThread(ctx, f.mem, subj, chats.ThreadInput{Body: "Why is CI slow?", Ask: f.agent})
 	if err != nil {
 		t.Fatal(err)
@@ -234,11 +230,11 @@ func TestAskInAnArchivedBranchChat(t *testing.T) {
 func TestAskWithoutAgents(t *testing.T) {
 	t.Parallel()
 	f := newConversationFixture(t)
-	subj := f.mine(t, f.mem, chats.KindOrganization)
+	subj := f.mine(t, f.mem)
 	if _, err := f.service.StartThread(context.Background(), f.mem, subj, chats.ThreadInput{Body: "Look", Ask: f.agent}); !is(err, invalid("ask.unavailable")) {
 		t.Errorf("StartThread = %v; want ask.unavailable", err)
 	}
-	if _, err := f.service.StartThread(context.Background(), f.mem, f.mine(t, f.mem, chats.KindAgent), chats.ThreadInput{Body: "Hi"}); err != nil {
+	if _, err := f.service.StartThread(context.Background(), f.mem, subj, chats.ThreadInput{Body: "Hi"}); err != nil {
 		t.Errorf("StartThread in an agent's conversation = %v; want a thread that asks nobody", err)
 	}
 }
@@ -254,7 +250,7 @@ func TestTaskInAPrivateConversation(t *testing.T) {
 	t.Parallel()
 	f := newAskFixture(t)
 	ctx := context.Background()
-	mine := f.mine(t, f.mem, chats.KindAgent)
+	mine := f.mine(t, f.mem)
 	th, err := f.service.StartThread(ctx, f.mem, mine, chats.ThreadInput{Body: "Summarize your week"})
 	if err != nil {
 		t.Fatal(err)
@@ -331,7 +327,7 @@ func TestTaskTokenOutsideItsConversation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			f := newAskFixture(t)
-			mine := f.mine(t, f.mem, chats.KindOrganization)
+			mine := f.mine(t, f.mem)
 			th, err := f.service.StartThread(context.Background(), f.mem, mine, chats.ThreadInput{Body: "Hi", Ask: f.agent})
 			if err != nil {
 				t.Fatal(err)

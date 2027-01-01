@@ -42,10 +42,10 @@ type Store interface {
 	Issue(ctx context.Context, orgID uuid.UUID, number int) (Subject, error)
 	// Delivery finds one of a repository's deliveries by number as a chat's subject, or repos.ErrNotFound.
 	Delivery(ctx context.Context, repoID uuid.UUID, number int) (Subject, error)
-	// Conversation finds owner's private conversation as a chat's subject: about the organization, about its repository
-	// repoID, or with its agent agentID, the other uuid.Nil; repos.ErrNotFound when the organization has no such
-	// repository or agent. A conversation without threads yet has its subject too, which its first thread makes.
-	Conversation(ctx context.Context, owner, orgID, repoID, agentID uuid.UUID) (Subject, error)
+	// Conversation finds owner's private conversation with the organization's agent agentID as a chat's subject;
+	// repos.ErrNotFound when the organization has no such agent. A conversation without threads yet has its subject
+	// too, which its first thread makes.
+	Conversation(ctx context.Context, owner, orgID, agentID uuid.UUID) (Subject, error)
 	// Branch finds a branch by its ID, live or archived, as a chat's subject as it is now, or repos.ErrNotFound.
 	Branch(ctx context.Context, branchID uuid.UUID) (Subject, error)
 	// HasCommit reports whether the repository holds a commit.
@@ -87,13 +87,6 @@ type Store interface {
 	// Updates lists at most limit of the subject's chat updates after cursor after, in order, each with its thread and
 	// message as they are now.
 	Updates(ctx context.Context, subj Subject, after int64, limit int) ([]Update, error)
-	// AskedThreads lists the threads, in every organization, of the conversations about organizations and repositories
-	// that asked an agent.
-	AskedThreads(ctx context.Context) ([]AskedThread, error)
-	// MoveAskedThread moves a thread with its updates to its owner's conversation with its agent, and answers whether it
-	// did: not once the thread left its conversation, while a task works in it, or once the agent is gone. A task that waits
-	// for an answer without a pod doesn't work, and its next pod follows the thread.
-	MoveAskedThread(ctx context.Context, t AskedThread) (bool, error)
 	// UnopenedMentions lists the latest limit of principalID's mentions in the organization that they haven't opened, and
 	// counts them all: those on issues in the scopes of issueScopeIDs, repositories and single issues, or on any for nil,
 	// and those on branches and deliveries of the repositories of repoIDs.
@@ -185,13 +178,10 @@ var (
 		where: "on the issue's repository or on the issue"}
 	// issuesRules refuse a viewer who sees the organization but none of its issues (readsIssues).
 	issuesRules = rules{scope: auth.ScopeOrganization, view: orgs.PermView, read: permIssueRead, where: "at the organization, on one of its repositories or on one of its issues"}
-	// orgConversationRules are the rules of a conversation about the organization or with one of its agents, and
-	// repoConversationRules of one about a repository: its owner, who alone reads it, posts and moderates there while
-	// they read what it is about.
-	orgConversationRules = rules{scope: auth.ScopeOrganization, view: orgs.PermRead, read: orgs.PermRead, post: orgs.PermRead, moderate: orgs.PermRead,
+	// conversationRules are the rules of a conversation with an agent: its owner, who alone reads it, posts and
+	// moderates there while they read the organization.
+	conversationRules = rules{scope: auth.ScopeOrganization, view: orgs.PermRead, read: orgs.PermRead, post: orgs.PermRead, moderate: orgs.PermRead,
 		where: "at the organization"}
-	repoConversationRules = rules{scope: auth.ScopeRepository, view: repos.PermRead, read: repos.PermRead, post: repos.PermRead,
-		moderate: repos.PermRead, where: "on the repository"}
 )
 
 // access is what a viewer may do in a chat they read, by its rules.
@@ -276,10 +266,8 @@ func rulesOf(subj Subject) (rules, uuid.UUID) {
 	switch subj.Kind() {
 	case KindIssue:
 		return issueRules, subj.IssueRepoID
-	case KindOrganization, KindAgent:
-		return orgConversationRules, subj.OrgID
-	case KindRepository:
-		return repoConversationRules, subj.RepoID
+	case KindAgent:
+		return conversationRules, subj.OrgID
 	}
 	return branchRules, subj.RepoID
 }
@@ -393,41 +381,17 @@ func (s *Service) Delivery(ctx context.Context, v Viewer, repoID uuid.UUID, numb
 	return subj, recordFailure(span, "finding the chat", err)
 }
 
-// Organization finds the viewer's own conversation about the organization, which only they read; it takes org.read.
-// An organization the viewer may not see is repos.ErrNotFound.
-func (s *Service) Organization(ctx context.Context, v Viewer, orgID uuid.UUID) (Subject, error) {
-	ctx, span := tracer.Start(ctx, "chats.Service.Organization")
-	defer span.End()
-	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()))
-	return s.conversation(ctx, span, v, orgConversationRules, orgID, orgID, uuid.Nil, uuid.Nil)
-}
-
-// Repository finds the viewer's own conversation about one of the organization's repositories, which only they read;
-// it takes repo.read. A repository the viewer doesn't read is repos.ErrNotFound.
-func (s *Service) Repository(ctx context.Context, v Viewer, orgID, repoID uuid.UUID) (Subject, error) {
-	ctx, span := tracer.Start(ctx, "chats.Service.Repository")
-	defer span.End()
-	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()), attribute.String("cobranch.repository.id", repoID.String()))
-	return s.conversation(ctx, span, v, repoConversationRules, repoID, orgID, repoID, uuid.Nil)
-}
-
 // Agent finds the viewer's own conversation with one of the organization's agents, which only they read; it takes
-// org.read. An agent the organization doesn't have is repos.ErrNotFound.
+// org.read. Under the token of a task asked in a private conversation, it finds that of the task's assigner, where the
+// task talks. An agent the organization doesn't have is repos.ErrNotFound.
 func (s *Service) Agent(ctx context.Context, v Viewer, orgID, agentID uuid.UUID) (Subject, error) {
 	ctx, span := tracer.Start(ctx, "chats.Service.Agent")
 	defer span.End()
 	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()), attribute.String("cobranch.agent.id", agentID.String()))
-	return s.conversation(ctx, span, v, orgConversationRules, orgID, orgID, uuid.Nil, agentID)
-}
-
-// conversation checks that v reads the conversation's subject by r's rules at scopeID, then finds v's conversation
-// about the organization, its repository repoID or its agent agentID; under the token of a task asked in a private
-// conversation, the conversation of the task's assigner, where the task talks.
-func (s *Service) conversation(ctx context.Context, span trace.Span, v Viewer, r rules, scopeID, orgID, repoID, agentID uuid.UUID) (Subject, error) {
-	if _, err := s.holdsBy(ctx, v, r, scopeID); err != nil {
+	if _, err := s.holdsBy(ctx, v, conversationRules, orgID); err != nil {
 		return Subject{}, recordFailure(span, "finding the conversation", err)
 	}
-	subj, err := s.store.Conversation(ctx, auth.PrivateFor(ctx, v.ID), orgID, repoID, agentID)
+	subj, err := s.store.Conversation(ctx, auth.PrivateFor(ctx, v.ID), orgID, agentID)
 	return subj, recordFailure(span, "finding the conversation", err)
 }
 
@@ -1009,8 +973,8 @@ func (s *Service) Current(ctx context.Context, v Viewer, subj Subject) (Subject,
 }
 
 // current is the subject as it is now: a branch by its ID, at its head, name and slugs now, archived or not, an issue
-// by its identifier now and a conversation by its subject's slugs and names now; repos.ErrNotFound once the issue, or what a conversation is
-// about, is gone.
+// by its identifier now and a conversation by its agent's name now; repos.ErrNotFound once the issue, or a conversation's agent,
+// is gone.
 func (s *Service) current(ctx context.Context, subj Subject) (Subject, error) {
 	switch subj.Kind() {
 	case KindBranch:
@@ -1036,19 +1000,11 @@ func (s *Service) current(ctx context.Context, subj Subject) (Subject, error) {
 		}
 		return deliverySubject, nil
 	}
-	current, err := s.store.Conversation(ctx, subj.OwnerID, subj.OrgID, repoOf(subj), subj.AgentID)
+	current, err := s.store.Conversation(ctx, subj.OwnerID, subj.OrgID, subj.AgentID)
 	if err != nil {
 		return Subject{}, fmt.Errorf("reading the conversation's subject: %w", err)
 	}
 	return current, nil
-}
-
-// repoOf is the repository a repository's conversation is about; uuid.Nil for any other conversation.
-func repoOf(subj Subject) uuid.UUID {
-	if subj.Kind() == KindRepository {
-		return subj.RepoID
-	}
-	return uuid.Nil
 }
 
 // pointers are the threads of list, to present where they are.
@@ -1124,9 +1080,9 @@ func (s *Service) place(ctx context.Context, v Viewer, subj Subject, threads []*
 	return nil
 }
 
-// render gives m its URL, and renders its body as HTML, its relative links leading to the branch's files, or a
-// repository's conversation's default branch's, to the organization's pages beside an issue's, as its description's
-// do, or to the organization's pages from an organization's or an agent's conversation.
+// render gives m its URL, and renders its body as HTML, its relative links leading to the branch's files, to the
+// organization's pages beside an issue's, as its description's do, or to the organization's pages from an agent's
+// conversation.
 func (s *Service) render(ctx context.Context, subj Subject, m *Message) error {
 	m.URL = s.consoleURL + "/" + subj.MessagePath(*m)
 	if s.markdown == nil || m.Body == "" {
@@ -1136,8 +1092,6 @@ func (s *Service) render(ctx context.Context, subj Subject, m *Message) error {
 	switch subj.Kind() {
 	case KindIssue:
 		doc = code.Document{Org: subj.OrgSlug, Path: "issues/" + subj.IssueIdentifier}
-	case KindOrganization:
-		doc = code.Document{Org: subj.OrgSlug}
 	case KindAgent:
 		doc = code.Document{Org: subj.OrgSlug, Path: "agents/" + subj.AgentID.String()}
 	}
