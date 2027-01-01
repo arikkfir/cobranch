@@ -104,6 +104,7 @@ test("what a verdict did", async (t) => {
     { name: "approved, and it is in the queue", b: branchOf(passed, [], { autoMerge: { queue: { position: 1 } } }), state: "approved", want: "You approved `h1h1h1h`: It has all that `main` asks for, and is in the merge queue." },
     { name: "approved, and it merged", b: branchOf(passed, [], { status: "merged" }), state: "approved", want: "You approved `h1h1h1h`: It’s in `main`." },
     { name: "one check holds it", b: branchOf([check("ci/test", "failed"), approvals(1, 1)]), state: "approved", want: "You approved `h1h1h1h`: One thing still holds it: `ci/test` failed." },
+    { name: "a conflict with its base holds it", b: branchOf([conflict, ...passed]), state: "approved", want: "You approved `h1h1h1h`: One thing still holds it: it conflicts with `main` in `go.mod` and `go.sum`." },
     { name: "many things hold it", b: branchOf([check("a", "running"), check("b"), check("c"), approvals(1, 2), reviewer(dana, "changes_requested"), reviewer(avi), threads(2), issue], [review(dana, "changes_requested"), review(avi, "neutral")]), state: "approved",
       want: "You approved `h1h1h1h`: Six things still hold it: three checks haven’t passed yet, Dana Paz asked for changes, Avi Bar hasn’t approved it, it waits for one more approval, two comments are open, and no issue is linked." },
     { name: "asked for changes, by one it asks by name", b: branchOf([reviewer(noa, "changes_requested")]), state: "changes_requested", want: "You asked for changes to `h1h1h1h`: It can’t merge until you approve it." },
