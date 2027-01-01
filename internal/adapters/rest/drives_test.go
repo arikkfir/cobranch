@@ -65,9 +65,6 @@ func TestDriveAPI(t *testing.T) {
 		post("and approves meanwhile, which starts nothing", maxim, "/plans/2/approve", `{"body":"Option B."}`, 200, "", `"state":"working"`, `"state":"approved"`,
 			`"answers":"Option B."`, `"task":{"number":5,`),
 		post("until Max resumes", maxim, "/resume", "", 200, "", `"state":"working"`, `"task":{"number":6,"state":"queued"}`),
-		{name: "the activity tells it", viewer: maxim, method: http.MethodGet, path: "/activity", wantStatus: 200, want: []string{
-			`"drive":{"agentName":"Scout","needs":"approval","plan":1}`, `"kind":"issue.drive_needs_you"`, `"kind":"issue.drive_changes_asked"`, `"drive":{"agentName":"Scout","plan":2}`,
-			`"kind":"issue.drive_approved"`, `"kind":"issue.drive_paused"`, `"kind":"issue.drive_resumed"`}},
 
 		{name: "Max takes the issue away", viewer: maxim, method: http.MethodPatch, body: `{"assigneeID":null}`, ifMatch: "*", wantStatus: 200},
 		{name: "which ends Scout's work", viewer: maxim, method: http.MethodGet, path: drive, wantStatus: 200,

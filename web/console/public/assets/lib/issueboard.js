@@ -2,7 +2,7 @@
 // each value of its first grouping and, with a second, in a swim-lane for each group of that one: a row across every
 // column, which the viewer closes and opens. A cell is where a column crosses a lane, or the whole column without lanes. lib/issuegroups.js reads and
 // follows the cells, and draws again only the cards whose issue changed. A card holds its issue's subject line, what holds
-// the issue and where its agent stands, and the properties the view picked, those the issue has. A viewer with issues.write drags a card to another cell, which gives
+// the issue and where its agent stands, and the properties the view picked, those the issue has, but not the one its lane says. A viewer with issues.write drags a card to another cell, which gives
 // the issue that column's value and that lane's: the card moves at once, and goes back if the API refuses the change. A
 // drop on Duplicate asks first which issue it duplicates. On an epic's page, without a sort, a drop also picks the card's
 // place among the cell's (lib/issuedrag.js); elsewhere cards keep the view's sort. A click selects a card, Shift a range and ⌘ or Ctrl one more; the arrow keys move the selection between
@@ -137,9 +137,10 @@ function noteOf(t, leaf) {
 // cardOf is an issue's Issue card: an epic's icon, its identifier, which opens it, its priority and its size, the button that copies the identifier, with its status
 // at the end where no column or lane says it, its subject line, then its epic, or an epic's progress, what holds it and
 // where its agent stands, its labels, its other properties, its branches, and whom it is assigned to. While saving, a
-// spinner leads the assignee, and the card stays.
+// spinner leads the assignee, and the card stays. The card leaves out the property of the board's lanes.
 export function cardOf(t, i, saving = false) {
-  const shows = (p) => t.shown.properties.includes(p) && !alikeProperties(t).includes(p);
+  const lanesProperty = t.shown.groupBy[1];
+  const shows = (p) => t.shown.properties.includes(p) && !alikeProperties(t).includes(p) && p !== lanesProperty;
   const branches = shows("branches") ? i.branches : [], moreCount = branches.length - shownBranchCount;
   return issueCard({
     head: [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("priority") ? cardPriority(i) : null, shows("estimate") ? cardSize(i) : null, shows("identifier") ? copyIssueKey(i.identifier) : null],
@@ -147,7 +148,7 @@ export function cardOf(t, i, saving = false) {
     subject: subjectLine(i.title),
     epic: shows("epic") && i.epic ? cardFact(propertyIcon("epic"), subjectLine(i.epic.title)) : null,
     progress: shows("progress") && i.progress ? progressMeter(i.progress) : null,
-    marks: [shows("blocked_by") ? blockedByMark(i) : null, agentMark(i, directsAgents((p) => t.can(p, i), i.drive))].filter(Boolean),
+    marks: [shows("blocked_by") ? blockedByMark(i) : null, lanesProperty === "agent" ? null : agentMark(i, directsAgents((p) => t.can(p, i), i.drive))].filter(Boolean),
     labels: shows("labels") ? i.labels.map(labelPill) : [],
     facts: t.shown.properties.filter(shows).map((p) => factOf(t, i, p)).filter(Boolean),
     branches: [...branches.slice(0, shownBranchCount).map((b) => cardBranch(issueBranchIcon(b), issueBranchLink(t.org, i, b))), moreCount > 0 ? cardMore("+" + moreCount + " more branch" + (moreCount === 1 ? "" : "es")) : null].filter(Boolean),

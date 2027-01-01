@@ -754,8 +754,8 @@ func (s *Store) LockRepositoryIssues(_ context.Context, orgID, repoID uuid.UUID)
 	return append(numbers, epicNumbers...), nil
 }
 
-// Activity lists the issue's events, each relation's other issue, and each epic and cause, as it is now.
-func (s *Store) Activity(_ context.Context, issueID uuid.UUID) ([]issues.Event, error) {
+// RecordedEvents lists the issue's events, oldest first, each relation's other issue, and each epic and cause, as it is now.
+func (s *Store) RecordedEvents(issueID uuid.UUID) []issues.Event {
 	events := slices.Clone(s.Events[issueID])
 	for i, e := range events {
 		events[i].IssueRepositoryIDs = s.namedRepositories(e)
@@ -770,7 +770,7 @@ func (s *Store) Activity(_ context.Context, issueID uuid.UUID) ([]issues.Event, 
 		}
 		events[i].Relation = &rel
 	}
-	return events, nil
+	return events
 }
 
 // IssuesByID finds those of the organization's issues that ids name.

@@ -22,7 +22,6 @@ type RepositoryResolver interface {
 	Roles(ctx context.Context, obj *models.Repository) ([]*models.Role, error)
 
 	Artifacts(ctx context.Context, obj *models.Repository, kind *models.ArtifactKind) ([]*models.Artifact, error)
-	Chat(ctx context.Context, obj *models.Repository, branch *string, archivedBranchID *string, first int, after *string) (*models.ChatPage, error)
 	Branches(ctx context.Context, obj *models.Repository) ([]*models.Branch, error)
 	Branch(ctx context.Context, obj *models.Repository, name string) (*models.Branch, error)
 	NumberedBranch(ctx context.Context, obj *models.Repository, number int) (*models.NumberedBranch, error)
@@ -339,44 +338,6 @@ func (ec *executionContext) field_Repository_branch_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["name"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Repository_chat_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "branch",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["branch"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "archivedBranchID",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOID2ᚖstring(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["archivedBranchID"] = arg1
-	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "first",
-		func(ctx context.Context, v any) (int, error) {
-			return ec.unmarshalNInt2int(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["first"] = arg2
-	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "after",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["after"] = arg3
 	return args, nil
 }
 
@@ -1378,50 +1339,6 @@ func (ec *executionContext) fieldContext_Repository_artifacts(ctx context.Contex
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Repository_artifacts_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Repository_chat(ctx context.Context, field graphql.CollectedField, obj *models.Repository) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Repository_chat(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Repository().Chat(ctx, obj, fc.Args["branch"].(*string), fc.Args["archivedBranchID"].(*string), fc.Args["first"].(int), fc.Args["after"].(*string))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.ChatPage) graphql.Marshaler {
-			return ec.marshalOChatPage2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐChatPage(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_Repository_chat(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Repository",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_ChatPage(ctx, field)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Repository_chat_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -3876,12 +3793,6 @@ func (ec *executionContext) _Repository(ctx context.Context, sel ast.SelectionSe
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Repository_artifacts(ctx, field, obj)
-				})
-		case "chat":
-			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
-				true, false,
-				func(ctx context.Context) graphql.Marshaler {
-					return ec._Repository_chat(ctx, field, obj)
 				})
 		case "branches":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,

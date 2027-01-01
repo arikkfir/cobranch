@@ -274,10 +274,10 @@ function noteOf(t, leaf) {
   return noteRow("circle-x", [h("span", { role: "alert" }, noteWords(leaf)), again], columnCount(t), { failed: true });
 }
 
-// shownColumns are the columns the table draws after the Issue column: the view's, without those every issue has alike, as
-// far as there is room for them (fitColumns).
+// shownColumns are the columns the table draws after the Issue column: the view's, without those every issue has alike and
+// those the groups' names say, as far as there is room for them (fitColumns).
 function shownColumns(t) {
-  const columns = columnsOf(t.shown).filter((p) => !alikeProperties(t).includes(p));
+  const columns = columnsOf(t.shown).filter((p) => !alikeProperties(t).includes(p) && !t.shown.groupBy.includes(p));
   let { room } = t;
   if (typeof room !== "number") return columns;
   const end = columns.findIndex((p) => (room -= t.widths[p]) < 0);
@@ -298,13 +298,13 @@ export function issueRow(t, i) {
   const tick = checkbox({ "aria-label": "Pick " + i.identifier, onclick: (e) => selectIssue(t, String(i.number), { toggle: true, range: e.shiftKey }, e.currentTarget) });
   return tableRow([tickCell(tick), issueCell(t, i), shownColumns(t).map((p) => cellOf(t, i, p))], attrs);
 }
-// issueCell is an issue's Issue cell: its status's icon where no column shows it, an epic's icon, its identifier and
-// the button that copies it, its subject line, and its marks: the epic it is in and where its agent stands, unless a column says so, and that it is blocked.
+// issueCell is an issue's Issue cell: its status's icon where no column or group says it, an epic's icon, its identifier and
+// the button that copies it, its subject line, and its marks: the epic it is in and where its agent stands, unless a column or a group says so, and that it is blocked.
 export function issueCell(t, i) {
-  const shown = t.shown.properties, columns = shownColumns(t);
-  return cell(cellIssue([columns.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i)], shown.includes("identifier") ? [issueKeyLink(t.org, i), copyIssueKey(i.identifier)] : null,
-    subjectLine(i.title), [columns.includes("epic") || t.epic ? null : epicLink(t.org, i), shown.includes("blocked_by") ? blockedByMark(i, { brief: true }) : null,
-      columns.includes("agent") ? null : agentMark(i, directsAgents((p) => t.can(p, i), i.drive))]), { wide: true });
+  const shown = t.shown.properties, said = [...shownColumns(t), ...t.shown.groupBy];
+  return cell(cellIssue([said.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i)], shown.includes("identifier") ? [issueKeyLink(t.org, i), copyIssueKey(i.identifier)] : null,
+    subjectLine(i.title), [said.includes("epic") || t.epic ? null : epicLink(t.org, i), shown.includes("blocked_by") ? blockedByMark(i, { brief: true }) : null,
+      said.includes("agent") ? null : agentMark(i, directsAgents((p) => t.can(p, i), i.drive))]), { wide: true });
 }
 
 // linesCell is an issue on a phone: its status, its subject line over its identifier and how it stands (issueStanding),

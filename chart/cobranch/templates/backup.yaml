@@ -91,6 +91,10 @@ spec:
                 - name: COBRANCH_BLOB_MOVE_FROM_URL
                   value: {{ . | quote }}
                 {{- end }}
+                {{- with .Values.jobs.logs.retention }}
+                - name: COBRANCH_JOBS_LOGS_RETENTION
+                  value: {{ . | quote }}
+                {{- end }}
                 {{- end }}
               {{- $secrets := list }}
               {{- if $copiesStore }}{{ $secrets = append $secrets .Values.blob.envFromSecret }}{{ end }}

@@ -284,7 +284,7 @@ func TestVisitorsByID(t *testing.T) {
 		private, websitePrivate bool
 		// id is the ID the subscriptions name, of the website and of Acme unless set.
 		id string
-		// want is what following a branch's chat, by the website's ID, and an issue's, by Acme's, answer, as
+		// want is what following a branch's activity, by the website's ID, and an issue's, by Acme's, answer, as
 		// admittedAs says.
 		want [2]string
 	}{
@@ -302,7 +302,7 @@ func TestVisitorsByID(t *testing.T) {
 			r := &Resolver{Orgs: f.service, Repos: f.repos}
 			ctx := auth.WithViewer(t.Context(), *tt.viewer(f))
 			for i, follows := range []struct{ field, arg, id string }{
-				{"chatUpdates", "repositoryID", f.website.ID.String()}, {"issueChatUpdates", "organizationID", f.acme.ID.String()},
+				{"timelineUpdates", "repositoryID", f.website.ID.String()}, {"issueTimelineUpdates", "organizationID", f.acme.ID.String()},
 			} {
 				id := follows.id
 				if tt.id != "" {

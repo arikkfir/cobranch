@@ -131,7 +131,7 @@ func TestIssueLabels(t *testing.T) {
 	if again, err := f.service.Update(ctx, f.max, f.acme.ID, issue.Number, issues.Patch{LabelIDs: &[]uuid.UUID{ui.ID}}); err != nil || again.Version != updated.Version {
 		t.Errorf("Update() with the same labels = version %d, %v; want %d", again.Version, err, updated.Version)
 	}
-	events, err := f.service.Activity(ctx, f.max, f.acme.ID, issue.Number)
+	events, err := f.visibleEvents(ctx, f.max, issue.Number)
 	if err != nil {
 		t.Fatal(err)
 	}

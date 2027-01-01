@@ -140,12 +140,7 @@ func timelineEvent(e timeline.Event) *models.TimelineEvent {
 	out := &models.TimelineEvent{Kind: e.Kind, Sha: optional(e.SHA), ArchivedName: optional(e.ArchivedName), BrokenRequirements: e.BrokenRequirements,
 		ArchiveCause: unlessZero(models.ArchiveCause(upper(e.ArchiveCause))), RetryAt: unlessZero(e.RetryAt.UTC())}
 	if e.Issue != nil {
-		i := issueEvent(*e.Issue)
-		out.StatusOrigin, out.Cause, out.Branch, out.Task = i.StatusOrigin, i.Cause, i.Branch, i.Task
-		out.Relation, out.Artifact, out.Drive = i.Relation, i.Artifact, i.Drive
-		if len(i.Changes) > 0 {
-			out.Changes = i.Changes
-		}
+		setIssueEvent(out, *e.Issue)
 	}
 	if l := e.Link; l != nil {
 		out.IssueLink = &models.TimelineIssueLink{Issue: relatedIssue(l.Issue), Origin: linkOrigins[l.Origin], Verb: verbs.schemaOf(l.Verb), PreviousVerb: verbs.schemaOf(l.PreviousVerb)}

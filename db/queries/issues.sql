@@ -150,23 +150,13 @@ FROM issues i JOIN agent_tasks t ON t.issue_id = i.id AND t.agent_id = i.assigne
 WHERE i.id = ANY (@issue_ids::uuid[])
 ORDER BY i.id, t.created_at DESC, t.id DESC;
 
--- IssueEvents lists an issue's activity, oldest first, with the display names of those who acted and the apps they
--- acted through.
--- name: IssueEvents :many
-SELECT e.id, e.kind, e.at, e.details, e.actor_id, p.display_name AS actor_name, p.username AS actor_username, e.client_id, e.client_name
-FROM events e LEFT JOIN principals p ON p.id = e.actor_id
-WHERE e.subject_id = @issue_id AND e.kind LIKE 'issue.%'
-ORDER BY e.seq;
-
--- IssueTaskStarts lists the tasks an issue's assignments gave agents that have started, oldest first: each with its
--- number, its agent and the agent's display name, when it started, the repository it works in and its branch's name.
+-- IssueTaskStarts lists the tasks an issue's assignments gave agents that have started: each with its number, the
+-- repository it works in and its branch's name.
 -- name: IssueTaskStarts :many
-SELECT t.id, t.number, t.started_at::timestamptz AS started_at, t.agent_id, p.display_name AS agent_name, p.username AS agent_username, t.repo_id, b.name AS branch_name
+SELECT t.id, t.number, t.repo_id, b.name AS branch_name
 FROM agent_tasks t
-JOIN principals p ON p.id = t.agent_id
 LEFT JOIN branches b ON b.id = t.branch_id
-WHERE t.issue_id = @issue_id AND t.kind IN ('plan', 'issue') AND t.started_at IS NOT NULL
-ORDER BY t.started_at, t.id;
+WHERE t.issue_id = @issue_id AND t.kind IN ('plan', 'issue') AND t.started_at IS NOT NULL;
 
 -- IssueAssignee finds whom an organization's issue may be assigned to, by their principal, with their display name and
 -- kind: one of its members, or one of its agents.

@@ -8,7 +8,7 @@ import (
 )
 
 // ObjectRows answers whether rows still name what the object store's objects belong to, for maintenance's deletions
-// from a store objects moved from (blob.Rows).
+// from a store objects moved from, and for a backup that finds an object gone (blob.Rows).
 type ObjectRows struct {
 	db *DB
 }

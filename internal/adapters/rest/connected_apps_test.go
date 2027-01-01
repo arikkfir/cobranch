@@ -13,8 +13,8 @@ import (
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/auth/authtest"
 	"cobranch.dev/internal/services/code"
-	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/orgs"
+	"cobranch.dev/internal/services/timeline"
 )
 
 // claudeApp is the app the tests' people let in.
@@ -143,7 +143,7 @@ func TestOrganizationConnectedApps(t *testing.T) {
 	}
 }
 
-// TestAppBesideTheActor checks that the activity and an issue's events show the app their actor acted through, and
+// TestAppBesideTheActor checks that an organization's activity and a timeline show the app their actor acted through, and
 // none for an actor who acted without one.
 func TestAppBesideTheActor(t *testing.T) {
 	t.Parallel()
@@ -158,8 +158,8 @@ func TestAppBesideTheActor(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			a := activity(code.Activity{ID: uuid.New(), At: now, Kind: code.ActivityCreated, Actor: code.Actor{ID: uuid.New(), DisplayName: "Alice", Kind: "user", App: tt.app}})
-			e := issueEvent(issues.Event{ID: uuid.New(), Kind: "issue.created", At: now, App: tt.app})
-			for what, got := range map[string]*commonapi.App{"the activity": a.App, "the issue's event": e.App} {
+			e := timelineEntry(timeline.Entry{ID: uuid.New(), Type: timeline.TypeAction, At: now, App: tt.app})
+			for what, got := range map[string]*commonapi.App{"the activity": a.App, "the timeline's entry": e.App} {
 				if (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
 					t.Errorf("%s shows app %+v, want %+v", what, got, tt.want)
 				}

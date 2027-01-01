@@ -52,7 +52,7 @@ globalThis.fetch = async (address, { signal, method, body: patch }) => {
   }) : undefined);
   if (!pathname.endsWith("/groups") && failing.includes(values[0])) return Response.json({ detail: "The database is busy." }, { status: 503 });
   return Response.json(pathname.endsWith("/groups") ? { count: issues.length, groups: grouped(issues, by) ?? [] }
-    : { issues: issues.filter((i) => values.every((value, n) => valueOf[["status", "assignee"][n]](i) === value)) }, { headers: { ETag: '"1"' } });
+    : { issues: issues.filter((i) => values.every((value, n) => valueOf[by[n]](i) === value)) }, { headers: { ETag: '"1"' } });
 };
 const until = async (done, what) => {
   for (let n = 0; !done(); n++) {
@@ -161,6 +161,22 @@ test("beside the side panel the table leaves out the last columns, those it has 
   }
 });
 
+test("a grouped table leaves out the columns that its groups say, which come back in their places", async () => {
+  const names = () => body.querySelectorAll("th").map((el) => el.textContent).filter(Boolean), properties = ["identifier", "status", "priority", "assignee", "updated"];
+  await show({ properties });
+  const cases = [
+    { groupBy: ["status"], want: ["Issue", "Priority", "Assignee", "Updated"] },
+    { groupBy: ["status", "assignee"], want: ["Issue", "Priority", "Updated"] },
+    { groupBy: ["assignee"], want: ["Issue", "Status", "Priority", "Updated"] },
+    { groupBy: [], want: ["Issue", "Status", "Priority", "Assignee", "Updated"] },
+  ];
+  for (const { groupBy, want } of cases) {
+    await table.show({ filter: { match: "all", conditions: [] }, groupBy, groupLayout: "grids", sort: [], properties }, "");
+    await until(() => numbers().length, "the issues show");
+    assert.deepEqual([names(), body.querySelector("tr[data-number]").children.length], [want, want.length + 1]);
+  }
+});
+
 test("a row shows the number of the branch that was linked last, the live ones first, and how far it got", async (t) => {
   const branch = (number, name, stage, more) => ({ number, name, stage, deleted: false, repository: { id: "r1", slug: "web" }, ...more });
   const stops = { at: "checks", push: { state: "done" }, checks: { state: "failed", failedNames: ["test"] }, preview: { state: "skipped" }, review: { state: "not_started" }, queue: { state: "not_started" }, live: { state: "not_started" } };
@@ -202,8 +218,8 @@ test("what is said in the place of a group's issues lies across the table on a p
   await show();
   const across = () => Number(body.querySelector('[role="alert"]').closest("td").getAttribute("colspan"));
   await until(() => body.querySelector('[role="alert"]'), "it says that they didn't load");
-  assert.equal(across(), 4);
-  for (const { matches, want } of [{ matches: true, want: 1 }, { matches: false, want: 4 }]) {
+  assert.equal(across(), 3);
+  for (const { matches, want } of [{ matches: true, want: 1 }, { matches: false, want: 3 }]) {
     phone.matches = matches;
     phone.heard();
     assert.equal(across(), want);
@@ -265,8 +281,8 @@ test("a phone shows two lines of each issue, and the table comes back in a wide 
   assert.equal(body.querySelector("tr[data-number] .status-icon").getAttribute("aria-label"), "In progress");
   phone.matches = false;
   phone.heard();
-  await until(() => lines()[0]?.[0] === 4, "the columns show");
-  assert.deepEqual(body.querySelectorAll("th").map((el) => el.textContent || el.getAttribute("aria-label")), ["Picked", "Issue", "Status", "Updated"]);
+  await until(() => lines()[0]?.[0] === 3, "the columns show");
+  assert.deepEqual(body.querySelectorAll("th").map((el) => el.textContent || el.getAttribute("aria-label")), ["Picked", "Issue", "Updated"]);
   table.stop();
   assert.equal(phone.heard, null);
 });

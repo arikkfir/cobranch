@@ -159,7 +159,7 @@ func TestMoveBetweenEpics(t *testing.T) {
 // activity is what happened to the issue, as Olivia reads it.
 func (f *fixture) activity(t *testing.T, number int) []issues.Event {
 	t.Helper()
-	events, err := f.service.Activity(context.Background(), f.olivia, f.acme.ID, number)
+	events, err := f.visibleEvents(context.Background(), f.olivia, number)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,12 +231,12 @@ func TestEpicActivityHidesIssues(t *testing.T) {
 		{"an issue that joined an epic unread, with another change", rae, 1, []string{"status linked", "title"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			events, err := f.service.Activity(ctx, tc.viewer, f.acme.ID, tc.number)
+			events, err := f.visibleEvents(ctx, tc.viewer, tc.number)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got := changesOf(events); !slices.Equal(got, tc.want) {
-				t.Errorf("Activity(%d) = %q, want %q", tc.number, got, tc.want)
+				t.Errorf("the events of %d = %q, want %q", tc.number, got, tc.want)
 			}
 		})
 	}

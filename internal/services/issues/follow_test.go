@@ -71,21 +71,6 @@ func followIssue(ctx context.Context, t *testing.T, f *fixture, v issues.Viewer)
 	return func() string { return string(sent(t, issue).Status) }, nil
 }
 
-// followActivity follows ACME-1's activity as v, and answers a function that names the kinds of what it sends next.
-func followActivity(ctx context.Context, t *testing.T, f *fixture, v issues.Viewer) (func() string, error) {
-	events, err := f.service.FollowActivity(ctx, v, f.acme.ID, 1)
-	if err != nil {
-		return nil, fmt.Errorf("following the activity: %w", err)
-	}
-	return func() string {
-		out := []string{}
-		for _, e := range sent(t, events) {
-			out = append(out, e.Kind)
-		}
-		return fmt.Sprint(out)
-	}, nil
-}
-
 // followBranches follows ACME-1's branches as v, and answers a function that names those it sends next.
 func followBranches(ctx context.Context, t *testing.T, f *fixture, v issues.Viewer) (func() string, error) {
 	branches, err := f.service.FollowBranches(ctx, v, f.acme.ID, 1)
@@ -144,8 +129,6 @@ func TestFollow(t *testing.T) {
 		{name: "one closed elsewhere", follow: followList, change: closeFirst, before: "[First]", after: "[]"},
 		{name: "an issue counted in another group", follow: followGroups, change: closeFirst, before: "[all:1 todo:1]", after: "[all:1 delivered:1]"},
 		{name: "the issue closed elsewhere", follow: followIssue, change: closeFirst, before: "todo", after: "delivered"},
-		{name: "a change to its activity", follow: followActivity, change: closeFirst,
-			before: "[issue.created]", after: "[issue.created issue.changed]"},
 		{name: "a branch linked elsewhere", follow: followBranches, change: func(ctx context.Context, t *testing.T, f *fixture) {
 			if _, err := f.service.Link(ctx, f.olivia, f.acme.ID, f.website.ID, "login", 1, ""); err != nil {
 				t.Fatal(err)

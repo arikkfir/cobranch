@@ -5,21 +5,6 @@ import (
 	"context"
 )
 
-// ListArchivedChatThreads lists a page of an archived branch's chat, and links the next: deprecated for ListArchivedBranchTimeline.
-func (a api) ListArchivedChatThreads(ctx context.Context, req chatsapi.ListArchivedChatThreadsRequestObject) (chatsapi.ListArchivedChatThreadsResponseObject, error) {
-	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
-	if err != nil {
-		return nil, err
-	}
-	deprecation, sunset := chatListsDeprecation, chatListsSunset
-	out := chatsapi.ListArchivedChatThreads200JSONResponse{Headers: chatsapi.ListArchivedChatThreads200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
-	out.Body.Threads, out.Body.UpdatesCursor, out.Headers.Link, err = a.chatPage(ctx, v, subj, req.Params.Cursor, req.Params.Limit)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // StartArchivedChatThread starts a thread on an archived branch's chat for the viewer.
 func (a api) StartArchivedChatThread(ctx context.Context, req chatsapi.StartArchivedChatThreadRequestObject) (chatsapi.StartArchivedChatThreadResponseObject, error) {
 	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
@@ -114,21 +99,4 @@ func (a api) DeleteArchivedChatMessage(ctx context.Context, req chatsapi.DeleteA
 		return nil, err
 	}
 	return chatsapi.DeleteArchivedChatMessage204Response{}, nil
-}
-
-// ListArchivedChatUpdates lists the changes to an archived branch's chat after a cursor, waiting for one when there is none yet:
-// deprecated for ListArchivedBranchTimelineUpdates.
-func (a api) ListArchivedChatUpdates(ctx context.Context, req chatsapi.ListArchivedChatUpdatesRequestObject) (chatsapi.ListArchivedChatUpdatesResponseObject, error) {
-	v, subj, err := a.archivedChat(ctx, req.Org, req.Repo, req.ArchivedBranchID)
-	if err != nil {
-		return nil, err
-	}
-	updates, after, err := a.chatUpdates(ctx, v, subj, req.Params.UpdatesCursor, req.Params.WaitSeconds)
-	if err != nil {
-		return nil, err
-	}
-	deprecation, sunset := chatListsDeprecation, chatListsSunset
-	out := chatsapi.ListArchivedChatUpdates200JSONResponse{Headers: chatsapi.ListArchivedChatUpdates200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
-	out.Body.Updates, out.Body.UpdatesCursor = updates, after
-	return out, nil
 }

@@ -147,8 +147,7 @@ func (s *TimelineStore) recordsOf(ctx context.Context, subj chats.Subject, rows 
 	return records, s.withNames(ctx, subj, details)
 }
 
-// withIssueEvents sets the events of an issue's records from their rows, each as the issue's activity has it, by its
-// entry's ID.
+// withIssueEvents sets the events of an issue's records from their rows, each by its entry's ID.
 func (s *TimelineStore) withIssueEvents(ctx context.Context, subj chats.Subject, rows []queries.TimelineEntriesRow, records []timeline.Record) error {
 	var events []issues.Event
 	var at []int
@@ -157,21 +156,12 @@ func (s *TimelineStore) withIssueEvents(ctx context.Context, subj chats.Subject,
 		if r.Event == nil {
 			continue
 		}
-		var app struct {
-			Kind       string  `json:"kind"`
-			ClientID   *string `json:"clientID"`
-			ClientName *string `json:"clientName"`
-		}
-		if err := json.Unmarshal(r.Event, &app); err != nil {
-			return fmt.Errorf("reading entry %s: %w", r.ID, err)
-		}
-		e, err := issueEventOf(queries.IssueEventsRow{ID: r.ID, Kind: app.Kind, At: r.At, Details: r.Event, ActorID: orNil(r.ActorID), ActorName: r.ActorName,
-			ActorUsername: r.ActorUsername, ClientID: app.ClientID, ClientName: app.ClientName})
+		e, err := issueEventOf(r)
 		if err != nil {
 			return err
 		}
 		events, at = append(events, e), append(at, i)
-		starts = starts || app.Kind == "issue.task_started"
+		starts = starts || e.Kind == "issue.task_started"
 	}
 	if err := s.issues.withNamedIssues(ctx, subj.IssueID, events); err != nil {
 		return err

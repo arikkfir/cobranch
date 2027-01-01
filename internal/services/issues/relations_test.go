@@ -227,7 +227,7 @@ func unrelatedIssue(t *testing.T, f *fixture, number int) {
 // activity is the activity of the issue numbered number, as Olivia reads it.
 func activity(t *testing.T, f *fixture, number int) []issues.Event {
 	t.Helper()
-	events, err := f.service.Activity(context.Background(), f.olivia, f.acme.ID, number)
+	events, err := f.visibleEvents(context.Background(), f.olivia, number)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,11 +380,11 @@ func TestBlockedBy(t *testing.T) {
 	if got := f.relations(t, rae, 1); len(got) != 0 {
 		t.Errorf("relations a triager of website reads = %v, want none", got)
 	}
-	events, err := f.service.Activity(ctx, rae, f.acme.ID, 1)
+	events, err := f.visibleEvents(ctx, rae, 1)
 	if err != nil || slices.Contains(kinds(events), "issue.relation_added") {
 		t.Errorf("activity a triager of website reads = %v, %v; want no relation", kinds(events), err)
 	}
-	events, err = f.service.Activity(ctx, f.tom, f.acme.ID, 1)
+	events, err = f.visibleEvents(ctx, f.tom, 1)
 	if i := slices.IndexFunc(events, func(e issues.Event) bool { return e.Relation != nil }); err != nil || i < 0 ||
 		events[i].Relation.Kind != issues.RelationBlockedBy || events[i].Relation.Issue.Identifier() != "ACME-2" {
 		t.Errorf("activity a triager of every issue reads = %+v, %v; want blocked_by ACME-2", events, err)

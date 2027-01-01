@@ -232,7 +232,7 @@ test("an issue's key opens its page, as nothing else of its row or card does, an
   for (const c of cases) {
     for (const [layout, draw] of Object.entries(layouts)) {
       await t.test(layout + " " + c.name, () => {
-        const el = draw({ org, choices, shown: { properties: c.properties }, can: () => true }, issue);
+        const el = draw({ org, choices, shown: { properties: c.properties, groupBy: [] }, can: () => true }, issue);
         assert.deepEqual(all(el).filter((x) => x.tagName === "A").map((x) => [x.textContent, x.getAttribute("href")]), c.want);
         assert.deepEqual(all(el).map((x) => x.getAttribute("aria-label")).filter((label) => label?.startsWith("Copy")), c.copies);
         assert.match(el.textContent, /Fix the footer/);
@@ -253,7 +253,7 @@ test("a table's row and a board's card say where the issue's agent stands", asyn
   for (const c of cases) {
     for (const [layout, draw] of Object.entries(layouts)) {
       await t.test(layout + ": " + c.name, () => {
-        const shows = (properties) => draw({ org, choices, shown: { properties }, can: () => true }, { ...issue, drive: c.drive });
+        const shows = (properties) => draw({ org, choices, shown: { properties, groupBy: [] }, can: () => true }, { ...issue, drive: c.drive });
         const marks = (el) => el.querySelectorAll(".issue-mark").map((x) => [x.textContent, x.getAttribute("title")]);
         const shown = shows(["agent"]), said = shown.querySelectorAll(".cell-led").map((x) => x.textContent), mark = c.state.map((word) => [word, c.title]);
         assert.deepEqual([said, marks(shown)], layout === "table's row" ? [c.state, []] : [[], mark], "a table's column says it alone");
@@ -278,16 +278,18 @@ test("what blocks an issue is a red mark that names it, or names it in its title
   }
 });
 
-test("a table's row says which epic an issue is in, and what blocks it, where no column does", async (t) => {
+test("a table's row says which epic an issue is in, and what blocks it, where no column or group does", async (t) => {
   const held = { ...issue, epic: { number: 7, identifier: "ACME-7", title: "Billing" }, blockedBy: ["ACME-5", "ACME-6"], drive: { state: "working" } };
   const cases = [
     { name: "no column does", properties: ["blocked_by"], epics: ["In epic ACME-7 Billing"], marks: ["Blocked", "Working"], status: true },
     { name: "columns do", properties: ["epic", "agent", "status"], epics: [], marks: [], status: false },
+    { name: "its groups do", groupBy: ["epic", "agent"], properties: ["epic", "blocked_by"], epics: [], marks: ["Blocked"], status: true },
+    { name: "its group says the status", groupBy: ["status"], properties: ["status"], epics: ["In epic ACME-7 Billing"], marks: ["Working"], status: false },
     { name: "on the epic's page", epic: { number: 7 }, sort: [], properties: ["identifier"], epics: [], marks: ["Working"], status: true },
   ];
-  for (const { name, epic, sort, properties, epics, marks, status } of cases) {
+  for (const { name, epic, sort, groupBy = [], properties, epics, marks, status } of cases) {
     await t.test(name, () => {
-      const [, cell] = issueRow({ org, choices, epic, shown: { properties, sort }, can: () => true }, held).children;
+      const [, cell] = issueRow({ org, choices, epic, shown: { properties, sort, groupBy }, can: () => true }, held).children;
       assert.deepEqual([cell.querySelectorAll(".issue-epic-link").map((x) => x.getAttribute("title")), cell.querySelectorAll(".issue-mark").map((x) => x.textContent), Boolean(cell.querySelector(".status-icon"))], [epics, marks, status]);
     });
   }
@@ -314,6 +316,22 @@ test("a board's card shows the numbers of three branches, then says how many mor
   }
 });
 
+test("a board's card leaves out the property that its lane says, and nothing else", async (t) => {
+  const held = { ...issue, status: "todo", assignee: { id: "u1", displayName: "Alice", username: "alice" }, epic: { number: 7, identifier: "ACME-7", title: "Billing" }, labels: [{ id: "l1", name: "ui", color: "gray" }],
+    repository: { id: "r1", slug: "website" }, createdBy: { id: "u2", displayName: "Bo" }, drive: { state: "working" } };
+  const properties = ["identifier", "priority", "estimate", "assignee", "labels", "epic", "repository", "creator"];
+  const found = {
+    priority: (el) => el.querySelector('[aria-label="High priority"]'), estimate: (el) => el.querySelector('[title="Size"]'), assignee: (el) => el.querySelector(".avatar"), agent: (el) => el.querySelector(".issue-mark"),
+    labels: (el) => el.textContent.includes("ui"), epic: (el) => el.textContent.includes("Billing"), repository: (el) => el.textContent.includes("website"), creator: (el) => el.textContent.includes("By Bo"),
+  };
+  for (const lanes of [undefined, ...Object.keys(found)]) {
+    await t.test(lanes ? "in lanes by " + lanes : "without lanes", () => {
+      const card = cardOf({ org, choices, shown: { properties, groupBy: lanes ? ["status", lanes] : ["status"] }, can: () => true }, held);
+      assert.deepEqual(Object.keys(found).filter((p) => !found[p](card)), lanes ? [lanes] : []);
+    });
+  }
+});
+
 test("an epic shows its icon and its progress where an issue shows its epic", async (t) => {
   const billing = { ...issue, epic: { number: 7, identifier: "ACME-7", title: "Billing" } };
   const epic = { ...issue, kind: "epic", progress: { deliveredCount: 2, issueCount: 5 } };
@@ -326,7 +344,7 @@ test("an epic shows its icon and its progress where an issue shows its epic", as
   for (const c of cases) {
     for (const [layout, draw] of Object.entries(layouts)) {
       await t.test(c.name + ", in a " + layout, () => {
-        const els = all(draw({ org, choices, shown: { properties: ["identifier", "epic", "progress"] }, can: () => true }, c.of));
+        const els = all(draw({ org, choices, shown: { properties: ["identifier", "epic", "progress"], groupBy: [] }, can: () => true }, c.of));
         assert.equal(els.some((x) => x.className.includes("epic-icon")), c.icon);
         assert.equal(els.find((x) => x.className === "meter-bar")?.getAttribute("style"), c.width);
         if (c.says) assert.ok(els[0].textContent.includes(c.says), els[0].textContent);

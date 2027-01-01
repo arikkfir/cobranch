@@ -11,10 +11,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/orgs"
+	"cobranch.dev/internal/services/timeline"
 )
 
 type issueFixture struct {
@@ -42,6 +45,22 @@ func (f *issueFixture) create(t *testing.T, issue issues.Issue) issues.Issue {
 		t.Fatal(err)
 	}
 	return created
+}
+
+// issueEvents is what the issue's timeline holds of what happened to it, oldest first.
+func issueEvents(t *testing.T, pool *pgxpool.Pool, orgID, issueID uuid.UUID) []issues.Event {
+	t.Helper()
+	records, err := NewTimelineStore(pool).Records(context.Background(), chats.Subject{OrgID: orgID, IssueID: issueID}, timeline.Query{}, timeline.Newest, timeline.MaxPage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var events []issues.Event
+	for _, r := range slices.Backward(records) {
+		if r.Event != nil {
+			events = append(events, *r.Event.Issue)
+		}
+	}
+	return events
 }
 
 func TestIssueKeys(t *testing.T) {
@@ -512,11 +531,11 @@ func TestIssueStoreUpdate(t *testing.T) {
 	if _, err := f.is.Update(ctx, f.max, next, issue.Version, changes); !errors.Is(err, issues.ErrChanged) {
 		t.Errorf("Update() from version 1 again = %v, want %v", err, issues.ErrChanged)
 	}
-	activity, err := f.is.Activity(ctx, issue.ID)
-	if err != nil || len(activity) != 2 || activity[0].Kind != "issue.created" || activity[1].Kind != "issue.changed" ||
+	activity := issueEvents(t, f.pool, f.acme.ID, issue.ID)
+	if len(activity) != 2 || activity[0].Kind != "issue.created" || activity[1].Kind != "issue.changed" ||
 		activity[1].Actor == nil || activity[1].Actor.ID != f.max || len(activity[1].Changes) != 2 || activity[1].Changes[1].ToID != f.max ||
 		activity[1].Changes[0].From != "Show pushes" {
-		t.Errorf("Activity() = %+v, %v", activity, err)
+		t.Errorf("the events = %+v", activity)
 	}
 	if n := count(t, f.pool, "SELECT count(*) FROM audit_log WHERE table_name = 'issues' AND principal_id = $1", f.max); n != 1 {
 		t.Errorf("%d audit rows of issues by Max, want 1", n)
@@ -603,23 +622,17 @@ func TestIssueStoreActivityTasks(t *testing.T) {
 	task(2, "issue", "queued", nil, nil, nil)
 	task(3, "assigned", "running", &later, nil, nil)
 	task(4, "issue", "running", &earlier, nil, nil)
-	activity, err := f.is.Activity(ctx, issue.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	activity := issueEvents(t, f.pool, f.acme.ID, issue.ID)
 	var got []string
 	for _, e := range activity {
 		word := e.Kind
 		if e.Task != nil {
-			word += fmt.Sprintf(" #%d %s %v", e.Task.Number, e.Task.Branch, e.Task.RepoID == f.website.ID)
-		}
-		if e.Actor != nil && e.Actor.IsAgent {
-			word += " by " + e.Actor.DisplayName
+			word += fmt.Sprintf(" #%d %s %v by %s", e.Task.Number, e.Task.Branch, e.Task.RepoID == f.website.ID, e.Actor.DisplayName)
 		}
 		got = append(got, word)
 	}
 	want := []string{"issue.task_started #4  false by Builder", "issue.created", "issue.task_started #1 feature/push-worker true by Builder"}
 	if !slices.Equal(got, want) {
-		t.Errorf("Activity() = %q, want %q", got, want)
+		t.Errorf("the events = %q, want %q", got, want)
 	}
 }

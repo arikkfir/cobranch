@@ -53,9 +53,9 @@ func TestIssueStoreImport(t *testing.T) {
 			t.Errorf("message %d = %+v; want %+v", i, m, want)
 		}
 	}
-	events, err := f.is.Activity(ctx, issue.ID)
-	if err != nil || len(events) != 1 || events[0].Kind != "issue.imported" || events[0].Actor == nil || events[0].Actor.ID != f.olivia {
-		t.Errorf("Activity() = %+v, %v; want issue.imported by Olivia alone", events, err)
+	events := issueEvents(t, f.pool, f.acme.ID, issue.ID)
+	if len(events) != 1 || events[0].Kind != "issue.imported" || events[0].Actor == nil || events[0].Actor.ID != f.olivia {
+		t.Errorf("the events = %+v; want issue.imported by Olivia alone", events)
 	}
 	var actions []string
 	if err := f.pool.QueryRow(ctx, "SELECT coalesce(array_agg(kind || ' ' || (event ->> 'action')), '{}') FROM recent_events WHERE event -> 'issue' ->> 'id' = $1",

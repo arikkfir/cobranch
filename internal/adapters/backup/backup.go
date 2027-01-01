@@ -22,6 +22,9 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	"gocloud.dev/blob"
+	"gocloud.dev/gcerrors"
+
+	objectstore "cobranch.dev/internal/adapters/blob"
 )
 
 var tracer = otel.Tracer("cobranch.dev/internal/adapters/backup")
@@ -37,6 +40,9 @@ const (
 	folderLayout = "2006-01-02T15-04-05Z"
 )
 
+// ErrObjectMissing is an object the store lacks though the database still needs it.
+var ErrObjectMissing = errors.New("the store lacks an object the database needs")
+
 // Dumper writes the database's dump.
 type Dumper interface {
 	// Dump writes the whole database to w, in a format its restore reads.
@@ -47,7 +53,8 @@ type Dumper interface {
 type Manifest struct {
 	// Version is the version of Cobranch that wrote the backup; restore it with the same version or a later one.
 	Version string `json:"version"`
-	// StartedAt and FinishedAt bound the backup. The database is as it was when its dump started, just after StartedAt.
+	// StartedAt and FinishedAt bound the backup. The database is as it was when its dump started, once the store's
+	// objects were copied.
 	StartedAt  time.Time `json:"startedAt"`
 	FinishedAt time.Time `json:"finishedAt"`
 	// Database is the database's dump.
@@ -78,15 +85,20 @@ type Backup struct {
 	// Store is the installation's object store, whose objects each backup copies; nil when the store is the database,
 	// whose dump holds them.
 	Store *blob.Bucket
+	// Needs answers whether the database still needs an object of Store. Run asks it of each object that was deleted
+	// before its copy; a backup with a Store takes one.
+	Needs objectstore.Needs
 	// Version is Cobranch's, recorded in each manifest.
 	Version string
 	// Now tells the time; nil uses the clock.
 	Now func() time.Time
 }
 
-// Run writes one backup: the database's dump first, then the store's objects, then the manifest, and returns the
-// manifest and the folder it wrote, such as "2026-12-15T03-00-00Z/". A failure leaves the folder without a manifest,
-// as a backup that didn't finish, for the store's lifecycle rules to delete with the rest.
+// Run writes one backup: the store's objects first, then the database's dump, then the objects written since, then the
+// manifest, and returns the manifest and the folder it wrote, such as "2026-12-15T03-00-00Z/". Cobranch deletes objects
+// all the while. In this order the dump names none that was deleted during the first copy, and the backup holds those of
+// that copy deleted since. A failure leaves the folder without a manifest, as a backup that didn't finish, for the
+// store's lifecycle rules to delete with the rest.
 func (b Backup) Run(ctx context.Context) (Manifest, string, error) {
 	now := b.Now
 	if now == nil {
@@ -107,17 +119,26 @@ func (b Backup) Run(ctx context.Context) (Manifest, string, error) {
 
 // write writes the backup's parts into folder in order, the manifest last.
 func (b Backup) write(ctx context.Context, manifest Manifest, folder string, now func() time.Time) (Manifest, error) {
+	objects := objectCopy{target: b.Target, prefix: folder + ObjectsPrefix, store: b.Store,
+		copiedKeys: map[string]bool{}, goneWrittenAt: map[string]time.Time{}}
+	if b.Store != nil {
+		if err := objects.copyNew(ctx); err != nil {
+			return Manifest{}, fmt.Errorf("copying the object store: %w", err)
+		}
+	}
 	size, err := put(ctx, b.Target, folder+DatabaseKey, "application/octet-stream", nil, b.Dumper.Dump)
 	if err != nil {
 		return Manifest{}, fmt.Errorf("writing the database's dump: %w", err)
 	}
 	manifest.Database = Object{Key: DatabaseKey, Size: size}
 	if b.Store != nil {
-		objects, err := copyObjects(ctx, b.Target, folder+ObjectsPrefix, b.Store)
-		if err != nil {
-			return Manifest{}, fmt.Errorf("copying the object store: %w", err)
+		if err := objects.copyNew(ctx); err != nil {
+			return Manifest{}, fmt.Errorf("copying the objects written since: %w", err)
 		}
-		manifest.Objects = &objects
+		if err := objects.checkGone(ctx, b.Needs); err != nil {
+			return Manifest{}, err
+		}
+		manifest.Objects = &Objects{Prefix: ObjectsPrefix, Count: len(objects.copiedKeys), SizeBytes: objects.sizeBytes}
 	}
 	manifest.FinishedAt = now().UTC()
 	body, err := json.MarshalIndent(manifest, "", "  ")
@@ -134,33 +155,71 @@ func (b Backup) write(ctx context.Context, manifest Manifest, folder string, now
 	return manifest, nil
 }
 
-// copyObjects copies every object of store into target under prefix, each checked by its size and, where the store
-// keeps one, its MD5, which the target checks on upload. It stops at the first failure: a backup missing an object is
-// no backup.
-func copyObjects(ctx context.Context, target *blob.Bucket, prefix string, store *blob.Bucket) (Objects, error) {
-	objects := Objects{Prefix: ObjectsPrefix}
-	it := store.List(nil)
+// objectCopy copies a store's objects into a backup's folder, in passes.
+type objectCopy struct {
+	target *blob.Bucket
+	prefix string
+	store  *blob.Bucket
+	// copiedKeys holds the key of each object copied. No pass copies one again: the target may refuse to overwrite it.
+	copiedKeys map[string]bool
+	sizeBytes  int64
+	// goneWrittenAt holds when each object that was deleted between its listing and its copy was written, by its key.
+	goneWrittenAt map[string]time.Time
+}
+
+// copyNew copies every object of the store that no pass copied yet, each checked by its size and, where the store keeps
+// one, its MD5, which the target checks on upload. It passes over an object that is gone, for checkGone to judge, and
+// stops at any other failure.
+func (c *objectCopy) copyNew(ctx context.Context) error {
+	it := c.store.List(nil)
 	for {
 		obj, err := it.Next(ctx)
 		if errors.Is(err, io.EOF) {
-			return objects, nil
+			return nil
 		}
 		if err != nil {
-			return objects, fmt.Errorf("listing the store: %w", err)
+			return fmt.Errorf("listing the store: %w", err)
 		}
-		if err := copyObject(ctx, target, prefix+obj.Key, store, obj); err != nil {
-			return objects, fmt.Errorf("copying %s: %w", obj.Key, err)
+		if c.copiedKeys[obj.Key] {
+			continue
 		}
-		objects.Count++
-		objects.SizeBytes += obj.Size
+		found, err := copyObject(ctx, c.target, c.prefix+obj.Key, c.store, obj)
+		if err != nil {
+			return fmt.Errorf("copying %s: %w", obj.Key, err)
+		}
+		if !found {
+			c.goneWrittenAt[obj.Key] = obj.ModTime
+			continue
+		}
+		delete(c.goneWrittenAt, obj.Key) // an earlier pass may have missed it
+		c.copiedKeys[obj.Key] = true
+		c.sizeBytes += obj.Size
 	}
 }
 
-// copyObject copies obj from store into target at key.
-func copyObject(ctx context.Context, target *blob.Bucket, key string, store *blob.Bucket, obj *blob.ListObject) error {
+// checkGone fails with ErrObjectMissing if the database still needs an object that was gone: a backup without it is no
+// backup. Cobranch deletes an object before its row, or after it, so the check comes last, once both are gone.
+func (c *objectCopy) checkGone(ctx context.Context, needs objectstore.Needs) error {
+	for key, writtenAt := range c.goneWrittenAt {
+		need, err := needs(ctx, key, writtenAt)
+		if err != nil {
+			return fmt.Errorf("finding whether the database needs %s, which is gone: %w", key, err)
+		}
+		if need == objectstore.Needed {
+			return fmt.Errorf("%w: %s", ErrObjectMissing, key)
+		}
+	}
+	return nil
+}
+
+// copyObject copies obj from store into target at key, and reports whether the store still had it.
+func copyObject(ctx context.Context, target *blob.Bucket, key string, store *blob.Bucket, obj *blob.ListObject) (bool, error) {
 	r, err := store.NewReader(ctx, obj.Key, nil)
+	if gcerrors.Code(err) == gcerrors.NotFound {
+		return false, nil
+	}
 	if err != nil {
-		return err //nolint:wrapcheck // the store's own error, which the caller wraps with the key
+		return false, err //nolint:wrapcheck // the store's own error, which the caller wraps with the key
 	}
 	defer func() { _ = r.Close() }() // only read
 	read := func(_ context.Context, w io.Writer) error {
@@ -169,12 +228,12 @@ func copyObject(ctx context.Context, target *blob.Bucket, key string, store *blo
 	}
 	size, err := put(ctx, target, key, r.ContentType(), obj.MD5, read)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if size != obj.Size {
-		return fmt.Errorf("read %d bytes of it, whose size is %d", size, obj.Size)
+		return false, fmt.Errorf("read %d bytes of it, whose size is %d", size, obj.Size)
 	}
-	return nil
+	return true, nil
 }
 
 // put writes the object key in target from what write writes, and returns its size. A write that fails writes

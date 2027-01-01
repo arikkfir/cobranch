@@ -656,6 +656,9 @@ func (r *Resolver) Organization() executor.OrganizationResolver { return &organi
 // Query returns executor.QueryResolver implementation.
 func (r *Resolver) Query() executor.QueryResolver { return &queryResolver{r} }
 
+// Subscription returns executor.SubscriptionResolver implementation.
+func (r *Resolver) Subscription() executor.SubscriptionResolver { return &subscriptionResolver{r} }
+
 // User returns executor.UserResolver implementation.
 func (r *Resolver) User() executor.UserResolver { return &userResolver{r} }
 
@@ -663,5 +666,6 @@ type (
 	mutationResolver     struct{ *Resolver }
 	organizationResolver struct{ *Resolver }
 	queryResolver        struct{ *Resolver }
+	subscriptionResolver struct{ *Resolver }
 	userResolver         struct{ *Resolver }
 )

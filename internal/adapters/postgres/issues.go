@@ -521,43 +521,6 @@ func (s *IssueStore) LockRepositoryIssues(ctx context.Context, orgID, repoID uui
 	return numbers, nil
 }
 
-// Activity lists the issue's events, oldest first (issues.Store).
-func (s *IssueStore) Activity(ctx context.Context, issueID uuid.UUID) ([]issues.Event, error) {
-	rows, err := s.db.Of(Issues, issueID).IssueEvents(ctx, &issueID)
-	if err != nil {
-		return nil, fmt.Errorf("listing the issue's events: %w", err)
-	}
-	out := make([]issues.Event, 0, len(rows))
-	for _, r := range rows {
-		e, err := issueEventOf(r)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	if err := s.withNamedIssues(ctx, issueID, out); err != nil {
-		return nil, err
-	}
-	tasks, err := s.taskStarts(ctx, issueID)
-	if err != nil {
-		return nil, err
-	}
-	for _, t := range tasks {
-		e := issues.Event{ID: t.ID, Kind: "issue.task_started", At: t.StartedAt,
-			Actor: &issues.Principal{ID: t.AgentID, DisplayName: t.AgentName, Username: orEmpty(t.AgentUsername), IsAgent: true}, Task: &issues.EventTask{Number: t.Number}}
-		if t.RepoID != nil {
-			e.Task.RepoID = *t.RepoID
-		}
-		if t.BranchName != nil {
-			e.Task.Branch = *t.BranchName
-		}
-		out = append(out, e)
-	}
-	// Both lists are oldest first; a stable sort keeps an event before a task's start at the same instant.
-	slices.SortStableFunc(out, func(a, b issues.Event) int { return a.At.Compare(b.At) })
-	return out, nil
-}
-
 // IssuesByID finds those of the organization's issues that ids name (issues.Store).
 func (s *IssueStore) IssuesByID(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]issues.RelatedIssue, error) {
 	rows, err := s.db.In(orgID).IssuesByID(ctx, orgID, ids)
@@ -571,19 +534,18 @@ func (s *IssueStore) IssuesByID(ctx context.Context, orgID uuid.UUID, ids []uuid
 	return list, nil
 }
 
-// issueEventOf is an issue's event as the domain shows it, from its row: who did it, through which app, and what its
-// details name.
-func issueEventOf(r queries.IssueEventsRow) (issues.Event, error) {
-	e := issues.Event{ID: r.ID, Kind: r.Kind, At: r.At, App: auth.OAuthClient{ID: orEmpty(r.ClientID), Name: orEmpty(r.ClientName)}}
-	if r.ActorName != nil {
-		e.Actor = &issues.Principal{ID: r.ActorID, DisplayName: *r.ActorName, Username: orEmpty(r.ActorUsername)}
-	}
+// issueEventOf is an issue's event as the domain shows it, from its entry's row: who did it, through which app, and what
+// its details name.
+func issueEventOf(r queries.TimelineEntriesRow) (issues.Event, error) {
 	var details struct {
-		Changes []change  `json:"changes"`
-		Branch  string    `json:"branch"`
-		RepoID  uuid.UUID `json:"repoId"`
-		Repo    string    `json:"repo"`
-		By      string    `json:"by"`
+		Kind       string    `json:"kind"`
+		ClientID   string    `json:"clientID"`
+		ClientName string    `json:"clientName"`
+		Changes    []change  `json:"changes"`
+		Branch     string    `json:"branch"`
+		RepoID     uuid.UUID `json:"repoId"`
+		Repo       string    `json:"repo"`
+		By         string    `json:"by"`
 		// Verb and PreviousVerb are a link's verb, and the one a change of it replaced; the events recorded before
 		// links had verbs carry neither.
 		Verb         string `json:"verb"`
@@ -599,13 +561,17 @@ func issueEventOf(r queries.IssueEventsRow) (issues.Event, error) {
 		Needs issues.DriveNeed `json:"needs"`
 		Plan  int              `json:"plan"`
 	}
-	if err := json.Unmarshal(r.Details, &details); err != nil {
-		return issues.Event{}, fmt.Errorf("reading event %s: %w", r.ID, err)
+	if err := json.Unmarshal(r.Event, &details); err != nil {
+		return issues.Event{}, fmt.Errorf("reading entry %s: %w", r.ID, err)
+	}
+	e := issues.Event{ID: r.ID, Kind: details.Kind, At: r.At, App: auth.OAuthClient{ID: details.ClientID, Name: details.ClientName}}
+	if r.ActorName != nil {
+		e.Actor = &issues.Principal{ID: orNil(r.ActorID), DisplayName: *r.ActorName, Username: orEmpty(r.ActorUsername)}
 	}
 	if details.Relation != "" {
 		e.Relation = &issues.EventRelation{Kind: details.Relation, Issue: issues.RelatedIssue{ID: details.OtherIssueID, Number: details.OtherNumber}}
 	}
-	if strings.HasPrefix(r.Kind, "issue.drive_") {
+	if strings.HasPrefix(details.Kind, "issue.drive_") {
 		e.Drive = &issues.EventDrive{AgentName: details.Agent, Needs: details.Needs, PlanNumber: details.Plan}
 	}
 	if details.ArtifactID != uuid.Nil {
@@ -628,7 +594,7 @@ func issueEventOf(r queries.IssueEventsRow) (issues.Event, error) {
 	return e, nil
 }
 
-// taskStarts lists the starts of the tasks the issue's assignments gave agents, oldest first, for a member: a visitor
+// taskStarts lists the started tasks the issue's assignments gave agents, for a member: a visitor
 // reads no agent's work, which their role may not read at all, so their issue's activity shows none.
 func (s *IssueStore) taskStarts(ctx context.Context, issueID uuid.UUID) ([]queries.IssueTaskStartsRow, error) {
 	if auth.Visiting(ctx) {
