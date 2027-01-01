@@ -54,7 +54,9 @@ func TestRun(t *testing.T) {
 }
 
 func TestRunNamesWhatFailed(t *testing.T) {
-	err := checkout.Run(context.Background(), checkout.Commit{URL: "file://" + t.TempDir(), SHA: strings.Repeat("a", 40),
+	origin := t.TempDir()
+	git(t, origin, "init", "--quiet")
+	err := checkout.Run(context.Background(), checkout.Commit{URL: "file://" + origin, SHA: strings.Repeat("a", 40),
 		Dir: filepath.Join(t.TempDir(), "w")}, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "git -C") || !strings.Contains(err.Error(), "fetch") {
 		t.Errorf("Run() of a commit that isn't there = %v, want the fetch named", err)

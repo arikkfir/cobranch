@@ -790,6 +790,22 @@ func TestPods(t *testing.T) {
 	}
 }
 
+func TestFailureOfCheckout(t *testing.T) {
+	tests := []struct{ name, message, want string }{
+		{name: "the reason it left", message: "the Git server didn't answer in 8 tries\n", want: "the Git server didn't answer in 8 tries"},
+		{name: "no reason", want: "container cobranch-checkout exited 1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pod := &corev1.Pod{Status: corev1.PodStatus{Phase: corev1.PodFailed,
+				InitContainerStatuses: []corev1.ContainerStatus{left(runner.CheckoutContainer, tt.message)}}}
+			if got := failureOf(pod); got != tt.want {
+				t.Errorf("failureOf() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestWaitOf(t *testing.T) {
 	waits := func(name, reason, message string) corev1.ContainerStatus {
 		return corev1.ContainerStatus{Name: name, State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: reason, Message: message}}}
