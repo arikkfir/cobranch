@@ -369,7 +369,7 @@ func (s *MirrorStore) Finish(ctx context.Context, c mirrors.Claimed, o mirrors.O
 	}
 	held := false
 	err := s.db.Of(Mirrors, c.ID).Transact(ctx, "recording a mirror's sync", uuid.Nil, func(ctx context.Context, q *queries.Queries) error {
-		params := queries.FinishMirrorParams{ID: c.ID, LeaseUntil: &c.LeaseUntil, Synced: o.Synced, Checked: o.Checked, Generation: c.Generation,
+		params := queries.FinishMirrorParams{ID: c.ID, LeaseUntil: &c.LeaseUntil, Synced: o.Synced, Checked: o.Checked, Generation: c.Generation, ActionsEnabled: c.ActionsEnabled,
 			Reason: nullableString(o.Reason), Waiting: o.Waiting, Paused: o.Paused, Protection: nullableString(string(o.Protection)),
 			ProtectionReason: nullableString(o.ProtectionReason), ClaimedDeleting: c.State == mirrors.StateDeleting}
 		if !o.DueAt.IsZero() {

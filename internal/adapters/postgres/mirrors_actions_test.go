@@ -9,8 +9,8 @@ import (
 	"cobranch.dev/internal/services/mirrors"
 )
 
-// TestMirrorStoreActions turns a GitHub mirror's Actions on: the sync in flight, which would leave them off, is dropped,
-// and the mirror is due one that inspects its remote, for a change even once a push wants it too. A mirror that is paused
+// TestMirrorStoreActions turns a GitHub mirror's Actions on: the sync in flight, which may still leave them off, ends before
+// another starts, and the mirror is then due one that inspects its remote, for a change even once a push wants it too. A mirror that is paused
 // keeps what was set, due nothing, and one on another host can't have them on.
 func TestMirrorStoreActions(t *testing.T) {
 	t.Parallel()
@@ -23,19 +23,30 @@ func TestMirrorStoreActions(t *testing.T) {
 	inFlight := f.claim(t, site.ID)
 	site.ActionsEnabled = true
 	got, err := f.store.Change(ctx, f.olivia, mirrors.AnyVersion, site, mirrors.GrantKept)
-	if err != nil || !got.ActionsEnabled || got.Sync != mirrors.SyncPending {
-		t.Fatalf("Change() = %+v, %v, want its Actions on and a sync pending", got, err)
+	if err != nil || !got.ActionsEnabled {
+		t.Fatalf("Change() = %+v, %v, want its Actions on", got, err)
 	}
-	if held, err := f.store.Finish(ctx, inFlight, mirrors.Outcome{Synced: true, Checked: true}); err != nil || held {
-		t.Errorf("Finish() of the sync in flight = %v, %v, want it dropped", held, err)
+	if claimed, found, err := f.store.Claim(ctx, time.Minute); err != nil || found {
+		t.Fatalf("Claim() beside the sync in flight = %+v, %v, %v, want nothing due", claimed, found, err)
+	}
+	outcome := mirrors.Outcome{Synced: true, Checked: true, DueAt: time.Now().Add(time.Hour)}
+	if held, err := f.store.Finish(ctx, inFlight, outcome); err != nil || !held {
+		t.Errorf("Finish() of the sync in flight = %v, %v, want it held", held, err)
 	}
 	push := pushOf(f.website.ID, f.olivia, "pack-1", []git.RefUpdate{{Name: "refs/heads/main", Old: git.ZeroSHA, New: shaA}},
 		commit(shaA, person("Olivia", "olivia@example.com")))
 	if err := f.g.Record(ctx, push); err != nil {
 		t.Fatal(err)
 	}
-	if claimed, found, err := f.store.Claim(ctx, time.Minute); err != nil || !found || claimed.ID != site.ID || claimed.Trigger != mirrors.TriggerChange || !claimed.ActionsEnabled {
+	claimed, found, err := f.store.Claim(ctx, time.Minute)
+	if err != nil || !found || claimed.ID != site.ID || claimed.Trigger != mirrors.TriggerChange || !claimed.ActionsEnabled {
 		t.Errorf("Claim() = %+v, %v, %v, want the mirror due for its change, its Actions on", claimed, found, err)
+	}
+	if _, err := f.store.Finish(ctx, claimed, outcome); err != nil {
+		t.Fatal(err)
+	}
+	if q := f.queue(t, site.ID); q.due == nil || time.Until(*q.due) < 30*time.Minute {
+		t.Errorf("once the change is made, the mirror is due at %v, want its next check", q.due)
 	}
 
 	got.State = mirrors.StatePaused

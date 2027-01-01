@@ -26,9 +26,9 @@ UPDATE mirrors SET url = $1, username = $2, secret_id = $3::uuid, ssh_host_key =
     due_trigger = CASE WHEN $10::text <> 'paused' AND ($9::bool OR state = 'paused' OR actions_enabled <> $8) THEN 'change' ELSE due_trigger END,
     remote_refs = CASE WHEN url <> $1 THEN NULL ELSE remote_refs END,
     behind_since = CASE WHEN $9::bool THEN coalesce(behind_since, now()) ELSE behind_since END,
-    lease_until = CASE WHEN $9::bool OR $10::text = 'paused' OR actions_enabled <> $8 THEN NULL ELSE lease_until END,
+    lease_until = CASE WHEN $9::bool OR $10::text = 'paused' THEN NULL ELSE lease_until END,
     attempts = CASE WHEN $9::bool THEN 0 ELSE attempts END,
-    sync = CASE WHEN $9::bool OR (sync = 'syncing' AND actions_enabled <> $8) THEN 'pending' ELSE sync END,
+    sync = CASE WHEN $9::bool THEN 'pending' ELSE sync END,
     sync_reason = CASE WHEN $9::bool THEN NULL ELSE sync_reason END,
     synced_at = CASE WHEN url <> $1 THEN NULL ELSE synced_at END,
     checked_at = CASE WHEN url <> $1 THEN NULL ELSE checked_at END,
@@ -93,7 +93,8 @@ type ChangeMirrorRow struct {
 // A stale or paused one also drops the lease of a sync in flight, whose result is then of a mirror that no longer is.
 // A stale one forgets its plan and the one confirmed, which were of the remote it left, and waits no longer.
 // One resumed is due its check at once, whatever its repository did meanwhile. So is an active one whose remote's GitHub
-// Actions were turned on or off, which that check's inspection does; a sync in flight, which would leave them, is dropped.
+// Actions were turned on or off, which that check's inspection does, once a sync in flight, which may still set them as
+// they were, has ended.
 func (q *Queries) ChangeMirror(ctx context.Context, arg ChangeMirrorParams) (ChangeMirrorRow, error) {
 	row := q.db.QueryRow(ctx, changeMirror,
 		arg.Url,
@@ -318,16 +319,18 @@ UPDATE mirrors SET lease_until = NULL,
     checked_at = CASE WHEN $9::bool THEN now() ELSE checked_at END,
     due_at = CASE WHEN state = 'deleting' AND NOT $7::bool THEN now()
                   WHEN $5::bool AND wanted_generation > $6::bigint THEN now()
-                  ELSE $10::timestamptz END,
+                  WHEN state = 'active' AND NOT $1::bool AND NOT $2::bool AND actions_enabled <> $10::bool THEN now()
+                  ELSE $11::timestamptz END,
     due_trigger = CASE WHEN state = 'deleting' THEN due_trigger
+                       WHEN actions_enabled <> $10::bool THEN 'change'
                        WHEN $5::bool AND wanted_generation > $6::bigint THEN 'push'
                        WHEN $5::bool THEN 'reconcile' ELSE due_trigger END,
-    remote_refs = coalesce($11::jsonb, remote_refs),
-    protection = coalesce($12::text, protection),
-    protection_reason = CASE WHEN $12::text IS NULL THEN protection_reason ELSE $13::text END,
+    remote_refs = coalesce($12::jsonb, remote_refs),
+    protection = coalesce($13::text, protection),
+    protection_reason = CASE WHEN $13::text IS NULL THEN protection_reason ELSE $14::text END,
     behind_since = CASE WHEN $5::bool AND wanted_generation > $6::bigint THEN now()
                         WHEN $5::bool THEN NULL ELSE behind_since END
-WHERE id = $14 AND lease_until = $15
+WHERE id = $15 AND lease_until = $16
 `
 
 type FinishMirrorParams struct {
@@ -340,6 +343,7 @@ type FinishMirrorParams struct {
 	ClaimedDeleting  bool
 	Reason           *string
 	Checked          bool
+	ActionsEnabled   bool
 	DueAt            *time.Time
 	RemoteRefs       []byte
 	Protection       *string
@@ -358,6 +362,8 @@ type FinishMirrorParams struct {
 // now, and protection, when the sync inspected it, what the host's adapter found of the remote's protection.
 // A sync of a mirror that turned deleting meanwhile leaves it deleting and due at once, so the worker undoes what the
 // sync applied too; a mirror being deleted whose remote couldn't be let go is due again at due_at, as a failed sync is.
+// One whose remote's GitHub Actions were turned on or off since the claim, which may have set them as they were, is due at
+// once for that change.
 func (q *Queries) FinishMirror(ctx context.Context, arg FinishMirrorParams) (int64, error) {
 	result, err := q.db.Exec(ctx, finishMirror,
 		arg.Waiting,
@@ -369,6 +375,7 @@ func (q *Queries) FinishMirror(ctx context.Context, arg FinishMirrorParams) (int
 		arg.ClaimedDeleting,
 		arg.Reason,
 		arg.Checked,
+		arg.ActionsEnabled,
 		arg.DueAt,
 		arg.RemoteRefs,
 		arg.Protection,

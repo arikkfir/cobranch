@@ -73,7 +73,8 @@ RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh
 -- A stale or paused one also drops the lease of a sync in flight, whose result is then of a mirror that no longer is.
 -- A stale one forgets its plan and the one confirmed, which were of the remote it left, and waits no longer.
 -- One resumed is due its check at once, whatever its repository did meanwhile. So is an active one whose remote's GitHub
--- Actions were turned on or off, which that check's inspection does; a sync in flight, which would leave them, is dropped.
+-- Actions were turned on or off, which that check's inspection does, once a sync in flight, which may still set them as
+-- they were, has ended.
 -- name: ChangeMirror :one
 UPDATE mirrors SET url = @url, username = @username, secret_id = sqlc.narg(secret_id)::uuid, ssh_host_key = sqlc.narg(ssh_host_key),
     ca_certificate = sqlc.narg(ca_certificate), visibility = @visibility, on_drift = @on_drift, actions_enabled = @actions_enabled,
@@ -88,9 +89,9 @@ UPDATE mirrors SET url = @url, username = @username, secret_id = sqlc.narg(secre
     due_trigger = CASE WHEN @state::text <> 'paused' AND (@stale::bool OR state = 'paused' OR actions_enabled <> @actions_enabled) THEN 'change' ELSE due_trigger END,
     remote_refs = CASE WHEN url <> @url THEN NULL ELSE remote_refs END,
     behind_since = CASE WHEN @stale::bool THEN coalesce(behind_since, now()) ELSE behind_since END,
-    lease_until = CASE WHEN @stale::bool OR @state::text = 'paused' OR actions_enabled <> @actions_enabled THEN NULL ELSE lease_until END,
+    lease_until = CASE WHEN @stale::bool OR @state::text = 'paused' THEN NULL ELSE lease_until END,
     attempts = CASE WHEN @stale::bool THEN 0 ELSE attempts END,
-    sync = CASE WHEN @stale::bool OR (sync = 'syncing' AND actions_enabled <> @actions_enabled) THEN 'pending' ELSE sync END,
+    sync = CASE WHEN @stale::bool THEN 'pending' ELSE sync END,
     sync_reason = CASE WHEN @stale::bool THEN NULL ELSE sync_reason END,
     synced_at = CASE WHEN url <> @url THEN NULL ELSE synced_at END,
     checked_at = CASE WHEN url <> @url THEN NULL ELSE checked_at END,
@@ -178,6 +179,8 @@ RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh
 -- now, and protection, when the sync inspected it, what the host's adapter found of the remote's protection.
 -- A sync of a mirror that turned deleting meanwhile leaves it deleting and due at once, so the worker undoes what the
 -- sync applied too; a mirror being deleted whose remote couldn't be let go is due again at due_at, as a failed sync is.
+-- One whose remote's GitHub Actions were turned on or off since the claim, which may have set them as they were, is due at
+-- once for that change.
 -- name: FinishMirror :execrows
 UPDATE mirrors SET lease_until = NULL,
     state = CASE WHEN @waiting::bool AND state <> 'deleting' THEN 'waiting' WHEN @paused::bool AND state <> 'deleting' THEN 'paused' ELSE state END,
@@ -194,8 +197,10 @@ UPDATE mirrors SET lease_until = NULL,
     checked_at = CASE WHEN @checked::bool THEN now() ELSE checked_at END,
     due_at = CASE WHEN state = 'deleting' AND NOT @claimed_deleting::bool THEN now()
                   WHEN @synced::bool AND wanted_generation > @generation::bigint THEN now()
+                  WHEN state = 'active' AND NOT @waiting::bool AND NOT @paused::bool AND actions_enabled <> @actions_enabled::bool THEN now()
                   ELSE sqlc.narg(due_at)::timestamptz END,
     due_trigger = CASE WHEN state = 'deleting' THEN due_trigger
+                       WHEN actions_enabled <> @actions_enabled::bool THEN 'change'
                        WHEN @synced::bool AND wanted_generation > @generation::bigint THEN 'push'
                        WHEN @synced::bool THEN 'reconcile' ELSE due_trigger END,
     remote_refs = coalesce(sqlc.narg(remote_refs)::jsonb, remote_refs),
