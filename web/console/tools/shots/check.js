@@ -1,6 +1,7 @@
 // Opens every page of the Console on the local stack (dev/stack.sh), light and then dark, and fails when one logs an error,
 // lacks a landmark, draws without styles it should have, scrolls sideways, shows the shell of another width, holds more
-// requests open than its budget, or follows a list that can't wait (../README.md, "The check of every page").
+// requests open than its budget, or follows a list that can't wait, or when a live log doesn't follow its end
+// (../README.md, "The check of every page").
 //
 //   node web/console/tools/shots/check.js
 //
@@ -8,6 +9,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { budgetOf, conversationBudget, exceptions, pathsBesides, shellLimit, splitActivity } from "./budget.js";
+import { liveLogProblems, liveLogUser } from "./livelog.js";
 import { certificateKeyHash, chromium, consoleURL, idPattern, open, pageSets, schemes, signIn, viewerContext } from "./stack.js";
 
 const openPagesCount = 4;
@@ -262,6 +264,11 @@ try {
       console.log(`  PROBLEM: over its budget of ${shellLimit} with ${state}: ${paths.join(" ")}`);
     }
   }
+  const liveLogContext = await viewerContext(browser, { storageState: viewers.get(liveLogUser).storageState });
+  const logProblems = await liveLogProblems(liveLogContext);
+  await liveLogContext.close();
+  problemCount += logProblems.length;
+  console.log(["A live log", ...logProblems].join("\n  PROBLEM: "));
   const pagesLeft = pages.values(); // one iterator, from which each open page takes the next
   await Promise.all(Array.from({ length: openPagesCount }, async () => {
     const contexts = new Map(); // of this open page alone, by its viewer
