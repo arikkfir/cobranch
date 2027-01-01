@@ -15,7 +15,7 @@ case "$1" in
     # The backup's restore test runs pg_dump and pg_restore against the tests' server.
     sh ci/pg-client.sh
     # The OpenCode adapter's tests drive a real OpenCode, against a model they script.
-    sh opencode/fetch.sh glibc .ci/opencode/opencode
+    sh ci/retry.sh sh opencode/fetch.sh glibc .ci/opencode/opencode
     packages="$(go list ./...)"
     for grouped in ${database} ${servers}; do
       packages="$(echo "${packages}" | grep -v -x -F -e "${grouped}")"

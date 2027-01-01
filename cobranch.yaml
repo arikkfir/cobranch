@@ -142,7 +142,7 @@ jobs:
       containers:
         - name: test
           image: docker.io/library/node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
-          command: [sh, -ec, "apk add --no-cache -q 'bash~5.3' 'curl~8.24' 'jq~1.8' && node --test web/console/tests/*.test.js claude/tests/*.test.js"]
+          command: [sh, -ec, "sh ci/retry.sh apk add --no-cache -q 'bash~5.3' 'curl~8.24' 'jq~1.8' && node --test web/console/tests/*.test.js claude/tests/*.test.js"]
           securityContext: *root
           resources:
             requests: {cpu: "2", memory: 512Mi}
@@ -413,7 +413,7 @@ jobs:
             limits: {memory: 512Mi}
         - name: playwright
           image: *playwright
-          command: [npm, ci, --prefix, web/console/tools/shots, --ignore-scripts, --no-audit, --no-fund]
+          command: [sh, ci/retry.sh, npm, ci, --prefix, web/console/tools/shots, --ignore-scripts, --no-audit, --no-fund]
           env: &home
             - {name: HOME, value: /tmp}
           resources: *test-console-setup-resources

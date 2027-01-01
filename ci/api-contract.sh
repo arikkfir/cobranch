@@ -7,7 +7,7 @@ set -eu
 export GIT_DIR=/tmp/history.git GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader \
   GIT_CONFIG_VALUE_0="Authorization: Bearer ${COBRANCH_TOKEN}"
 git init --quiet --bare
-git fetch --quiet --no-tags "$COBRANCH_GIT_URL" "$COBRANCH_SHA" main:refs/heads/main
+sh ci/retry.sh git fetch --quiet --no-tags "$COBRANCH_GIT_URL" "$COBRANCH_SHA" main:refs/heads/main
 base=$(git merge-base "$COBRANCH_SHA" main)
 # Two of oasdiff's rules aren't ours. A value added to an answer's enum breaks nobody: a client of /v1 passes over one
 # it doesn't know. A property or a header that an answer may leave out breaks whoever reads it, once it is gone.
