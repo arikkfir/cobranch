@@ -22,7 +22,7 @@ import { allWords, narrowest, onlyWords } from "./readers.js";
 import { replyTree } from "./replytree.js";
 import { revealInPart } from "./scroll.js";
 import { sendKeyGlyphs, sendKeyName } from "./shortcuts.js";
-import { agents, base, isConsolePage, me } from "./state.js";
+import { base, isConsolePage, me } from "./state.js";
 import { keepTranscript } from "./transcriptsteps.js";
 import { ghostButton, iconButton, link, primaryButton, secondaryButton, setIcon, showBusy, showReady } from "./ui/actions.js";
 import { codeLines } from "./ui/code.js";
@@ -158,6 +158,10 @@ export const agentSubject = (org, agent, can) => ({
 
 // shownLineCount is how many of the lines that a review comment is on an activity shows.
 const shownLineCount = 10;
+
+// byAgent says whether an agent posted message m: by its author's kind, which a visitor reads too, or, once its author is
+// gone, by the task it came from.
+const byAgent = (m) => m.authorKind === "agent" || !!m.taskNumber;
 
 // writers are the forms that write what a Map of drafts keeps, by the Map and then by its keys (composerBox): the last drawn
 // for each.
@@ -381,8 +385,6 @@ export function threadBoard(s, o) {
     } });
   // offerChanges shows the buttons that edit and delete a message to a viewer who may, unless an issue's agent works from what it says.
   const offerChanges = ({ m, editButton, deleteButton }) => [editButton, deleteButton].forEach((b) => { if (b) b.hidden = Boolean(plans?.holds(m.id)); });
-  // byAgent says whether an agent posted m.
-  const byAgent = (m) => !!m.taskNumber || !!(m.author && agents.has(m.author.id));
   // timeOf is when something at was, as the conversation shows a time.
   const timeOf = (at) => h("time", { datetime: at, title: whenExactly(at) }, ago(at));
   // taskAt is the address of agent's task number, on its agent's page, or, for an agent since gone, the address that
@@ -467,7 +469,7 @@ export function threadBoard(s, o) {
   // messageView is the element of m, one of the messages of v's thread, and the buttons that edit and delete it, if the viewer may.
   const messageView = (v, m) => {
     const mine = !!(me && m.author && m.author.id === me.id); // a signed-out visitor wrote nothing
-    const agent = !!m.taskNumber || (m.author && agents.has(m.author.id));
+    const agent = byAgent(m);
     const target = chat + "/threads/" + v.t.id + "/messages/" + m.id;
     const content = m.deletedAt ? messageDeleted(["Deleted", m.deletedBy ? [" by ", principal(m.deletedBy)] : null, ", " + whenExactly(m.deletedAt) + "."])
       : m.html ? messageBody(messageNodes(m.html, { onCanvas: onLine }), { small: onLine }) : messageBody(m.body, { plain: true, small: onLine });

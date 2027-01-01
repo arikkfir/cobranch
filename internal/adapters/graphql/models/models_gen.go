@@ -658,8 +658,10 @@ type ChatMessage struct {
 	// Its body rendered as GitHub-flavoured Markdown, sanitized as a README is, its relative links leading to the branch's files; empty once it is deleted, or where the installation renders no Markdown.
 	HTML string `json:"html"`
 	// Who posted it; null once they are gone.
-	Author    *PrincipalRef `json:"author,omitempty"`
-	CreatedAt time.Time     `json:"createdAt"`
+	Author *PrincipalRef `json:"author,omitempty"`
+	// Its author's kind, such as user, agent or api_key; null once they are gone.
+	AuthorKind *string   `json:"authorKind,omitempty"`
+	CreatedAt  time.Time `json:"createdAt"`
 	// When its author last edited it; null until they do.
 	EditedAt *time.Time `json:"editedAt,omitempty"`
 	// When it was deleted; null while it is there.

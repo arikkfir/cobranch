@@ -252,8 +252,11 @@ type Message struct {
 	// branch's files; empty once it is deleted.
 	HTML string
 	// Author is who posted it; nil once they are gone.
-	Author    *Principal
-	CreatedAt time.Time
+	Author *Principal
+	// AuthorKind is its author's kind, by which a visitor, who reads neither the agents nor their tasks, tells an
+	// agent's message from a person's; empty once they are gone.
+	AuthorKind auth.Kind
+	CreatedAt  time.Time
 	// EditedAt is when its author last edited it; nil until they do.
 	EditedAt *time.Time
 	// DeletedAt is when it was deleted; nil while it is there.

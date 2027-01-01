@@ -70,6 +70,9 @@ func chatThread(t chats.Thread) chatsapi.ChatThread {
 func chatMessage(m chats.Message) chatsapi.ChatMessage {
 	out := chatsapi.ChatMessage{Id: m.ID, ThreadID: m.ThreadID, Url: m.URL, Body: m.Body, Html: m.HTML, Author: principal(m.Author), CreatedAt: m.CreatedAt.UTC(),
 		DeletedBy: principal(m.DeletedBy), Version: m.Version}
+	if m.AuthorKind != "" {
+		out.AuthorKind = new(string(m.AuthorKind))
+	}
 	if m.EditedAt != nil {
 		at := m.EditedAt.UTC()
 		out.EditedAt = &at

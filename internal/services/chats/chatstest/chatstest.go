@@ -14,13 +14,15 @@ import (
 
 	"cobranch.dev/internal/services/agents"
 	"cobranch.dev/internal/services/agents/agentstest"
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/chats"
 	"cobranch.dev/internal/services/repos"
 )
 
 // Store is a chats.Store in memory: each repository's branches by name, those archived, the commits it holds, each organization's
 // issues by number, each repository's deliveries by number, the organizations, repositories and agents conversations are about, and the chats' threads,
-// messages and updates. It answers messages for some people to everyone, as PostgreSQL's policies don't. Names names the principals by ID, Tasks numbers
+// messages and updates. It answers messages for some people to everyone, as PostgreSQL's policies don't. Names names the principals by ID, Kinds the
+// kinds of those who aren't people, Tasks numbers
 // the agents' tasks by ID, and TaskAgents names their agents; Now is the time it records changes at. Transact undoes
 // what its function changed when it fails. It is safe for concurrent use, so a test may change it while a follower
 // reads.
@@ -43,6 +45,7 @@ type Store struct {
 	// conversations are the conversations that hold threads, by ID.
 	conversations map[uuid.UUID]chats.Subject
 	Names         map[uuid.UUID]string
+	Kinds         map[uuid.UUID]auth.Kind
 	Tasks         map[uuid.UUID]int64
 	TaskAgents    map[uuid.UUID]chats.Principal
 	// Artifacts are the artifacts a message may name as its card, by ID.
@@ -82,7 +85,7 @@ var _ chats.Store = (*Store)(nil)
 func NewStore() *Store {
 	return &Store{branches: map[uuid.UUID]map[string]chats.Subject{}, issues: map[uuid.UUID]map[int]chats.Subject{}, deliveries: map[uuid.UUID]map[int]chats.Subject{}, orgs: map[uuid.UUID]string{},
 		repos: map[uuid.UUID]map[uuid.UUID]chats.Subject{}, agents: map[uuid.UUID]map[uuid.UUID]string{}, heads: map[uuid.UUID]string{}, archived: map[uuid.UUID]bool{}, commits: map[uuid.UUID]map[string]bool{},
-		threads: map[uuid.UUID]*thread{}, messages: map[uuid.UUID]*chats.Message{}, asks: map[uuid.UUID]uuid.UUID{}, conversations: map[uuid.UUID]chats.Subject{}, Names: map[uuid.UUID]string{},
+		threads: map[uuid.UUID]*thread{}, messages: map[uuid.UUID]*chats.Message{}, asks: map[uuid.UUID]uuid.UUID{}, conversations: map[uuid.UUID]chats.Subject{}, Names: map[uuid.UUID]string{}, Kinds: map[uuid.UUID]auth.Kind{},
 		Tasks: map[uuid.UUID]int64{}, TaskAgents: map[uuid.UUID]chats.Principal{}, Artifacts: map[uuid.UUID]chats.ArtifactRef{}}
 }
 
@@ -485,7 +488,7 @@ func (s *Store) StartThread(_ context.Context, by chats.Poster, subj chats.Subje
 	readers, readersMessageID := s.readers(id, messageID, content.ReaderIDs)
 	s.threads[id] = &thread{subject: subj.ID(), Thread: chats.Thread{ID: id, Anchor: anchor, StartedBy: s.principal(by.ID), CreatedAt: s.Now, Version: 1,
 		ReadersMessageID: readersMessageID}}
-	s.messages[messageID] = &chats.Message{ID: messageID, ThreadID: id, Body: content.Body, Author: s.principal(by.ID), Task: s.task(by.TaskID),
+	s.messages[messageID] = &chats.Message{ID: messageID, ThreadID: id, Body: content.Body, Author: s.principal(by.ID), AuthorKind: cmp.Or(s.Kinds[by.ID], auth.KindUser), Task: s.task(by.TaskID),
 		Artifact: s.card(content.ArtifactID), Readers: readers, ReadersMessageID: readersMessageID, CreatedAt: s.Now, Version: 1}
 	s.ask(messageID, by)
 	s.mention(subj, messageID, content.MentionedIDs)
@@ -555,7 +558,7 @@ func (s *Store) Post(_ context.Context, by chats.Poster, subj chats.Subject, thr
 		}
 	}
 	readers, readersMessageID := s.readers(threadID, id, content.ReaderIDs)
-	s.messages[id] = &chats.Message{ID: id, ThreadID: threadID, Body: content.Body, Author: s.principal(by.ID), Task: s.task(by.TaskID),
+	s.messages[id] = &chats.Message{ID: id, ThreadID: threadID, Body: content.Body, Author: s.principal(by.ID), AuthorKind: cmp.Or(s.Kinds[by.ID], auth.KindUser), Task: s.task(by.TaskID),
 		Artifact: s.card(content.ArtifactID), AnsweredMessageID: &answered, Readers: readers, ReadersMessageID: readersMessageID,
 		CreatedAt: s.Now, Version: 1}
 	s.ask(id, by)

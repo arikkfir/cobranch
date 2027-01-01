@@ -3169,6 +3169,9 @@ components:
           description: Its body rendered as GitHub-flavoured Markdown, sanitized as a README is, its relative links leading to the branch's files; empty once it is deleted, or where the installation renders no Markdown.
         author:
           $ref: "common.yaml#/components/schemas/Principal"
+        authorKind:
+          type: string
+          description: Its author's kind, such as user, agent or api_key; absent once they are gone.
         createdAt:
           type: string
           format: date-time
