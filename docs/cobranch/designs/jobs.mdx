@@ -17,7 +17,7 @@ How a repository runs work on its commits ([KFIRS-214](https://cobranch.app/kfir
 <Flow
   id="fig-scope"
   title="This slice runs jobs end to end; cloud tokens, artifacts and pinned security come later"
-  label="ENG-214 builds jobs in /cobranch.yaml, triggers from branch events, external events and cron, job principals and run tokens, the controller, job namespaces with pods and scripts, webhooks, secrets in settings, the outside-push gate, and runs in the Console and APIs. Later: ID tokens for clouds, artifacts and caches, path filters and concurrency options, organization-wide jobs, and phase 2’s pinned job security"
+  label="ENG-214 builds jobs in /cobranch.yaml, triggers from branch events, external events and cron, job principals and run tokens, the controller, job namespaces with pods and scripts, webhooks, secrets in settings, the outside-push gate, and runs in the Console and APIs. Later: ID tokens for clouds, artifacts and caches, concurrency options, organization-wide jobs, and phase 2’s pinned job security"
   groups={[
       { x: 8, y: 8, w: 364, h: 570, label: 'ENG-214 builds', tone: 'surface' },
       { x: 388, y: 8, w: 364, h: 570, label: 'Later slices' },
@@ -35,12 +35,11 @@ How a repository runs work on its commits ([KFIRS-214](https://cobranch.app/kfir
       { id: 'in9', x: 24, y: 512, w: 332, h: 44, title: 'Runs in the Console and APIs', lines: ['start, cancel, re-run, logs'] },
       { id: 'later0', x: 404, y: 44, w: 332, h: 44, title: 'ID tokens for clouds', lines: ['a run trades its token at the Auth server'], dashed: true },
       { id: 'later1', x: 404, y: 96, w: 332, h: 44, title: 'Artifacts and caches', lines: ['files a run publishes and keeps'], dashed: true },
-      { id: 'later2', x: 404, y: 148, w: 332, h: 44, title: 'Path filters', lines: ['built since, in KFIRS-1040'], dashed: true },
-      { id: 'later3', x: 404, y: 200, w: 332, h: 44, title: 'Concurrency options', lines: ['queue or keep the latest'], dashed: true },
-      { id: 'later4', x: 404, y: 252, w: 332, h: 44, title: 'Organization-wide jobs', lines: ['one definition for every repository'], dashed: true },
-      { id: 'later5', x: 404, y: 304, w: 332, h: 44, title: 'Pinned job security', lines: ['phase 2: `main` limits overrides'], dashed: true },
-      { id: 'later6', x: 404, y: 356, w: 332, h: 44, title: 'Agents', lines: ['ENG-215, in the same namespaces'], dashed: true },
-      { id: 'later7', x: 404, y: 408, w: 332, h: 44, title: 'Delete and merge triggers', lines: ['events without a commit to run on'], dashed: true },
+      { id: 'later2', x: 404, y: 148, w: 332, h: 44, title: 'Concurrency options', lines: ['queue or keep the latest'], dashed: true },
+      { id: 'later3', x: 404, y: 200, w: 332, h: 44, title: 'Organization-wide jobs', lines: ['one definition for every repository'], dashed: true },
+      { id: 'later4', x: 404, y: 252, w: 332, h: 44, title: 'Pinned job security', lines: ['phase 2: `main` limits overrides'], dashed: true },
+      { id: 'later5', x: 404, y: 304, w: 332, h: 44, title: 'Agents', lines: ['ENG-215, in the same namespaces'], dashed: true },
+      { id: 'later6', x: 404, y: 356, w: 332, h: 44, title: 'Delete and merge triggers', lines: ['events without a commit to run on'], dashed: true },
     ]}
 >
   Every later slice builds on the run, its principal and its namespace; agents run their pods beside jobs’.
@@ -161,10 +160,12 @@ ci/lint:
 | `main`                                         | The files the push changes                                                                               |
 
 - **A skipped job passes.** It starts no run, and its annotation is Successful at once: "Skipped: the change touches none of its paths". So `main` may require a job that some branches skip, and the jobs that follow its annotation still run.
+- **It cancels no run.** The job's runs at the branch's earlier commits go on, since only a newer run supersedes them. On `main` they check files that the later push didn't touch.
 - **In doubt, the job runs:** when the change touches more than 1,000 files, or there is no `main` to compare with, as when a push creates it.
 - **`**.go` is every Go file.** `**/*.go` needs a `/` before the name, so it leaves out those at the root.
 - **Nothing is implied.** A job that should run when its own definition changes lists `cobranch.yaml`. A job that takes another's artifacts lists the same paths as that job, or it finds none.
 - **Only `push` takes `paths`.** A manual start, a schedule, a tag or an event runs the job whatever changed.
+- **A list has a reviewer's limits:** at most 100 patterns, each of at most 4,096 bytes. A longer one is refused with its line, so that matching a push's files stays quick.
 
 <Sequence
   id="fig-trigger"

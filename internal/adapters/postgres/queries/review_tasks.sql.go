@@ -189,7 +189,7 @@ type ReviewedBranchRow struct {
 }
 
 // ReviewedBranch finds a repository's live branch of a name, its head, and the paths its change against main touches
-// there, null when they aren't known.
+// there, or, of main, those the push that brought the head changed, null when they aren't known.
 func (q *Queries) ReviewedBranch(ctx context.Context, repoID uuid.UUID, name string) (ReviewedBranchRow, error) {
 	row := q.db.QueryRow(ctx, reviewedBranch, repoID, name)
 	var i ReviewedBranchRow

@@ -118,7 +118,8 @@ func replaceRequirements(ctx context.Context, q *queries.Queries, orgID uuid.UUI
 	return firstErr
 }
 
-// recordChanges stores the paths that each branch the push moves changes against the default branch.
+// recordChanges stores the paths that each branch the push moves changes against the default branch, a merge queue's
+// candidate included, and those that the push changes on the default branch itself.
 func recordChanges(ctx context.Context, q *queries.Queries, push git.Push) error {
 	if len(push.Changes) == 0 {
 		return nil

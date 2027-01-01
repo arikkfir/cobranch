@@ -94,7 +94,7 @@ ORDER BY b.id
 FOR NO KEY UPDATE;
 
 -- SetChangedPaths stores the paths a live branch's change against main touches at its head, which a push to it
--- brought: null when they aren't known.
+-- brought, or, of main, those the push changed: null when they aren't known.
 -- name: SetChangedPaths :batchexec
 UPDATE branches SET changed_paths = sqlc.narg(paths)::text[] WHERE repo_id = @repo_id AND name = @name AND archived_at IS NULL;
 
