@@ -356,6 +356,32 @@ func TestMergeQueueConflict(t *testing.T) {
 	}
 }
 
+// TestMergeQueueConflictAtBuild checks that a branch whose conflict with main its status doesn't tell of, as one last pushed
+// before pushes worked conflicts out, leaves the queue once the queue tries it, naming the file, with no candidate.
+func TestMergeQueueConflictAtBuild(t *testing.T) {
+	t.Parallel()
+	q := queueFeature(t, true, "feature.txt")
+	store := postgres.NewCodeStore(q.s.pool)
+	mustExec(t, q.s, "UPDATE branches SET conflict_paths = '{}' WHERE repo_id = $1 AND name = 'feature'", website)
+	annotate(t, q.s, q.feature, code.AnnotationInProgress)
+	annotate(t, q.s, q.feature, code.AnnotationSuccessful) // feature stands Ready, which queues it
+	if b, err := store.Branch(t.Context(), website, "feature"); err != nil || b.AutoMerge == nil || b.AutoMerge.Queue == nil {
+		t.Fatalf("Branch() = %+v, %v; want feature queued", b, err)
+	}
+	q.next(t)
+	b, err := store.Branch(t.Context(), website, "feature")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.AutoMerge != nil || b.AutoMergeEnded == nil || b.AutoMergeEnded.Reason != code.AutoMergeEjected ||
+		!strings.Contains(b.AutoMergeEnded.Message, "feature.txt") || b.AutoMergeEnded.Candidate != nil {
+		t.Errorf("feature's auto-merge = %+v, ended %+v; want ejected, naming feature.txt, with no candidate", b.AutoMerge, b.AutoMergeEnded)
+	}
+	if mainTip(t, q.s) != q.main {
+		t.Error("main moved, want it where it was")
+	}
+}
+
 // TestMergeQueueDropped checks that a candidate whose base main moved on from is dropped and built again on the new
 // main, with the branch keeping its place.
 func TestMergeQueueDropped(t *testing.T) {
