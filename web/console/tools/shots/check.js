@@ -175,6 +175,8 @@ async function check(context, { user, path, shellPaths }) {
   try {
     await page.addInitScript(() => {
       if (window !== top) return;
+      // Clears what the pages before stored as a document starts with an empty sessionStorage: the page's first, and any
+      // it loads after the Console started, which removes the tries set below (index.html).
       if (!sessionStorage.length) localStorage.clear();
       // As after its last try: a page whose modules or stylesheets fail says so at once, rather than load again (index.html).
       sessionStorage.setItem("cobranch.console.tries", "3");
