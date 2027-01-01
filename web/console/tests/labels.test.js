@@ -54,6 +54,8 @@ test("the labels that the menu offers, and what it says of them", async (t) => {
     { name: "no label yet, to whom may make none", issues: [issueOf(1, web)], labels: [], ...reader, marks: [], notes: ["No labels yet."] },
     { name: "of two repositories, the names that both have, and none to make", issues: [issueOf(1, web, bug), issueOf(2, docs)], marks: [["Bug", "mixed"]] },
     { name: "of two repositories, a label that both carry", issues: [issueOf(1, web, bug), issueOf(2, docs, bugOfDocs)], typed: "b", marks: [["Bug", "true"]] },
+    { name: "of an issue read alone, those of the repository whose labels it carries", issues: [issueOf(1, undefined, bug)], ...reader, marks: [["Bug", "true"], ["Performance", "false"]] },
+    { name: "of an issue read alone that carries none: none", issues: [issueOf(1, undefined)], ...reader, marks: [], notes: ["Only who reads its repository can pick its first label."] },
   ];
   for (const { name, issues, typed, marks: wantMarks, notes: wantNotes = [], ...options } of cases) {
     await t.test(name, () => {
@@ -67,6 +69,7 @@ test("the labels that the menu offers, and what it says of them", async (t) => {
 test("what is picked is saved once, as the menu closes, with each issue's own repository's labels", async (t) => {
   const cases = [
     { name: "one for another", issues: [issueOf(1, web, bug)], picks: ["Bug", "Performance"], saved: [{ labelIDs: ["l2"] }] },
+    { name: "one for another on an issue read alone", issues: [issueOf(1, undefined, bug)], picks: ["Bug", "Performance"], saved: [{ labelIDs: ["l2"] }] },
     { name: "picked and let go again: nothing", issues: [issueOf(1, web)], picks: ["Bug", "Bug"], saved: [] },
     { name: "a mixed one goes to every issue", issues: [issueOf(1, web, bug), issueOf(2, docs, pages)], picks: ["Bug"], saved: [null, { labelIDs: ["l4", "l3"] }] },
     { name: "a mixed one, then none", issues: [issueOf(1, web, speed, bug), issueOf(2, docs)], picks: ["Bug", "Bug"], saved: [{ labelIDs: ["l2"] }, null] },

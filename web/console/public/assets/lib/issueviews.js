@@ -270,11 +270,14 @@ export function leafPath(org, shown, values, options = {}, limit = 50) {
 // labelsOf are those of labels that the repository of ID repositoryID has. isNamed answers whether a label has name, in
 // whatever case: a repository has one label of a name, and each has its own. labelNames are one label of each name, of that
 // repository or, without one, of every repository, by which a list filters and groups its issues: labelValue is the value of
-// such a filter as its groups have it, a name in lower case, also where it is a label's ID.
+// such a filter as its groups have it, a name in lower case, also where it is a label's ID. labelsRepositoryID is the ID of
+// the repository whose labels an issue takes: of its own, or, where the viewer reads the issue alone and so isn't told its
+// repository, of the labels it carries, undefined when it carries none.
 export const labelsOf = (labels, repositoryID) => labels.filter((l) => l.repositoryID === repositoryID);
 export const isNamed = (name) => (l) => l.name.toLowerCase() === name.toLowerCase();
 export const labelNames = (labels, repositoryID) => (repositoryID ? labelsOf(labels, repositoryID) : labels).filter((l, n, all) => all.findIndex(isNamed(l.name)) === n);
 
+export const labelsRepositoryID = (issue, labels) => issue.repository?.id ?? labels.find((l) => issue.labels.some((carried) => carried.id === l.id))?.repositoryID;
 export const labelValue = (labels, value) => (labels.find((l) => l.id === value)?.name ?? value).toLowerCase();
 
 // principalOf finds a member or an agent of choices by its ID.
@@ -442,12 +445,13 @@ export function boardOf(answer, shown, choices, options = {}) {
 
 // valuesOfGroup give an issue the value of a group g of a grouping by each property, in place of the value from: a card
 // that leaves a label's column takes its repository's label, one of labels, of the name it moves to instead, and keeps its
-// others, or none in No label's.
+// others, or none in No label's. One that moves to another repository takes the labels there that have the names of its own.
 const valuesOfGroup = {
   status: (i, g) => ({ status: g.value }), priority: (i, g) => ({ priority: g.value }), estimate: (i, g) => ({ estimate: g.value }),
-  assignee: (i, g) => ({ assignee: g.principal }), repository: (i, g) => ({ repository: g.repository }),
+  assignee: (i, g) => ({ assignee: g.principal }),
+  repository: (i, g, from, labels) => ({ repository: g.repository, labels: labelsOf(labels, g.repository.id).filter((l) => i.labels.some(isNamed(l.name))) }),
   epic: (i, g) => ({ epic: g.epic }),
-  labels: (i, g, from, labels) => ({ labels: g.value === "none" ? [] : [...i.labels.filter((l) => !isNamed(from.value)(l) && !isNamed(g.value)(l)), ...labelsOf(labels, i.repository?.id).filter(isNamed(g.value))] }),
+  labels: (i, g, from, labels) => ({ labels: g.value === "none" ? [] : [...i.labels.filter((l) => !isNamed(from.value)(l) && !isNamed(g.value)(l)), ...labelsOf(labels, labelsRepositoryID(i, labels)).filter(isNamed(g.value))] }),
 };
 // patchesOf are the merge patches that save each property of an issue as it is.
 const patchesOf = {
@@ -460,9 +464,9 @@ const patchesOf = {
 // and then the lane's on a board grouped by groupBy: the issue as it will be, and the merge patch that makes it so. It is
 // null for a drop that changes nothing, for one on another lane of laneProperties, for an epic's on another epic, since an
 // epic is in none, for one on No repository, since every issue belongs to one, and for one on a label that its repository
-// has none of among labels.
+// has none of among labels. Its repository changes first, since its labels are that repository's.
 export function movedIssue(issue, groupBy, from, to, labels = []) {
-  const changed = groupBy.filter((p, n) => from[n].value !== to[n].value);
+  const changed = groupBy.filter((p, n) => from[n].value !== to[n].value).sort((a, b) => (b === "repository") - (a === "repository"));
   if (!changed.length || changed.some((p) => laneProperties.includes(p)) || (issue.kind === "epic" && changed.includes("epic")) ||
     (changed.includes("repository") && to[groupBy.indexOf("repository")].value === "none")) return null;
   const moved = changed.reduce((i, p) => ({ ...i, ...valuesOfGroup[p](i, to[groupBy.indexOf(p)], from[groupBy.indexOf(p)], labels) }), issue);

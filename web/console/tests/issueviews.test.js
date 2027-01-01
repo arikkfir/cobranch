@@ -326,7 +326,7 @@ test("isOnward", async (t) => {
 });
 
 test("movedIssue", () => {
-  const [bug, apiLabel, bugOfAPI] = choices.labels;
+  const [bug, apiLabel, bugOfAPI] = choices.labels, docsOfAPI = { id: "l4", name: "Docs", repositoryID: "r2" };
   const olivia = { id: "u1", displayName: "bea" };
   const issue = { number: 4, status: "todo", priority: "low", estimate: "none", assignee: olivia, repository: { id: "r1", slug: "web" }, labels: [bug], version: 3 };
   const at = (...values) => values.map((value) => (typeof value === "string" ? { value } : value));
@@ -340,7 +340,14 @@ test("movedIssue", () => {
       want: { issue: { ...issue, assignee: { id: "u2", displayName: "Al" } }, patch: { assigneeID: "u2" } } },
     { name: "Unassigned", groupBy: ["assignee"], from: at("u1"), to: at("none"), want: { issue: { ...issue, assignee: undefined }, patch: { assigneeID: null } } },
     { name: "another repository", groupBy: ["repository"], from: at("r1"), to: at({ value: "r2", repository: { id: "r2", slug: "api" } }),
-      want: { issue: { ...issue, repository: { id: "r2", slug: "api" } }, patch: { repositoryID: "r2" } } },
+      want: { issue: { ...issue, repository: { id: "r2", slug: "api" }, labels: [bugOfAPI] }, patch: { repositoryID: "r2" } } },
+    ...[["repository", "labels"], ["labels", "repository"]].map((groupBy) => {
+      const cell = (repository, l) => groupBy.map((p) => (p === "labels" ? label(l) : { value: repository.id, repository }));
+      return { name: "another repository and another label, by " + groupBy, groupBy, issue: { ...issue, labels: [bug, apiLabel] }, from: cell(issue.repository, apiLabel), to: cell({ id: "r2", slug: "api" }, docsOfAPI),
+        want: { issue: { ...issue, repository: { id: "r2", slug: "api" }, labels: [bugOfAPI, docsOfAPI] }, patch: { repositoryID: "r2", labelIDs: ["l3", "l4"] } } };
+    }),
+    { name: "a label of an issue read alone, whose repository the viewer isn't told", groupBy: ["labels"], issue: { ...issue, repository: undefined }, from: at(label(bug)), to: at(label(apiLabel)),
+      want: { issue: { ...issue, repository: undefined, labels: [apiLabel] }, patch: { labelIDs: ["l2"] } } },
     { name: "No repository: refused, since every issue belongs to one", groupBy: ["repository"], from: at("r1"), to: at("none"), want: null },
     { name: "a label in place of the column's", groupBy: ["labels"], from: at(label(bug)), to: at(label(apiLabel)), want: { issue: { ...issue, labels: [apiLabel] }, patch: { labelIDs: ["l2"] } } },
     { name: "a label it carries too", groupBy: ["labels"], issue: { ...issue, labels: [bug, apiLabel] }, from: at(label(bug)), to: at(label(apiLabel)),
@@ -359,7 +366,7 @@ test("movedIssue", () => {
     { name: "another column in its creator's lane", groupBy: ["status", "creator"], from: at("todo", "u1"), to: at("merged", "u1"),
       want: { issue: { ...issue, status: "merged" }, patch: { status: "merged" } } },
   ];
-  for (const c of tt) assert.deepEqual(movedIssue(c.issue || issue, c.groupBy, c.from, c.to, choices.labels), c.want, c.name);
+  for (const c of tt) assert.deepEqual(movedIssue(c.issue || issue, c.groupBy, c.from, c.to, [...choices.labels, docsOfAPI]), c.want, c.name);
 });
 
 test("agentStateOf", () => {

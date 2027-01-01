@@ -6,7 +6,7 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
 import { labelPill } from "./issues.js";
-import { isNamed, labelsOf } from "./issueviews.js";
+import { isNamed, labelsOf, labelsRepositoryID } from "./issueviews.js";
 import { opens } from "./menu.js";
 import { clearSearch, searchField } from "./ui/forms.js";
 import { menuDivider, menuItem, menuNote, searchMenu, showChecked, showSaving } from "./ui/overlay.js";
@@ -60,11 +60,12 @@ function labelsFound(labels, typed, { rowOf, make, none }) {
 
 // issueLabelsMenu makes button open the menu for issues of page, which holds org, can as issueCan answers it, and choices as
 // issueChoices does. Issues of several repositories are offered the names that each of those has, and each then takes its
-// own repository's label; a name that only some of them carry is mixed, and stays as each has it until it is picked. Once it
+// own repository's label; a name that only some of them carry is mixed, and stays as each has it until it is picked. None is
+// offered for an issue whose repository can't be told (labelsRepositoryID). Once it
 // closes, save takes patchOf, which answers the patch of each issue, or null for one that stays as it is, while button shows
 // what shown answers, given the labels then checked.
 export function issueLabelsMenu(button, issues, { org, can, choices: { labels } }, save, shown) {
-  const repositoryIDs = [...new Set(issues.map((i) => i.repository?.id))], [repositoryID] = repositoryIDs, picks = new Map();
+  const repositoryIDs = [...new Set(issues.map((i) => labelsRepositoryID(i, labels)))], [repositoryID] = repositoryIDs, picks = new Map();
   const offered = () => labelsOf(labels, repositoryID).filter((l) => repositoryIDs.every((id) => labelsOf(labels, id).some(isNamed(l.name))));
   const carriedBy = (l) => {
     const count = issues.filter((i) => i.labels.some(isNamed(l.name))).length;
@@ -72,12 +73,13 @@ export function issueLabelsMenu(button, issues, { org, can, choices: { labels } 
   };
   const checkedOf = (l) => picks.get(l) ?? carriedBy(l);
   const mayMake = repositoryIDs.length === 1 && repositoryID && can("issues.write", { repository: { id: repositoryID } });
+  const none = repositoryIDs.includes(undefined) ? "Only who reads its repository can pick its first label." : null;
   const onClose = (escaped) => {
     const named = (checked) => [...picks].filter(([l, picked]) => picked === checked && carriedBy(l) !== checked).map(([l]) => l);
     const added = named(true), removed = named(false), picked = offered().filter((l) => checkedOf(l) === true);
     picks.clear();
     if (escaped || !(added.length + removed.length)) return;
-    const patchOf = (i) => labelsPatch(i.labels.map((l) => l.id), labelsOf(labels, i.repository?.id).filter((l) => added.some(isNamed(l.name))).map((l) => l.id),
+    const patchOf = (i) => labelsPatch(i.labels.map((l) => l.id), labelsOf(labels, labelsRepositoryID(i, labels)).filter((l) => added.some(isNamed(l.name))).map((l) => l.id),
       i.labels.filter((l) => removed.some(isNamed(l.name))).map((l) => l.id));
     showSaving(button, shown(picked), save(patchOf));
   };
@@ -86,7 +88,7 @@ export function issueLabelsMenu(button, issues, { org, can, choices: { labels } 
     labels.push(label);
     picks.set(label, true);
   } : null;
-  return labelsMenu(button, () => ({ offered, checkedOf, make, toggle: (l) => picks.set(l, checkedOf(l) !== true) }), onClose);
+  return labelsMenu(button, () => ({ offered, checkedOf, make, none, toggle: (l) => picks.set(l, checkedOf(l) !== true) }), onClose);
 }
 
 // labelsPatch is the patch that gives an issue with labelIDs those added and takes off those removed, null when it
