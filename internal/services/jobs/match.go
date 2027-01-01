@@ -129,18 +129,40 @@ func Match(pattern, name string) bool {
 	return len(name) == 0
 }
 
-// matchStars reports whether name matches pattern, which starts with * or **: whether the rest of the pattern matches
-// what is left of name once the stars take some of its start, up to its first / for one star.
+// matchStars reports whether name matches pattern, which starts with * or **. It reads the pattern once, keeping every
+// place in name that what it has read may end at, so its time grows with the two lengths alone: trying each length of
+// each star in turn would multiply the time with every star.
 func matchStars(pattern, name string) bool {
-	deep := strings.HasPrefix(pattern, "**")
-	rest := strings.TrimLeft(pattern, "*")
-	for i := 0; i <= len(name); i++ {
-		if Match(rest, name[i:]) {
-			return true
+	ends := make([]bool, len(name)+1)
+	ends[0] = true
+	for len(pattern) > 0 && slices.Contains(ends, true) {
+		if pattern[0] != '*' {
+			stepEnds(ends, pattern[0], name)
+			pattern = pattern[1:]
+			continue
 		}
-		if !deep && i < len(name) && name[i] == '/' {
-			return false
+		deep := strings.HasPrefix(pattern, "**")
+		pattern = strings.TrimLeft(pattern, "*")
+		for i := range len(name) {
+			ends[i+1] = ends[i+1] || ends[i] && (deep || name[i] != '/')
 		}
 	}
-	return false
+	return ends[len(name)]
+}
+
+// stepEnds moves each of ends, places in name, past the one character that char, of a pattern, matches there, and drops
+// those where it matches none. It goes from the last, so that none moves twice.
+func stepEnds(ends []bool, char byte, name string) {
+	for i := len(name); i >= 0; i-- {
+		isEnd := ends[i]
+		ends[i] = false
+		switch {
+		case !isEnd || i == len(name):
+		case char == '?' && name[i] != '/':
+			_, size := utf8.DecodeRuneInString(name[i:])
+			ends[i+size] = true
+		case char != '?' && char == name[i]:
+			ends[i+1] = true
+		}
+	}
 }
