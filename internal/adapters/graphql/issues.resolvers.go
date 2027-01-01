@@ -198,7 +198,11 @@ func (r *mutationResolver) CreateLabel(ctx context.Context, organizationID strin
 	if err != nil {
 		return nil, err
 	}
-	in := issues.LabelInput{Name: input.Name}
+	repoID, err := parseID(ctx, input.RepositoryID, "repository")
+	if err != nil {
+		return nil, err
+	}
+	in := issues.LabelInput{RepositoryID: repoID, Name: input.Name}
 	if input.Color != nil {
 		in.Color = colorOf(*input.Color)
 	}
@@ -518,12 +522,16 @@ func (r *organizationResolver) IssueDescriptionPreview(ctx context.Context, obj 
 }
 
 // Labels is the resolver for the labels field.
-func (r *organizationResolver) Labels(ctx context.Context, obj *models.Organization) ([]*models.Label, error) {
+func (r *organizationResolver) Labels(ctx context.Context, obj *models.Organization, repositoryID *string) ([]*models.Label, error) {
 	v, orgID, err := issueOrg(ctx, obj.ID)
 	if err != nil {
 		return nil, err
 	}
-	labels, err := r.IssueService.Labels(ctx, v, orgID)
+	repoID, err := optionalRepositoryID(ctx, repositoryID)
+	if err != nil {
+		return nil, err
+	}
+	labels, err := r.IssueService.Labels(ctx, v, orgID, repoID)
 	if err != nil {
 		return nil, issueFail(ctx, err, "listing the labels")
 	}

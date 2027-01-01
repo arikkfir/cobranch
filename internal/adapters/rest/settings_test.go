@@ -85,12 +85,12 @@ func TestRepositorySettingsSummary(t *testing.T) {
 		weekAfterMerging(f)
 		f.store.Grant(f.max.User.ID, auth.RoleReader, auth.ScopeRepository, f.website.ID)
 		f.overviewStore.RepositorySettings[f.website.ID] = overview.RepositorySettingsCounts{Secrets: overview.SecretsSummary{SecretCount: 3},
-			Mirrors: overview.MirrorsSummary{MirrorCount: 4, WaitingMirrorCount: 1, FailingMirrorCount: 2}, Webhooks: overview.WebhooksSummary{WebhookCount: 2, FailingWebhookCount: 1}}
+			Mirrors: overview.MirrorsSummary{MirrorCount: 4, WaitingMirrorCount: 1, FailingMirrorCount: 2}, Webhooks: overview.WebhooksSummary{WebhookCount: 2, FailingWebhookCount: 1}, Labels: overview.LabelsSummary{LabelCount: 8}}
 		f.publicationStore.Add(publication.Check{ID: uuid.New(), OrgID: f.acme.ID, RepoID: f.website.ID, State: publication.StateDone, ScannedAt: now, ReaderVersion: publication.ReaderVersion})
 		return "/v1/orgs/acme/repos/website/settings-summary"
 	}
 	const everyone = `"archivePolicy":{"mergedAfterSeconds":604800},"access":{"memberCount":2,"agentCount":0,"apiKeyCount":0},"mirrors":{"mirrorCount":4,"waitingMirrorCount":1,"failingMirrorCount":2},
-		"reviewers":{"reviewerCount":2,"requiredReviewerCount":1}`
+		"reviewers":{"reviewerCount":2,"requiredReviewerCount":1},"labels":{"labelCount":8}`
 	runOrgCases(t, []orgCase{
 		{name: "an owner", viewer: olivia, method: "GET", path: onRepositorySettings, wantStatus: 200,
 			check: showsSettings(`{`+everyone+`,"secrets":{"secretCount":3},"webhooks":{"webhookCount":2,"failingWebhookCount":1},"publication":{}}`, true)},

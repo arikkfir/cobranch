@@ -16,26 +16,44 @@ import (
 	"cobranch.dev/internal/services/orgs"
 )
 
-// Color is a label's colour: one of five, which the Console draws in the design system's tones, so that a label reads
+// Color is a label's colour: one of eight, which the Console draws in the design system's tones, so that a label reads
 // in both themes.
 type Color string
 
-// The five colours.
+// The eight colours.
 const (
 	ColorGray   Color = "gray"
-	ColorBlue   Color = "blue"
-	ColorGreen  Color = "green"
-	ColorYellow Color = "yellow"
 	ColorRed    Color = "red"
+	ColorOrange Color = "orange"
+	ColorYellow Color = "yellow"
+	ColorGreen  Color = "green"
+	ColorTeal   Color = "teal"
+	ColorBlue   Color = "blue"
+	ColorPink   Color = "pink"
 )
 
 // Colors lists the colours.
-var Colors = []Color{ColorGray, ColorBlue, ColorGreen, ColorYellow, ColorRed}
+var Colors = []Color{ColorGray, ColorRed, ColorOrange, ColorYellow, ColorGreen, ColorTeal, ColorBlue, ColorPink}
 
-// Label is one of an organization's labels, which its issues carry.
+// BuiltInLabels are the labels a repository starts out with, which its people then change and delete as any other. They
+// name no repository.
+var BuiltInLabels = []LabelInput{
+	{Name: "Bug", Color: ColorRed, Description: "Something is wrong, or does not work"},
+	{Name: "Documentation", Color: ColorYellow, Description: "Pages, guides and comments"},
+	{Name: "Enhancement", Color: ColorBlue, Description: "Something that is there, made better"},
+	{Name: "Maintenance", Color: ColorGray, Description: "Upkeep that its users do not see"},
+	{Name: "New feature", Color: ColorGreen, Description: "Something that could not be done before"},
+	{Name: "Performance", Color: ColorOrange, Description: "Speed, and what it takes to run"},
+	{Name: "Security", Color: ColorPink, Description: "A weakness, or a guard against one"},
+	{Name: "Testing", Color: ColorTeal, Description: "Tests, and what runs them"},
+}
+
+// Label is one of a repository's labels, which its issues carry. Labels of one name in several repositories count as
+// one where a list of an organization's issues filters or groups by them.
 type Label struct {
 	ID          uuid.UUID
 	OrgID       uuid.UUID
+	RepoID      uuid.UUID
 	Name        string
 	Color       Color
 	Description string
@@ -56,9 +74,10 @@ type IssueLabel struct {
 
 // LabelInput is what creates a label. A zero Color is gray.
 type LabelInput struct {
-	Name        string
-	Color       Color
-	Description string
+	RepositoryID uuid.UUID
+	Name         string
+	Color        Color
+	Description  string
 }
 
 // LabelPatch is what changes a label: each field that isn't nil.
@@ -71,17 +90,20 @@ type LabelPatch struct {
 	Version int64
 }
 
-// LabelStore is what the database keeps of an organization's labels. Each write is one transaction that acts for
-// actor.
+// LabelStore is what the database keeps of the labels of an organization's repositories. Each write is one transaction
+// that acts for actor.
 type LabelStore interface {
-	// Labels lists the organization's labels by name, each counting the issues in issueScopeIDs, repositories and
-	// single issues, that carry it, or every one that does for nil.
-	Labels(ctx context.Context, orgID uuid.UUID, issueScopeIDs []uuid.UUID) ([]Label, error)
-	// Label finds one of the organization's labels, counted as Labels counts it, or ErrLabelNotFound.
+	// Labels lists the labels of the organization's repositories by name, or those of repoID's alone unless it is nil.
+	// With issueScopeIDs, repositories and single issues, it lists only the labels of those repositories and of those
+	// issues', and each counts only the issues of the scopes that carry it; nil is every one.
+	Labels(ctx context.Context, orgID uuid.UUID, repoID *uuid.UUID, issueScopeIDs []uuid.UUID) ([]Label, error)
+	// Label finds one of the labels that Labels lists, or ErrLabelNotFound.
 	Label(ctx context.Context, orgID, labelID uuid.UUID, issueScopeIDs []uuid.UUID) (Label, error)
-	// LabelsOf finds those of ids that are the organization's labels, by name.
-	LabelsOf(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]IssueLabel, error)
-	// CreateLabel records the label and answers it as kept, or ErrLabelTaken when the organization has one of its name.
+	// LabelsOf finds those of ids that are the repository's labels, by name.
+	LabelsOf(ctx context.Context, orgID, repoID uuid.UUID, ids []uuid.UUID) ([]IssueLabel, error)
+	// LabelsNamedAs finds the repository's labels that have the names of the labels ids, which may be another's, by name.
+	LabelsNamedAs(ctx context.Context, orgID, repoID uuid.UUID, ids []uuid.UUID) ([]IssueLabel, error)
+	// CreateLabel records the label and answers it as kept, or ErrLabelTaken when its repository has one of its name.
 	CreateLabel(ctx context.Context, actor uuid.UUID, label Label) (Label, error)
 	// UpdateLabel writes label's fields over the one at version, and counts a change on the issues that carry it when
 	// its name or colour changes, or ErrLabelChanged, ErrLabelNotFound or ErrLabelTaken. It answers label's own count.
@@ -93,12 +115,12 @@ type LabelStore interface {
 
 // The errors of labels.
 var (
-	// ErrLabelNotFound is a label that isn't the organization's.
+	// ErrLabelNotFound is a label that isn't of one of the organization's repositories, or that the viewer may not see.
 	ErrLabelNotFound = errors.New("label not found")
 	// ErrLabelChanged is a change or deletion that names a version of a label it no longer is.
 	ErrLabelChanged = errors.New("the label changed since it was read")
-	// ErrLabelTaken is a label named as another of the organization's is, whatever their case.
-	ErrLabelTaken = errors.New("the organization has a label of that name")
+	// ErrLabelTaken is a label named as another of its repository's is, whatever their case.
+	ErrLabelTaken = errors.New("the repository has a label of that name")
 )
 
 // The longest label name and description, in characters, and the most labels an issue carries.
@@ -108,19 +130,21 @@ const (
 	MaxIssueLabels      = 20
 )
 
-// ValidateLabelName normalizes a label's name, or refuses it: 1 to 50 characters on one line, trimmed.
+// ValidateLabelName normalizes a label's name, or refuses it: 1 to 50 characters on one line, trimmed, without a comma,
+// which separates the names in a request, and never ValueNone, which a filter reads as no label.
 func ValidateLabelName(name string) (string, error) {
 	name = strings.TrimSpace(name)
-	if name == "" || !utf8.ValidString(name) || utf8.RuneCountInString(name) > MaxLabelName || strings.ContainsAny(name, "\r\n") {
-		return name, &orgs.ValidationError{Field: "name", Code: "name.invalid", Message: "a label's name is 1 to 50 characters on one line"}
+	if name == "" || !utf8.ValidString(name) || utf8.RuneCountInString(name) > MaxLabelName || strings.ContainsAny(name, "\r\n,") || strings.EqualFold(name, ValueNone) {
+		return name, &orgs.ValidationError{Field: "name", Code: "name.invalid",
+			Message: "a label's name is 1 to 50 characters on one line, without a comma, and isn't none"}
 	}
 	return name, nil
 }
 
-// ValidateColor refuses a colour that isn't one of the five.
+// ValidateColor refuses a colour that isn't one of the eight.
 func ValidateColor(c Color) error {
 	if !slices.Contains(Colors, c) {
-		return &orgs.ValidationError{Field: "color", Code: "color.invalid", Message: "gray, blue, green, yellow or red"}
+		return &orgs.ValidationError{Field: "color", Code: "color.invalid", Message: "gray, red, orange, yellow, green, teal, blue or pink"}
 	}
 	return nil
 }
@@ -133,25 +157,29 @@ func ValidateLabelDescription(d string) error {
 	return nil
 }
 
-// Labels lists the organization's labels by name; it takes issues.read, at the organization, on one of its
-// repositories or on one of its issues, and each label counts the issues v reads. A visitor lists none: they see the labels of the issues they
-// read.
-func (s *Service) Labels(ctx context.Context, v Viewer, orgID uuid.UUID) ([]Label, error) {
+// Labels lists the labels of the organization's repositories by name, or those of repoID's alone unless it is nil. It
+// takes issues.read, at the organization, on one of its repositories or on one of its issues, and lists the labels of the
+// repositories where v reads an issue; each counts the issues v reads. A visitor lists none: they see the labels of the
+// issues they read.
+func (s *Service) Labels(ctx context.Context, v Viewer, orgID uuid.UUID, repoID *uuid.UUID) ([]Label, error) {
 	ctx, span := tracer.Start(ctx, "issues.Service.Labels")
 	defer span.End()
 	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()))
+	if repoID != nil {
+		span.SetAttributes(attribute.String("cobranch.repository.id", repoID.String()))
+	}
 	r, err := s.readsLabels(ctx, v, orgID)
 	if err != nil {
 		return nil, recordFailure(span, "listing the labels", err)
 	}
-	labels, err := s.labels.Labels(ctx, orgID, r.scopeIDs())
+	labels, err := s.labels.Labels(ctx, orgID, repoID, r.scopeIDs())
 	if err != nil {
 		return nil, recordFailure(span, "listing the labels", err)
 	}
 	return labels, nil
 }
 
-// Label finds one of the organization's labels; it takes what Labels takes.
+// Label finds one of the labels that Labels lists; it takes what Labels takes.
 func (s *Service) Label(ctx context.Context, v Viewer, orgID, labelID uuid.UUID) (Label, error) {
 	ctx, span := tracer.Start(ctx, "issues.Service.Label")
 	defer span.End()
@@ -167,8 +195,8 @@ func (s *Service) Label(ctx context.Context, v Viewer, orgID, labelID uuid.UUID)
 	return label, nil
 }
 
-// readsLabels is which of the organization's issues v reads, when v reads its labels: whoever reads any of its issues
-// does, but a visitor.
+// readsLabels is which of the organization's issues v reads, when v reads the labels of their repositories: whoever
+// reads an issue there does, but a visitor.
 func (s *Service) readsLabels(ctx context.Context, v Viewer, orgID uuid.UUID) (reach, error) {
 	r, err := s.reaches(ctx, v, orgID)
 	if err != nil {
@@ -184,12 +212,13 @@ func (s *Service) readsLabels(ctx context.Context, v Viewer, orgID uuid.UUID) (r
 	return r, nil
 }
 
-// CreateLabel creates a label in the organization; it takes issues.manage at the organization.
+// CreateLabel creates a label in one of the organization's repositories; it takes issues.write there, or at the
+// organization, as creating an issue does: whoever labels an issue makes the label it lacks.
 func (s *Service) CreateLabel(ctx context.Context, v Viewer, orgID uuid.UUID, in LabelInput) (Label, error) {
 	ctx, span := tracer.Start(ctx, "issues.Service.CreateLabel")
 	defer span.End()
-	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()))
-	if err := s.require(ctx, v, orgID, PermManage); err != nil {
+	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()), attribute.String("cobranch.repository.id", in.RepositoryID.String()))
+	if err := s.placedReach(ctx, v, orgID, PermWrite); err != nil {
 		return Label{}, recordFailure(span, "creating the label", err)
 	}
 	if in.Color == "" {
@@ -199,12 +228,16 @@ func (s *Service) CreateLabel(ctx context.Context, v Viewer, orgID uuid.UUID, in
 	if err := errors.Join(err, ValidateColor(in.Color), ValidateLabelDescription(in.Description)); err != nil {
 		return Label{}, err
 	}
+	repo, err := s.repository(ctx, v, orgID, in.RepositoryID, PermWrite)
+	if err != nil {
+		return Label{}, recordFailure(span, "creating the label", err)
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return Label{}, fmt.Errorf("making an ID: %w", err)
 	}
 	now := s.now()
-	label := Label{ID: id, OrgID: orgID, Name: name, Color: in.Color, Description: in.Description, CreatedAt: now, UpdatedAt: now, Version: 1}
+	label := Label{ID: id, OrgID: orgID, RepoID: repo.ID, Name: name, Color: in.Color, Description: in.Description, CreatedAt: now, UpdatedAt: now, Version: 1}
 	storedLabel, err := s.labels.CreateLabel(ctx, v.ID, label)
 	if err != nil {
 		return Label{}, recordFailure(span, "creating the label", err)
@@ -212,23 +245,38 @@ func (s *Service) CreateLabel(ctx context.Context, v Viewer, orgID uuid.UUID, in
 	return storedLabel, nil
 }
 
-// UpdateLabel changes the fields p names of one of the organization's labels; it takes issues.manage at the
-// organization. A change that names a version the label no longer is gets ErrLabelChanged; one that changes nothing
-// changes nothing. The label answered counts the issues v reads, none for one who reads none.
+// managedLabel finds the label for a change that takes issues.manage on its repository, or at the organization, counting
+// the issues v reads: none for one who reads none there. It answers ErrLabelNotFound for a label v neither sees nor
+// manages, and auth.ErrForbidden for one v only sees.
+func (s *Service) managedLabel(ctx context.Context, v Viewer, orgID, labelID uuid.UUID) (Label, error) {
+	g, err := s.sees(ctx, v, orgID)
+	if err != nil {
+		return Label{}, err
+	}
+	if err := lacking(!g.manageable.placed(), PermManage); err != nil {
+		return Label{}, err
+	}
+	label, err := s.labels.Label(ctx, orgID, labelID, g.readable.scopeIDs())
+	if errors.Is(err, ErrLabelNotFound) {
+		label, err = s.labels.Label(ctx, orgID, labelID, g.manageable.scopeIDs())
+		label.IssueCount = 0
+	}
+	if err != nil {
+		return Label{}, wrap("finding the label", err)
+	}
+	if !g.manageable.coversRepository(label.RepoID) {
+		return Label{}, fmt.Errorf("%w: %s on the label's repository", auth.ErrForbidden, PermManage)
+	}
+	return label, nil
+}
+
+// UpdateLabel changes the fields p names of a label; it takes issues.manage on its repository, or at the organization. A change that names a version the label no longer is gets ErrLabelChanged; one that changes nothing
+// changes nothing. The label answered counts the issues v reads.
 func (s *Service) UpdateLabel(ctx context.Context, v Viewer, orgID, labelID uuid.UUID, p LabelPatch) (Label, error) {
 	ctx, span := tracer.Start(ctx, "issues.Service.UpdateLabel")
 	defer span.End()
 	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()), attribute.String("cobranch.label.id", labelID.String()))
-	if err := s.require(ctx, v, orgID, PermManage); err != nil {
-		return Label{}, recordFailure(span, "changing the label", err)
-	}
-	r, err := s.reaches(ctx, v, orgID)
-	if errors.Is(err, auth.ErrForbidden) {
-		r = reach{}
-	} else if err != nil {
-		return Label{}, recordFailure(span, "changing the label", err)
-	}
-	cur, err := s.labels.Label(ctx, orgID, labelID, r.scopeIDs())
+	cur, err := s.managedLabel(ctx, v, orgID, labelID)
 	if err != nil {
 		return Label{}, recordFailure(span, "changing the label", err)
 	}
@@ -269,16 +317,13 @@ func patchLabel(cur Label, p LabelPatch) (Label, error) {
 	return next, nil
 }
 
-// DeleteLabel deletes one of the organization's labels, which takes it off its issues; it takes issues.manage at the
-// organization. A deletion that names a version the label no longer is gets ErrLabelChanged.
+// DeleteLabel deletes a label, which takes it off its issues; it takes what UpdateLabel takes. A deletion that names a
+// version the label no longer is gets ErrLabelChanged.
 func (s *Service) DeleteLabel(ctx context.Context, v Viewer, orgID, labelID uuid.UUID, version int64) error {
 	ctx, span := tracer.Start(ctx, "issues.Service.DeleteLabel")
 	defer span.End()
 	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()), attribute.String("cobranch.label.id", labelID.String()))
-	if err := s.require(ctx, v, orgID, PermManage); err != nil {
-		return recordFailure(span, "deleting the label", err)
-	}
-	label, err := s.labels.Label(ctx, orgID, labelID, nil)
+	label, err := s.managedLabel(ctx, v, orgID, labelID)
 	if err != nil {
 		return recordFailure(span, "deleting the label", err)
 	}
@@ -291,9 +336,9 @@ func (s *Service) DeleteLabel(ctx context.Context, v Viewer, orgID, labelID uuid
 	return nil
 }
 
-// issueLabels are the organization's labels ids names, by name, for an issue to carry; a repeated one counts once,
-// and one that isn't the organization's, or more than 20, is a *orgs.ValidationError.
-func (s *Service) issueLabels(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]IssueLabel, error) {
+// issueLabels are the repository's labels ids names, by name, for an issue there to carry; a repeated one counts once,
+// and one that isn't the repository's, or more than 20, is a *orgs.ValidationError.
+func (s *Service) issueLabels(ctx context.Context, orgID, repoID uuid.UUID, ids []uuid.UUID) ([]IssueLabel, error) {
 	ids = distinct(ids)
 	if len(ids) == 0 {
 		return nil, nil
@@ -301,27 +346,40 @@ func (s *Service) issueLabels(ctx context.Context, orgID uuid.UUID, ids []uuid.U
 	if len(ids) > MaxIssueLabels {
 		return nil, &orgs.ValidationError{Field: "labelIDs", Code: "labels.invalid", Message: "an issue carries at most 20 labels"}
 	}
-	labels, err := s.labels.LabelsOf(ctx, orgID, ids)
+	labels, err := s.labels.LabelsOf(ctx, orgID, repoID, ids)
 	if err != nil {
 		return nil, fmt.Errorf("finding the labels: %w", err)
 	}
 	if len(labels) != len(ids) {
-		return nil, &orgs.ValidationError{Field: "labelIDs", Code: "labels.invalid", Message: "not labels of this organization"}
+		return nil, &orgs.ValidationError{Field: "labelIDs", Code: "labels.invalid", Message: "not labels of the issue's repository"}
 	}
 	return labels, nil
 }
 
-// relabel is next carrying the labels ids names, and its change; next as it is for nil.
+// relabel is next carrying the labels ids names, and its change. For nil, next carries what it did; in another
+// repository, those of that repository's labels that have the same names.
 func (s *Service) relabel(ctx context.Context, cur, next Issue, changes []Change, ids *[]uuid.UUID) (Issue, []Change, error) {
-	if ids == nil {
-		return next, changes, nil
+	var err error
+	switch {
+	case ids != nil:
+		next.Labels, err = s.issueLabels(ctx, cur.OrgID, next.Repository.ID, *ids)
+	case next.Repository.ID != cur.Repository.ID && len(cur.Labels) > 0:
+		next.Labels, err = s.labels.LabelsNamedAs(ctx, cur.OrgID, next.Repository.ID, labelIDs(cur.Labels))
+		err = wrap("finding the labels of the repository it moves to", err)
 	}
-	labels, err := s.issueLabels(ctx, cur.OrgID, *ids)
 	if err != nil {
 		return Issue{}, nil, err
 	}
-	next.Labels = labels
-	return next, changed(changes, "labels", labelNames(cur.Labels), labelNames(labels)), nil
+	return next, changed(changes, "labels", labelNames(cur.Labels), labelNames(next.Labels)), nil
+}
+
+// labelIDs are the labels' IDs.
+func labelIDs(labels []IssueLabel) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(labels))
+	for _, l := range labels {
+		ids = append(ids, l.ID)
+	}
+	return ids
 }
 
 // labelNames are the labels' names as a change shows them: by name, comma-separated.

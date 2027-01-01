@@ -63,7 +63,7 @@ BEGIN
     VALUES (delivery, org, repo, 1, environment, 'deliver', sha, 'push', 'queued');
     INSERT INTO delivery_roots (id, delivery_id, org_id, name, kind, position, state, ended_at)
     VALUES (gen_random_uuid(), delivery, org, 'deploy', 'kubernetes', 0, 'succeeded', now());
-    INSERT INTO labels (id, org_id, name) VALUES (label, org, 'bug ' || n);
+    INSERT INTO labels (id, org_id, repo_id, name) VALUES (label, org, repo, 'bug ' || n);
     INSERT INTO repositories (id, org_id, slug, name) VALUES (loose_repo, org, 'loose-' || n, 'Loose');
     INSERT INTO issues (id, org_id, number, title, repo_id, created_by) VALUES
         (issue, org, 1000 + 2 * n, 'Broken', repo, author), (loose_issue, org, 1001 + 2 * n, 'Somewhere', loose_repo, author),

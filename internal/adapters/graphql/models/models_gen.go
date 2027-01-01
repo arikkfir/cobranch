@@ -1495,7 +1495,7 @@ type Issue struct {
 	Progress *EpicProgress `json:"progress,omitempty"`
 	// The live branch linked to it last, of those in repositories the viewer reads; null for none.
 	Branch *IssueLiveBranch `json:"branch,omitempty"`
-	// The organization's labels it carries, by name.
+	// Its repository's labels it carries, by name.
 	Labels []*IssueLabel `json:"labels"`
 	// The identifiers of the open issues that block it, of those the viewer reads, by number. They don't change its status.
 	BlockedBy []string `json:"blockedBy"`
@@ -1578,7 +1578,7 @@ type IssueChange struct {
 	To    *string `json:"to,omitempty"`
 }
 
-// One test of a filter. IDENTIFIER takes IS, IS_NOT, ANY_OF and NONE_OF, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. KIND, STATUS, PRIORITY and ESTIMATE take those four, and PRIORITY and ESTIMATE also IS_SET and IS_NOT_SET, with their enums' names, NONE for not set. EPIC takes those six, with epics' identifiers or numbers, or NONE, for the issues in an epic. ASSIGNEE, CREATOR, LABELS, REPOSITORY, BRANCHES and RELATIONS take those six, with IDs, or NONE; ASSIGNEE and CREATOR also take ME, the viewer. AGENT takes those six, with where the agent that works on the issue stands: NEEDS_YOU, PLANNING, WORKING, ASLEEP or PAUSED, or NONE for an issue no agent works on. RELATIONS are the other issues, whichever way each relation points. CREATED and UPDATED take BEFORE and AFTER; CLOSED also takes IS_SET and IS_NOT_SET. The times are in RFC 3339. TEXT takes CONTAINS, with the text to look for in the subject line or the description, or an identifier such as ACME-42. IS, IS_NOT, BEFORE, AFTER and CONTAINS take one value, ANY_OF and NONE_OF one or more, IS_SET and IS_NOT_SET none. A filter holds at most 100 values in all.
+// One test of a filter. IDENTIFIER takes IS, IS_NOT, ANY_OF and NONE_OF, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. KIND, STATUS, PRIORITY and ESTIMATE take those four, and PRIORITY and ESTIMATE also IS_SET and IS_NOT_SET, with their enums' names, NONE for not set. EPIC takes those six, with epics' identifiers or numbers, or NONE, for the issues in an epic. ASSIGNEE, CREATOR, REPOSITORY, BRANCHES and RELATIONS take those six, with IDs, or NONE; LABELS takes those six, with names whatever their case, each of which finds the labels of that name in every repository, IDs, or NONE; ASSIGNEE and CREATOR also take ME, the viewer. AGENT takes those six, with where the agent that works on the issue stands: NEEDS_YOU, PLANNING, WORKING, ASLEEP or PAUSED, or NONE for an issue no agent works on. RELATIONS are the other issues, whichever way each relation points. CREATED and UPDATED take BEFORE and AFTER; CLOSED also takes IS_SET and IS_NOT_SET. The times are in RFC 3339. TEXT takes CONTAINS, with the text to look for in the subject line or the description, or an identifier such as ACME-42. IS, IS_NOT, BEFORE, AFTER and CONTAINS take one value, ANY_OF and NONE_OF one or more, IS_SET and IS_NOT_SET none. A filter holds at most 100 values in all.
 type IssueCondition struct {
 	Property IssueFilterProperty `json:"property"`
 	Operator IssueFilterOperator `json:"operator"`
@@ -1694,9 +1694,9 @@ type IssueGrant struct {
 	Role     IssueRole `json:"role"`
 }
 
-// One group of a list: its value, how many issues it holds, and in a grouping by two properties its own groups by the second. A group of people, labels or repositories names what its ID is, and an epic's what its number is.
+// One group of a list: its value, how many issues it holds, and in a grouping by two properties its own groups by the second. A group of people or repositories names what its ID is, and an epic's what its number is. A group of labels holds the issues that carry a label of its name, in any repository, and names one of those labels: the repository's, in a list of one repository.
 type IssueGroup struct {
-	// A status's, a priority's or an estimate's name, or where an agent stands, in lower case, as a listed issue's group says, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
+	// A status's, a priority's or an estimate's name, or where an agent stands, in lower case, as a listed issue's group says, a label's name in lower case, a principal's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
 	Value      string           `json:"value"`
 	Count      int              `json:"count"`
 	Principal  *IssuePrincipal  `json:"principal,omitempty"`
@@ -1751,7 +1751,7 @@ type IssueInput struct {
 	RepositoryID string `json:"repositoryID"`
 	// The number of the epic it is in, one of the organization's that the viewer reads (BAD_USER_INPUT, epic.invalid); refused for an EPIC (epic.nested).
 	EpicNumber *int `json:"epicNumber,omitempty"`
-	// The organization's labels it carries, at most 20.
+	// Its repository's labels it carries, at most 20.
 	LabelIDs []string `json:"labelIDs,omitempty"`
 }
 
@@ -1793,7 +1793,7 @@ type IssuePatch struct {
 	RepositoryID graphql.Omittable[*string] `json:"repositoryID,omitempty"`
 	// The number of the epic it is in from now on, one of the organization's that the viewer reads (BAD_USER_INPUT, epic.invalid), or null for none; refused for an EPIC (epic.nested).
 	EpicNumber graphql.Omittable[*int] `json:"epicNumber,omitempty"`
-	// The organization's labels it carries from now on, at most 20, in place of those it did; empty for none.
+	// Its repository's labels it carries from now on, at most 20, in place of those it did; empty for none. An issue that moves to another repository without them keeps the labels whose names that repository has.
 	LabelIDs []string `json:"labelIDs,omitempty"`
 }
 
@@ -2011,10 +2011,12 @@ type JoinRequest struct {
 	ExpiresAt    time.Time `json:"expiresAt"`
 }
 
-// One of an organization's labels, which its issues carry.
+// One of a repository's labels, which its issues carry.
 type Label struct {
 	ID string `json:"id"`
-	// 1 to 50 characters on one line, unlike the organization's other labels' whatever their case.
+	// The repository whose label it is.
+	RepositoryID string `json:"repositoryID"`
+	// 1 to 50 characters on one line, without a comma, never none, and unlike the repository's other labels' whatever their case.
 	Name  string     `json:"name"`
 	Color LabelColor `json:"color"`
 	// What it is for, at most 200 characters on one line.
@@ -2029,7 +2031,9 @@ type Label struct {
 
 // What creates a label.
 type LabelInput struct {
-	Name string `json:"name"`
+	// The repository whose label it is, one of the organization's where the viewer holds issues.write.
+	RepositoryID string `json:"repositoryID"`
+	Name         string `json:"name"`
 	// GRAY when left out.
 	Color       *LabelColor `json:"color,omitempty"`
 	Description *string     `json:"description,omitempty"`
@@ -2792,7 +2796,7 @@ type Organization struct {
 	Issue *Issue `json:"issue,omitempty"`
 	// A draft of an issue's description as an issue shows it once saved, keeping nothing: what it is written in, and a Markdown draft rendered as issue renders a description, its links and mentions included. An MDX draft comes without HTML, as an MDX description does. Takes issues.write, at the organization or on any of its repositories, as saving a description does. A draft can be too long for an address, so send this query in a POST's body, not in a GET's address.
 	IssueDescriptionPreview *IssueDescriptionPreview `json:"issueDescriptionPreview"`
-	// The organization's labels by name, whatever its case, with how many of the issues the viewer reads carry each; takes issues.read, on any issue, any repository or the organization. A visitor is refused.
+	// The labels of the organization's repositories where the viewer reads an issue, or of the repository repositoryID alone, by name whatever its case, with how many of the issues the viewer reads carry each; takes issues.read, on any issue, any repository or the organization. A visitor is refused.
 	Labels []*Label `json:"labels"`
 	// A page of the organization's checks of its own content, what it says of itself, newest first; from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.manage. Its repositories' checks are theirs. first is 1 to 100.
 	PublicationChecks *PublicationCheckPage `json:"publicationChecks"`
@@ -8107,23 +8111,29 @@ type LabelColor string
 
 const (
 	LabelColorGray   LabelColor = "GRAY"
-	LabelColorBlue   LabelColor = "BLUE"
-	LabelColorGreen  LabelColor = "GREEN"
-	LabelColorYellow LabelColor = "YELLOW"
 	LabelColorRed    LabelColor = "RED"
+	LabelColorOrange LabelColor = "ORANGE"
+	LabelColorYellow LabelColor = "YELLOW"
+	LabelColorGreen  LabelColor = "GREEN"
+	LabelColorTeal   LabelColor = "TEAL"
+	LabelColorBlue   LabelColor = "BLUE"
+	LabelColorPink   LabelColor = "PINK"
 )
 
 var AllLabelColor = []LabelColor{
 	LabelColorGray,
-	LabelColorBlue,
-	LabelColorGreen,
-	LabelColorYellow,
 	LabelColorRed,
+	LabelColorOrange,
+	LabelColorYellow,
+	LabelColorGreen,
+	LabelColorTeal,
+	LabelColorBlue,
+	LabelColorPink,
 }
 
 func (e LabelColor) IsValid() bool {
 	switch e {
-	case LabelColorGray, LabelColorBlue, LabelColorGreen, LabelColorYellow, LabelColorRed:
+	case LabelColorGray, LabelColorRed, LabelColorOrange, LabelColorYellow, LabelColorGreen, LabelColorTeal, LabelColorBlue, LabelColorPink:
 		return true
 	}
 	return false

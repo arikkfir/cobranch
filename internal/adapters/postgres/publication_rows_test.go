@@ -44,8 +44,8 @@ func seedPublished(t *testing.T, f *jobsFixture) {
 	exec(ctx, t, f.pool, "INSERT INTO issues (id, org_id, repo_id, number, title) VALUES ($1, $2, $3, 8, 'other-repository-secret')", uuid.New(), f.acme.ID, f.secret.ID)
 	exec(ctx, t, f.pool, `INSERT INTO events (actor_id, kind, subject_id, details, org_id) VALUES ($1, 'issue.updated', $2, '{"title": "old \"title-secret\""}', $3)`,
 		f.olivia, issue, f.acme.ID)
-	exec(ctx, t, f.pool, "INSERT INTO labels (id, org_id, name, description) VALUES ($1, $2, 'leak', 'label-secret')", label, f.acme.ID)
-	exec(ctx, t, f.pool, "INSERT INTO labels (id, org_id, name, description) VALUES ($1, $2, 'unused', 'unused-label-secret')", uuid.New(), f.acme.ID)
+	exec(ctx, t, f.pool, "INSERT INTO labels (id, org_id, repo_id, name, description) VALUES ($1, $2, $3, 'leak', 'label-secret')", label, f.acme.ID, repo)
+	exec(ctx, t, f.pool, "INSERT INTO labels (id, org_id, repo_id, name, description) VALUES ($1, $2, $3, 'unused', 'unused-label-secret')", uuid.New(), f.acme.ID, repo)
 	exec(ctx, t, f.pool, "INSERT INTO issue_labels (issue_id, label_id) VALUES ($1, $2)", issue, label)
 	exec(ctx, t, f.pool, "INSERT INTO chat_threads (id, org_id, issue_id) VALUES ($1, $2, $3)", issueThread, f.acme.ID, issue)
 	exec(ctx, t, f.pool, "INSERT INTO chat_messages (id, thread_id, org_id, author_id, body) VALUES ($1, $2, $3, $4, 'comment-secret')",

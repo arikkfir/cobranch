@@ -146,16 +146,17 @@ func TestIssueStoreCreate(t *testing.T) {
 }
 
 // listedIssues is newIssueFixture with three of Acme's issues: ACME-1, "Fix the 100% login", of secret, assigned to
-// Max, high and m, labelled bug; ACME-2, "Write docs", of website, labelled bug and ui; and ACME-3, "Done already", of
-// secret, Delivered.
+// Max, high and m, labelled crash; ACME-2, "Write docs", of website, labelled Crash and ui; and ACME-3, "Done already",
+// of secret, Delivered. It answers website's labels.
 func listedIssues(t *testing.T) (f *issueFixture, bug, ui issues.Label) {
 	t.Helper()
 	f = newIssueFixture(t)
-	bug, ui = f.newLabel(t, "bug", issues.ColorRed), f.newLabel(t, "ui", issues.ColorBlue)
+	bug, ui = f.newLabel(t, "Crash", issues.ColorRed), f.newLabel(t, "ui", issues.ColorBlue)
+	secretBug := f.newLabelIn(t, f.secret.ID, "crash", issues.ColorPink)
 	login := f.newIssue("Fix the 100% login")
 	login.Repository = &issues.Repository{ID: f.secret.ID}
 	login.Assignee, login.Priority, login.Estimate = &issues.Principal{ID: f.max}, issues.PriorityHigh, issues.EstimateM
-	login.Labels = []issues.IssueLabel{{ID: bug.ID}}
+	login.Labels = []issues.IssueLabel{{ID: secretBug.ID}}
 	f.create(t, login)
 	docs := f.newIssue("Write docs")
 	docs.Description = "About the login page"
@@ -251,8 +252,9 @@ func TestIssueStoreFilters(t *testing.T) {
 		{"of the repositories whose issues the viewer reads", with(f.where(), func(q *issues.Query) { q.ScopeIDs = []uuid.UUID{website} }), []int{2}, nil},
 		{"of no repositories", with(f.where(), func(q *issues.Query) { q.ScopeIDs = []uuid.UUID{} }), []int{}, nil},
 		{"kept to website", with(f.where(), func(q *issues.Query) { q.RepositoryID = &website }), []int{2}, nil},
-		{"labelled bug", f.where(cond(issues.PropertyLabels, issues.OperatorAnyOf, bug.ID.String())), []int{2, 1}, nil},
-		{"labelled bug and ui", f.where(cond(issues.PropertyLabels, issues.OperatorAnyOf, bug.ID.String()),
+		{"labelled crash, in either repository", f.where(cond(issues.PropertyLabels, issues.OperatorAnyOf, "crash")), []int{2, 1}, nil},
+		{"labelled website's Crash", f.where(cond(issues.PropertyLabels, issues.OperatorAnyOf, bug.ID.String())), []int{2}, nil},
+		{"labelled Crash and ui", f.where(cond(issues.PropertyLabels, issues.OperatorAnyOf, bug.ID.String()),
 			cond(issues.PropertyLabels, issues.OperatorAnyOf, ui.ID.String())), []int{2}, nil},
 		{"not labelled ui", f.where(cond(issues.PropertyLabels, issues.OperatorNoneOf, ui.ID.String())), []int{3, 1}, nil},
 		{"with no labels", f.where(cond(issues.PropertyLabels, issues.OperatorIsNotSet)), []int{3}, nil},
@@ -278,7 +280,7 @@ func TestIssueStoreFilters(t *testing.T) {
 
 func TestIssueStoreOrder(t *testing.T) {
 	t.Parallel()
-	f, bug, ui := listedIssues(t)
+	f, _, _ := listedIssues(t)
 	maxID := f.max.String()
 	runListCases(t, f, []listCase{
 		{"by title", with(f.where(), func(q *issues.Query) { q.Sort = []issues.SortKey{{Property: issues.PropertyTitle}} }), []int{3, 1, 2}, nil},
@@ -294,13 +296,13 @@ func TestIssueStoreOrder(t *testing.T) {
 			q.Sort = []issues.SortKey{{Property: issues.PropertyPriority}, {Property: issues.PropertyTitle}}
 		}), []int{1, 3, 2}, nil},
 		{"grouped by labels, once in each", with(f.where(), func(q *issues.Query) { q.GroupBy = []issues.Property{issues.PropertyLabels} }),
-			[]int{2, 1, 2, 3}, [][]string{{bug.ID.String()}, {bug.ID.String()}, {ui.ID.String()}, {issues.ValueNone}}},
+			[]int{2, 1, 2, 3}, [][]string{{"crash"}, {"crash"}, {"ui"}, {issues.ValueNone}}},
 		{"grouped by status, then by assignee", with(f.where(), func(q *issues.Query) {
 			q.GroupBy = []issues.Property{issues.PropertyStatus, issues.PropertyAssignee}
 		}), []int{1, 2, 3}, [][]string{{"backlog", maxID}, {"backlog", issues.ValueNone}, {"delivered", issues.ValueNone}}},
 		{"one group", with(f.where(), func(q *issues.Query) {
-			q.GroupBy, q.Group = []issues.Property{issues.PropertyLabels}, []string{ui.ID.String()}
-		}), []int{2}, [][]string{{ui.ID.String()}}},
+			q.GroupBy, q.Group = []issues.Property{issues.PropertyLabels}, []string{"ui"}
+		}), []int{2}, [][]string{{"ui"}}},
 		{"a whole group of the first level", with(f.where(), func(q *issues.Query) {
 			q.GroupBy, q.Group = []issues.Property{issues.PropertyStatus, issues.PropertyAssignee}, []string{"backlog"}
 		}), []int{1, 2}, [][]string{{"backlog", maxID}, {"backlog", issues.ValueNone}}},
@@ -478,9 +480,19 @@ func TestIssueStoreGroups(t *testing.T) {
 	if got.Count != 3 || len(got.Groups) != 3 {
 		t.Fatalf("Groups(by labels) = %+v, want 3 issues in 3 groups", got)
 	}
-	for n, want := range []issues.Group{{Value: bug.ID.String(), Count: 2}, {Value: ui.ID.String(), Count: 1}, {Value: issues.ValueNone, Count: 1}} {
-		if g := got.Groups[n]; g.Value != want.Value || g.Count != want.Count || (g.Value != issues.ValueNone && (g.Label == nil || g.Label.ID.String() != g.Value)) {
+	for n, want := range []issues.Group{{Value: "crash", Count: 2, Label: &issues.IssueLabel{ID: bug.ID}}, {Value: "ui", Count: 1, Label: &issues.IssueLabel{ID: ui.ID}},
+		{Value: issues.ValueNone, Count: 1}} {
+		if g := got.Groups[n]; g.Value != want.Value || g.Count != want.Count || (g.Label == nil) != (want.Label == nil) || (g.Label != nil && g.Label.ID != want.Label.ID) {
 			t.Errorf("group %d = %+v, want %s with %d", n, g, want.Value, want.Count)
+		}
+	}
+	// A group of one repository's issues, or of those a viewer reads, names a label of theirs.
+	for name, narrowed := range map[string]issues.Query{
+		"secret's":                   with(q, func(q *issues.Query) { q.RepositoryID = &f.secret.ID }),
+		"those secret's readers see": with(q, func(q *issues.Query) { q.ScopeIDs = []uuid.UUID{f.secret.ID} }),
+	} {
+		if got, err := f.is.Groups(ctx, f.acme.ID, narrowed); err != nil || len(got.Groups) != 2 || got.Groups[0].Label == nil || got.Groups[0].Label.Color != issues.ColorPink {
+			t.Errorf("Groups(of %s) = %+v, %v; want secret's crash, then none", name, got, err)
 		}
 	}
 	q.GroupBy = []issues.Property{issues.PropertyStatus, issues.PropertyAssignee}

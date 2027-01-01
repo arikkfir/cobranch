@@ -1,132 +1,99 @@
-// Labels (Figma "What Labels shows"): a dialog over a page of issues that lists the organization's labels. Each opens its
-// issues, and whoever holds issues.manage adds, changes and deletes them there. A list, a board, an epic and a
-// repository's Issues tab each open it over themselves; its own address, /<org>/issues/labels, opens it over the list
-// (pages/org/issues.js).
+// The menu in which issues' labels are picked (Figma "Its labels, and a new one"): it finds the labels of the issues'
+// repository by name, checks any of them, and makes one of a name that it has none of. New issue, an issue's page and its
+// side panel, and the issues' table open it. Where labels are changed and deleted is a repository's settings
+// (pages/repo/settings/labels.js).
 
 import { api } from "./api.js";
-import { ask, dialogLink, openDialog, showDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { plural } from "./format.js";
-import { labelPill, labelTones } from "./issues.js";
-import { conditionOf, filterParams } from "./issueviews.js";
-import { replaceKeeping } from "./keepstate.js";
-import { opening } from "./sentences/words.js";
-import { base } from "./state.js";
-import { primaryButton, showBusy, showReady } from "./ui/actions.js";
-import { formField, groupField, pickedSwatch, showHelp, swatches, textField } from "./ui/forms.js";
-import { dialog, dialogAdd, dialogAddName, dialogRow, dialogRows, menuDivider, menuItem, moreButton } from "./ui/overlay.js";
-import { viewHref } from "./viewchange.js";
+import { labelPill } from "./issues.js";
+import { isNamed, labelsOf, labelsRepositoryID } from "./issueviews.js";
+import { opens } from "./menu.js";
+import { clearSearch, searchField } from "./ui/forms.js";
+import { menuDivider, menuItem, menuNote, searchMenu, showChecked, showSaving } from "./ui/overlay.js";
 
-// colorWords are the names of a label's colours, and what a label of each reads as.
-const colorWords = { gray: ["Gray", "Gray reads as a name and no more."], blue: ["Blue", "Blue reads as a topic."], green: ["Green", "Green reads as done."],
-  yellow: ["Yellow", "Yellow reads as a warning."], red: ["Red", "Red reads as a bug."] };
+// createLabel makes a gray label of name in the repository of ID repositoryID.
+export const createLabel = (org, repositoryID, name) => api("POST", "/orgs/" + org.slug + "/labels", { repositoryID, name, color: "gray", description: "" });
 
-// colorSwatches are the Swatches of a label's colours, of which color is picked.
-const colorSwatches = (color, attrs) => swatches("color", Object.entries(colorWords).map(([value, [name]]) => [value, name, labelTones[value]]), color, attrs);
+// labelsMenu makes button open the menu, as menuOf answers it each time. offered answers the labels that it shows, checkedOf
+// whether one is checked, or "mixed", and toggle checks it or no longer does. make makes and checks a label of the name
+// typed, or is null for who may make none, and none is what the menu says in place of labels, where there can be none.
+// onClose hears it close, with true where Escape did.
+export function labelsMenu(button, menuOf, onClose) {
+  button.setAttribute("aria-haspopup", "dialog");
+  return opens(button, () => {
+    const { offered, checkedOf, toggle, make, none } = menuOf();
+    const rowOf = (l) => {
+      const row = menuItem(labelPill(l), { role: "checkbox", checked: checkedOf(l), onclick: () => {
+        toggle(l);
+        showChecked(row, checkedOf(l));
+      } });
+      return row;
+    };
+    const rows = h("div", { role: "group", "aria-label": "Labels" });
+    const makeTyped = async (name) => {
+      try {
+        await make(name);
+        clearSearch(search);
+        search.querySelector("input").focus();
+      } catch (err) {
+        rows.replaceChildren(menuNote(err.message));
+      }
+    };
+    const draw = (typed) => rows.replaceChildren(...labelsFound(offered(), typed.trim(), { rowOf, make: make && makeTyped, none }));
+    const search = searchField("Find a label", draw, { maxlength: 50 });
+    draw("");
+    return searchMenu("Labels", search, rows);
+  }, { onClose });
+}
 
-// labelsLink are the attributes of a link to the labels on page, which holds org, can as issueCan answers it, and choices
-// as issueChoices does: pressed, it opens them over the page, and its address is for another tab. changed hears each change
-// that the viewer makes there, which choices then has.
-export const labelsLink = (page, changed) => dialogLink(base + page.org.slug + "/issues/labels", () => openLabels(page, changed));
+// labelsFound are what the menu shows of labels for typed: a row for each whose name holds it, then the way to make one of
+// that name, where there is none and the viewer may.
+function labelsFound(labels, typed, { rowOf, make, none }) {
+  if (none) return [menuNote(none)];
+  if (!labels.length && !typed) return [menuNote("No labels yet." + (make ? " Type a name to make the first." : ""))];
+  const found = labels.filter((l) => l.name.toLowerCase().includes(typed.toLowerCase())).map(rowOf);
+  if (!typed || labels.some(isNamed(typed))) return found;
+  if (typed.includes(",")) return [menuNote("A label’s name holds no comma.")];
+  if (make) return [...found, ...(found.length ? [menuDivider()] : []), menuItem("New label “" + typed + "”", { glyph: "plus", keepsOpen: true, onclick: () => make(typed) })];
+  return found.length ? found : [menuNote("No label is named “" + typed + "”.")];
+}
 
-// readCount numbers the reads of an organization's labels as they begin, and shownRead is the last of them to be shown:
-// the answer of one that began before it is older, and shows no more.
-let readCount = 0, shownRead = 0;
-
-// openLabels opens the dialog over page (labelsLink), with the labels that its choices hold, then as they are now.
-export function openLabels({ org, can, choices }, changed = () => {}) {
-  const path = "/orgs/" + org.slug + "/labels", isManager = can("issues.manage", null), { labels } = choices; // of the organization, not of an issue
-  const words = h("p", {}), rows = dialogRows("Labels", []);
-  const draw = () => {
-    words.replaceChildren(labelsSaid(labels.length, isManager));
-    rows.hidden = !labels.length;
-    replaceKeeping(rows, labels.map(rowOf));
+// issueLabelsMenu makes button open the menu for issues of page, which holds org, can as issueCan answers it, and choices as
+// issueChoices does. Issues of several repositories are offered the names that each of those has, and each then takes its
+// own repository's label; a name that only some of them carry is mixed, and stays as each has it until it is picked. None is
+// offered for an issue whose repository can't be told (labelsRepositoryID). Once it
+// closes, save takes patchOf, which answers the patch of each issue, or null for one that stays as it is, while button shows
+// what shown answers, given the labels then checked.
+export function issueLabelsMenu(button, issues, { org, can, choices: { labels } }, save, shown) {
+  const repositoryIDs = [...new Set(issues.map((i) => labelsRepositoryID(i, labels)))], [repositoryID] = repositoryIDs, picks = new Map();
+  const offered = () => labelsOf(labels, repositoryID).filter((l) => repositoryIDs.every((id) => labelsOf(labels, id).some(isNamed(l.name))));
+  const carriedBy = (l) => {
+    const count = issues.filter((i) => i.labels.some(isNamed(l.name))).length;
+    return count === issues.length || (count > 0 && "mixed");
   };
-  const read = async () => {
-    const n = ++readCount, now = await api("GET", path);
-    if (n < shownRead) return;
-    shownRead = n;
-    labels.splice(0, labels.length, ...now.labels);
-    draw();
+  const checkedOf = (l) => picks.get(l) ?? carriedBy(l);
+  const mayMake = repositoryIDs.length === 1 && repositoryID && can("issues.write", { repository: { id: repositoryID } });
+  const none = repositoryIDs.includes(undefined) ? "Only who reads its repository can pick its first label." : null;
+  const onClose = (escaped) => {
+    const named = (checked) => [...picks].filter(([l, picked]) => picked === checked && carriedBy(l) !== checked).map(([l]) => l);
+    const added = named(true), removed = named(false), picked = offered().filter((l) => checkedOf(l) === true);
+    picks.clear();
+    if (escaped || !(added.length + removed.length)) return;
+    const patchOf = (i) => labelsPatch(i.labels.map((l) => l.id), labelsOf(labels, labelsRepositoryID(i, labels)).filter((l) => added.some(isNamed(l.name))).map((l) => l.id),
+      i.labels.filter((l) => removed.some(isNamed(l.name))).map((l) => l.id));
+    showSaving(button, shown(picked), save(patchOf));
   };
-  const change = async (method, l, body) => {
-    await api(method, path + "/" + l.id, body, { "If-Match": '"' + l.version + '"', ...(body ? { "Content-Type": "application/merge-patch+json" } : {}) });
-    await read();
-    changed();
-  };
-  const adding = isManager ? addingRow(async (label) => {
-    const { id } = await api("POST", path, label);
-    await read();
-    rows.children[labels.findIndex((l) => l.id === id)]?.scrollIntoView({ block: "nearest" });
-    changed();
-  }, (err) => (err ? refusal.fail(err) : refusal.el.hidden = true)) : null;
-  // returnTo gives the focus to the More button of l, or of the label that took its place, once a dialog over this one
-  // closes: the rows were drawn again meanwhile.
-  const returnTo = (l, at) => (rows.children[labels.findIndex(({ id }) => id === l.id)] ?? rows.children[Math.min(at, labels.length - 1)] ?? adding).querySelector("button, input").focus();
-  const rowOf = (l, at) => dialogRow({ key: l.id, tag: labelPill(l), words: l.description, aside: plural(l.issues ?? 0, "issue"),
-    href: base + viewHref(org, {}, "all").slice(1) + "?" + filterParams([conditionOf("labels", "is", [l.id])]), onclick: (e) => { if (!e.metaKey && !e.ctrlKey) el.close(); },
-    more: isManager ? moreButton("More for " + l.name, () => [
-      menuItem("Edit", { glyph: "pencil", onclick: () => editLabel(l, (body) => change("PATCH", l, body)).addEventListener("close", () => returnTo(l, at)) }), menuDivider(),
-      menuItem("Delete", { glyph: "x", danger: true, onclick: () => ask("Delete " + l.name + "?", comesOff(l.issues), "Delete", () => change("DELETE", l)).then(() => returnTo(l, at)) })]) : null });
-  const { el, refusal } = dialog({ title: "Labels of " + org.name, body: [words, rows], foot: adding });
-  draw();
-  showDialog(el);
-  read().catch(refusal.fail);
-  return el;
+  const make = mayMake ? async (name) => {
+    const label = await createLabel(org, repositoryID, name);
+    labels.push(label);
+    picks.set(label, true);
+  } : null;
+  return labelsMenu(button, () => ({ offered, checkedOf, make, none, toggle: (l) => picks.set(l, checkedOf(l) !== true) }), onClose);
 }
 
-// labelsSaid is what the dialog says over count labels, or in their place, to whom may make one or not.
-function labelsSaid(count, isManager) {
-  if (!count) return isManager ? "No labels yet. A label tags issues to find them by: make the first." : "Nobody has made a label yet.";
-  return opening(count, "label") + ", shared by every repository. Click " + (count === 1 ? "it" : "one") + " to see its issues.";
-}
-
-// comesOff says what deleting a label that issueCount issues carry does to them.
-const comesOff = (issueCount) => (issueCount ? "It comes off " + (issueCount === 1 ? "its issue." : "its " + plural(issueCount, "issue") + ".") : "No issue carries it.");
-
-// inOwnWords is what the server said against a label, err, as the dialogs say it.
-const inOwnWords = (err) => (err.code === "label.taken" ? new Error("There is a label of that name already.") : err);
-
-// nameTyped has control, in which a label's name is typed, hold it in lower case, as labels are.
-function nameTyped(control) {
-  control.addEventListener("input", () => {
-    const at = control.selectionStart;
-    control.value = control.value.toLowerCase();
-    control.setSelectionRange(at, at);
-  });
-  return control;
-}
-
-// addingRow is the row at the dialog's foot in which a label is made: add makes it, and says hears why it wasn't, or null
-// once another try begins. What was typed stays until it is made.
-function addingRow(add, says) {
-  const name = nameTyped(dialogAddName({ placeholder: "New label", "aria-label": "Name of a new label", maxlength: 50 }));
-  const colors = colorSwatches("blue", { role: "radiogroup", "aria-label": "Its colour" }), button = primaryButton("Add label", { size: "l", type: "submit" });
-  return dialogAdd({ name, onsubmit: async (e) => {
-    e.preventDefault();
-    if (button.disabled) return;
-    says(null);
-    showBusy(button);
-    try {
-      if (!name.value.trim()) throw new Error("Write the name of the label.");
-      await add({ name: name.value.trim(), color: pickedSwatch(colors), description: "" });
-      name.value = "";
-    } catch (err) {
-      says(inOwnWords(err));
-    } finally {
-      showReady(button);
-      name.focus();
-    }
-  } }, colors, button);
-}
-
-// editLabel opens a dialog over the labels' that changes l with save: its name, its colour and its description.
-function editLabel(l, save) {
-  const name = nameTyped(textField({ size: "l", name: "name", required: true, maxlength: 50, value: l.name, autocomplete: "off" }));
-  const description = textField({ size: "l", name: "description", maxlength: 200, value: l.description });
-  const colors = colorSwatches(l.color), color = groupField("Colour", colors, colorWords[l.color][1], { role: "radiogroup" });
-  colors.addEventListener("change", () => showHelp(color, colorWords[pickedSwatch(colors)][1]));
-  return openDialog({ title: "Edit label", action: "Save", body: [formField("Name", name, "Lower case. It shows as a tag on the issue."), color,
-    formField("Description", description, "It shows here, and when somebody points at the tag.")],
-  submit: () => save({ name: name.value, color: pickedSwatch(colors), description: description.value }).catch((err) => { throw inOwnWords(err); }) });
+// labelsPatch is the patch that gives an issue with labelIDs those added and takes off those removed, null when it
+// changes nothing.
+export function labelsPatch(labelIDs, added, removed) {
+  const changed = [...labelIDs.filter((id) => !removed.includes(id)), ...added.filter((id) => !labelIDs.includes(id))];
+  return changed.length === labelIDs.length && changed.every((id) => labelIDs.includes(id)) ? null : { labelIDs: changed };
 }

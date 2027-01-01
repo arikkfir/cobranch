@@ -17,17 +17,19 @@ import { issueContext, keptDescription, noDescription, readIssue } from "./issue
 import { issueActivity } from "./issueactivity.js";
 import { branchesInPanel } from "./issuebranches.js";
 import { editButton } from "./issuedraft.js";
-import { assigneeItems, choiceItems, issueFacts, labelChoices, labelsMenu, labelsValue, propertyChoices, propertyValue, taskAtWork, valueMenu } from "./issuefacts.js";
+import { assigneeItems, choiceItems, issueFacts, labelsValue, propertyChoices, propertyValue, taskAtWork, valueMenu } from "./issuefacts.js";
 import { filesInPanel } from "./issuefiles.js";
 import { changeIssue, settled } from "./issuegroups.js";
 import { agentsMenu, giveToAgent, issueMore } from "./issuehead.js";
 import { relationsInPanel } from "./issuerelations.js";
 import { blockedByMark, closedStatuses, epicIcon, epicItems, issuePath, issuesPath } from "./issues.js";
+import { isNamed } from "./issueviews.js";
+import { issueLabelsMenu } from "./labels.js";
 import { keepSidePanel } from "./layout.js";
 import { pause, readTagged, watchLists } from "./live.js";
 import { base, follows } from "./state.js";
 import { subjectLine } from "./subjectline.js";
-import { ghostButton, iconButton } from "./ui/actions.js";
+import { ghostButton, iconButton, valueButton } from "./ui/actions.js";
 import { fact, failure, mixedValue, notice, sideFacts, sideLines, sideSection } from "./ui/containers.js";
 import { showSaving } from "./ui/overlay.js";
 
@@ -292,17 +294,13 @@ function sharedFacts(p, issues) {
     issues.some((i) => i.kind === "epic") ? null : row("Epic", "epic", "epicNumber", (epicNumber, choose) => epicItems(choices.epics, epicNumber, choose))];
 }
 
-// labelsRow is the labels of issues as a Fact: those they share when each carries the same, or Mixed. Its
-// menu marks a label only some of them carry as mixed, which leaves it as each has it until the viewer checks it, for
-// all of them, or then unchecks it, for none.
+// labelsRow is the labels of issues as a Fact: those they share when each carries the same names, or Mixed, which opens their
+// menu (issueLabelsMenu) for whoever may write them all.
 function labelsRow(p, issues) {
-  const labelIDs = (i) => i.labels.map((l) => l.id);
-  const carried = (id) => issues.filter((i) => labelIDs(i).includes(id)).length;
-  const shared = issues.every((i) => labelIDs(i).every((id) => carried(id) === issues.length));
-  const value = shared ? labelsValue(issues[0].labels) : [mixedValue()];
-  if (!issues.every((i) => p.can("issues.write", i)) || !p.choices.labels.length) return fact("Labels", value);
-  return fact("Labels", labelsMenu(value, labelChoices(p.choices.labels, ({ id }) => ({ checked: carried(id) === issues.length, mixed: carried(id) > 0 && carried(id) < issues.length })),
-    (added, removed) => changeAll(p, issues, (i) => labelsPatch(labelIDs(i), added, removed)), () => value));
+  const isShared = issues.every((i) => i.labels.every((l) => issues.every((other) => other.labels.some(isNamed(l.name)))));
+  const value = isShared ? labelsValue(issues[0].labels) : [mixedValue()];
+  if (!issues.every((i) => p.can("issues.write", i))) return fact("Labels", value);
+  return fact("Labels", issueLabelsMenu(valueButton(value, { size: "xs", "aria-label": "Labels: change them" }), issues, p, (patchOf) => changeAll(p, issues, patchOf), () => value));
 }
 
 // giveThemToAgent is Give them to an agent, which opens a menu of the agents who work on what every one of issues is about
@@ -335,13 +333,6 @@ function askToGive(issues, agent, give) {
   const stops = [...stopped].map(([name, those]) => name + " stops on " + andList(those.map((i) => i.identifier)) + ".").join(" ");
   openDialog({ title: "Give " + plural(started.length, "issue") + " to " + agent.name + "?", action: "Give " + them + " to " + agent.name, submit: async () => give(),
     body: [h("p", {}, agent.name + " starts on " + now + ". It writes a plan first, and pushes nothing before the plan gets a yes."), stops ? h("p", {}, stops) : null] });
-}
-
-// labelsPatch is the patch that gives an issue with labelIDs those added and takes off those removed, null when it
-// changes nothing.
-export function labelsPatch(labelIDs, added, removed) {
-  const changed = [...labelIDs.filter((id) => !removed.includes(id)), ...added.filter((id) => !labelIDs.includes(id))];
-  return changed.length === labelIDs.length && changed.every((id) => labelIDs.includes(id)) ? null : { labelIDs: changed };
 }
 
 // changeAll changes each of issues as patchOf(issue) says, and shows them as they then are, with those that failed.

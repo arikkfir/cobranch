@@ -10,7 +10,7 @@ import { icon } from "../public/assets/lib/icons.js";
 import { closeMenu } from "../public/assets/lib/menu.js";
 import { ghostButton, secondaryButton } from "../public/assets/lib/ui/actions.js";
 import { failure } from "../public/assets/lib/ui/containers.js";
-import { choicesButton, choicesValue, dialog, dialogAdd, dialogAddName, dialogNote, dialogRow, dialogRows, draftAgentButton, draftFact, draftFacts, draftSubject, draftSubjectShown, draftText, draftWords, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showDraftFact, showChecked, showSaving,
+import { choicesButton, choicesValue, dialog, dialogNote, draftAgentButton, draftFact, draftFacts, draftSubject, draftSubjectShown, draftText, draftWords, fullSizeDialog, lockItem, menu, menuButton, menuDivider, menuGroup, menuHeading, menuItem, menuNote, moreButton, popover, popoverButton, showDraftFact, showChecked, showSaving,
   searchMenu, tooltip } from "../public/assets/lib/ui/overlay.js";
 
 const { body } = document;
@@ -75,12 +75,6 @@ for (const { name, drawn, markup } of [
       `<textarea class="draft-subject" rows="1" name="title"></textarea><textarea class="draft-text" name="description"></textarea></div></form><footer class="dialog-actions">` +
       `<button class="button button-secondary button-l draft-agent" type="button">${glyph("sparkles")}Give it</button><button class="button button-primary button-l" type="submit" form="dialog-N-form">Create</button></footer></dialog>` },
   { name: "a draft's words as they will show", drawn: draftWords(draftSubjectShown("Links open"), "At once."), markup: `<div class="draft-words"><p class="draft-subject">Links open</p>At once.</div>` },
-  { name: "a Dialog that lists things, with what adds one in its actions' place", drawn: dialog({ title: "Labels of Acme", body: dialogRows("Labels", [dialogRow({ tag: "bug", words: "What is wrong", aside: "2 issues", more: "More", href: "/a" })]), foot: dialogAdd({ name: dialogAddName({ placeholder: "New label" }) }, "Add") }).el,
-    markup: `<dialog class="dialog dialog-listing" aria-labelledby="dialog-N-title">${header("Labels of Acme")}<form class="dialog-body" id="dialog-N-form">${refusal}<ul class="dialog-rows" aria-label="Labels"><li class="dialog-row">` +
-      `<a class="dialog-row-tag" data-nav="" href="/a">bug</a><span class="dialog-row-words">What is wrong</span><span class="dialog-row-aside">2 issues</span>More</li></ul></form>` +
-      `<form class="dialog-add"><input class="dialog-add-name" type="text" autocomplete="off" placeholder="New label"></input><div class="dialog-add-rest">Add</div></form></dialog>` },
-  { name: "a Dialog that lists things to whom may add none", drawn: dialog({ title: "Labels of Acme", body: "None.", foot: null }).el,
-    markup: `<dialog class="dialog dialog-listing" aria-labelledby="dialog-N-title">${header("Labels of Acme")}<form class="dialog-body" id="dialog-N-form">${refusal}None.</form></dialog>` },
   { name: "a Dialog of a drawing at its full size", drawn: fullSizeDialog("Diagram", h("img", { src: "/a.png" })),
     markup: `<dialog class="dialog dialog-full-size" aria-label="Diagram"><div class="dialog-drawing" tabindex="-1" autofocus=""><img src="/a.png"></img></div></dialog>` },
 ]) {
@@ -144,7 +138,7 @@ test("a menu with nothing to open doesn't, and one whose rows are read first ope
 });
 
 // The choices of the menus below, by their ids, which are their names too.
-const choices = [{ id: "a", name: "a", checked: true }, { id: "b", name: "b" }, { id: "c", name: "c", mixed: true }];
+const choices = [{ id: "a", name: "a", checked: true }, { id: "b", name: "b" }];
 const rows = () => body.querySelectorAll("[role=menuitemcheckbox]");
 const press = (id) => rows().find((row) => row.querySelector(".menu-item-words").textContent === id).click();
 const pressOutside = () => body.dispatchEvent({ type: "pointerdown" });
@@ -166,13 +160,11 @@ test("a menu found by name goes from its field to the first row found: Enter tak
 
 test("a menu of several choices saves those whose check changed, as it closes", async (t) => {
   const cases = [
-    { name: "nothing picked", picks: [], marks: ["true", "false", "mixed"], want: null },
-    { name: "an unchecked one", picks: ["b"], marks: ["true", "true", "mixed"], want: [["b"], [], ["a", "b"]] },
-    { name: "a checked one", picks: ["a"], marks: ["false", "false", "mixed"], want: [[], ["a"], []] },
-    { name: "a mixed one, checked", picks: ["c"], marks: ["true", "false", "true"], want: [["c"], [], ["a", "c"]] },
-    { name: "a mixed one, checked and unchecked", picks: ["c", "c"], marks: ["true", "false", "false"], want: [[], ["c"], ["a"]] },
-    { name: "one picked and put back", picks: ["b", "b"], marks: ["true", "false", "mixed"], want: null },
-    { name: "Escape saves nothing", picks: ["b", "c"], marks: ["true", "true", "true"], close: pressEscape, want: null },
+    { name: "nothing picked", picks: [], marks: ["true", "false"], want: null },
+    { name: "an unchecked one", picks: ["b"], marks: ["true", "true"], want: [["b"], [], ["a", "b"]] },
+    { name: "a checked one", picks: ["a"], marks: ["false", "false"], want: [[], ["a"], []] },
+    { name: "one picked and put back", picks: ["b", "b"], marks: ["true", "false"], want: null },
+    { name: "Escape saves nothing", picks: ["b"], marks: ["true", "true"], close: pressEscape, want: null },
   ];
   for (const { name, picks, marks, close = pressOutside, want } of cases) {
     await t.test(name, () => {
@@ -187,9 +179,9 @@ test("a menu of several choices saves those whose check changed, as it closes", 
   }
 });
 
-test("a choice says its name, or words of its own, and its title", () => {
-  opened(choicesButton(secondaryButton("Labels"), [{ id: "a", name: "a", title: "Why" }, { id: "b", name: "b", words: h("i", {}, "B") }], () => {}));
-  assert.deepEqual(rows().map((row) => [row.querySelector(".menu-item-words").innerHTML, row.getAttribute("title")]), [["a", "Why"], ["<i>B</i>", null]]);
+test("a choice says its name, and its title", () => {
+  opened(choicesButton(secondaryButton("Labels"), [{ id: "a", name: "a", title: "Why" }, { id: "b", name: "b" }], () => {}));
+  assert.deepEqual(rows().map((row) => [row.querySelector(".menu-item-words").innerHTML, row.getAttribute("title")]), [["a", "Why"], ["b", null]]);
 });
 
 test("the last choice still checked stays, and says why, where one must", () => {

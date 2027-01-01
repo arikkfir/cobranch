@@ -121,9 +121,10 @@ type Renderer = code.Renderer
 const (
 	// PermRead reads issues and their activity.
 	PermRead = "issues.read"
-	// PermWrite creates issues and changes any of their fields.
+	// PermWrite creates issues, changes any of their fields and creates labels in their repository.
 	PermWrite = "issues.write"
-	// PermManage deletes issues. At the organization, it also manages the labels and other people's shared views.
+	// PermManage deletes issues, and changes and deletes their repository's labels. At the organization, it also manages
+	// other people's shared views.
 	PermManage = "issues.manage"
 	// PermImport brings in issues from elsewhere, whose creators and comments' authors it names. It is held at the
 	// organization alone.
@@ -570,7 +571,7 @@ func (s *Service) issueFrom(ctx context.Context, v Viewer, orgID uuid.UUID, in I
 	if err := s.checkAssigneeReads(ctx, issue); err != nil {
 		return Issue{}, err
 	}
-	if issue.Labels, err = s.issueLabels(ctx, orgID, in.LabelIDs); err != nil {
+	if issue.Labels, err = s.issueLabels(ctx, orgID, issue.Repository.ID, in.LabelIDs); err != nil {
 		return Issue{}, err
 	}
 	if issue.Epic, err = s.epicOf(ctx, orgID, in.Kind, in.EpicNumber, r); err != nil {

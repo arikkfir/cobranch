@@ -75,7 +75,7 @@ flowchart LR
 | Priority     | None, Urgent, High, Medium or Low                                                              | The same                                                         |
 | Assignee     | One principal of the organization                                                              | The same                                                         |
 | Estimate     | None, XS, S, M, L or XL                                                                        | Built in slice 1                                                 |
-| Labels       | Up to 20 of the organization's labels                                                          | The same                                                         |
+| Labels       | Up to 20 of its repository's labels                                                            | The same                                                         |
 | Repository   | The one it belongs to                                                                          | Optional before 2026-12-26                                       |
 | Epic         | Optional: the [epic](./epics.mdx) that holds the issue                                         | Built after the slices                                           |
 | Related      | Other issues, and the branches that fix it ([below](#relations))                               | Other issues since slice 2. One list of branches                 |
@@ -220,7 +220,7 @@ sequenceDiagram
 - **It needs a subject line and a repository,** one where its writer holds `issues.write`. The repository is filled in on a repository's tab, and for whoever writes issues in one repository alone. Its menu says who will read the issue.
 - **The rest can be set before the issue exists:** status, any but Duplicate, priority, size, assignee, labels and epic, each by a button that says its value. One without a value reads as less. An epic is in no epic.
 - **Create and give to an agent** creates the issue with the agent picked as its assignee, so the agent starts at once. It offers the agents that work in the issue's repository. It isn't there for an epic, for whoever may not assign agents, or once an agent is the assignee, since Create issue then does the same. An agent that doesn't work in a repository picked later no longer has the issue.
-- **A label is found by its name.** Whoever holds `issues.manage` is offered one of the name typed that no label has. It is made as the issue is created, in lower case and in gray. Anyone else reads who makes new ones.
+- **A label is found by its name.** The menu offers the labels of the repository picked, and a new one of the name typed that none has. It is made as the issue is created, in gray. Until a repository is picked the menu asks for it. Another repository picked later keeps the labels whose names it has.
 - **What is missing is said over the words,** one thing at a time, with the focus on it. A failure is said there too, and everything written stays.
 - **Closing it asks once something is written:** "Discard this issue?". The x, Escape and a press beside it ask. An empty one just closes. Back goes to the page before without asking, as it does from any page. While the issue is being created nothing closes it.
 - **The new issue's page shows once it is created,** and Back leads to the page it was asked from.
@@ -235,20 +235,26 @@ sequenceDiagram
 
 ## Labels
 
-**The organization's labels, what a label's More opens, and the dialog that changes one**
+**A repository's labels, in its settings**
 
-[![The labels in their dialog with the menu of one open, and the dialog that edits it: the Console beside the Figma screens, light and dark](./issue-management/labels.webp)](./issue-management/labels.webp)
+[![The Labels part of a repository's settings, with the built-in labels, what each is for and how many issues carry it: the Console beside the Figma screens, light and dark](./issue-management/labels.webp)](./issue-management/labels.webp)
 
-- **Labels is a dialog over the page it was asked from** ([KFIRS-935](https://cobranch.app/kfirs/issues/KFIRS-935)): the Labels button of a list, a board, an epic or a repository's Issues tab, or an issue's Labels while there is none. The page keeps its address. The dialog's own, `/<org>/issues/labels`, opens it over All issues.
-- **A press on a label opens its issues,** in the list filtered by it, and closes the dialog. The row says how many carry it.
-- **Whoever holds `issues.manage` changes them there.** The row at the foot makes a label: its name, held in lower case as it is typed, and its colour, blue until another is picked. It stays for the next one. A label's More edits its name, its colour and its description, or deletes it, after a question that says how many issues it comes off.
-- **Anyone else who reads the issues sees the same list,** without the More buttons and the row at the foot.
-- **A refusal is said over the rows,** such as "There is a label of that name already.", and what was typed stays.
-- **The page under it follows.** Its menus offer the labels as they now are, and once the dialog closes, its issues show a label's new name and colour, or lose the label.
+- **Labels are a part of a repository's settings** ([KFIRS-1135](https://cobranch.app/kfirs/issues/KFIRS-1135)), at `/<org>/<repo>/settings/labels`. A repository starts out with [the built-in ones](./issues.mdx#labels).
+- **A press on a label opens its issues,** the repository's list filtered by it. The row says how many carry it.
+- **New label asks for its name, its colour and what it is for.** Whoever writes the repository's issues adds one. Its name is kept as typed.
+- **More edits or deletes one,** for `issues.manage`. Delete asks first, and says how many issues it comes off.
+- **A name already taken is refused in the dialog,** and what was typed stays.
 
-**Deleting one, a name already taken, for who may not change them, none yet, more than fit, and on a phone**
+**Making one, editing one, a name already taken, and deleting one**
 
-[![Deleting a label, a name that is taken, the labels without what changes them, none yet, more than fit, and on a phone: the Console beside the Figma screens, light and dark](./issue-management/labels-states.webp)](./issue-management/labels-states.webp)
+[![The dialogs that make a label, edit one, refuse a name that is taken and delete one: the Console above the Figma screens, light and dark](./issue-management/labels-states.webp)](./issue-management/labels-states.webp)
+
+**While labelling an issue**
+
+[![An issue's Labels menu, where a name that no label has offers a new one: the Console beside the Figma screens, light and dark](./issue-management/labels-menu.webp)](./issue-management/labels-menu.webp)
+
+- **An issue's Labels menu finds its repository's labels by name,** wherever the issue shows: in a table's row, on its page, in the panel beside a list and as it is written.
+- **A name that none has can be made there.** New label, with the name typed, makes it in gray and ticks it. Its colour and what it is for are set in the settings.
 
 ## Statuses
 
@@ -549,7 +555,7 @@ The Console is on the left and Figma on the right, light above dark. The issues 
 - **Built in slice 8** ([KFIRS-657](https://cobranch.app/kfirs/issues/KFIRS-657)). Table and Board in the view bar switch any view between the two. The filter, the sort and the properties stay as they were.
 - **Group names a board's columns and its swim-lanes.** They are the view's first and second grouping, so a view keeps them when it becomes a table.
 - **Every column shows,** an empty one too, so a card can be dropped there. A column goes only when the view's filter rules its value out. A lane shows once it has an issue.
-- **A label column replaces a label.** A card dropped on another label's column loses the label it came from and keeps its others. A card dropped on No label loses them all.
+- **A label column replaces a label.** A card dropped on another label's column loses the label it came from and keeps its others. A card dropped on No label loses them all. A column holds the labels of its name in every repository, and a card can't be dropped on one whose name its own repository lacks.
 - **A lane by creator or by agent can't be changed.** Nobody changes who created an issue, and only the agent's work changes where it stands, so a card moves along such a lane and not out of it.
 - **A dropped card moves at once,** and shows a spinner until the move is saved. If the save is refused, the card goes back, shows the newer values, and a notice over the board says which issue didn't move and why.
 - **The cell under a dragged card takes a ground,** as far as its cards reach. In an epic's own order, a line says between which cards it lands.
@@ -656,7 +662,7 @@ flowchart LR
 - **The panel is live.** It follows the issues it shows and draws again only the parts that changed. It waits while any dialog, or a menu of the page, is open. An issue that leaves the view stays in the panel until the selection changes.
 - **An issue that is gone says so,** and one that can't be read says why. The panel asks again by itself, unless the viewer may not read it.
 - **Mixed isn't a value.** Picking one in its menu sets it on every issue. An issue that has it already isn't changed.
-- **Labels add up.** A label that only some of the issues carry shows a dash. Left alone, each issue keeps what it has. Checked, every issue gets it. Unchecked after that, none has it.
+- **Labels add up.** A label that only some of the issues carry shows a dash. Left alone, each issue keeps what it has. Checked, every issue gets it. Unchecked after that, none has it. Issues of several repositories are offered the labels whose names all of those have.
 - **An agent is offered** only when it works in the repository of every issue selected.
 
 **One issue selected**

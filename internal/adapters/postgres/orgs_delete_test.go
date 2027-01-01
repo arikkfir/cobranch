@@ -263,7 +263,7 @@ func TestOrgStoreDeletesWhileItsWorkMoves(t *testing.T) {
 					return fmt.Errorf("moving the task: %w", err)
 				}
 				meanwhile()
-				if _, err := tx.Exec(ctx, "INSERT INTO labels (id, org_id, name) VALUES ($1, $2, 'found')", uuid.New(), f.acme.ID); err != nil {
+				if _, err := tx.Exec(ctx, "INSERT INTO labels (id, org_id, repo_id, name) SELECT $1, org_id, id, 'found' FROM repositories WHERE org_id = $2 LIMIT 1", uuid.New(), f.acme.ID); err != nil {
 					return fmt.Errorf("writing a label: %w", err)
 				}
 				return nil

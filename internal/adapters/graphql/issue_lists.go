@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"cobranch.dev/internal/adapters/graphql/models"
 	"cobranch.dev/internal/services/issues"
 )
@@ -84,14 +86,18 @@ func listRequest(ctx context.Context, view *string, filter *models.IssueFilter, 
 		s := sortOf(sort)
 		req.Sort = &s
 	}
-	if repositoryID != nil {
-		id, err := parseID(ctx, *repositoryID, "repository")
-		if err != nil {
-			return req, err
-		}
-		req.RepositoryID = &id
+	var err error
+	req.RepositoryID, err = optionalRepositoryID(ctx, repositoryID)
+	return req, err
+}
+
+// optionalRepositoryID is the repository a list keeps to, nil for every one.
+func optionalRepositoryID(ctx context.Context, id *string) (*uuid.UUID, error) {
+	if id == nil {
+		return nil, nil
 	}
-	return req, nil
+	repoID, err := parseID(ctx, *id, "repository")
+	return &repoID, err
 }
 
 // issueGroupOf is g as the schema shows it.

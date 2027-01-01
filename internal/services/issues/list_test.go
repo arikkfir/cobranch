@@ -82,6 +82,7 @@ func TestList(t *testing.T) {
 			condition(issues.PropertyStatus, issues.OperatorIs, "canceled"), condition(issues.PropertyAssignee, issues.OperatorIs, issues.ValueMe)}}},
 			[]int{4, 1}, nil},
 		{"carrying a label", f.tom, withFilter(condition(issues.PropertyLabels, issues.OperatorIs, ui.ID.String())), []int{2, 1}, nil},
+		{"carrying a label of a name, in another case", f.tom, withFilter(condition(issues.PropertyLabels, issues.OperatorIs, "UI")), []int{2, 1}, nil},
 		{"carrying none of a label", f.tom, withFilter(condition(issues.PropertyLabels, issues.OperatorNoneOf, bug.ID.String())), []int{4, 3, 1}, nil},
 		{"carrying no label", f.tom, withFilter(condition(issues.PropertyLabels, issues.OperatorIsNotSet)), []int{4, 3}, nil},
 		{"no priority", f.tom, withFilter(condition(issues.PropertyPriority, issues.OperatorIs, issues.ValueNone)), []int{4, 3, 2}, nil},
@@ -202,7 +203,7 @@ func TestListRefuses(t *testing.T) {
 		{"a property that isn't", f.tom, withFilter(condition("colour", issues.OperatorIs, "red")), refused("filter.invalid")},
 		{"an operator the property doesn't take", f.tom, withFilter(condition(issues.PropertyStatus, issues.OperatorIsSet)), refused("filter.invalid")},
 		{"a status that isn't", f.tom, withFilter(condition(issues.PropertyStatus, issues.OperatorIs, "doing")), refused("filter.invalid")},
-		{"me for a label", f.tom, withFilter(condition(issues.PropertyLabels, issues.OperatorIs, issues.ValueMe)), refused("filter.invalid")},
+		{"two labels in one", f.tom, withFilter(condition(issues.PropertyLabels, issues.OperatorIs, "ui, bug")), refused("filter.invalid")},
 		{"two values for is", f.tom, withFilter(condition(issues.PropertyStatus, issues.OperatorIs, "todo", "backlog")), refused("filter.invalid")},
 		{"an identifier without a number", f.tom, withFilter(condition(issues.PropertyIdentifier, issues.OperatorIs, "ACME")), refused("filter.invalid")},
 		{"a number too large for an issue", f.tom, withFilter(condition(issues.PropertyIdentifier, issues.OperatorIs, "ACME-2147483648")),
@@ -259,7 +260,7 @@ func TestGroups(t *testing.T) {
 		grouped [][]string
 	}{
 		{"every issue, once in each of its labels' groups", f.tom, issues.ListRequest{GroupBy: &[]issues.Property{issues.PropertyLabels}}, 4,
-			[]groupCount{{ui.ID.String(), 2}, {bug.ID.String(), 1}, {issues.ValueNone, 2}}, 5, nil},
+			[]groupCount{{ui.Name, 2}, {bug.Name, 1}, {issues.ValueNone, 2}}, 5, nil},
 		{"the open ones by status", f.tom, func() issues.ListRequest {
 			req := openIssues()
 			req.GroupBy = &[]issues.Property{issues.PropertyStatus}
@@ -270,9 +271,9 @@ func TestGroups(t *testing.T) {
 		{"one group of the view of my issues", f.tom, issues.ListRequest{View: "mine", Group: []string{"backlog"}}, 1, []groupCount{{"backlog", 1}}, 1,
 			[][]string{{"backlog"}}},
 		{"a whole group of the first level", f.tom,
-			issues.ListRequest{GroupBy: &[]issues.Property{issues.PropertyLabels, issues.PropertyAssignee}, Group: []string{ui.ID.String()}}, 4,
-			[]groupCount{{ui.ID.String(), 2}, {bug.ID.String(), 1}, {issues.ValueNone, 2}}, 2,
-			[][]string{{ui.ID.String(), f.olivia.ID.String()}, {ui.ID.String(), f.tom.ID.String()}}},
+			issues.ListRequest{GroupBy: &[]issues.Property{issues.PropertyLabels, issues.PropertyAssignee}, Group: []string{"UI"}}, 4,
+			[]groupCount{{ui.Name, 2}, {bug.Name, 1}, {issues.ValueNone, 2}}, 2,
+			[][]string{{ui.Name, f.olivia.ID.String()}, {ui.Name, f.tom.ID.String()}}},
 		{"my group, by me and by my ID in capitals", f.tom,
 			issues.ListRequest{GroupBy: &[]issues.Property{issues.PropertyAssignee, issues.PropertyCreator},
 				Group: []string{issues.ValueMe, strings.ToUpper(f.tom.ID.String())}}, 4,
@@ -313,7 +314,7 @@ func TestGroupsOfARenamedLabel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []groupCount{{ui.ID.String(), 2}, {bug.ID.String(), 1}, {issues.ValueNone, 2}}
+	want := []groupCount{{name, 2}, {bug.Name, 1}, {issues.ValueNone, 2}}
 	if got := countsOf(groups.Groups); !slices.Equal(got, want) || groups.Groups[0].Label.Name != name {
 		t.Errorf("Groups = %+v, want %+v, the first named %s", groups.Groups, want, name)
 	}

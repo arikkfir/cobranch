@@ -3,7 +3,7 @@
 
 import { h } from "./dom.js";
 import { agentStateWord, labelPill, propertyIcon } from "./issues.js";
-import { agentStates, conditionOf, conditionWords, editedCondition, epicName, filterProperties, issueEstimates, issueKinds, issuePriorities, operatorOf, operatorsOf, operatorWords, propertyWords,
+import { agentStates, conditionOf, conditionWords, editedCondition, epicName, filterProperties, issueEstimates, issueKinds, issuePriorities, labelNames, labelValue, operatorOf, operatorsOf, operatorWords, propertyWords,
   takesValues } from "./issueviews.js";
 import { handOver } from "./menu.js";
 import { me } from "./state.js";
@@ -42,7 +42,7 @@ const chip = (v, c, n) => filterChip(conditionWords(c, v.choices, me?.id), { ton
 function conditionPanel(v, anchor, n, property) {
   const old = v.shown.filter.conditions[n];
   const state = { n: old ? n : v.shown.filter.conditions.length, placed: Boolean(old), property, operator: old ? operatorOf(old) : operatorsOf(property)[0],
-    values: old?.values || [] };
+    values: (old?.values || []).map((value) => (property === "labels" ? labelValue(v.choices.labels, value) : value)) };
   const body = h("div", { class: "view-condition" });
   const apply = () => {
     const c = conditionOf(state.property, state.operator, state.values);
@@ -95,7 +95,7 @@ export function valueChoices(v, property) {
     case "estimate": return Object.entries(issueEstimates).map(([value, e]) => ({ value, word: e.word, lead: propertyIcon("estimate", value) }));
     case "assignee": case "creator": return people();
     case "agent": return Object.keys(agentStates).map((value) => ({ value, word: agentStateWord(value) }));
-    case "labels": return labels.map((l) => ({ value: l.id, word: labelPill(l) }));
+    case "labels": return labelNames(labels, v.repository?.id).map((l) => ({ value: l.name.toLowerCase(), word: labelPill(l) }));
     case "epic": return [...epics.filter((e) => e.open), ...epics.filter((e) => !e.open)].map((e) => ({ value: String(e.number), word: epicName(e), lead: propertyIcon("epic") }));
     case "repository": return repositories.map((r) => ({ value: r.id, word: r.slug, lead: propertyIcon("repository", r) }));
   }

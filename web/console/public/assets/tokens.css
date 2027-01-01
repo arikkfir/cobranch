@@ -73,6 +73,24 @@
   --red-500-alpha-26: #da394042;
   --red-400-alpha-26: #f8717142;
   --gray-500: #7a838c;
+  --orange-50: #ffe9de;
+  --orange-300: #fdb08a;
+  --orange-400: #fb8b53;
+  --orange-500: #e0601f;
+  --orange-700: #9c3a0c;
+  --orange-alpha-18: #e8651f2e;
+  --teal-50: #dcf5f6;
+  --teal-300: #63d5da;
+  --teal-400: #26b9c1;
+  --teal-500: #0d8c96;
+  --teal-700: #0b5d66;
+  --teal-alpha-18: #12a0ab2e;
+  --pink-50: #fce8f4;
+  --pink-300: #f6a8d6;
+  --pink-400: #ee70b8;
+  --pink-500: #d2358b;
+  --pink-700: #98206a;
+  --pink-alpha-18: #de4a9c2e;
 
   /* Color, Light */
   --color-bg-canvas: var(--gray-25); /* The page, behind everything. */
@@ -128,6 +146,15 @@
   --color-bg-veil: var(--gray-alpha-ink-9); /* Over a control’s own ground: under the pointer where no hovered ground is named, and while it’s pressed. */
   --color-bg-veil-inverse: var(--gray-alpha-white-10); /* bg/veil, on bg/inverse. */
   --color-border-control: var(--gray-500); /* The outline of a control that nothing else draws, such as a tick box: 3:1 or more on every ground. */
+  --color-label-orange-fg: var(--orange-700); /* Orange, of a label alone. Text and icon. */
+  --color-label-orange-bg: var(--orange-50); /* Orange, of a label alone. Soft fill. */
+  --color-label-orange-solid: var(--orange-500); /* Orange, of a label alone. Its swatch. No text on it. */
+  --color-label-teal-fg: var(--teal-700); /* Teal, of a label alone. Text and icon. */
+  --color-label-teal-bg: var(--teal-50); /* Teal, of a label alone. Soft fill. */
+  --color-label-teal-solid: var(--teal-500); /* Teal, of a label alone. Its swatch. No text on it. */
+  --color-label-pink-fg: var(--pink-700); /* Pink, of a label alone. Text and icon. */
+  --color-label-pink-bg: var(--pink-50); /* Pink, of a label alone. Soft fill. */
+  --color-label-pink-solid: var(--pink-500); /* Pink, of a label alone. Its swatch. No text on it. */
 
   /* Space */
   --space-0: 0px;
@@ -345,6 +372,15 @@
     --color-bg-veil: var(--gray-alpha-white-10);
     --color-bg-veil-inverse: var(--gray-alpha-ink-9);
     --color-border-control: var(--gray-500);
+    --color-label-orange-fg: var(--orange-300);
+    --color-label-orange-bg: var(--orange-alpha-18);
+    --color-label-orange-solid: var(--orange-400);
+    --color-label-teal-fg: var(--teal-300);
+    --color-label-teal-bg: var(--teal-alpha-18);
+    --color-label-teal-solid: var(--teal-400);
+    --color-label-pink-fg: var(--pink-300);
+    --color-label-pink-bg: var(--pink-alpha-18);
+    --color-label-pink-solid: var(--pink-400);
   }
 }
 :root[data-theme="dark"] {
@@ -402,4 +438,13 @@
   --color-bg-veil: var(--gray-alpha-white-10);
   --color-bg-veil-inverse: var(--gray-alpha-ink-9);
   --color-border-control: var(--gray-500);
+  --color-label-orange-fg: var(--orange-300);
+  --color-label-orange-bg: var(--orange-alpha-18);
+  --color-label-orange-solid: var(--orange-400);
+  --color-label-teal-fg: var(--teal-300);
+  --color-label-teal-bg: var(--teal-alpha-18);
+  --color-label-teal-solid: var(--teal-400);
+  --color-label-pink-fg: var(--pink-300);
+  --color-label-pink-bg: var(--pink-alpha-18);
+  --color-label-pink-solid: var(--pink-400);
 }

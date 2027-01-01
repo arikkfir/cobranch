@@ -32,7 +32,7 @@ func (s *story) roundTotals(ctx context.Context) error {
 	if _, err := s.file(ctx, ines, issues.Input{Kind: issues.KindIssue, Title: "Five boxes cost half a cent too much to pay for", Status: issues.StatusTodo, Priority: issues.PriorityHigh,
 		Estimate: issues.EstimateS, AssigneeID: author.ID, RepositoryID: s.storefront.ID, Description: "Five boxes of apples and pears at 18.95 come to 8527.5 cents once the discount is off, " +
 			"and the payment page takes whole cents only. The customer sees an error and leaves.\n\n## Done when\n\n- [x] Every total is a whole number of cents\n- [x] The receipt and the page agree"},
-		"bug", "checkout"); err != nil {
+		"Bug", "Checkout"); err != nil {
 		return err
 	}
 	if err := s.pass(ctx, 3*time.Hour); err != nil {
@@ -86,7 +86,7 @@ func (s *story) runTwoReplicas(ctx context.Context) error {
 	}
 	if _, err := s.file(ctx, ines, issues.Input{Kind: issues.KindIssue, Title: "Production takes no delivery: its memory limit is no quantity", Status: issues.StatusTodo, Priority: issues.PriorityUrgent,
 		Estimate: issues.EstimateXS, AssigneeID: s.people[ines].ID, RepositoryID: s.storefront.ID,
-		Description: "`96MB` is no quantity Kubernetes knows. The delivery failed before it changed anything, so customers still get the last version."}, "bug"); err != nil {
+		Description: "`96MB` is no quantity Kubernetes knows. The delivery failed before it changed anything, so customers still get the last version."}, "Bug"); err != nil {
 		return err
 	}
 	s.replicaCount = 2

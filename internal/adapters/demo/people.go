@@ -93,22 +93,43 @@ func (s *story) foundOrganization(ctx context.Context) error {
 			return fmt.Errorf("having %s accept: %w", subject, err)
 		}
 	}
-	return s.nameLabels(ctx)
+	return nil
 }
 
-// nameLabels makes the labels of the organization's issues.
+// repositoryLabel names a label: two repositories may each have one of a name.
+type repositoryLabel struct {
+	repoID uuid.UUID
+	name   string
+}
+
+// labelIDs are the IDs of a repository's labels of those names.
+func (s *story) labelIDs(repoID uuid.UUID, names ...string) []uuid.UUID {
+	labelIDs := make([]uuid.UUID, 0, len(names))
+	for _, name := range names {
+		labelIDs = append(labelIDs, s.labels[repositoryLabel{repoID: repoID, name: name}])
+	}
+	return labelIDs
+}
+
+// nameLabels makes the labels the shop's issues carry beside the built-in ones. An issue takes its repository's labels.
 func (s *story) nameLabels(ctx context.Context) error {
-	s.labels = map[string]uuid.UUID{}
+	owner := s.people[rosa].User
 	for _, in := range []issues.LabelInput{
-		{Name: "bug", Color: issues.ColorRed, Description: "Something that worked, or was meant to, doesn't"},
-		{Name: "checkout", Color: issues.ColorBlue, Description: "Between a full basket and a paid order"},
-		{Name: "packing", Color: issues.ColorGreen, Description: "What the people at the bench see"},
+		{RepositoryID: s.storefront.ID, Name: "Checkout", Color: issues.ColorBlue, Description: "Between a full basket and a paid order"},
+		{RepositoryID: s.storefront.ID, Name: "Packing", Color: issues.ColorGreen, Description: "What the people at the bench see"},
+		{RepositoryID: s.handbook.ID, Name: "Packing", Color: issues.ColorGreen, Description: "What the people at the bench do"},
 	} {
-		label, err := s.issues.CreateLabel(ctx, s.people[rosa].User, s.org.ID, in)
-		if err != nil {
+		if _, err := s.issues.CreateLabel(ctx, owner, s.org.ID, in); err != nil {
 			return fmt.Errorf("creating label %s: %w", in.Name, err)
 		}
-		s.labels[in.Name] = label.ID
+	}
+	labels, err := s.issues.Labels(ctx, owner, s.org.ID, nil)
+	if err != nil {
+		return fmt.Errorf("listing the labels: %w", err)
+	}
+	s.labels = map[repositoryLabel]uuid.UUID{}
+	for _, l := range labels {
+		s.labels[repositoryLabel{repoID: l.RepoID, name: l.Name}] = l.ID
 	}
 	return nil
 }

@@ -17,8 +17,8 @@ extend type Organization {
   issue(number: Int!): Issue @visitor
   "A draft of an issue's description as an issue shows it once saved, keeping nothing: what it is written in, and a Markdown draft rendered as issue renders a description, its links and mentions included. An MDX draft comes without HTML, as an MDX description does. Takes issues.write, at the organization or on any of its repositories, as saving a description does. A draft can be too long for an address, so send this query in a POST's body, not in a GET's address."
   issueDescriptionPreview(description: String!): IssueDescriptionPreview!
-  "The organization's labels by name, whatever its case, with how many of the issues the viewer reads carry each; takes issues.read, on any issue, any repository or the organization. A visitor is refused."
-  labels: [Label!]!
+  "The labels of the organization's repositories where the viewer reads an issue, or of the repository repositoryID alone, by name whatever its case, with how many of the issues the viewer reads carry each; takes issues.read, on any issue, any repository or the organization. A visitor is refused."
+  labels(repositoryID: ID): [Label!]!
 }
 
 "Which issues a list shows: those that meet all of its conditions, or any of them. Without conditions it shows every issue. Epics show only when a condition is on KIND or on IDENTIFIER. Conditions don't nest."
@@ -34,7 +34,7 @@ enum IssueFilterMatch {
   ANY
 }
 
-"One test of a filter. IDENTIFIER takes IS, IS_NOT, ANY_OF and NONE_OF, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. KIND, STATUS, PRIORITY and ESTIMATE take those four, and PRIORITY and ESTIMATE also IS_SET and IS_NOT_SET, with their enums' names, NONE for not set. EPIC takes those six, with epics' identifiers or numbers, or NONE, for the issues in an epic. ASSIGNEE, CREATOR, LABELS, REPOSITORY, BRANCHES and RELATIONS take those six, with IDs, or NONE; ASSIGNEE and CREATOR also take ME, the viewer. AGENT takes those six, with where the agent that works on the issue stands: NEEDS_YOU, PLANNING, WORKING, ASLEEP or PAUSED, or NONE for an issue no agent works on. RELATIONS are the other issues, whichever way each relation points. CREATED and UPDATED take BEFORE and AFTER; CLOSED also takes IS_SET and IS_NOT_SET. The times are in RFC 3339. TEXT takes CONTAINS, with the text to look for in the subject line or the description, or an identifier such as ACME-42. IS, IS_NOT, BEFORE, AFTER and CONTAINS take one value, ANY_OF and NONE_OF one or more, IS_SET and IS_NOT_SET none. A filter holds at most 100 values in all."
+"One test of a filter. IDENTIFIER takes IS, IS_NOT, ANY_OF and NONE_OF, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. KIND, STATUS, PRIORITY and ESTIMATE take those four, and PRIORITY and ESTIMATE also IS_SET and IS_NOT_SET, with their enums' names, NONE for not set. EPIC takes those six, with epics' identifiers or numbers, or NONE, for the issues in an epic. ASSIGNEE, CREATOR, REPOSITORY, BRANCHES and RELATIONS take those six, with IDs, or NONE; LABELS takes those six, with names whatever their case, each of which finds the labels of that name in every repository, IDs, or NONE; ASSIGNEE and CREATOR also take ME, the viewer. AGENT takes those six, with where the agent that works on the issue stands: NEEDS_YOU, PLANNING, WORKING, ASLEEP or PAUSED, or NONE for an issue no agent works on. RELATIONS are the other issues, whichever way each relation points. CREATED and UPDATED take BEFORE and AFTER; CLOSED also takes IS_SET and IS_NOT_SET. The times are in RFC 3339. TEXT takes CONTAINS, with the text to look for in the subject line or the description, or an identifier such as ACME-42. IS, IS_NOT, BEFORE, AFTER and CONTAINS take one value, ANY_OF and NONE_OF one or more, IS_SET and IS_NOT_SET none. A filter holds at most 100 values in all."
 input IssueCondition {
   property: IssueFilterProperty!
   operator: IssueFilterOperator!
@@ -128,9 +128,9 @@ type IssueGroups {
   groups: [IssueGroup!]!
 }
 
-"One group of a list: its value, how many issues it holds, and in a grouping by two properties its own groups by the second. A group of people, labels or repositories names what its ID is, and an epic's what its number is."
+"One group of a list: its value, how many issues it holds, and in a grouping by two properties its own groups by the second. A group of people or repositories names what its ID is, and an epic's what its number is. A group of labels holds the issues that carry a label of its name, in any repository, and names one of those labels: the repository's, in a list of one repository."
 type IssueGroup {
-  "A status's, a priority's or an estimate's name, or where an agent stands, in lower case, as a listed issue's group says, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set."
+  "A status's, a priority's or an estimate's name, or where an agent stands, in lower case, as a listed issue's group says, a label's name in lower case, a principal's or a repository's ID, an epic's number, or none for the issues where the property isn't set."
   value: String!
   count: Int!
   principal: IssuePrincipal
@@ -437,7 +437,7 @@ type Issue {
   progress: EpicProgress
   "The live branch linked to it last, of those in repositories the viewer reads; null for none."
   branch: IssueLiveBranch
-  "The organization's labels it carries, by name."
+  "Its repository's labels it carries, by name."
   labels: [IssueLabel!]!
   "The identifiers of the open issues that block it, of those the viewer reads, by number. They don't change its status."
   blockedBy: [String!]!
@@ -597,16 +597,21 @@ type IssueLabel {
 "A label's colour, which the Console draws in its tones of both themes."
 enum LabelColor {
   GRAY
-  BLUE
-  GREEN
-  YELLOW
   RED
+  ORANGE
+  YELLOW
+  GREEN
+  TEAL
+  BLUE
+  PINK
 }
 
-"One of an organization's labels, which its issues carry."
+"One of a repository's labels, which its issues carry."
 type Label {
   id: ID!
-  "1 to 50 characters on one line, unlike the organization's other labels' whatever their case."
+  "The repository whose label it is."
+  repositoryID: ID!
+  "1 to 50 characters on one line, without a comma, never none, and unlike the repository's other labels' whatever their case."
   name: String!
   color: LabelColor!
   "What it is for, at most 200 characters on one line."
@@ -621,6 +626,8 @@ type Label {
 
 "What creates a label."
 input LabelInput {
+  "The repository whose label it is, one of the organization's where the viewer holds issues.write."
+  repositoryID: ID!
   name: String!
   "GRAY when left out."
   color: LabelColor
@@ -752,7 +759,7 @@ input IssueInput {
   repositoryID: ID!
   "The number of the epic it is in, one of the organization's that the viewer reads (BAD_USER_INPUT, epic.invalid); refused for an EPIC (epic.nested)."
   epicNumber: Int
-  "The organization's labels it carries, at most 20."
+  "Its repository's labels it carries, at most 20."
   labelIDs: [ID!]
 }
 
@@ -808,7 +815,7 @@ input IssuePatch {
   repositoryID: ID
   "The number of the epic it is in from now on, one of the organization's that the viewer reads (BAD_USER_INPUT, epic.invalid), or null for none; refused for an EPIC (epic.nested)."
   epicNumber: Int
-  "The organization's labels it carries from now on, at most 20, in place of those it did; empty for none."
+  "Its repository's labels it carries from now on, at most 20, in place of those it did; empty for none. An issue that moves to another repository without them keeps the labels whose names that repository has."
   labelIDs: [ID!]
 }
 
@@ -828,11 +835,11 @@ extend type Mutation {
   deleteIssue(organizationID: ID!, number: Int!, expectedVersion: Int): Boolean!
   "Links one of the organization's repository's live branches to one of its issues by hand, beside the issues it already works on, or sets the verb of its link, for the viewer, and answers the link. Takes issues.write, on the issue, its repository or the organization, and repo.read on the branch's. A verb set here stands: the branch's name and description no longer change it. Without a verb, a new link takes the verb the branch's text gives the issue, or FIXES, and a link the branch has stays as it is. A link moves the issue as far as its least advanced branch. main and the branches only Cobranch writes work on no issue (BAD_USER_INPUT, branch.default and branch.hidden), as for an issue the organization doesn't have (issue.invalid). An epic takes no branch (issue.epic)."
   linkBranch(organizationID: ID!, repositoryID: ID!, branch: String!, number: Int!, verb: LinkVerb): BranchIssue!
-  "Creates a label in the organization, named unlike its others whatever their case (CONFLICT, label.taken); takes issues.manage at the organization."
+  "Creates a label in one of the organization's repositories, named unlike its others whatever their case (CONFLICT, label.taken); takes issues.write there, or at the organization. A repository starts out with built-in labels."
   createLabel(organizationID: ID!, input: LabelInput!): Label!
-  "Changes the fields input names of one of the organization's labels, which its issues then show, and answers it as it now is; takes issues.manage at the organization. With expectedVersion, a label at another version is refused (CONFLICT, precondition.failed)."
+  "Changes the fields input names of a label, which its issues then show, and answers it as it now is; takes issues.manage on its repository, or at the organization. With expectedVersion, a label at another version is refused (CONFLICT, precondition.failed)."
   updateLabel(organizationID: ID!, id: ID!, input: LabelPatch!, expectedVersion: Int): Label!
-  "Deletes one of the organization's labels, which takes it off every issue, and answers true; takes issues.manage at the organization. With expectedVersion, a label at another version is refused (CONFLICT, precondition.failed)."
+  "Deletes a label, which takes it off every issue, and answers true; takes issues.manage on its repository, or at the organization. With expectedVersion, a label at another version is refused (CONFLICT, precondition.failed)."
   deleteLabel(organizationID: ID!, id: ID!, expectedVersion: Int): Boolean!
   "Saves a view of the organization's issues, owned by the viewer. A personal view takes issues.read, and a shared one issues.write, at the organization or on any of its repositories: everyone who reads any of its issues sees the view's name. One principal saves at most 100 views in an organization (CONFLICT, issue_view.too_many)."
   createIssueView(organizationID: ID!, input: IssueViewInput!): IssueView!

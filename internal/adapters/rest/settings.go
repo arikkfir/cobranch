@@ -109,5 +109,6 @@ func repositorySettingsSummary(s overview.RepositorySettingsSummary) reposapi.Re
 		Webhooks:      webhooksSummary(s.Webhooks),
 		Reviewers:     commonapi.ReviewersSummary{ReviewerCount: s.Reviewers.ReviewerCount, RequiredReviewerCount: s.Reviewers.RequiredReviewerCount},
 		Publication:   publicationSummary(s.Publication),
+		Labels:        (*reposapi.LabelsSummary)(s.Labels),
 	}
 }

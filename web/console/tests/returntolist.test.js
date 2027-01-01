@@ -17,7 +17,7 @@ test("what each page's module names as its list", async (t) => {
     { page: "repo/runs", rest: [], want: null }, { page: "repo/runs", rest: ["12"], want: root + "/runs" },
     { page: "repo/environments", rest: [], want: null }, { page: "repo/environments", rest: ["e1"], want: root + "/environments" }, { page: "repo/environments", rest: ["e1", "3"], want: root + "/environments/e1" },
     { page: "repo/commit", rest: ["c0"], want: root + "/commits" },
-    ...["", "new", "labels", "views"].map((sub) => ({ page: "org/issues", sub, want: false })), { page: "org/issues", sub: "ACME-7", want: "above" },
+    ...["", "new", "views"].map((sub) => ({ page: "org/issues", sub, want: false })), { page: "org/issues", sub: "ACME-7", want: "above" },
     { page: "org/artifacts", sub: "", want: false }, { page: "org/artifacts", sub: "a1", want: "above" },
     { page: "org/agents", sub: "", want: false }, { page: "org/agents", sub: "tasks", want: false }, { page: "org/agents", sub: agentID, want: "above" },
   ];

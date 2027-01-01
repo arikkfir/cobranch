@@ -436,7 +436,7 @@ func TestToolsTakeTheirOperationsArguments(t *testing.T) {
 		{tool: "attach_issue_artifact", wantRequired: []string{"artifactID", "number", "openToReaders", "org"}, wantAnswered: "readable"},
 		{tool: "create_issue_file_upload", wantRequired: []string{"name", "number", "openToReaders", "org"}, wantAnswered: "password"},
 		{tool: "update_issue_artifact", wantRequired: []string{"artifactID", "ifMatch", "number", "org"}, wantOptional: []string{"openToReaders"}, wantAnswered: "version"},
-		{tool: "create_label", wantRequired: []string{"name", "org"}, wantOptional: []string{"color", "description"}, wantAnswered: "issues"},
+		{tool: "create_label", wantRequired: []string{"name", "org"}, wantOptional: []string{"color", "description", "repositoryID"}, wantAnswered: "issues"},
 	}
 	if len(listed.Tools) != len(Tools())+len(adminTools) {
 		t.Errorf("the server lists %d tools, want the REST API's %d and the Admin API's %d", len(listed.Tools), len(Tools()), len(adminTools))

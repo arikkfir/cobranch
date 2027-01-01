@@ -111,24 +111,21 @@ export function popoverButton(button, content, { name, ...options } = {}) {
 }
 export const openPopover = (anchor, name, content, options) => toggleOver(anchor, () => popover(name, content, options), options);
 
-// choicesButton makes button open a menu of choices, each { id, name, words, title, checked, mixed, why }, of which several may
-// be checked. words are what its row shows in place of its name, such as a label's Pill; why locks one that must stay as it
-// is, and says why. The menu stays open while they are, and as it closes calls save(added, removed, picked) with those whose
-// check changed, if any, and all those now checked; Escape closes it and saves nothing. A mixed choice stays as it is until
-// it is checked, for all, or then unchecked, for none. With keepOne, the last one checked is locked, and why says so.
+// choicesButton makes button open a menu of choices, each { id, name, title, checked, why }, of which several may be checked. why
+// locks one that must stay as it is, and says why. The menu stays open while they are, and as it closes calls
+// save(added, removed, picked) with those whose check changed, if any, and all those now checked; Escape closes it and saves
+// nothing. With keepOne, the last one checked is locked, and why says so.
 export function choicesButton(button, choices, save, { keepOne = false, why, ...options } = {}) {
-  let checkedIDs, mixedIDs;
+  let checkedIDs;
   const rows = () => {
     checkedIDs = new Set(choices.filter((c) => c.checked).map((c) => c.id));
-    mixedIDs = new Set(choices.filter((c) => c.mixed).map((c) => c.id));
-    const drawn = choices.map((c) => menuItem(c.words ?? c.name, { title: c.title || null, checked: false, several: true, onclick: () => {
-      mixedIDs.delete(c.id);
+    const drawn = choices.map((c) => menuItem(c.name, { title: c.title || null, checked: false, several: true, onclick: () => {
       if (!checkedIDs.delete(c.id)) checkedIDs.add(c.id);
       mark();
     } }));
     const mark = () => drawn.forEach((row, i) => {
       const { id } = choices[i], isChecked = checkedIDs.has(id);
-      showChecked(row, mixedIDs.has(id) ? "mixed" : isChecked);
+      showChecked(row, isChecked);
       lockItem(row, choices[i].why ?? (keepOne && isChecked && checkedIDs.size === 1 ? why : null));
     });
     mark();
@@ -136,7 +133,7 @@ export function choicesButton(button, choices, save, { keepOne = false, why, ...
   };
   return menuButton(button, rows, { ...options, onClose: (escaped) => {
     const added = choices.filter((c) => !c.checked && checkedIDs.has(c.id));
-    const removed = choices.filter((c) => (c.checked || c.mixed) && !checkedIDs.has(c.id) && !mixedIDs.has(c.id));
+    const removed = choices.filter((c) => c.checked && !checkedIDs.has(c.id));
     if (!escaped && (added.length || removed.length)) save(added, removed, choices.filter((c) => checkedIDs.has(c.id)));
   } });
 }
@@ -155,7 +152,7 @@ export function showSaving(button, content, done) {
   });
 }
 
-// choicesValue is a value of several choices, as roles and labels are, that saves by itself: an XS Value button that says
+// choicesValue is a value of several choices, as roles are, that saves by itself: an XS Value button that says
 // the names of those checked, or empty when none is, and opens them all (choicesButton).
 export function choicesValue({ choices, save, empty, align, keepOne, why, name, ...attrs }) {
   const names = (picked) => picked.map((c) => c.name).join(", ") || empty;
@@ -196,10 +193,9 @@ const escapeCalls = (leave) => ({
 // what is lost once it closes, or leave is what they do instead, such as ask first. With draft, it is something written in
 // it, such as a new issue: 720 wide, its title a small line beside tools, over what draftWords and draftFacts draw, and its
 // actions under a line. other, where given, stands in Cancel's place: another way to send it, or null. So does also, the
-// words of a second action. With foot, it lists things (dialogRows): 640 wide, and foot, what adds one (dialogAdd), or null
-// for who may not, stands in its actions' place. It answers its element, its form, its action's button, second, that of its
-// second action, and refusal, the failure at its body's head.
-export function dialog({ title, body, action, danger = false, ai = false, lead, wide = false, done, leave, draft = false, tools, other, also, foot }) {
+// words of a second action. It answers its element, its form, its action's button, second, that of its second action, and
+// refusal, the failure at its body's head.
+export function dialog({ title, body, action, danger = false, ai = false, lead, wide = false, done, leave, draft = false, tools, other, also }) {
   const id = "dialog-" + ++dialogCount;
   const refusal = failure();
   const close = leave ?? (() => el.close());
@@ -208,28 +204,15 @@ export function dialog({ title, body, action, danger = false, ai = false, lead, 
   const form = h("form", { class: "dialog-body", id: id + "-form" }, refusal.el, body);
   // A browser that doesn't know closedby has Escape cancel the dialog, which oncancel stops.
   const closing = done ? { closedby: "none", oncancel: (e) => e.preventDefault() } : { ...scrimClose(leave), ...(leave ? escapeCalls(leave) : {}) };
-  const kind = draft ? " dialog-wide dialog-draft" : foot !== undefined ? " dialog-listing" : wide ? " dialog-wide" : "";
+  const kind = draft ? " dialog-wide dialog-draft" : wide ? " dialog-wide" : "";
   const el = h("dialog", { class: "dialog" + kind, "aria-labelledby": id + "-title", ...closing, onclose: () => closeMenu() },
     h("header", { class: "dialog-header" }, h("h2", { class: "dialog-title", id: id + "-title" }, title), tools, done ? null : iconButton("x", "Close", { size: 32, onclick: close })),
-    form, foot !== undefined ? foot : h("footer", { class: "dialog-actions" + (second ? " dialog-actions-two" : "") }, lead ? h("div", { class: "dialog-lead" }, lead) : null, other !== undefined ? other : second ?? secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
+    form, h("footer", { class: "dialog-actions" + (second ? " dialog-actions-two" : "") }, lead ? h("div", { class: "dialog-lead" }, lead) : null, other !== undefined ? other : second ?? secondaryButton(done || (action ? "Cancel" : "Close"), { size: "l", onclick: close }), button));
   return { el, form, button, second, refusal };
 }
 
 // dialogNote is a word at the end of a Dialog's body on what is over it.
 export const dialogNote = (words) => h("p", { class: "dialog-note" }, words);
-
-// dialogRows are the things that a Dialog lists, which scroll between its words and its foot where they don't all fit, and
-// name names them. dialogRow is one: tag, a Pill that names it, in a column of its own, words on it, which a phone puts
-// under it, and at its end aside, a few words such as a count, and more, its More button. The whole row goes to href, and
-// onclick hears it. key tells it from the others once they are drawn again (lib/keepstate.js).
-export const dialogRows = (name, rows) => h("ul", { class: "dialog-rows", "aria-label": name }, rows);
-export const dialogRow = ({ key, tag, words, aside, more, ...attrs }) => h("li", { class: "dialog-row", "data-key": key }, h("a", { class: "dialog-row-tag", "data-nav": "", ...attrs }, tag),
-  h("span", { class: "dialog-row-words" }, words), h("span", { class: "dialog-row-aside" }, aside), more);
-
-// dialogAdd is the row at the foot of a Dialog that lists things, which adds one: name, a dialogAddName, in which its name
-// is typed with no box around it, then what else it takes and the button that sends it.
-export const dialogAdd = ({ name, ...attrs }, ...rest) => h("form", { class: "dialog-add", ...attrs }, name, h("div", { class: "dialog-add-rest" }, rest));
-export const dialogAddName = (attrs) => h("input", { class: "dialog-add-name", type: "text", autocomplete: "off", ...attrs });
 
 // draftSubject and draftText are what a draft is written in, its subject line and its text, which have no box, grow with what
 // they hold, and are called what their placeholders say unless attrs name them. Enter in the subject goes on to what

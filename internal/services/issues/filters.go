@@ -85,8 +85,8 @@ const (
 )
 
 // Condition is one test of a filter: a property, how it compares, and what with. Values are names (a status, a
-// priority, an estimate, a kind), IDs (a principal, a label, a repository, a branch), an epic's identifier, ValueNone, ValueMe, a time in RFC 3339,
-// or the text to look for.
+// priority, an estimate, a kind), IDs (a principal, a repository, a branch), a label's name or ID, an epic's identifier,
+// ValueNone, ValueMe, a time in RFC 3339, or the text to look for.
 type Condition struct {
 	Property Property
 	Operator Operator
@@ -117,6 +117,7 @@ const (
 	valueTime
 	valueText
 	valueIdentifiers
+	valueLabels
 )
 
 // filterRule is what a condition on one property takes: its operators, the kind of its values, and for names, which.
@@ -133,7 +134,8 @@ var (
 
 // filterRules says what a condition on each property takes. The names of a status, a priority and an estimate are the
 // API's. A priority or an estimate of "none" is one not set. An identifier names an issue, such as ACME-42 whatever its
-// key, or by its number alone. So does an epic, which may also be none.
+// key, or by its number alone. So does an epic, which may also be none. A label is named by its
+// name, whatever its case, which finds the labels of that name in every repository, or by its ID.
 var filterRules = map[Property]filterRule{
 	PropertyIdentifier: {operators: enumOperators, kind: valueIdentifiers},
 	PropertyKind:       {operators: enumOperators, kind: valueNames, names: []string{string(KindIssue), string(KindEpic)}},
@@ -144,7 +146,7 @@ var filterRules = map[Property]filterRule{
 	PropertyAssignee:   {operators: setOperators, kind: valueIDs},
 	PropertyAgent:      {operators: setOperators, kind: valueNames, names: append([]string{ValueNone}, AgentStates...)},
 	PropertyCreator:    {operators: setOperators, kind: valueIDs},
-	PropertyLabels:     {operators: setOperators, kind: valueIDs},
+	PropertyLabels:     {operators: setOperators, kind: valueLabels},
 	PropertyRepository: {operators: setOperators, kind: valueIDs},
 	PropertyBranches:   {operators: setOperators, kind: valueIDs},
 	PropertyRelations:  {operators: setOperators, kind: valueIDs},
@@ -256,13 +258,23 @@ func validateValue(p Property, rule filterRule, value string) error {
 		if n, ok := ParseIdentifier(value); (!ok || n > math.MaxInt32) && (value != ValueNone || p != PropertyEpic) {
 			return fmt.Errorf("%s names no issue: give its identifier, such as ACME-42, or its number", strconv.Quote(value))
 		}
+	case valueLabels:
+		return validateLabel(value)
+	}
+	return nil
+}
+
+// validateLabel says why value names no label, or nil.
+func validateLabel(value string) error {
+	if _, err := ValidateLabelName(value); err != nil && value != ValueNone {
+		return fmt.Errorf("%s names no label: give its name, its ID or none", strconv.Quote(value))
 	}
 	return nil
 }
 
 // resolved is f as the store runs it, for the viewer viewerID: "is" becomes "any of", "is not" becomes "none of", "me"
-// becomes the viewer's ID, each ID takes its canonical form, each time is in UTC and each identifier is its number. f
-// must be valid.
+// becomes the viewer's ID, each ID takes its canonical form, each time is in UTC, each identifier is its number and each
+// label is in lower case. f must be valid.
 func resolved(f Filter, viewerID uuid.UUID) Filter {
 	out := Filter{Match: f.Match, Conditions: make([]Condition, 0, len(f.Conditions))}
 	if out.Match == "" {
@@ -303,6 +315,8 @@ func resolvedValue(kind valueKind, value string, viewerID uuid.UUID) string {
 		if n, ok := ParseIdentifier(value); ok {
 			return strconv.Itoa(n)
 		}
+	case valueLabels:
+		return strings.ToLower(strings.TrimSpace(value))
 	}
 	return value
 }

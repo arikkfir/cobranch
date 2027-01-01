@@ -17,9 +17,9 @@ import (
 // issues.write on the issue, on its repository or at the organization, and reading both the issue and an epic it moves
 // the issue into. Moving it to another repository takes issues.write on both repositories, not on the issue alone, since
 // it changes who reads it. An issue leaves its repository only for another, and whom it is
-// assigned to must read it, checked when either changes. Its labels are the organization's. A change that names a
-// version the issue no
-// longer is gets ErrChanged; one that changes nothing changes nothing. A change to status Duplicate is refused: the
+// assigned to must read it, checked when either changes. Its labels are its repository's: an issue that moves keeps those
+// whose names the other repository has too. A change that names a version the issue no longer is gets ErrChanged; one
+// that changes nothing changes nothing. A change to status Duplicate is refused: the
 // duplicates relation sets it. A change from Duplicate to another status removes that relation. A status set here is
 // set by hand, even when it is the one the branches set.
 func (s *Service) Update(ctx context.Context, v Viewer, orgID uuid.UUID, number int, p Patch) (Issue, error) {
@@ -82,13 +82,13 @@ func (s *Service) apply(ctx context.Context, v Viewer, cur Issue, p Patch, g sig
 		changes = slices.DeleteFunc(changes, func(c Change) bool { return c.Field == "status" }) // the status that p sets
 		changes = changed(changes, "status", string(cur.Status), string(next.Status))
 	}
-	if next, changes, err = s.relabel(ctx, cur, next, changes, p.LabelIDs); err != nil {
-		return Issue{}, nil, err
-	}
 	if next, changes, err = s.join(ctx, cur, next, changes, p.EpicNumber, g.readable); err != nil {
 		return Issue{}, nil, err
 	}
 	if next, changes, err = s.move(ctx, v, cur, next, changes, p.RepositoryID, g.writable); err != nil {
+		return Issue{}, nil, err
+	}
+	if next, changes, err = s.relabel(ctx, cur, next, changes, p.LabelIDs); err != nil {
 		return Issue{}, nil, err
 	}
 	if assigns(changes) || next.Repository.ID != cur.Repository.ID {

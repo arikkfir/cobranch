@@ -188,7 +188,7 @@ SELECT i.id, i.number, i.title, i.description,
     coalesce((SELECT jsonb_agg(e.details ORDER BY e.seq) FROM events e WHERE e.subject_id = i.id AND e.kind LIKE 'issue.%'), '[]')::jsonb AS activity
 FROM issues i WHERE i.repo_id = @repo_id AND i.number > @after_number ORDER BY i.number LIMIT @row_limit;
 
--- PublishedLabels lists the organization's labels that the issues attached to the repository bear.
+-- PublishedLabels lists the labels that the repository's issues bear.
 -- name: PublishedLabels :many
 SELECT l.id, l.name, l.description FROM labels l
 WHERE l.id IN (SELECT il.label_id FROM issue_labels il JOIN issues i ON i.id = il.issue_id WHERE i.repo_id = @repo_id)

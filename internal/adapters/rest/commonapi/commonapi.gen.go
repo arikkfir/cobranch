@@ -832,7 +832,10 @@ const (
 	LabelColorBlue   LabelColor = "blue"
 	LabelColorGray   LabelColor = "gray"
 	LabelColorGreen  LabelColor = "green"
+	LabelColorOrange LabelColor = "orange"
+	LabelColorPink   LabelColor = "pink"
 	LabelColorRed    LabelColor = "red"
+	LabelColorTeal   LabelColor = "teal"
 	LabelColorYellow LabelColor = "yellow"
 )
 
@@ -845,7 +848,13 @@ func (e LabelColor) Valid() bool {
 		return true
 	case LabelColorGreen:
 		return true
+	case LabelColorOrange:
+		return true
+	case LabelColorPink:
+		return true
 	case LabelColorRed:
+		return true
+	case LabelColorTeal:
 		return true
 	case LabelColorYellow:
 		return true
@@ -1969,7 +1978,7 @@ type Issue struct {
 	// Kind What an issue is: an issue, or an epic, which holds the issues of one large piece of work. An epic has a title, a description, comments and the rest of what an issue has, but no branches, no epic of its own, and a status that follows its issues. It is set when the issue is created, issue when left out, and never changes.
 	Kind IssueKind `json:"kind"`
 
-	// Labels The organization's labels it carries, by name.
+	// Labels Its repository's labels it carries, by name.
 	Labels []IssueLabel `json:"labels"`
 	Number int          `json:"number"`
 

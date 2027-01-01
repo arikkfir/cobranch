@@ -1596,7 +1596,7 @@ components:
           $ref: "#/components/schemas/EpicProgress"
         labels:
           type: array
-          description: The organization's labels it carries, by name.
+          description: Its repository's labels it carries, by name.
           items:
             $ref: "#/components/schemas/IssueLabel"
         blockedBy:
@@ -1868,7 +1868,7 @@ components:
     LabelColor:
       type: string
       description: A label's colour, which the Console draws in its tones of both themes.
-      enum: [gray, blue, green, yellow, red]
+      enum: [gray, red, orange, yellow, green, teal, blue, pink]
     Principal:
       type: object
       description: Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.

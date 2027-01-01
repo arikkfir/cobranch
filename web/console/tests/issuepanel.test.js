@@ -55,13 +55,14 @@ globalThis.fetch = async (url, { method = "GET", headers = {}, body: sent } = {}
   if (searchParams.has("epicNumber")) return found({ issues: epicIssues });
   return found({ issues: issues.filter((i) => filter.conditions?.[0].values.includes(String(i.number))) });
 };
-const { changeIssues, issuePanel, labelsPatch } = await import("../public/assets/lib/issuepanel.js");
+const { changeIssues, issuePanel } = await import("../public/assets/lib/issuepanel.js");
 const { closeSidePanel } = await import("../public/assets/lib/layout.js");
 const { setMe, unfollow } = await import("../public/assets/lib/state.js");
 setMe({ id: "u1" });
 
-const bug = { id: "l1", name: "Bug", tone: "red" };
-const docs = { id: "l2", name: "Docs", tone: "green" };
+const bug = { id: "l1", name: "Bug", color: "red", repositoryID: "r1" };
+const docs = { id: "l2", name: "Docs", color: "green", repositoryID: "r1" };
+const web = { id: "r1", slug: "web" };
 const alice = { id: "u1", displayName: "Alice", kind: "user" };
 const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read", "issues.read", "issues.write"] };
 const choices = { members: [{ userID: "u1", displayName: "Alice" }], agents: [], labels: [bug, docs], repositories: [],
@@ -441,7 +442,7 @@ test("the labels of several issues", async (t) => {
   ];
   for (const c of cases) {
     await t.test(c.name, async () => {
-      issues = [issueOf(2, { labels: [bug] }), issueOf(3)];
+      issues = [issueOf(2, { labels: [bug], repository: web }), issueOf(3, { repository: web })];
       const { el } = await shown([2, 3]);
       buttonIn(rowOf(el, "Labels")).click();
       for (const word of c.picks) pick(word);
@@ -450,16 +451,6 @@ test("the labels of several issues", async (t) => {
       assert.deepEqual(patches, c.want);
     });
   }
-});
-
-test("labelsPatch", async (t) => {
-  const cases = [
-    { name: "adds after those the issue has", labelIDs: ["a"], added: ["b"], removed: [], want: { labelIDs: ["a", "b"] } },
-    { name: "removes", labelIDs: ["a", "b"], added: [], removed: ["a"], want: { labelIDs: ["b"] } },
-    { name: "one for another", labelIDs: ["a"], added: ["b"], removed: ["a"], want: { labelIDs: ["b"] } },
-    { name: "changes nothing where the issue has it already", labelIDs: ["a"], added: ["a"], removed: ["b"], want: null },
-  ];
-  for (const c of cases) await t.test(c.name, () => assert.deepEqual(labelsPatch(c.labelIDs, c.added, c.removed), c.want));
 });
 
 test("changeIssues sends a few changes at a time, and answers the failures in the issues' order", async () => {

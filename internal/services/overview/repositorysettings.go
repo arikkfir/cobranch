@@ -11,6 +11,7 @@ import (
 
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/code"
+	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/live"
 	"cobranch.dev/internal/services/repos"
 	"cobranch.dev/internal/services/reviewers"
@@ -29,6 +30,7 @@ type RepositorySettingsCounts struct {
 	Secrets  SecretsSummary
 	Mirrors  MirrorsSummary
 	Webhooks WebhooksSummary
+	Labels   LabelsSummary
 }
 
 // RepositorySettingsSummary is how each part of a repository's settings stands, in a few counts each, for a viewer: a
@@ -43,6 +45,12 @@ type RepositorySettingsSummary struct {
 	Webhooks      *WebhooksSummary
 	Reviewers     ReviewersSummary
 	Publication   *PublicationSummary
+	Labels        *LabelsSummary
+}
+
+// LabelsSummary counts the labels that a repository's issues are tagged with, its built-in ones among them.
+type LabelsSummary struct {
+	LabelCount int64
 }
 
 // AccessSummary counts who holds a role that reaches a repository, there or at its organization, by kind.
@@ -106,6 +114,9 @@ func (s *Service) repositorySettingsSummary(ctx context.Context, v Viewer, orgID
 	}
 	if slices.Contains(permissions, webhooks.PermManage) {
 		summary.Webhooks = &counts.Webhooks
+	}
+	if slices.Contains(permissions, issues.PermRead) {
+		summary.Labels = &counts.Labels
 	}
 	if slices.Contains(permissions, repos.PermManage) {
 		if summary.Publication, err = s.publicationSummary(ctx, v, orgID, repoID); err != nil {

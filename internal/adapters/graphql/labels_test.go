@@ -11,15 +11,15 @@ import (
 	"cobranch.dev/internal/services/issues"
 )
 
-// withLabels is withIssues' fixture with Acme's labels Bug, red, and UI, blue, and ACME-1 carrying Bug.
+// withLabels is withIssues' fixture with website's labels Bug, red, and UI, blue, and ACME-1 carrying Bug.
 func withLabels(viewer func(f *orgFixture) *auth.Authentication) func(f *orgFixture) *auth.Authentication {
 	return withIssues(func(f *orgFixture) *auth.Authentication {
 		ctx := context.Background()
-		bug, err := f.issues.CreateLabel(ctx, f.olivia.User, f.acme.ID, issues.LabelInput{Name: "Bug", Color: issues.ColorRed})
+		bug, err := f.issues.CreateLabel(ctx, f.olivia.User, f.acme.ID, issues.LabelInput{RepositoryID: f.website.ID, Name: "Bug", Color: issues.ColorRed})
 		if err != nil {
 			panic(err)
 		}
-		if _, err := f.issues.CreateLabel(ctx, f.olivia.User, f.acme.ID, issues.LabelInput{Name: "UI", Color: issues.ColorBlue}); err != nil {
+		if _, err := f.issues.CreateLabel(ctx, f.olivia.User, f.acme.ID, issues.LabelInput{RepositoryID: f.website.ID, Name: "UI", Color: issues.ColorBlue}); err != nil {
 			panic(err)
 		}
 		if _, err := f.issues.Update(ctx, f.olivia.User, f.acme.ID, 1, issues.Patch{LabelIDs: &[]uuid.UUID{bug.ID}}); err != nil {
@@ -29,10 +29,10 @@ func withLabels(viewer func(f *orgFixture) *auth.Authentication) func(f *orgFixt
 	})
 }
 
-// withLabelIDs is onWebsite's document with $Bug and $UI the IDs of Acme's labels.
+// withLabelIDs is onWebsite's document with $Bug and $UI the IDs of website's labels.
 func withLabelIDs(document string) func(*orgFixture) string {
 	return func(f *orgFixture) string {
-		labels, err := f.issues.Labels(context.Background(), f.olivia.User, f.acme.ID)
+		labels, err := f.issues.Labels(context.Background(), f.olivia.User, f.acme.ID, nil)
 		if err != nil {
 			panic(err)
 		}
@@ -55,22 +55,26 @@ func TestLabels(t *testing.T) {
 			document: withLabelIDs(`{ organization(slug: "acme") { issues(filter: {conditions: [{property: LABELS, operator: IS, values: ["$Bug"]}]}) { issues { identifier } } } }`),
 			want:     []string{`"issues":[{"identifier":"ACME-1"}]`}},
 		{name: "a member labels one", viewer: withLabels(maxim),
-			document: withLabelIDs(`mutation { updateIssue(organizationID: "$org", number: 3, input: {labelIDs: ["$UI", "$Bug"]}) { labels { name } } }`),
+			document: withLabelIDs(`mutation { updateIssue(organizationID: "$org", number: 1, input: {labelIDs: ["$UI", "$Bug"]}) { labels { name } } }`),
 			want:     []string{`"labels":[{"name":"Bug"},{"name":"UI"}]`}},
 		{name: "a member creates one labelled", viewer: withLabels(maxim),
 			document: withLabelIDs(`mutation { createIssue(organizationID: "$org", input: {repositoryID: "$repo", title: "Fix it", labelIDs: ["$UI"]}) { labels { name } } }`),
 			want:     []string{`"labels":[{"name":"UI"}]`}},
+		{name: "another repository's label", viewer: withLabels(maxim),
+			document: withLabelIDs(`mutation { updateIssue(organizationID: "$org", number: 3, input: {labelIDs: ["$UI"]}) { labels { name } } }`),
+			wantCode: badUserInput, wantReason: "labels.invalid"},
 		{name: "a label that isn't an ID", viewer: withLabels(maxim),
 			document: onWebsite(`mutation { createIssue(organizationID: "$org", input: {repositoryID: "$repo", title: "Fix it", labelIDs: ["bug"]}) { identifier } }`),
 			wantCode: badUserInput, wantReason: "labelIDs.invalid"},
 		{name: "an Owner creates one", viewer: olivia,
-			document: onAcme(`mutation { createLabel(organizationID: "$org", input: {name: "Docs", color: GREEN}) { name color version } }`),
+			document: onWebsite(`mutation { createLabel(organizationID: "$org", input: {repositoryID: "$repo", name: "Docs", color: GREEN}) { name color version } }`),
 			want:     []string{`"name":"Docs","color":"GREEN","version":1`}},
 		{name: "a name another has", viewer: withLabels(olivia),
-			document: onAcme(`mutation { createLabel(organizationID: "$org", input: {name: "bug"}) { name } }`),
+			document: onWebsite(`mutation { createLabel(organizationID: "$org", input: {repositoryID: "$repo", name: "bug"}) { name } }`),
 			wantCode: conflict, wantReason: "label.taken"},
-		{name: "a member creates none", viewer: developer,
-			document: onAcme(`mutation { createLabel(organizationID: "$org", input: {name: "Docs"}) { name } }`), wantCode: forbidden},
+		{name: "a developer creates one", viewer: developer,
+			document: onWebsite(`mutation { createLabel(organizationID: "$org", input: {repositoryID: "$repo", name: "Docs"}) { name color } }`),
+			want:     []string{`"name":"Docs","color":"GRAY"`}},
 		{name: "an Owner renames one", viewer: withLabels(olivia),
 			document: withLabelIDs(`mutation { updateLabel(organizationID: "$org", id: "$Bug", input: {name: "Defect", color: YELLOW}, expectedVersion: 1) { name color version } }`),
 			want:     []string{`"name":"Defect","color":"YELLOW","version":2`}},

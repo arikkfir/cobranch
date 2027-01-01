@@ -25,7 +25,7 @@ import (
 
 // Store is an issues.Store in memory. Repos are the repositories issues may be about, by ID, Live their live
 // branches, by ID, each with its links, which an issue shows, Archived their archived ones, by ID, each with the
-// links it kept, and Labels the organizations' labels, by ID. Agents are the organizations' agents, whom issues may
+// links it kept, and Labels the repositories' labels, by ID. Agents are the organizations' agents, whom issues may
 // be assigned to too, by ID, each with its organization, and Tasks, when set, keeps their tasks. Drives are the agents'
 // drives, oldest first, Heads the repositories' default heads, by ID, and AutoMergesEnded the issues whose agents'
 // auto-merges went off. Pairs are the relations between issues, oldest first. Fail, when set, fails every write.
@@ -382,7 +382,7 @@ func named(i issues.Issue, p issues.Property, value string) issues.Group {
 	case p == issues.PropertyEpic:
 		g.Epic = i.Epic
 	case p == issues.PropertyLabels:
-		if n := slices.IndexFunc(i.Labels, func(l issues.IssueLabel) bool { return l.ID.String() == value }); n >= 0 {
+		if n := slices.IndexFunc(i.Labels, func(l issues.IssueLabel) bool { return strings.ToLower(l.Name) == value }); n >= 0 {
 			g.Label = &i.Labels[n]
 		}
 	}
@@ -429,12 +429,14 @@ func (s *Store) groupsOf(i issues.Issue, q issues.Query) []grouping {
 	out := []grouping{{}}
 	for _, p := range q.GroupBy {
 		held := s.values(i, p, q)
+		if p == issues.PropertyLabels {
+			held = namesOf(i.Labels)
+		}
 		ranks := []string{}
 		for _, value := range held {
 			switch p {
 			case issues.PropertyLabels:
-				n := slices.IndexFunc(i.Labels, func(l issues.IssueLabel) bool { return l.ID.String() == value })
-				ranks = append(ranks, strings.ToLower(i.Labels[n].Name))
+				ranks = append(ranks, value)
 			case issues.PropertyPriority:
 				ranks = append(ranks, strconv.Itoa(int(i.Priority)))
 			default:
@@ -451,6 +453,15 @@ func (s *Store) groupsOf(i issues.Issue, q issues.Query) []grouping {
 			}
 		}
 		out = next
+	}
+	return out
+}
+
+// namesOf are the labels' names in lower case, as the database groups and filters by them.
+func namesOf(labels []issues.IssueLabel) []string {
+	out := make([]string, 0, len(labels))
+	for _, l := range labels {
+		out = append(out, strings.ToLower(l.Name))
 	}
 	return out
 }
@@ -614,7 +625,7 @@ func (s *Store) values(i issues.Issue, p issues.Property, q issues.Query) []stri
 	case issues.PropertyRepository:
 		return one(repoOf(i.Repository).String(), i.Repository != nil && slices.Contains(q.ReadableIDs, i.Repository.ID))
 	case issues.PropertyLabels:
-		var out []string
+		out := namesOf(i.Labels)
 		for _, l := range i.Labels {
 			out = append(out, l.ID.String())
 		}
@@ -1095,17 +1106,25 @@ func (s *Store) follow(ctx context.Context, actor, issueID uuid.UUID, b issues.B
 	s.followIssue(actor, s.Issues[i], s.Issues[i].Epic, issues.IssueStatusChanged)
 }
 
-// Labels lists the organization's labels by name, with how many issues in the scopes of issueScopeIDs carry each, or
-// of all of them for nil.
-func (s *Store) Labels(_ context.Context, orgID uuid.UUID, issueScopeIDs []uuid.UUID) ([]issues.Label, error) {
+// Labels lists the labels of the organization's repositories by name, or those of repoID's alone unless it is nil, as
+// far as issueScopeIDs reaches.
+func (s *Store) Labels(_ context.Context, orgID uuid.UUID, repoID *uuid.UUID, issueScopeIDs []uuid.UUID) ([]issues.Label, error) {
 	var out []issues.Label
 	for _, l := range s.Kept {
-		if l.OrgID == orgID {
+		if l.OrgID == orgID && (repoID == nil || l.RepoID == *repoID) && s.labelInScopes(l, issueScopeIDs) {
 			out = append(out, s.counted(l, issueScopeIDs))
 		}
 	}
 	slices.SortFunc(out, func(a, b issues.Label) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	return out, nil
+}
+
+// labelInScopes reports whether the repository of l is in the scopes of issueScopeIDs, or has an issue that is; nil is
+// every one.
+func (s *Store) labelInScopes(l issues.Label, issueScopeIDs []uuid.UUID) bool {
+	return issueScopeIDs == nil || slices.Contains(issueScopeIDs, l.RepoID) || slices.ContainsFunc(s.Issues, func(i issues.Issue) bool {
+		return repoOf(i.Repository) == l.RepoID && slices.Contains(issueScopeIDs, i.ID)
+	})
 }
 
 // counted is l with how many issues in the scopes of issueScopeIDs carry it, or of all of them for nil.
@@ -1122,20 +1141,31 @@ func (s *Store) counted(l issues.Label, issueScopeIDs []uuid.UUID) issues.Label 
 	return l
 }
 
-// Label finds one of the organization's labels.
+// Label finds one of the labels that Labels lists.
 func (s *Store) Label(_ context.Context, orgID, labelID uuid.UUID, issueScopeIDs []uuid.UUID) (issues.Label, error) {
 	l, ok := s.Kept[labelID]
-	if !ok || l.OrgID != orgID {
+	if !ok || l.OrgID != orgID || !s.labelInScopes(l, issueScopeIDs) {
 		return issues.Label{}, issues.ErrLabelNotFound
 	}
 	return s.counted(l, issueScopeIDs), nil
 }
 
-// LabelsOf finds those of ids that are the organization's labels, by name.
-func (s *Store) LabelsOf(_ context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]issues.IssueLabel, error) {
+// LabelsNamedAs finds the repository's labels that have the names of the labels ids, by name.
+func (s *Store) LabelsNamedAs(ctx context.Context, orgID, repoID uuid.UUID, ids []uuid.UUID) ([]issues.IssueLabel, error) {
+	var namesakeIDs []uuid.UUID
+	for _, l := range s.Kept {
+		if l.RepoID == repoID && slices.ContainsFunc(ids, func(id uuid.UUID) bool { return strings.EqualFold(s.Kept[id].Name, l.Name) }) {
+			namesakeIDs = append(namesakeIDs, l.ID)
+		}
+	}
+	return s.LabelsOf(ctx, orgID, repoID, namesakeIDs)
+}
+
+// LabelsOf finds those of ids that are the repository's labels, by name.
+func (s *Store) LabelsOf(_ context.Context, orgID, repoID uuid.UUID, ids []uuid.UUID) ([]issues.IssueLabel, error) {
 	var out []issues.IssueLabel
 	for _, id := range ids {
-		if l, ok := s.Kept[id]; ok && l.OrgID == orgID {
+		if l, ok := s.Kept[id]; ok && l.OrgID == orgID && l.RepoID == repoID {
 			out = append(out, issues.IssueLabel{ID: l.ID, Name: l.Name, Color: l.Color})
 		}
 	}
@@ -1145,10 +1175,10 @@ func (s *Store) LabelsOf(_ context.Context, orgID uuid.UUID, ids []uuid.UUID) ([
 	return out, nil
 }
 
-// taken reports whether another of the organization's labels than id is named name, whatever their case.
-func (s *Store) taken(orgID, id uuid.UUID, name string) bool {
+// taken reports whether another of the repository's labels than id is named name, whatever their case.
+func (s *Store) taken(repoID, id uuid.UUID, name string) bool {
 	for _, l := range s.Kept {
-		if l.OrgID == orgID && l.ID != id && strings.EqualFold(l.Name, name) {
+		if l.RepoID == repoID && l.ID != id && strings.EqualFold(l.Name, name) {
 			return true
 		}
 	}
@@ -1160,7 +1190,7 @@ func (s *Store) CreateLabel(_ context.Context, _ uuid.UUID, label issues.Label) 
 	if s.Fail != nil {
 		return issues.Label{}, s.Fail
 	}
-	if s.taken(label.OrgID, label.ID, label.Name) {
+	if s.taken(label.RepoID, label.ID, label.Name) {
 		return issues.Label{}, issues.ErrLabelTaken
 	}
 	s.Kept[label.ID] = label
@@ -1179,7 +1209,7 @@ func (s *Store) UpdateLabel(_ context.Context, _ uuid.UUID, label issues.Label, 
 		return issues.Label{}, issues.ErrLabelNotFound
 	case cur.Version != version:
 		return issues.Label{}, issues.ErrLabelChanged
-	case s.taken(label.OrgID, label.ID, label.Name):
+	case s.taken(label.RepoID, label.ID, label.Name):
 		return issues.Label{}, issues.ErrLabelTaken
 	}
 	label.Version = version + 1

@@ -101,7 +101,7 @@ const web = { slug: "web", visibility: "private" };
 // with nothing in it, as whoever may open every part reads it.
 const asks = { annotations: ["test"], linkedIssue: false, resolvedThreads: true };
 const calm = { access: { memberCount: 1, agentCount: 0, apiKeyCount: 0 }, secrets: { secretCount: 0 }, mirrors: { mirrorCount: 0, failingMirrorCount: 0, waitingMirrorCount: 0 },
-  webhooks: { webhookCount: 0, failingWebhookCount: 0 }, reviewers: { reviewerCount: 0, requiredReviewerCount: 0 }, publication: {} };
+  webhooks: { webhookCount: 0, failingWebhookCount: 0 }, reviewers: { reviewerCount: 0, requiredReviewerCount: 0 }, labels: { labelCount: 0 }, publication: {} };
 const mirrors = (mirrorCount, failingMirrorCount, waitingMirrorCount) => ({ mirrors: { mirrorCount, failingMirrorCount, waitingMirrorCount } });
 
 test("a repository's sentence says who reads it, what main asks for, and the two most pressing things that wait", async (t) => {
@@ -133,6 +133,7 @@ test("each part of a repository's settings says how it stands, and whether somet
     { name: "mirrors, one failing", part: "mirrors", summary: mirrors(3, 1, 0), want: "3 mirrors, 1 failing", waits: true }, { name: "a mirror to review", part: "mirrors", summary: mirrors(1, 0, 1), want: "1 mirror, 1 to review", waits: true },
     { name: "webhooks, one failing", part: "webhooks", summary: webhooks(2, 1), want: "2 of its own, 1 failing", waits: true }, { name: "no webhook", part: "webhooks", want: "None of its own" },
     { name: "a required reviewer", part: "reviewers", summary: { reviewers: { reviewerCount: 1, requiredReviewerCount: 1 } }, want: "1 reviewer, required" },
+    { name: "no label", part: "labels", want: "None yet" }, { name: "labels", part: "labels", summary: { labels: { labelCount: 8 } }, want: "8 labels" },
     { name: "never checked", part: "publication", want: "Private · never checked" }, { name: "a finding", part: "publication", summary: checked({ openFindingCount: 1, cleared: false }), want: "Private · 1 finding to decide", waits: true },
   ];
   for (const { name, part, summary, want, waits = false } of cases) {
@@ -143,9 +144,9 @@ test("each part of a repository's settings says how it stands, and whether somet
     assert.deepEqual(lines.mirrors, { note: "2 mirrors, 1 failing, 1 to review", waits: false });
   });
   await t.test("what the viewer may not read has no line", () => {
-    const { secrets, webhooks: hooks, publication, ...open } = calm;
+    const { secrets, webhooks: hooks, labels, publication, ...open } = calm;
     const { lines } = repositorySettings(web, { summary: open, requirements: asks }, () => false);
-    assert.deepEqual([lines.secrets, lines.webhooks, lines.publication], Array(3).fill(undefined));
+    assert.deepEqual([lines.secrets, lines.webhooks, lines.labels, lines.publication], Array(4).fill(undefined));
   });
   await t.test("without a summary, no part but General has one", () => assert.deepEqual(repositorySettings(web, null, () => true, true),
     { now: "web, its settings.", rest: "How they stand couldn’t be read.", waits: false, lines: { "": { note: "Private · merges through the queue", waits: false } } }));

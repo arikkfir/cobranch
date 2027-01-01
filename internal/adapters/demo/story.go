@@ -41,7 +41,7 @@ type story struct {
 	handbook   repos.Repository
 	// builder and critic are the organization's agents.
 	builder, critic uuid.UUID
-	labels          map[string]uuid.UUID
+	labels          map[repositoryLabel]uuid.UUID
 	// tests are the tests the storefront's main holds, which each run of its job test lists.
 	tests []string
 	// newestTestLog is what the storefront's newest run of test wrote.

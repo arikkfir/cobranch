@@ -354,18 +354,3 @@ test("an epic shows its icon and its progress where an issue shows its epic", as
   }
   await t.test("an epic is in none, so its properties say no epic", () => assert.equal(factsOf(["issues.write"], epic).rows.has("Epic"), false));
 });
-
-test("an issue's Labels, before there is one, opens the labels to whoever makes them, and says who does to anyone else", async (t) => {
-  const cases = [
-    { name: "a manager", permissions: ["issues.write", "issues.manage"], says: "No labels yet: make one", opens: "Labels of Acme" },
-    { name: "a writer", permissions: ["issues.write"], says: "No labels yet. Whoever manages issues makes them.", opens: undefined },
-  ];
-  for (const { name, permissions, says, opens } of cases) {
-    await t.test(name, () => {
-      const [row] = opened(factsOf(permissions).rows.get("Labels").querySelector("button"));
-      assert.equal(body.querySelector(".menu").textContent, says);
-      row?.click();
-      assert.equal(body.querySelector(".dialog-title")?.textContent, opens);
-    });
-  }
-});

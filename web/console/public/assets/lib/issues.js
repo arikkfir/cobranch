@@ -154,7 +154,7 @@ const epicsPath = (org) => issuesPath(org, { filter: { conditions: [{ property: 
 // epicChoices are the epics an issue may be in, by subject line, each saying whether it is open: a menu offers those that are.
 const epicChoices = (epics) => epics.map((e) => ({ ...e, open: !closedStatuses.includes(e.status) })).sort((a, b) => a.title.localeCompare(b.title));
 // issueChoices are whom an issue may be assigned to, what it may be about, what it may carry and what it may be in: the
-// organization's members and agents, the repositories the viewer reads, and the organization's labels and epics. A visitor reads
+// organization's members and agents, the repositories the viewer reads, and the labels of its repositories and its epics. A visitor reads
 // no member, agent or list of epics of the organization, and its labels only where the API lets them: without them, a visitor's list
 // filters by no label, and an issue still shows its own.
 export async function issueChoices(org) {
@@ -176,8 +176,8 @@ export const issueCan = (can, repositories) => (p, issue) => can(p) || !!issue?.
 // mayMove is whether the viewer, who may do what can (issueCan) answers, may move issue to repository: with issues.write
 // on both repositories, since a role on the issue alone moves it nowhere.
 export const mayMove = (can, issue, repository) => [issue.repository, repository].every((r) => can("issues.write", { repository: r }));
-// A label's colour is one of the design system's tones, so it reads in both themes.
-export const labelTones = { gray: "neutral", blue: "info", green: "success", yellow: "warning", red: "danger" };
+// A label's colour is one of the design system's tones, so it reads in both themes. Orange, teal and pink are labels' alone.
+export const labelTones = { gray: "neutral", red: "danger", orange: "orange", yellow: "warning", green: "success", teal: "teal", blue: "info", pink: "pink" };
 // labelPill is a label as a Pill in its colour's tone.
 export const labelPill = (l) => pill(l.name, { tone: labelTones[l.color], title: l.description || l.name });
 // epicItems are the items of a menu that puts an issue in one of epics, those still open and the one of epicNumber, each with

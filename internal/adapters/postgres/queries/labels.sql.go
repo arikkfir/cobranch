@@ -27,13 +27,14 @@ func (q *Queries) DeleteLabel(ctx context.Context, iD uuid.UUID, version int64) 
 }
 
 const insertLabel = `-- name: InsertLabel :exec
-INSERT INTO labels (id, org_id, name, color, description, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $6)
+INSERT INTO labels (id, org_id, repo_id, name, color, description, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
 `
 
 type InsertLabelParams struct {
 	ID          uuid.UUID
 	OrgID       uuid.UUID
+	RepoID      uuid.UUID
 	Name        string
 	Color       string
 	Description string
@@ -44,6 +45,7 @@ func (q *Queries) InsertLabel(ctx context.Context, arg InsertLabelParams) error 
 	_, err := q.db.Exec(ctx, insertLabel,
 		arg.ID,
 		arg.OrgID,
+		arg.RepoID,
 		arg.Name,
 		arg.Color,
 		arg.Description,
@@ -53,10 +55,12 @@ func (q *Queries) InsertLabel(ctx context.Context, arg InsertLabelParams) error 
 }
 
 const labelByID = `-- name: LabelByID :one
-SELECT l.id, l.org_id, l.name, l.color, l.description, l.created_at, l.updated_at, l.version, (SELECT count(*) FROM issue_labels il JOIN issues i ON i.id = il.issue_id WHERE il.label_id = l.id
+SELECT l.id, l.org_id, l.name, l.color, l.description, l.created_at, l.updated_at, l.version, l.repo_id, (SELECT count(*) FROM issue_labels il JOIN issues i ON i.id = il.issue_id WHERE il.label_id = l.id
     AND ($1::uuid[] IS NULL OR i.repo_id = ANY ($1::uuid[]) OR i.id = ANY ($1::uuid[]))) AS issues
 FROM labels l
 WHERE l.org_id = $2 AND l.id = $3
+  AND ($1::uuid[] IS NULL OR l.repo_id = ANY ($1::uuid[])
+       OR l.repo_id IN (SELECT i.repo_id FROM issues i WHERE i.id = ANY ($1::uuid[])))
 `
 
 type LabelByIDRow struct {
@@ -64,8 +68,7 @@ type LabelByIDRow struct {
 	Issues int64
 }
 
-// LabelByID finds one of an organization's labels, with how many issues carry it, among those of the scopes of
-// issue_scope_ids, repositories and single issues, or among all of them without it.
+// LabelByID finds one label of an organization's repositories, as OrganizationLabels answers it.
 func (q *Queries) LabelByID(ctx context.Context, issueScopeIDs []uuid.UUID, orgID uuid.UUID, iD uuid.UUID) (LabelByIDRow, error) {
 	row := q.db.QueryRow(ctx, labelByID, issueScopeIDs, orgID, iD)
 	var i LabelByIDRow
@@ -78,27 +81,33 @@ func (q *Queries) LabelByID(ctx context.Context, issueScopeIDs []uuid.UUID, orgI
 		&i.Label.CreatedAt,
 		&i.Label.UpdatedAt,
 		&i.Label.Version,
+		&i.Label.RepoID,
 		&i.Issues,
 	)
 	return i, err
 }
 
 const labelIssue = `-- name: LabelIssue :exec
-INSERT INTO issue_labels (issue_id, label_id) SELECT $1, unnest($2::uuid[]) ON CONFLICT DO NOTHING
+INSERT INTO issue_labels (issue_id, label_id)
+SELECT i.id, l.id FROM issues i JOIN labels l ON l.repo_id = i.repo_id WHERE i.id = $1 AND l.id = ANY ($2::uuid[])
+ON CONFLICT DO NOTHING
 `
 
-// LabelIssue puts the labels on an issue; those it carries already stay.
+// LabelIssue puts the labels on an issue, those of its repository alone; those it carries already stay.
 func (q *Queries) LabelIssue(ctx context.Context, issueID uuid.UUID, labelIDs []uuid.UUID) error {
 	_, err := q.db.Exec(ctx, labelIssue, issueID, labelIDs)
 	return err
 }
 
 const organizationLabels = `-- name: OrganizationLabels :many
-SELECT l.id, l.org_id, l.name, l.color, l.description, l.created_at, l.updated_at, l.version, (SELECT count(*) FROM issue_labels il JOIN issues i ON i.id = il.issue_id WHERE il.label_id = l.id
+SELECT l.id, l.org_id, l.name, l.color, l.description, l.created_at, l.updated_at, l.version, l.repo_id, (SELECT count(*) FROM issue_labels il JOIN issues i ON i.id = il.issue_id WHERE il.label_id = l.id
     AND ($1::uuid[] IS NULL OR i.repo_id = ANY ($1::uuid[]) OR i.id = ANY ($1::uuid[]))) AS issues
 FROM labels l
 WHERE l.org_id = $2
-ORDER BY lower(l.name), l.id
+  AND ($3::uuid IS NULL OR l.repo_id = $3::uuid)
+  AND ($1::uuid[] IS NULL OR l.repo_id = ANY ($1::uuid[])
+       OR l.repo_id IN (SELECT i.repo_id FROM issues i WHERE i.id = ANY ($1::uuid[])))
+ORDER BY lower(l.name), l.repo_id
 `
 
 type OrganizationLabelsRow struct {
@@ -106,10 +115,11 @@ type OrganizationLabelsRow struct {
 	Issues int64
 }
 
-// OrganizationLabels lists an organization's labels by name, whatever its case, with how many issues carry each, among
-// those of the scopes of issue_scope_ids, repositories and single issues, or among all of them without it.
-func (q *Queries) OrganizationLabels(ctx context.Context, issueScopeIDs []uuid.UUID, orgID uuid.UUID) ([]OrganizationLabelsRow, error) {
-	rows, err := q.db.Query(ctx, organizationLabels, issueScopeIDs, orgID)
+// OrganizationLabels lists the labels of an organization's repositories by name, whatever its case, or those of repo_id
+// alone. Each comes with how many issues carry it. With issue_scope_ids, repositories and single issues, only the labels
+// of those repositories and of those issues' come, and only the issues of the scopes count.
+func (q *Queries) OrganizationLabels(ctx context.Context, issueScopeIDs []uuid.UUID, orgID uuid.UUID, repoID *uuid.UUID) ([]OrganizationLabelsRow, error) {
+	rows, err := q.db.Query(ctx, organizationLabels, issueScopeIDs, orgID, repoID)
 	if err != nil {
 		return nil, err
 	}
@@ -126,39 +136,9 @@ func (q *Queries) OrganizationLabels(ctx context.Context, issueScopeIDs []uuid.U
 			&i.Label.CreatedAt,
 			&i.Label.UpdatedAt,
 			&i.Label.Version,
+			&i.Label.RepoID,
 			&i.Issues,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const organizationLabelsOf = `-- name: OrganizationLabelsOf :many
-SELECT id, name, color FROM labels WHERE org_id = $1 AND id = ANY ($2::uuid[]) ORDER BY lower(name), id
-`
-
-type OrganizationLabelsOfRow struct {
-	ID    uuid.UUID
-	Name  string
-	Color string
-}
-
-// OrganizationLabelsOf finds those of the IDs that are an organization's labels.
-func (q *Queries) OrganizationLabelsOf(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]OrganizationLabelsOfRow, error) {
-	rows, err := q.db.Query(ctx, organizationLabelsOf, orgID, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []OrganizationLabelsOfRow
-	for rows.Next() {
-		var i OrganizationLabelsOfRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Color); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -178,6 +158,71 @@ UPDATE issues SET version = version WHERE id IN (SELECT issue_id FROM issue_labe
 func (q *Queries) RenewLabelledIssues(ctx context.Context, labelID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, renewLabelledIssues, labelID)
 	return err
+}
+
+const repositoryLabelsNamedAs = `-- name: RepositoryLabelsNamedAs :many
+SELECT l.id, l.name, l.color FROM labels l
+WHERE l.org_id = $1 AND l.repo_id = $2 AND lower(l.name) IN (SELECT lower(o.name) FROM labels o WHERE o.org_id = $1 AND o.id = ANY ($3::uuid[]))
+ORDER BY lower(l.name)
+`
+
+type RepositoryLabelsNamedAsRow struct {
+	ID    uuid.UUID
+	Name  string
+	Color string
+}
+
+// RepositoryLabelsNamedAs finds a repository's labels that have the names of the labels of the IDs, whichever
+// repository those are of.
+func (q *Queries) RepositoryLabelsNamedAs(ctx context.Context, orgID uuid.UUID, repoID uuid.UUID, ids []uuid.UUID) ([]RepositoryLabelsNamedAsRow, error) {
+	rows, err := q.db.Query(ctx, repositoryLabelsNamedAs, orgID, repoID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RepositoryLabelsNamedAsRow
+	for rows.Next() {
+		var i RepositoryLabelsNamedAsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Color); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const repositoryLabelsOf = `-- name: RepositoryLabelsOf :many
+SELECT id, name, color FROM labels WHERE org_id = $1 AND repo_id = $2 AND id = ANY ($3::uuid[]) ORDER BY lower(name)
+`
+
+type RepositoryLabelsOfRow struct {
+	ID    uuid.UUID
+	Name  string
+	Color string
+}
+
+// RepositoryLabelsOf finds those of the IDs that are a repository's labels.
+func (q *Queries) RepositoryLabelsOf(ctx context.Context, orgID uuid.UUID, repoID uuid.UUID, ids []uuid.UUID) ([]RepositoryLabelsOfRow, error) {
+	rows, err := q.db.Query(ctx, repositoryLabelsOf, orgID, repoID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RepositoryLabelsOfRow
+	for rows.Next() {
+		var i RepositoryLabelsOfRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Color); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const unlabelIssue = `-- name: UnlabelIssue :exec

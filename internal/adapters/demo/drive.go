@@ -6,8 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/google/uuid"
-
 	"cobranch.dev/internal/services/artifacts"
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/issues"
@@ -25,13 +23,13 @@ const (
 // planOrderHistory has Rosa hand an issue of the epic to Builder, and send its first plan back.
 func (s *story) planOrderHistory(ctx context.Context) error {
 	for _, in := range []issues.Input{
-		{Title: "A customer sees what they ordered before", Priority: issues.PriorityHigh, Estimate: issues.EstimateM, Status: issues.StatusTodo, AssigneeID: s.builder,
+		{Title: "A customer sees what they ordered before", Priority: issues.PriorityHigh, Estimate: issues.EstimateM, Status: issues.StatusTodo, AssigneeID: s.builder, LabelIDs: s.labelIDs(s.storefront.ID, "New feature"),
 			Description: "People write to ask what was in their last box.\n\n## Done when\n\n- [ ] The page lists the orders placed before, newest first\n" +
 				"- [ ] Someone who never ordered sees no empty list"},
 		{Title: "A box carries a gift note", Priority: issues.PriorityMedium, Estimate: issues.EstimateS, Status: issues.StatusTodo, AssigneeID: s.people[ines].ID,
-			LabelIDs:    []uuid.UUID{s.labels["checkout"], s.labels["packing"]},
+			LabelIDs:    s.labelIDs(s.storefront.ID, "New feature", "Checkout", "Packing"),
 			Description: "Half of the December boxes are gifts, and their notes arrive by email, after the box left."},
-		{Title: "A past order is ordered again with one click", Priority: issues.PriorityMedium, Status: issues.StatusBacklog, LabelIDs: []uuid.UUID{s.labels["checkout"]},
+		{Title: "A past order is ordered again with one click", Priority: issues.PriorityMedium, Status: issues.StatusBacklog, LabelIDs: s.labelIDs(s.storefront.ID, "New feature", "Checkout"),
 			Description: "Once the page lists what someone ordered, the same box is one click away."},
 	} {
 		in.Kind, in.EpicNumber, in.RepositoryID = issues.KindIssue, epicNumber, s.storefront.ID

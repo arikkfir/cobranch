@@ -753,6 +753,18 @@ components:
         publication:
           $ref: "common.yaml#/components/schemas/PublicationSummary"
           description: Absent without repo.manage.
+        labels:
+          $ref: "#/components/schemas/LabelsSummary"
+          description: Absent without issues.read on the repository.
+    LabelsSummary:
+      type: object
+      description: The labels that a repository's issues are tagged with.
+      required: [labelCount]
+      properties:
+        labelCount:
+          type: integer
+          format: int64
+          description: Its labels, the built-in ones that it still has among them.
     AccessSummary:
       type: object
       description: >-

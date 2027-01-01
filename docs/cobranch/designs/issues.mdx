@@ -32,7 +32,7 @@ How an organization tracks its work ([KFIRS-217](https://cobranch.app/kfirs/issu
       { id: 'in2', x: 24, y: 144, w: 332, h: 42, title: 'Four permissions', lines: ['`issues.` and `read`, `write`, `manage`, `import`'] },
       { id: 'in3', x: 24, y: 194, w: 332, h: 42, title: 'Branch links', lines: ['by name in the push worker, or by hand'], tone: 'accent' },
       { id: 'in4', x: 24, y: 244, w: 332, h: 42, title: 'Two automatic moves', lines: ['linked: In progress; merged: Delivered'] },
-      { id: 'in5', x: 24, y: 294, w: 332, h: 42, title: 'Labels', lines: ['the organization’s, five colours, filters'] },
+      { id: 'in5', x: 24, y: 294, w: 332, h: 42, title: 'Labels', lines: ['the repository’s, built-in ones at first'] },
       { id: 'in6', x: 24, y: 344, w: 332, h: 42, title: 'Agents and comments', lines: ['ENG-215’s tasks and chats, about an issue'], tone: 'ai' },
       { id: 'later0', x: 404, y: 44, w: 332, h: 42, title: 'Sub-issues and relations', lines: ['parents, blocks, duplicates'], dashed: true },
       { id: 'later1', x: 404, y: 94, w: 332, h: 42, title: 'Cycles and projects', lines: ['planning beyond one issue'], dashed: true },
@@ -77,7 +77,7 @@ An issue is a piece of the organization's work: what is wrong or wanted, who doe
 </Flow>
 
 - **Its identifier is the organization's key and a number,** such as `ACME-42`. The number counts the organization's issues from 1 and is never reused. The key is an organization setting of 1 to 10 uppercase letters and digits, starting with a letter; a new organization's comes from its slug's first word (`acme-corp` gives `ACME`), and `org.manage` changes it. A changed key renames every identifier at once; links already made stay, and the Console still opens an issue by its old identifier, since it reads only the number.
-- **What it says.** A subject line of 1 to 200 characters, a description in Markdown of at most 65,536 characters, rendered as the Console renders a repository's Markdown ([code browsing](./code-browsing.mdx)), or MDX when it uses one of Cobranch's components ([issue management](./issue-management.mdx#the-description)), a [status](#statuses), a priority (None, Urgent, High, Medium or Low), an estimate (none, XS, S, M, L or XL), one assignee, any of the organization's [labels](#labels), and the repository it belongs to.
+- **What it says.** A subject line of 1 to 200 characters, a description in Markdown of at most 65,536 characters, rendered as the Console renders a repository's Markdown ([code browsing](./code-browsing.mdx)), or MDX when it uses one of Cobranch's components ([issue management](./issue-management.mdx#the-description)), a [status](#statuses), a priority (None, Urgent, High, Medium or Low), an estimate (none, XS, S, M, L or XL), one assignee, the repository it belongs to, and any of that repository's [labels](#labels).
 - **The subject line renders inline Markdown** wherever the Console shows an issue: code, bold, italic and strikethrough. A link renders as its text, since the line is already part of a link, or of a row or card that a click [selects](./issue-management.mdx#table). The APIs call it `title` and hand it as it was written. The Console draws it with its own elements and never as HTML, so nothing in it runs.
 - **The estimate is a size, not a number.** Nothing sums it. The APIs say `none` for an issue without one (`NONE` in GraphQL).
 - **One assignee, any principal of the organization** who acts: a member, or one of its agents once they exist. Assigning an agent starts its work on the issue ([below](#agents)).
@@ -149,41 +149,60 @@ Nine fixed statuses, in Linear's order, with Blocked after In progress; an organ
 
 ## Labels
 
-An organization's labels sort its issues across its repositories: one set, the organization's, as its issues are.
+A repository's labels say what kind of work its issues are: a bug, a new feature, upkeep. Each repository has its own, and starts out with eight ([KFIRS-1135](https://cobranch.app/kfirs/issues/KFIRS-1135)).
 
 <Flow
   id="fig-labels"
-  title="An organization’s labels: a name, one of five colours and what it is for; an issue carries any of them"
-  label="Organization acme owns labels Bug in red, Feature in blue, Docs in green, Design in yellow and Chore in gray; issues.manage creates, renames, recolours and deletes them; issue ACME-3 carries Bug and Design, which issues.write ticks; the issues list filters by labels"
+  title="A repository’s labels: it starts out with eight, which its people add to, change and delete"
+  label="Repository acme/website starts out with the labels Bug in red, Documentation in yellow, Enhancement in blue, Maintenance in gray, New feature in green, Performance in orange, Security in pink and Testing in teal; its people added Checkout in gray; issue ACME-3 carries Bug and Checkout; the issues list filters by a label’s name, which finds the labels of that name in every repository"
   groups={[
-      { x: 232, y: 8, w: 232, h: 252, label: 'acme’s labels', tone: 'surface' },
+      { x: 232, y: 8, w: 232, h: 424, label: 'website’s labels', tone: 'surface' },
     ]}
   nodes={[
-      { id: 'org', x: 16, y: 92, w: 184, h: 68, title: 'Organization `acme`', lines: ['names unique, in any case'] },
+      { id: 'repo', x: 16, y: 92, w: 184, h: 68, title: 'Repository `website`', lines: ['names unique, in any case'] },
       { id: 'l0', x: 256, y: 44, w: 184, h: 30, kind: 'pill', title: 'Bug · red', tone: 'danger' },
-      { id: 'l1', x: 256, y: 86, w: 184, h: 30, kind: 'pill', title: 'Feature · blue', tone: 'accent' },
-      { id: 'l2', x: 256, y: 128, w: 184, h: 30, kind: 'pill', title: 'Docs · green', tone: 'success' },
-      { id: 'l3', x: 256, y: 170, w: 184, h: 30, kind: 'pill', title: 'Design · yellow', tone: 'warning' },
-      { id: 'l4', x: 256, y: 212, w: 184, h: 30, kind: 'pill', title: 'Chore · gray', tone: 'muted' },
-      { id: 'issue', x: 528, y: 44, w: 216, h: 84, title: '`ACME-3`', lines: ['carries Bug and Design', 'at most 20 labels'], tone: 'accent' },
-      { id: 'list', x: 528, y: 172, w: 216, h: 68, title: 'Issues list', lines: ['filtered by labels:', 'those carrying them all'] },
+      { id: 'l1', x: 256, y: 86, w: 184, h: 30, kind: 'pill', title: 'Documentation · yellow', tone: 'warning' },
+      { id: 'l2', x: 256, y: 128, w: 184, h: 30, kind: 'pill', title: 'Enhancement · blue', tone: 'accent' },
+      { id: 'l3', x: 256, y: 170, w: 184, h: 30, kind: 'pill', title: 'Maintenance · gray', tone: 'muted' },
+      { id: 'l4', x: 256, y: 212, w: 184, h: 30, kind: 'pill', title: 'New feature · green', tone: 'success' },
+      { id: 'l5', x: 256, y: 254, w: 184, h: 30, kind: 'pill', title: 'Performance · orange', tone: 'warning' },
+      { id: 'l6', x: 256, y: 296, w: 184, h: 30, kind: 'pill', title: 'Security · pink', tone: 'danger' },
+      { id: 'l7', x: 256, y: 338, w: 184, h: 30, kind: 'pill', title: 'Testing · teal', tone: 'success' },
+      { id: 'l8', x: 256, y: 380, w: 184, h: 30, kind: 'pill', title: 'Checkout · gray, added', tone: 'muted', dashed: true },
+      { id: 'issue', x: 528, y: 44, w: 216, h: 84, title: '`ACME-3`, of `website`', lines: ['carries Bug and Checkout', 'at most 20 labels'], tone: 'accent' },
+      { id: 'list', x: 528, y: 172, w: 216, h: 84, title: 'Issues list', lines: ['filtered by a name:', 'Bug of every repository'] },
     ]}
   edges={[
-      { points: [[200, 126], [232, 126]], label: 'owns' },
+      { points: [[200, 126], [232, 126]], label: 'has' },
       { points: [[464, 86], [528, 86]], label: 'ticked' },
-      { points: [[464, 206], [528, 206]], label: 'filter' },
+      { points: [[464, 214], [528, 214]], label: 'filter' },
     ]}
   texts={[
-      { x: 16, y: 284, text: '`issues.manage` creates, renames, recolours and deletes them; `issues.write` ticks them on an issue; `issues.read` sees them.', cls: 't-note' },
+      { x: 16, y: 456, text: '`issues.write` adds labels and ticks them on an issue; `issues.manage` changes and deletes them; `issues.read` sees them.', cls: 't-note' },
     ]}
 >
-  The five colours are the design system’s status tones, so a label reads the same in both themes. A rename or a new colour changes each issue that carries the label, so a client holding one reads it again; a new description doesn’t.
+  Each colour has a light and a dark tint, so a label reads the same in both themes. A rename or a new colour changes each issue that carries the label, so a client holding one reads it again; a new description doesn’t.
 </Flow>
 
-- **A label is a name, a colour and what it is for.** A name of 1 to 50 characters on one line, unique within the organization in any case, so `Bug` and `bug` can't both exist; one of five colours, gray (the default), blue, green, yellow or red, which the Console draws in the design system's neutral, info, success, warning and danger tones; and a description of at most 200 characters on one line.
-- **An issue carries up to 20.** `issues.write` sets an issue's labels as one of its fields, from the version shown, like any other; the issue's activity records the change by the labels' names. Lists show each issue's labels, and filter by labels: an issue must carry every label named.
-- **`issues.manage` manages them.** It creates, renames, recolours and deletes labels; `issues.read` at the organization sees them, and how many issues carry each. A rename or a new colour changes each issue that carries the label, bumping its version, so a client holding the issue's ETag reads the new name; a new description shows on no issue, so it changes none. Deleting a label takes it off its issues the same way.
+| Built-in label | Colour | What it is for                          |
+| -------------- | ------ | --------------------------------------- |
+| Bug            | Red    | Something is wrong, or does not work    |
+| Documentation  | Yellow | Pages, guides and comments              |
+| Enhancement    | Blue   | Something that is there, made better    |
+| Maintenance    | Gray   | Upkeep that its users do not see        |
+| New feature    | Green  | Something that could not be done before |
+| Performance    | Orange | Speed, and what it takes to run         |
+| Security       | Pink   | A weakness, or a guard against one      |
+| Testing        | Teal   | Tests, and what runs them               |
+
+- **Built-in only says where a label came from.** A new repository gets the eight, in the transaction that creates it. From then on they are labels like the others, and a repository that deletes one doesn't get it back.
+- **A label is a name, a colour and what it is for.** Its name has 1 to 50 characters on one line, kept as typed, and is unique within the repository in any case, so `Bug` and `bug` can't both exist. It holds no comma, which separates names in a list's address, and is never `none`, which stands there for no label. Its colour is one of eight: gray (the default), red, orange, yellow, green, teal, blue or pink. Its description has at most 200 characters on one line.
+- **An issue carries up to 20, of its own repository's.** `issues.write` sets an issue's labels as one of its fields, from the version shown, like any other; the issue's activity records the change by the labels' names. An issue that moves to another repository keeps the labels whose names that repository has too.
+- **Across repositories a name stands for all of them.** A list filters and groups by a label's name, in any case, which finds the labels of that name in every repository. A group shows the colour of one of them.
+- **Whoever writes issues in a repository adds a label to it,** so naming one that isn't there while labelling an issue makes it. Changing or deleting one takes `issues.manage` there, as it changes other people's issues. `issues.read` sees the labels of the repositories where it reads an issue, and how many issues carry each.
+- **A rename or a new colour changes each issue that carries the label,** bumping its version, so a client holding the issue's ETag reads the new name; a new description shows on no issue, so it changes none. Deleting a label takes it off its issues the same way.
 - **A version, its ETag.** Each change bumps a label's version. Its ETag is the version and how many issues carry the label, `"3-12"`, since labelling an issue changes the count but not the label; `PATCH` and `DELETE` take it in `If-Match`, by its version, as for issues. The organization's events `label.created`, `label.changed` and `label.deleted` name who did it.
+- **The organization's labels became its repositories'.** Until [KFIRS-1135](https://cobranch.app/kfirs/issues/KFIRS-1135) one set served the whole organization. Migration `00209` gave every repository the built-in eight, and each of the old labels to the repositories whose issues carried it, or the built-in one of its name. One that no issue carried is gone. Saved views filter by the same labels, by name.
 
 ## Who may do what
 
@@ -231,16 +250,16 @@ Four permissions in the [catalog](./principals-and-permissions.mdx#permissions).
   Owner and Member are roles at the organization; Maintainer, Developer and Reader are held on a repository, and give what they say on its issues alone.
 </Flow>
 
-| Permission      | Allows                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------ |
-| `issues.read`   | See issues, their activity, comments and links                                                   |
-| `issues.write`  | Create issues, change any field of them, their labels included, link and unlink branches         |
-| `issues.manage` | Delete issues; at the organization, also create, change and delete its labels                    |
-| `issues.import` | [Import issues](./issue-import.mdx#the-permission) with the creators, authors and times they had |
+| Permission      | Allows                                                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| `issues.read`   | See issues, their activity, comments and links                                                       |
+| `issues.write`  | Create issues, change any field of them, their labels included, link and unlink branches; add labels |
+| `issues.manage` | Delete issues; change and delete labels                                                              |
+| `issues.import` | [Import issues](./issue-import.mdx#the-permission) with the creators, authors and times they had     |
 
 - **Commenting takes the messages' permissions,** as on a branch: `messages.post` comments, and `messages.moderate` deletes other people's comments, held where the issues' permissions are ([activity](./activity.mdx#who-posts)).
 - **A repository's roles carry them.** A Reader reads the repository's issues, a Developer writes them too, and a Maintainer also manages them. An Issue reader and an Issue editor hold one issue alone, which someone who manages it [shared with them](./issue-access.mdx#three-places-to-hold-a-permission). At the organization an Owner holds all four, and Members and Guests none. A custom role takes any of them.
-- **`issues.read` on a repository reads its issues.** Held through a repository role, or the Public reader of a [public repository](./public-access.mdx), it reads the issues that belong to that repository, their activity and their links. An issue of another repository answers as one that isn't there. Whoever reads any issue reads the organization's labels, and a visitor only those on public issues.
+- **`issues.read` on a repository reads its issues.** Held through a repository role, or the Public reader of a [public repository](./public-access.mdx), it reads the issues that belong to that repository, their activity and their links. An issue of another repository answers as one that isn't there. Whoever reads any issue of a repository reads that repository's labels, and a visitor only those on public issues.
 - **Moving an issue takes `issues.write` in both repositories.** It keeps its number. Whoever reads the new repository's issues reads it from then on. A move its assignee couldn't follow is refused.
 - **An assignee must be able to read the issue.** Anyone else is refused with 400 `assignee.unreadable`, and the message says why.
 - **An issue opens the artifacts it holds,** those someone opened to its readers, to whoever reads it ([files on issues](./issue-files.mdx#who-can-open-a-file)).
@@ -446,10 +465,10 @@ REST under `/v1/orgs/{org}`, GraphQL beside it, by the house's API rules: an ETa
 | Comment: start a thread, or answer one                                                             | `POST /issues/{number}/chat/threads`, `POST …/threads/{thread}/messages`                    | `startIssueChatThread`, `postIssueChatMessage`                             | `messages.post`                                                                         |
 | Edit or delete a message, resolve or reopen a thread                                               | `PATCH` or `DELETE …/messages/{message}`, `PATCH …/threads/{thread}`, `If-Match`            | `editIssueChatMessage`, `deleteIssueChatMessage`, `resolveIssueChatThread` | `messages.post` for the viewer's own, `messages.moderate` for anyone's                  |
 | The key                                                                                            | the organization's `issueKey`                                                               | `Organization.issueKey`, `updateOrganization`                              | `org.manage` to change                                                                  |
-| List labels, by name, with their issues' count                                                     | `GET /labels`                                                                               | `Organization.labels`                                                      | `issues.read` on any issue                                                              |
-| Create a label                                                                                     | `POST /labels`, 201 with `Location`, 409 for a name taken                                   | `createLabel`                                                              | `issues.manage` at the organization                                                     |
+| List labels, by name, with their issues' count; a repository's                                     | `GET /labels?repository=`                                                                   | `Organization.labels`                                                      | `issues.read` on any issue                                                              |
+| Create a label                                                                                     | `POST /labels`, 201 with `Location`, 409 for a name taken                                   | `createLabel`                                                              | `issues.write` on the repository                                                        |
 | Read one                                                                                           | `GET /labels/{id}`, 304 on its ETag                                                         |                                                                            | `issues.read` on any issue                                                              |
-| Change or delete one                                                                               | `PATCH` (merge patch) or `DELETE /labels/{id}`, `If-Match`                                  | `updateLabel`, `deleteLabel`                                               | `issues.manage` at the organization                                                     |
+| Change or delete one                                                                               | `PATCH` (merge patch) or `DELETE /labels/{id}`, `If-Match`                                  | `updateLabel`, `deleteLabel`                                               | `issues.manage` on the repository                                                       |
 
 ## The Console
 
@@ -480,7 +499,7 @@ An organization has Issues beside its repositories, and each issue a page of its
 - **An issue's page** at `/<org>/issues/ACME-42` says where the issue is, under its subject line and its properties ([issue management](./issue-management.mdx#an-issues-page)): a sentence, six stops from Backlog to Delivered, and the branches that work on it, each with its own stops, its verb and what linked it. Its description, its relations to other issues and its [files](./issue-files.mdx) follow. What happened to it and its [comments](#comments) are [its activity](./flow.mdx#the-activity), at their right, live. Each property is changed from its menu, led by its [icon](./issue-management.mdx#icons-beside-an-issues-values), and saved at once; labels are picked in a menu of several choices and saved together when it closes. Each save is made with the version it was made from, and its button shows it saving until it ends. A pick of another repository asks first and says who will read the issue there. The assignee's menu lists the organization's agents too, for a viewer who holds `agents.assign`. For `issues.write`, Add a relation relates the issue to another, each relation has what takes it off, and the Status menu's Duplicate asks which issue it duplicates.
 - **An issue's page follows the agent that has it** ([below](#an-agents-work-on-an-issues-page)). The issue carries a mark of where it stands, Needs you, Planning, Working, Asleep or Paused, in every list and on every card. Property [Agent](./issue-management.mdx#views) lists, filters, groups and sorts by where it stands.
 - **A plan is answered on the page, and under the message that holds it** in the activity: Approve is one press, and Answer or ask for changes opens one field, whose words go with a yes, Approve with answers, or without one, Ask for changes. Reply in the plan's thread opens that field too while the plan waits, and a comment posted anywhere then says under it that it answers no plan, with a link to the field ([KFIRS-785](https://cobranch.app/kfirs/issues/KFIRS-785)). Whoever can't answer it reads who did.
-- **Labels** is a dialog over the page it was asked from, and at `/<org>/issues/labels` over the list ([issue management](./issue-management.mdx#labels)). It lists the organization's labels with what each is for and how many issues carry it, each a link to the list filtered by it. For `issues.manage`, each row edits or deletes its label, and the row at its foot makes one.
+- **Labels** are a part of their repository's settings, at `/<org>/<repo>/settings/labels` ([issue management](./issue-management.mdx#labels)): what each is for and how many issues carry it, each a link to the repository's issues filtered by it. An issue's Labels menu ticks them, and makes the one it doesn't find.
 - **New issue** is a dialog over the page it was asked from, and at `/<org>/issues/new` over the list ([issue management](./issue-management.mdx#a-new-issue)). It asks for a subject line and a repository, one of those where the viewer holds `issues.write`, and offers the rest, as the side column does. The repository is filled in when they start from one. `issues` joins the repository slugs the Console reserves.
 - **A description is written under Write and seen under Preview,** in New issue and in Edit on an issue's page. Preview shows the draft as the page will show it once saved, and saves nothing ([issue management](./issue-management.mdx#previewing-a-draft)).
 - **A branch's page** names its issues beside who wants to merge it, those it fixes and then those it is part of, each linked to its page. Link to an issue, in its menu, opens the dialog that links, sets each verb and unlinks.
@@ -527,7 +546,7 @@ flowchart TD
 <Flow
   id="fig-er"
   title="This slice’s tables: issues and their numbers, branch links, labels, and the key on organizations"
-  label="organizations gains issue_key; issue_numbers counts each organization’s issues; issues holds number, kind, title, description, status, priority, estimate, assignee, repository, epic, creator, times and version; branch_issues links a branch to any number of issues, each with its verb, what made the link, who set the verb and the issue key the text named it with, and keeps the links a person removed; labels holds the organization’s labels, and issue_labels which issues carry them; events record each issue’s activity; chat_threads gains issue_id for the comments; an issue has one live drive at most, whose tasks are its agent’s"
+  label="organizations gains issue_key; issue_numbers counts each organization’s issues; issues holds number, kind, title, description, status, priority, estimate, assignee, repository, epic, creator, times and version; branch_issues links a branch to any number of issues, each with its verb, what made the link, who set the verb and the issue key the text named it with, and keeps the links a person removed; labels holds each repository’s labels, and issue_labels which issues carry them; events record each issue’s activity; chat_threads gains issue_id for the comments; an issue has one live drive at most, whose tasks are its agent’s"
   width={840}
   nodes={[
       { id: 'org', kind: 'entity', x: 16, y: 16, w: 220, title: 'organizations', lines: ['+ issue_key'], tone: 'accent' },
@@ -562,7 +581,7 @@ flowchart TD
 - **`issue_artifacts` joins an issue to an artifact,** and says whether the issue's readers may open it. The row carries `org_id`, a version and trigger `audit()`, and goes with the issue or the artifact. Migration `00178_issue_artifacts` added it.
 - **Numbers come from a counter per organization,** `issue_numbers`, incremented in the issue's transaction, so two issues created at once never share a number and a deleted one never frees its own.
 - **`branch_issues` is keyed by the branch and the issue,** one row for each link. A row with `unlinked` is a link a person removed, which the text never makes again. `issue_key` is the organization's key when the text last named the issue. After the key changes, the text is read under that key too, so a link made before the change follows its old identifier.
-- **`labels` is unique by name in any case,** an index on the organization and the lowercased name; `issue_labels` joins an issue to a label, and deleting either deletes the row.
+- **`labels` is unique by name in any case,** an index on the repository and the lowercased name; `issue_labels` joins an issue to a label, and deleting either deletes the row.
 - **`agent_tasks` takes `issue_id`,** which a deleted issue sets to null, and `task_kinds` the kinds `issue` and `plan`; the issue shows its assignee's newest task on it.
 - **`drives` holds one row for each time an agent was assigned an issue,** with its state, what it needs, who assigned it and who paused it. An index allows one live drive an issue. `drive_plans` holds each version of its plan, naming its message, who answered it and their reply, and `agent_tasks.drive_id` the drive a task works in. Both carry `org_id`, trigger `audit()` and no row a visitor reads. Migration `00189_drives` added them. `drives.notes_id` names the artifact that holds the agent's notes, and nothing once a person deleted it; migration `00190_drive_notes` added it.
 - **`chat_threads` takes `issue_id`** beside `branch_id`, exactly one of them set, and `repo_id` only with a branch; an issue's thread has no anchor. Its messages, their trigger `audit()` and the events stay as the branch chats have them.
@@ -570,22 +589,22 @@ flowchart TD
 
 ## Decisions
 
-| Decision                                                                                                                                                    | Why                                                                                                                                                                          | Status   |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| Issues belong to a repository, are numbered in the organization and keep their number when they move; a repository was optional until 2026-12-26            | The repository says who may read them, and branches in any repository still work on them ([who may read an issue](./issue-access.mdx))                                       | Agreed   |
-| An identifier is the organization's key and a number, `ACME-42`; the key comes from the slug and `org.manage` changes it                                    | Linear's shape, which is what lets a branch's name link it; no teams in this slice, so one key per organization                                                              | Proposed |
-| Fixed statuses, Backlog to Duplicate, nine since ENG-695 added Blocked; no custom workflows yet                                                             | Opinionated, Linear's defaults; a workflow editor waits for someone who needs one                                                                                            | Proposed |
-| Its branches move it, as far as its least advanced branch, from In progress to Delivered (ENG-655)                                                          | Linear's default automation; branches are Cobranch's pull requests                                                                                                           | Proposed |
-| One assignee, any principal: a member or an agent                                                                                                           | Everything is a principal; the task records the human who assigned the agent                                                                                                 | Proposed |
-| `issues.read`, `issues.write` and `issues.manage`, from a repository's roles; Members and Guests hold none                                                  | Least privilege: nobody reads issues about a repository they can't open                                                                                                      | Agreed   |
-| The three held on a repository cover the issues that belong to it, and no others                                                                            | A public repository shows its issues to everyone, and a repository role can let someone follow one repository's work, without either reaching the organization's other plans | Agreed   |
-| A branch has any number of issues, fixes or part of; its name links its first key, its description all keys; no text undoes a hand link, unlink or verb     | A branch often fixes one issue and moves others along ([issue management](./issue-management.mdx#branches-link-to-issues)); the person decides over the pattern              | Agreed   |
-| Names and descriptions link when the push worker processes the branch's push, when a description is saved, and when the issue they name is created          | Keeps pushes as fast as before; a branch pushed before its issue still links                                                                                                 | Proposed |
-| Comments are a chat whose subject is the issue; tasks are agents' tasks naming the issue                                                                    | One message model and one task model, agreed with [KFIRS-215](https://cobranch.app/kfirs/issues/KFIRS-215)                                                                   | Agreed   |
-| An issue's comments take the issue's permissions, with no anchor                                                                                            | Who reads an issue reads what is said about it; its branches may be in several repositories, so no file is its                                                               | Proposed |
-| Labels are the organization's, in five colours of the design system's tones; `issues.manage` manages them and `issues.write` sets them, at most 20 an issue | One vocabulary across repositories, as issues are the organization's; the tones read in both themes; a shared vocabulary is an Owner's to shape and everyone's to use        | Proposed |
-| A label's rename or new colour changes each issue that carries it                                                                                           | An issue's ETag then changes, so a client that cached it reads the new name; a description shows on no issue, so its change touches none                                     | Proposed |
-| Sub-issues, relations, cycles and projects, custom statuses, notifications and search come later; estimates came with ENG-650                               | Keeps this slice to issues, their branches, labels and agents                                                                                                                | Proposed |
+| Decision                                                                                                                                                    | Why                                                                                                                                                                              | Status   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Issues belong to a repository, are numbered in the organization and keep their number when they move; a repository was optional until 2026-12-26            | The repository says who may read them, and branches in any repository still work on them ([who may read an issue](./issue-access.mdx))                                           | Agreed   |
+| An identifier is the organization's key and a number, `ACME-42`; the key comes from the slug and `org.manage` changes it                                    | Linear's shape, which is what lets a branch's name link it; no teams in this slice, so one key per organization                                                                  | Proposed |
+| Fixed statuses, Backlog to Duplicate, nine since ENG-695 added Blocked; no custom workflows yet                                                             | Opinionated, Linear's defaults; a workflow editor waits for someone who needs one                                                                                                | Proposed |
+| Its branches move it, as far as its least advanced branch, from In progress to Delivered (ENG-655)                                                          | Linear's default automation; branches are Cobranch's pull requests                                                                                                               | Proposed |
+| One assignee, any principal: a member or an agent                                                                                                           | Everything is a principal; the task records the human who assigned the agent                                                                                                     | Proposed |
+| `issues.read`, `issues.write` and `issues.manage`, from a repository's roles; Members and Guests hold none                                                  | Least privilege: nobody reads issues about a repository they can't open                                                                                                          | Agreed   |
+| The three held on a repository cover the issues that belong to it, and no others                                                                            | A public repository shows its issues to everyone, and a repository role can let someone follow one repository's work, without either reaching the organization's other plans     | Agreed   |
+| A branch has any number of issues, fixes or part of; its name links its first key, its description all keys; no text undoes a hand link, unlink or verb     | A branch often fixes one issue and moves others along ([issue management](./issue-management.mdx#branches-link-to-issues)); the person decides over the pattern                  | Agreed   |
+| Names and descriptions link when the push worker processes the branch's push, when a description is saved, and when the issue they name is created          | Keeps pushes as fast as before; a branch pushed before its issue still links                                                                                                     | Proposed |
+| Comments are a chat whose subject is the issue; tasks are agents' tasks naming the issue                                                                    | One message model and one task model, agreed with [KFIRS-215](https://cobranch.app/kfirs/issues/KFIRS-215)                                                                       | Agreed   |
+| An issue's comments take the issue's permissions, with no anchor                                                                                            | Who reads an issue reads what is said about it; its branches may be in several repositories, so no file is its                                                                   | Proposed |
+| Labels are a repository's, which starts out with eight; `issues.write` adds and sets them, at most 20 an issue, and `issues.manage` changes them            | Every repository can say what is a bug from its first issue, and its people shape the rest. Rejected: one set for the organization, as at first, which only an Owner could shape | Proposed |
+| A label's rename or new colour changes each issue that carries it                                                                                           | An issue's ETag then changes, so a client that cached it reads the new name; a description shows on no issue, so its change touches none                                         | Proposed |
+| Sub-issues, relations, cycles and projects, custom statuses, notifications and search come later; estimates came with ENG-650                               | Keeps this slice to issues, their branches, labels and agents                                                                                                                    | Proposed |
 
 ## Rollout
 
@@ -613,7 +632,7 @@ flowchart TD
   Pull requests 1 to 3 need nothing but `main`. The fourth comes in two: comments on the branch chats `main` has, and agents once [KFIRS-215](https://cobranch.app/kfirs/issues/KFIRS-215)’s tasks merge; the last says Closes [KFIRS-217](https://cobranch.app/kfirs/issues/KFIRS-217).
 </Flow>
 
-Nothing changes for an operator: no workload, no chart value. An organization's existing members get the new permissions through the built-in roles; custom roles get them only when someone adds them. Demo data seeds Acme's issues in every status, priority and repository, a few of them changed since, five labels on them, and one of Globex's with a label of its own, so a preview shows the pages at once.
+Nothing changes for an operator: no workload, no chart value. An organization's existing members get the new permissions through the built-in roles; custom roles get them only when someone adds them. Demo data seeds Acme's issues in every status, priority and repository, a few of them changed since, labels on them, some of their own beside the built-in ones, so a preview shows the pages at once.
 
 ## Open questions
 

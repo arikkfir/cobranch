@@ -15,9 +15,7 @@ import (
 
 // file has by file an issue, and answers its number.
 func (s *story) file(ctx context.Context, by string, in issues.Input, labels ...string) (int, error) {
-	for _, name := range labels {
-		in.LabelIDs = append(in.LabelIDs, s.labels[name])
-	}
+	in.LabelIDs = append(in.LabelIDs, s.labelIDs(in.RepositoryID, labels...)...)
 	issue, err := s.issues.Create(ctx, s.people[by].User, s.org.ID, in)
 	return issue.Number, wrap("filing "+in.Title, err)
 }
@@ -104,6 +102,9 @@ func (s *story) pushFirstCommits(ctx context.Context) (err error) {
 		return err
 	}
 	if s.storefront, err = s.repository(ctx, "storefront", "Storefront", "The shop where people order fruit boxes"); err != nil {
+		return err
+	}
+	if err := s.nameLabels(ctx); err != nil {
 		return err
 	}
 	for _, subject := range []string{theo, ines} {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,10 +14,10 @@ import (
 	"cobranch.dev/internal/services/issues"
 )
 
-// Labels lists the organization's labels by name, with how many issues in the scopes of issueScopeIDs carry each, or
-// of all of them for nil (issues.LabelStore).
-func (s *IssueStore) Labels(ctx context.Context, orgID uuid.UUID, issueScopeIDs []uuid.UUID) ([]issues.Label, error) {
-	rows, err := s.db.In(orgID).OrganizationLabels(ctx, issueScopeIDs, orgID)
+// Labels lists the labels of the organization's repositories by name, or those of repoID's alone unless it is nil, as
+// far as issueScopeIDs reaches (issues.LabelStore).
+func (s *IssueStore) Labels(ctx context.Context, orgID uuid.UUID, repoID *uuid.UUID, issueScopeIDs []uuid.UUID) ([]issues.Label, error) {
+	rows, err := s.db.In(orgID).OrganizationLabels(ctx, issueScopeIDs, orgID, repoID)
 	if err != nil {
 		return nil, fmt.Errorf("listing the labels: %w", err)
 	}
@@ -27,8 +28,7 @@ func (s *IssueStore) Labels(ctx context.Context, orgID uuid.UUID, issueScopeIDs 
 	return out, nil
 }
 
-// Label finds one of the organization's labels, counted as Labels counts it, or issues.ErrLabelNotFound
-// (issues.LabelStore).
+// Label finds one of the labels that Labels lists, or issues.ErrLabelNotFound (issues.LabelStore).
 func (s *IssueStore) Label(ctx context.Context, orgID, labelID uuid.UUID, issueScopeIDs []uuid.UUID) (issues.Label, error) {
 	row, err := s.db.In(orgID).LabelByID(ctx, issueScopeIDs, orgID, labelID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -40,11 +40,24 @@ func (s *IssueStore) Label(ctx context.Context, orgID, labelID uuid.UUID, issueS
 	return labelOf(row.Label, row.Issues), nil
 }
 
-// LabelsOf finds those of ids that are the organization's labels, by name (issues.LabelStore).
-func (s *IssueStore) LabelsOf(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]issues.IssueLabel, error) {
-	rows, err := s.db.In(orgID).OrganizationLabelsOf(ctx, orgID, ids)
+// LabelsOf finds those of ids that are the repository's labels, by name (issues.LabelStore).
+func (s *IssueStore) LabelsOf(ctx context.Context, orgID, repoID uuid.UUID, ids []uuid.UUID) ([]issues.IssueLabel, error) {
+	rows, err := s.db.In(orgID).RepositoryLabelsOf(ctx, orgID, repoID, ids)
 	if err != nil {
 		return nil, fmt.Errorf("finding the labels: %w", err)
+	}
+	out := make([]issues.IssueLabel, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, issues.IssueLabel{ID: r.ID, Name: r.Name, Color: issues.Color(r.Color)})
+	}
+	return out, nil
+}
+
+// LabelsNamedAs finds the repository's labels that have the names of the labels ids, by name (issues.LabelStore).
+func (s *IssueStore) LabelsNamedAs(ctx context.Context, orgID, repoID uuid.UUID, ids []uuid.UUID) ([]issues.IssueLabel, error) {
+	rows, err := s.db.In(orgID).RepositoryLabelsNamedAs(ctx, orgID, repoID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("finding the labels of the same names: %w", err)
 	}
 	out := make([]issues.IssueLabel, 0, len(rows))
 	for _, r := range rows {
@@ -57,9 +70,8 @@ func (s *IssueStore) LabelsOf(ctx context.Context, orgID uuid.UUID, ids []uuid.U
 // for actor (issues.LabelStore).
 func (s *IssueStore) CreateLabel(ctx context.Context, actor uuid.UUID, label issues.Label) (issues.Label, error) {
 	err := s.db.In(label.OrgID).Transact(ctx, "creating the label", actor, func(ctx context.Context, q *queries.Queries) error {
-		if err := q.InsertLabel(ctx, queries.InsertLabelParams{ID: label.ID, OrgID: label.OrgID, Name: label.Name, Color: string(label.Color),
-			Description: label.Description, CreatedAt: label.CreatedAt}); err != nil {
-			return fmt.Errorf("inserting the label: %w", err)
+		if err := insertLabel(ctx, q, label); err != nil {
+			return err
 		}
 		return labelEvent(ctx, q, actor, "label.created", label)
 	})
@@ -67,6 +79,30 @@ func (s *IssueStore) CreateLabel(ctx context.Context, actor uuid.UUID, label iss
 		return issues.Label{}, taken(err)
 	}
 	return label, nil
+}
+
+// insertLabel records the label, in the transaction q runs in.
+func insertLabel(ctx context.Context, q *queries.Queries, label issues.Label) error {
+	if err := q.InsertLabel(ctx, queries.InsertLabelParams{ID: label.ID, OrgID: label.OrgID, RepoID: label.RepoID, Name: label.Name, Color: string(label.Color),
+		Description: label.Description, CreatedAt: label.CreatedAt}); err != nil {
+		return fmt.Errorf("inserting label %q: %w", label.Name, err)
+	}
+	return nil
+}
+
+// insertBuiltInLabels gives a repository that is being created, at, the labels it starts out with, in the transaction q
+// runs in.
+func insertBuiltInLabels(ctx context.Context, q *queries.Queries, orgID, repoID uuid.UUID, at time.Time) error {
+	for _, l := range issues.BuiltInLabels {
+		id, err := uuid.NewV7()
+		if err != nil {
+			return fmt.Errorf("making an ID: %w", err)
+		}
+		if err := insertLabel(ctx, q, issues.Label{ID: id, OrgID: orgID, RepoID: repoID, Name: l.Name, Color: l.Color, Description: l.Description, CreatedAt: at}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UpdateLabel writes the label's fields over the one at version, counts a change on the issues that carry it when its
@@ -138,7 +174,7 @@ func taken(err error) error {
 
 // labelEvent appends an event about the label at its organization, as actor.
 func labelEvent(ctx context.Context, q *queries.Queries, actor uuid.UUID, kind string, label issues.Label) error {
-	return orgEvent(ctx, q, &label.OrgID, actor, kind, label.ID, map[string]any{"name": label.Name, "color": label.Color})
+	return orgEvent(ctx, q, &label.OrgID, actor, kind, label.ID, map[string]any{"name": label.Name, "color": label.Color, "repositoryID": label.RepoID})
 }
 
 // relabel makes the issue carry exactly the labels, in the transaction q runs in.
@@ -158,7 +194,7 @@ func relabel(ctx context.Context, q *queries.Queries, issueID uuid.UUID, labels 
 
 // labelOf is the domain's view of a labels row, which count issues carry.
 func labelOf(l queries.Label, count int64) issues.Label {
-	return issues.Label{ID: l.ID, OrgID: l.OrgID, Name: l.Name, Color: issues.Color(l.Color), Description: l.Description, IssueCount: int(count),
+	return issues.Label{ID: l.ID, OrgID: l.OrgID, RepoID: l.RepoID, Name: l.Name, Color: issues.Color(l.Color), Description: l.Description, IssueCount: int(count),
 		CreatedAt: l.CreatedAt, UpdatedAt: l.UpdatedAt, Version: l.Version}
 }
 

@@ -1,197 +1,125 @@
-// Tests of the labels' dialog (lib/labels.js): what it says of the labels to whom may change them and to whom may not,
-// where each leads, and how one is made, changed and deleted. How a Dialog lists things is in overlay.test.js. Run with
+// Tests of the menu in which issues' labels are picked (lib/labels.js): which labels it offers, what it says in their place,
+// what picking them saves, for one issue and for several, and making one there. Run with
 // `node --test web/console/tests/`.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { answers, hold, problemCodes, sent, settled, statuses } from "./support/shell.js";
+import { answers, problemCodes, sent, settled, statuses } from "./support/shell.js";
 
-globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
-const { labelsLink, openLabels } = await import("../public/assets/lib/labels.js");
+const { issueLabelsMenu, labelsPatch } = await import("../public/assets/lib/labels.js");
 const { closeMenu } = await import("../public/assets/lib/menu.js");
+const { ghostButton } = await import("../public/assets/lib/ui/actions.js");
 
-const { body } = document, org = { slug: "acme", name: "Acme" }, path = "/orgs/acme/labels";
-const bug = { id: "l1", name: "bug", color: "red", description: "What is wrong", version: 3, issues: 2 }, docs = { id: "l2", name: "docs", color: "gray", description: "", version: 1, issues: 1 };
-const gifts = { id: "l3", name: "gifts", color: "blue", description: "", version: 1, issues: 0 };
-// pageOf is a page of issues that holds labels, whose viewer holds held at the organization, and every permission on its issue.
-const pageOf = (labels, ...held) => ({ org, can: (p, about = { number: 1 }) => held.includes(p) || !!about, choices: { labels: [...labels] } });
+const { body } = document, path = "/orgs/acme/labels", web = { id: "r1", slug: "web" }, docs = { id: "r2", slug: "docs" };
+const label = (id, name, { id: repositoryID }) => ({ id, name, color: "gray", description: "", repositoryID });
+const bug = label("l1", "Bug", web), speed = label("l2", "Performance", web), bugOfDocs = label("l3", "bug", docs), pages = label("l4", "Pages", docs), gifts = label("l9", "Gifts", web);
+const issueOf = (number, repository, ...labels) => ({ number, repository, labels });
 const wordsOf = (el) => el.textContent.replace(/\s+/g, " ").trim();
-const rowsOf = (el) => el.querySelectorAll(".dialog-row");
-const listed = (el) => rowsOf(el).map((row) => [".dialog-row-tag", ".dialog-row-words", ".dialog-row-aside"].map((part) => wordsOf(row.querySelector(part))));
-const saidIn = (el) => wordsOf(el.querySelector(".dialog-body > p"));
-const refusalOf = (el) => (el.querySelector("[role=alert]").hidden ? null : wordsOf(el.querySelector("[role=alert]")));
-const until = async () => { for (let turn = 0; turn < 6; turn++) await settled(); };
-// opened is the dialog over page once it read the labels.
-async function opened(page, changed) {
-  const el = openLabels(page, changed);
-  await until();
-  return el;
+const rows = () => body.querySelectorAll(".menu .menu-item");
+const marks = () => rows().map((row) => [wordsOf(row), row.getAttribute("aria-checked")]);
+const notes = () => body.querySelectorAll(".menu .menu-note").map(wordsOf);
+const pick = async (words) => { rows().find((row) => wordsOf(row) === words).click(); await settled(); };
+function type(words) {
+  const search = body.querySelector(".menu input[type=search]");
+  search.value = words;
+  search.dispatchEvent({ type: "input" });
 }
-const submit = async (form) => { form.requestSubmit(); await until(); };
-// choose picks color in el.
-const choose = (el, color) => el.querySelectorAll(".swatch > input").forEach((input) => {
-  input.checked = input.value === color;
-  if (input.checked) input.dispatchEvent({ type: "change", bubbles: true });
-});
-// openMore picks the row of words in the menu of the label at n, and answers the dialog that it opens.
-function openMore(el, n, words) {
-  rowsOf(el)[n].querySelector("button").click();
-  body.querySelector(".menu").querySelectorAll(".menu-item").find((row) => wordsOf(row) === words).click();
-  return body.querySelectorAll("dialog").at(-1);
+// opened opens the menu of issues, for a viewer who writes the issues of the repositories of writableIDs. It answers the
+// patches that it saved, one of each issue, and the labels that the page knows.
+function opened(issues, { labels = [bug, speed, bugOfDocs, pages], writableIDs = ["r1", "r2"] } = {}) {
+  const button = ghostButton("Labels"), saved = [], known = [...labels];
+  issueLabelsMenu(button, issues, { org: { slug: "acme" }, can: (p, about) => p === "issues.write" && writableIDs.includes(about?.repository?.id), choices: { labels: known } },
+    async (patchOf) => { saved.push(...issues.map(patchOf)); }, (picked) => picked.map((l) => l.name).join());
+  body.replaceChildren(button);
+  button.click();
+  return { button, saved, known };
 }
 
 beforeEach(() => {
   closeMenu();
-  body.querySelectorAll("dialog").forEach((el) => el.close());
   sent.length = 0;
-  for (const known of [statuses, problemCodes]) for (const path of Object.keys(known)) delete known[path];
-  answers[path] = { labels: [bug, docs], id: "l3" };
+  for (const known of [statuses, problemCodes]) for (const refused of Object.keys(known)) delete known[refused];
+  answers[path] = gifts;
 });
 
-test("the labels, to whom may change them, to whom may not, and before there is one", async (t) => {
-  const rows = [["bug", "What is wrong", "2 issues"], ["docs", "", "1 issue"]];
+test("the labels that the menu offers, and what it says of them", async (t) => {
+  const reader = { writableIDs: [] };
   const cases = [
-    { name: "a manager", labels: [bug, docs], held: ["issues.manage"], says: "Two labels, shared by every repository. Click one to see its issues.", rows, names: ["More for bug", "More for docs"], adds: true },
-    { name: "a reader", labels: [bug, docs], held: [], says: "Two labels, shared by every repository. Click one to see its issues.", rows, names: [], adds: false },
-    { name: "a single one", labels: [bug], held: [], says: "One label, shared by every repository. Click it to see its issues.", rows: rows.slice(0, 1), names: [], adds: false },
-    { name: "none yet, to a manager", labels: [], held: ["issues.manage"], says: "No labels yet. A label tags issues to find them by: make the first.", rows: [], names: [], adds: true },
-    { name: "none yet, to a reader", labels: [], held: [], says: "Nobody has made a label yet.", rows: [], names: [], adds: false },
+    { name: "those of the issue's repository, with those it carries checked", issues: [issueOf(1, web, bug)], marks: [["Bug", "true"], ["Performance", "false"]] },
+    { name: "found by a part of their names, in any case", issues: [issueOf(1, web)], typed: "PERF", ...reader, marks: [["Performance", "false"]] },
+    { name: "one of the name typed: none to make", issues: [issueOf(1, web)], typed: "bug", marks: [["Bug", "false"]] },
+    { name: "none of the name typed: one to make, after those that hold it", issues: [issueOf(1, web)], typed: " per ", marks: [["Performance", "false"], ["New label “per”", null]] },
+    { name: "none of the name typed, to whom may make none", issues: [issueOf(1, web)], typed: "gifts", ...reader, marks: [], notes: ["No label is named “gifts”."] },
+    { name: "a name with a comma, which separates names in a filter", issues: [issueOf(1, web)], typed: "a, b", marks: [], notes: ["A label’s name holds no comma."] },
+    { name: "no label yet, to whom may make one", issues: [issueOf(1, web)], labels: [], marks: [], notes: ["No labels yet. Type a name to make the first."] },
+    { name: "no label yet, to whom may make none", issues: [issueOf(1, web)], labels: [], ...reader, marks: [], notes: ["No labels yet."] },
+    { name: "of two repositories, the names that both have, and none to make", issues: [issueOf(1, web, bug), issueOf(2, docs)], marks: [["Bug", "mixed"]] },
+    { name: "of two repositories, a label that both carry", issues: [issueOf(1, web, bug), issueOf(2, docs, bugOfDocs)], typed: "b", marks: [["Bug", "true"]] },
+    { name: "of an issue read alone, those of the repository whose labels it carries", issues: [issueOf(1, undefined, bug)], ...reader, marks: [["Bug", "true"], ["Performance", "false"]] },
+    { name: "of an issue read alone that carries none: none", issues: [issueOf(1, undefined)], ...reader, marks: [], notes: ["Only who reads its repository can pick its first label."] },
   ];
-  for (const { name, labels, held, says, rows, names, adds } of cases) {
-    await t.test(name, async () => {
-      answers[path] = { labels };
-      const el = await opened(pageOf([], ...held));
-      assert.deepEqual([wordsOf(el.querySelector(".dialog-title")), saidIn(el), listed(el)], ["Labels of Acme", says, rows]);
-      assert.deepEqual(rowsOf(el).flatMap((row) => row.querySelectorAll("button").map((button) => button.getAttribute("aria-label"))), names);
-      assert.deepEqual([!!el.querySelector(".dialog-add"), el.querySelector(".dialog-rows").hidden, !!el.querySelector(".dialog-actions")], [adds, !labels.length, false]);
+  for (const { name, issues, typed, marks: wantMarks, notes: wantNotes = [], ...options } of cases) {
+    await t.test(name, () => {
+      opened(issues, options);
+      if (typed) type(typed);
+      assert.deepEqual([marks(), notes()], [wantMarks, wantNotes]);
     });
   }
 });
 
-test("a link to the labels opens them over the page, and shows those it knows until the API answers", async () => {
-  const page = pageOf([docs]), link = labelsLink(page);
-  assert.equal(link.href, "/acme/issues/labels");
-  link.onclick({ preventDefault() {} });
-  const el = body.querySelector("dialog");
-  assert.deepEqual(listed(el).map(([name]) => name), ["docs"]);
-  await until();
-  assert.deepEqual([listed(el).map(([name]) => name), page.choices.labels], [["bug", "docs"], [bug, docs]]);
+test("what is picked is saved once, as the menu closes, with each issue's own repository's labels", async (t) => {
+  const cases = [
+    { name: "one for another", issues: [issueOf(1, web, bug)], picks: ["Bug", "Performance"], saved: [{ labelIDs: ["l2"] }] },
+    { name: "one for another on an issue read alone", issues: [issueOf(1, undefined, bug)], picks: ["Bug", "Performance"], saved: [{ labelIDs: ["l2"] }] },
+    { name: "picked and let go again: nothing", issues: [issueOf(1, web)], picks: ["Bug", "Bug"], saved: [] },
+    { name: "a mixed one goes to every issue", issues: [issueOf(1, web, bug), issueOf(2, docs, pages)], picks: ["Bug"], saved: [null, { labelIDs: ["l4", "l3"] }] },
+    { name: "a mixed one, then none", issues: [issueOf(1, web, speed, bug), issueOf(2, docs)], picks: ["Bug", "Bug"], saved: [{ labelIDs: ["l2"] }, null] },
+  ];
+  for (const { name, issues, picks, saved: want } of cases) {
+    await t.test(name, async () => {
+      const { saved } = opened(issues);
+      for (const words of picks) await pick(words);
+      assert.deepEqual(saved, []);
+      closeMenu();
+      await settled();
+      assert.deepEqual(saved, want);
+    });
+  }
 });
 
-test("the focus starts on the first label, or on the name of the first to make", async () => {
-  const focused = async (...held) => { await opened(pageOf(answers[path].labels, ...held)); return document.activeElement; };
-  assert.equal(wordsOf(await focused("issues.manage")), "bug");
-  assert.equal(wordsOf(await focused()), "bug");
-  answers[path] = { labels: [] };
-  assert.equal((await focused("issues.manage")).getAttribute("aria-label"), "Name of a new label");
-});
-
-test("what has the focus keeps it as the labels are read, also where one was added over it", async () => {
-  const el = openLabels(pageOf([docs], "issues.manage"));
-  rowsOf(el)[0].querySelector("button").focus();
-  await until();
-  assert.deepEqual([listed(el).map(([name]) => name), document.activeElement === rowsOf(el)[1].querySelector("button")], [["bug", "docs"], true]);
-});
-
-test("a slow read's answer never takes the place of a later one's, in the dialog that asked or in the next", async () => {
-  const page = pageOf([bug, docs], "issues.manage"), release = hold(path, 1), el = openLabels(page), form = el.querySelector(".dialog-add");
+test("Escape saves nothing", async () => {
+  const { saved } = opened([issueOf(1, web)]);
+  await pick("Bug");
+  body.querySelector(".menu input[type=search]").dispatchEvent({ type: "keydown", key: "Escape", bubbles: true, preventDefault() {} });
   await settled();
-  form.querySelector(".dialog-add-name").value = "gifts";
-  answers[path] = { labels: [bug, docs, gifts], id: "l3" };
-  await submit(form);
-  el.close();
-  const next = await opened(page);
-  release();
-  await until();
-  assert.deepEqual([listed(el).length, listed(next).length, page.choices.labels], [3, 3, [bug, docs, gifts]]);
+  assert.deepEqual([saved, body.querySelector(".menu")], [[], null]);
 });
 
-test("the labels' address opens them over the view All issues, which then has its own", async (t) => {
-  const { allowed, crumbs, default: draw } = await import("../public/assets/pages/org/issues.js");
-  const member = { ...org, viewerPermissions: ["org.read"], viewerIssuePermissions: ["issues.read"] }, main = document.createElement("main"), from = location.href;
-  const all = { id: "all", name: "All issues", builtIn: true, shared: true, definition: { layout: "table", filter: { match: "all", conditions: [] }, groupBy: [], sort: [], properties: ["status"], groupLayout: "grids", emptyGroupsShown: false } };
-  Object.assign(answers, { "/orgs/acme/members": { members: [] }, "/orgs/acme/agents": { agents: [] }, "/orgs/acme/repos": { repositories: [] }, "/orgs/acme/issues": { issues: [] }, "/orgs/acme/issues/groups": { count: 0, groups: [] },
-    "/orgs/acme/issue-views": { views: [all] }, "/orgs/acme/issue-views/all": all });
-  t.mock.method(history, "replaceState", (state, title, address) => { location.href = new URL(address, location.href).href; }); // the view names itself
-  body.append(main);
-  t.after(() => { main.remove(); location.href = from; });
-
-  location.href = "https://cobranch.test/acme/issues/labels";
-  await draw({ org: member, main, can: () => false, sub: "labels", rest: [], head: null });
-  await until();
-  const el = body.querySelector("dialog");
-  assert.deepEqual([location.pathname + location.search, wordsOf(el.querySelector(".dialog-title")), listed(el).length], ["/acme/issues", "Labels of Acme", 2]);
-  assert.deepEqual(crumbs({ org: member, sub: "labels" }), crumbs({ org: member, sub: "new" }));
-  assert.deepEqual([member, { ...member, viewerIssuePermissions: [] }].map((who) => allowed(() => false, "labels", who)), [true, false]);
+test("a name that no label has makes one, checked, which the issue then takes", async () => {
+  const { saved, known } = opened([issueOf(1, web, bug)]);
+  type("Gifts");
+  await pick("New label “Gifts”");
+  await settled();
+  assert.deepEqual([sent, marks(), known.at(-1)], [[["POST", path, { repositoryID: "r1", name: "Gifts", color: "gray", description: "" }]], [["Bug", "true"], ["Performance", "false"], ["Gifts", "true"]], gifts]);
+  closeMenu();
+  await settled();
+  assert.deepEqual(saved, [{ labelIDs: ["l1", "l9"] }]);
 });
 
-test("a label opens its issues, and the dialog is over", async () => {
-  const el = await opened(pageOf([]));
-  const tag = rowsOf(el)[0].querySelector("a");
-  const { pathname, searchParams } = new URL(tag.getAttribute("href"), location.href);
-  assert.deepEqual([pathname, JSON.parse(searchParams.get("filter")).conditions], ["/acme/issues", [{ property: "labels", operator: "is", values: ["l1"] }]]);
-  tag.dispatchEvent({ type: "click", metaKey: true });
-  assert.equal(body.contains(el), true);
-  tag.click();
-  assert.equal(body.contains(el), false);
+test("the menu says why a label couldn't be made", async () => {
+  statuses[path] = 403;
+  const { saved } = opened([issueOf(1, web)]);
+  type("Gifts");
+  await pick("New label “Gifts”");
+  await settled();
+  assert.deepEqual([rows().length, notes().length, saved], [0, 1, []]);
 });
 
-test("the row at the foot makes a label, says why it couldn't, and is ready for the next", async () => {
-  let changedCount = 0;
-  const page = pageOf([], "issues.manage"), el = await opened(page, () => changedCount++), form = el.querySelector(".dialog-add"), name = form.querySelector(".dialog-add-name");
-  await submit(form);
-  assert.deepEqual([refusalOf(el), sent, document.activeElement], ["Write the name of the label.", [], name]);
-
-  name.value = "Gifts";
-  name.dispatchEvent({ type: "input" });
-  assert.equal(name.value, "gifts");
-  Object.assign(statuses, { [path]: 409 });
-  Object.assign(problemCodes, { [path]: "label.taken" });
-  await submit(form);
-  assert.deepEqual([refusalOf(el), name.value, changedCount], ["There is a label of that name already.", "gifts", 0]);
-
-  delete statuses[path];
-  sent.length = 0;
-  answers[path] = { labels: [bug, docs, gifts], id: "l3" };
-  choose(form, "green");
-  await submit(form);
-  assert.deepEqual(sent, [["POST", path, { name: "gifts", color: "green", description: "" }]]);
-  assert.deepEqual([refusalOf(el), name.value, document.activeElement, listed(el).length, changedCount], [null, "", name, 3, 1]);
-  assert.deepEqual(page.choices.labels, [bug, docs, gifts]);
-});
-
-test("Edit changes a label from the version read, and says what its colour reads as", async () => {
-  let changedCount = 0;
-  const el = await opened(pageOf([], "issues.manage"), () => changedCount++), edit = openMore(el, 0, "Edit");
-  assert.equal(wordsOf(edit.querySelector(".dialog-title")), "Edit label");
-  const [name, description] = ["name", "description"].map((field) => edit.querySelector(`[name="${field}"]`));
-  assert.deepEqual([name.value, description.value], ["bug", "What is wrong"]);
-  assert.match(wordsOf(edit), /Red reads as a bug\./);
-  choose(edit, "yellow");
-  assert.match(wordsOf(edit), /Yellow reads as a warning\./);
-  name.value = "defect";
-  answers[path] = { labels: [{ ...bug, name: "defect" }, docs] };
-  answers[path + "/l1"] = {};
-  await submit(edit.querySelector("form"));
-  assert.deepEqual(sent, [["PATCH", path + "/l1", { name: "defect", color: "yellow", description: "What is wrong" }]]);
-  assert.deepEqual([body.contains(edit), listed(el)[0][0], changedCount, document.activeElement], [false, "defect", 1, rowsOf(el)[0].querySelector("button")]);
-});
-
-test("Delete says which issues lose the label, and the focus goes to the one in its place", async (t) => {
+test("labelsPatch", async (t) => {
   const cases = [
-    { name: "the first, on two issues", labels: [bug, docs], n: 0, asks: "It comes off its 2 issues.", focused: "More for docs" },
-    { name: "the last, on one", labels: [bug, docs], n: 1, asks: "It comes off its issue.", focused: "More for bug" },
-    { name: "the only one, on none", labels: [gifts], n: 0, asks: "No issue carries it.", focused: "Name of a new label" },
+    { name: "adds after those the issue has", labelIDs: ["a"], added: ["b"], removed: [], want: { labelIDs: ["a", "b"] } },
+    { name: "removes", labelIDs: ["a", "b"], added: [], removed: ["a"], want: { labelIDs: ["b"] } },
+    { name: "one for another", labelIDs: ["a"], added: ["b"], removed: ["a"], want: { labelIDs: ["b"] } },
+    { name: "changes nothing where the issue has it already", labelIDs: ["a"], added: ["a"], removed: ["b"], want: null },
   ];
-  for (const { name, labels, n, asks, focused } of cases) {
-    await t.test(name, async () => {
-      answers[path] = { labels };
-      sent.length = 0;
-      const el = await opened(pageOf([], "issues.manage")), asked = openMore(el, n, "Delete");
-      assert.deepEqual([wordsOf(asked.querySelector(".dialog-title")), saidIn(asked)], ["Delete " + labels[n].name + "?", asks]);
-      answers[path] = { labels: labels.filter((l) => l !== labels[n]) };
-      answers[path + "/" + labels[n].id] = {};
-      await submit(asked.querySelector("form"));
-      assert.deepEqual([sent, listed(el).length, document.activeElement.getAttribute("aria-label")], [[["DELETE", path + "/" + labels[n].id, undefined]], labels.length - 1, focused]);
-    });
-  }
+  for (const c of cases) await t.test(c.name, () => assert.deepEqual(labelsPatch(c.labelIDs, c.added, c.removed), c.want));
 });
