@@ -7,8 +7,6 @@ import { answers, sent, settled, statuses } from "./support/shell.js";
 
 globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
 const { askedOf, newIssueLink, openNewIssue } = await import("../public/assets/lib/newissue.js");
-const { issueContext } = await import("../public/assets/lib/issue.js");
-const { issueCan } = await import("../public/assets/lib/issues.js");
 const { closeMenu } = await import("../public/assets/lib/menu.js");
 const { setMe } = await import("../public/assets/lib/state.js");
 setMe({ id: "u9" });
@@ -18,7 +16,7 @@ const web = { id: "r1", slug: "web" }, docs = { id: "r2", slug: "docs" }, handbo
 const ana = { userID: "u1", displayName: "Ana" }, builder = { id: "a1", name: "Builder" }, links = { id: "a2", name: "Links", repositoryID: "r2" };
 // pageOf is a page of issues whose viewer may write issues in web and docs, and holds held at the organization.
 const pageOf = (...held) => ({ org, can: (p, about) => held.includes(p) || (p === "issues.write" && [web, docs].includes(about?.repository)),
-  choices: { members: [ana], agents: [builder, links], agentIDs: new Set(["a1", "a2"]), repositories: [web, docs, handbook], labels: [{ id: "l1", name: "bug", color: "red" }, { id: "l2", name: "docs", color: "gray" }],
+  choices: { members: [ana], agents: [builder, links], agentIDs: new Set(["a1", "a2"]), repositories: [web, docs, handbook], labels: [{ id: "l1", name: "Bug", color: "red", repositoryID: "r1" }, { id: "l2", name: "Docs", color: "gray", repositoryID: "r1" }, { id: "l4", name: "bug", color: "red", repositoryID: "r2" }],
     epics: [{ number: 7, identifier: "ACME-7", title: "Links **open**", open: true }, { number: 9, identifier: "ACME-9", title: "Old work", open: false }] } });
 const wordsOf = (el) => el.textContent.replace(/\s+/g, " ").trim();
 const buttonIn = (el, words) => el.querySelectorAll("button").find((button) => wordsOf(button) === words);
@@ -97,10 +95,12 @@ test("what is set before the issue exists is sent with it, and its page shows", 
   pick(factOf(el, "Priority"), "High");
   pick(factOf(el, "Size"), "S");
   pick(factOf(el, "Assignee"), "Ana");
-  pick(factOf(el, "Labels"), "bug");
+  pick(factOf(el, "Repository"), "web");
+  pick(factOf(el, "Labels"), "Bug");
+  closeMenu();
   pick(factOf(el, "Epic"), "Links openACME-7");
   pick(factOf(el, "Repository"), "web");
-  assert.deepEqual(facts(el), ["Status: Todo", "Priority: High", "Size: S", "Assignee: Ana", "Labels: bug", "Epic: ACME-7 Links open", "Repository: web"]);
+  assert.deepEqual(facts(el), ["Status: Todo", "Priority: High", "Size: S", "Assignee: Ana", "Labels: Bug", "Epic: ACME-7 Links open", "Repository: web"]);
   await submit(el);
   assert.deepEqual(sent, [["POST", issues, { kind: "issue", title: "Links open", description: "At once.", status: "todo", priority: "high", estimate: "s", assigneeID: "u1", epicNumber: 7, repositoryID: "r1", labelIDs: ["l1"] }]]);
   assert.equal(body.contains(el), false);
@@ -122,21 +122,6 @@ test("a draft says what it lacks, one thing at a time, and creates nothing", asy
   write(el, "Links open");
   await submit(el);
   assert.deepEqual([refusalOf(el), document.activeElement, sent], ["Choose the repository that the issue belongs to.", factOf(el, "Repository"), []]);
-});
-
-test("a label is made in lower case, as the Labels dialog makes it, and is no longer than one may be", async () => {
-  const el = openNewIssue(pageOf("issues.manage"), { repositoryID: "r1" });
-  factOf(el, "Labels").click();
-  const search = body.querySelector(".menu input[type=search]");
-  assert.equal(search.getAttribute("maxlength"), "50");
-  search.value = "Gifts";
-  search.dispatchEvent({ type: "input", bubbles: true });
-  assert.deepEqual(rows().map(wordsOf), ["New label “gifts”"]);
-  rows()[0].click();
-  closeMenu();
-  write(el, "Links open");
-  await submit(el);
-  assert.deepEqual(sent.find(([, path]) => path === labels), ["POST", labels, { name: "gifts", color: "gray", description: "" }]);
 });
 
 test("Preview shows a draft as its page will, and Write goes back to the first box that is empty", async (t) => {
@@ -197,44 +182,51 @@ test("an agent that doesn't work in the repository picked since no longer has th
   assert.equal(factOf(el, "Assignee").getAttribute("aria-label"), "Assignee: Nobody yet");
 });
 
-test("a label that nobody made yet is made with the issue, by who may, and once however often it is tried", async () => {
-  const el = openNewIssue(pageOf("issues.manage"), { repositoryID: "r1" });
-  write(el, "Gifts");
+// finding opens the menu of labels of el, and answers what types words in its search.
+function finding(el) {
   factOf(el, "Labels").click();
-  const search = body.querySelector(".menu").querySelector("input"), type = (words) => { search.value = words; search.dispatchEvent({ type: "input" }); };
+  const search = body.querySelector(".menu input[type=search]");
+  return (words) => { search.value = words; search.dispatchEvent({ type: "input" }); return search; };
+}
+
+test("a label that the repository has none of is made with the issue, once however often it is tried", async () => {
+  const el = openNewIssue(pageOf(), { repositoryID: "r1" });
+  write(el, "Gifts");
+  const type = finding(el);
   type("doc");
-  assert.deepEqual(rows().map(wordsOf), ["docs", "New label “doc”"]);
+  assert.deepEqual(rows().map(wordsOf), ["Docs", "New label “doc”"]);
   type("DOCS");
-  assert.deepEqual(rows().map(wordsOf), ["docs"], "a name that a label has makes none");
-  type("gifts");
-  search.dispatchEvent({ type: "keydown", key: "Enter", bubbles: true, preventDefault() {} });
-  assert.deepEqual([rows().map(wordsOf), factOf(el, "Labels").getAttribute("aria-label"), sent], [["bug", "docs", "gifts"], "Labels: gifts", []]);
+  assert.deepEqual(rows().map(wordsOf), ["Docs"], "a name that a label has makes none");
+  type("Gifts").dispatchEvent({ type: "keydown", key: "Enter", bubbles: true, preventDefault() {} });
+  await settled();
+  assert.deepEqual([rows().map(wordsOf), factOf(el, "Labels").getAttribute("aria-label"), sent], [["Bug", "Docs", "Gifts"], "Labels: Gifts", []]);
   statuses[issues] = 500;
   await submit(el);
   assert.equal(refusalOf(el) !== null && body.contains(el), true, "what was written stays");
   delete statuses[issues];
   await submit(el);
-  assert.deepEqual(sent.map(([, path, { name, labelIDs }]) => [path, name ?? labelIDs]), [[labels, "gifts"], [issues, ["l3"]], [issues, ["l3"]]]);
+  assert.deepEqual(sent[0], ["POST", labels, { repositoryID: "r1", name: "Gifts", color: "gray", description: "" }]);
+  assert.deepEqual(sent.map(([, path, { name, labelIDs }]) => [path, name ?? labelIDs]), [[labels, "Gifts"], [issues, ["l3"]], [issues, ["l3"]]]);
 });
 
-test("whoever may not make a label is told who may", async (t) => {
-  const { choices } = pageOf(), managed = { ...web, viewerPermissions: ["issues.read", "issues.write", "issues.manage"] };
-  const epic = { number: 7, identifier: "ACME-7", repository: managed, viewerPermissions: managed.viewerPermissions, version: 1 };
-  const cases = [
-    { name: "from a list", page: pageOf() },
-    { name: "from the page of an epic that they manage alone", page: issueContext({ issue: epic }, { org, can: issueCan(() => false, [managed]), choices: { ...choices, repositories: [managed] } }) },
-  ];
-  for (const { name, page } of cases) {
-    await t.test(name, () => {
-      const el = openNewIssue(page);
-      factOf(el, "Labels").click();
-      const search = body.querySelector(".menu").querySelector("input");
-      search.value = "gifts";
-      search.dispatchEvent({ type: "input" });
-      assert.deepEqual([rows().length, wordsOf(body.querySelector(".menu-note"))], [0, "No label is named “gifts”. Whoever manages issues makes new ones."]);
-      closeMenu();
-    });
-  }
+test("a draft's labels are those of its repository, and follow it to another by their names", async () => {
+  const el = openNewIssue(pageOf());
+  factOf(el, "Labels").click();
+  assert.deepEqual([rows().length, wordsOf(body.querySelector(".menu-note"))], [0, "Choose its repository first: each has labels of its own."]);
+  closeMenu();
+  pick(factOf(el, "Repository"), "web");
+  const type = finding(el);
+  ["Bug", "Docs"].forEach((name) => rows().find((row) => wordsOf(row) === name).click());
+  type("Gifts");
+  rows().at(-1).click();
+  await settled();
+  closeMenu();
+  assert.equal(factOf(el, "Labels").getAttribute("aria-label"), "Labels: Bug, Docs, Gifts");
+  pick(factOf(el, "Repository"), "docs");
+  assert.equal(factOf(el, "Labels").getAttribute("aria-label"), "Labels: bug, Gifts");
+  write(el, "Gifts");
+  await submit(el);
+  assert.deepEqual(sent.map(([, , { repositoryID, labelIDs }]) => [repositoryID, labelIDs]), [["r2", undefined], ["r2", ["l4", "l3"]]]);
 });
 
 test("a draft with words in it asks before they go, and an empty one closes", async () => {

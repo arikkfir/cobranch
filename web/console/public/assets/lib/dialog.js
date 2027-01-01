@@ -7,9 +7,9 @@ import { showBusy, showReady } from "./ui/actions.js";
 import { copyField } from "./ui/forms.js";
 import { dialog, dialogNote } from "./ui/overlay.js";
 
-// firstStops are where the focus starts in a dialog in which nothing asks for it: its first field, the first thing that it
-// lists, the name of the first it is to list, or the first of its actions, which does nothing yet.
-const firstStops = [".dialog-body :is(input, select, textarea):enabled", ".dialog-rows a", ".dialog-add input", ".dialog-actions > button"];
+// firstStops are where the focus starts in a dialog in which nothing asks for it: its first field, or the first of its
+// actions, which does nothing yet.
+const firstStops = [".dialog-body :is(input, select, textarea):enabled", ".dialog-actions > button"];
 
 // showDialog shows el, a dialog, over the page, with the focus on what asks for it, else on the first of firstStops.
 // What is open over the page closes, and the dialog does as Back or Forward takes its viewer to another page, unless only its button closes it, or isBusy answers that its action runs. It answers el,

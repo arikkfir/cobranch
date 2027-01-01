@@ -4,7 +4,7 @@
    Principal card and Agent card, which those of lib/ui/people.js write. No page writes them. */
 
 /* The tones: --status-fg for a word and its icon, --status-bg for the tint under them, --status-solid for an icon that
-   stands before a name. Violet is agents' alone. Merged is ink, since what merged is final. On a tinted ground --fill-bg
+   stands before a name. Violet is agents' alone, and orange, teal and pink are labels'. Merged is ink, since what merged is final. On a tinted ground --fill-bg
    takes the place of bg/sunken, and on a ground of status/info/bg itself --fill-info-bg that of Info's tint: neither would
    show there. */
 .pill-neutral, .status-word-neutral, .status-icon-neutral, .status-disc-neutral { --status-fg: var(--color-fg-muted); --status-bg: var(--fill-bg, var(--color-bg-sunken)); --status-solid: var(--color-fg-subtle); }
@@ -13,6 +13,9 @@
 .pill-warning, .status-word-warning, .status-icon-warning, .status-disc-warning { --status-fg: var(--color-status-warning-fg); --status-bg: var(--color-status-warning-bg); --status-solid: var(--color-status-warning-solid); }
 .pill-danger, .status-word-danger, .status-icon-danger, .status-disc-danger { --status-fg: var(--color-status-danger-fg); --status-bg: var(--color-status-danger-bg); --status-solid: var(--color-status-danger-solid); }
 .pill-ai, .status-word-ai, .status-icon-ai, .status-disc-ai { --status-fg: var(--color-status-ai-fg); --status-bg: var(--color-status-ai-bg); --status-solid: var(--color-status-ai-solid); }
+.pill-orange { --status-fg: var(--color-label-orange-fg); --status-bg: var(--color-label-orange-bg); }
+.pill-teal { --status-fg: var(--color-label-teal-fg); --status-bg: var(--color-label-teal-bg); }
+.pill-pink { --status-fg: var(--color-label-pink-fg); --status-bg: var(--color-label-pink-bg); }
 .pill-quiet { --status-fg: var(--color-fg-muted); --status-bg: var(--color-bg-canvas); }
 .pill-merged, .status-disc-merged { --status-fg: var(--color-fg-inverse); --status-bg: var(--color-bg-inverse); }
 .status-word-merged, .status-icon-merged { --status-fg: var(--color-status-merged-fg); --status-solid: var(--color-status-merged-fg); }

@@ -17,7 +17,7 @@ import { codeChip, key, pill, statusDisc, statusIcon, statusWord } from "./ui/st
 // tones are the tones of the status language, by the names Figma gives them.
 const tones = { Neutral: "neutral", Info: "info", Success: "success", Warning: "warning", Danger: "danger", AI: "ai" };
 const wordTones = { ...tones, Merged: "merged" };
-const pillTones = { ...tones, Quiet: "quiet", Merged: "merged" };
+const pillTones = { ...tones, Quiet: "quiet", Merged: "merged", Orange: "orange", Teal: "teal", Pink: "pink" };
 // opened are the attributes of a specimen that opens something, at rest or in the state it holds.
 const opened = (state) => ({ href: "#", "data-held": state });
 const row = (...specimens) => h("div", { class: "specimens-row" }, specimens);

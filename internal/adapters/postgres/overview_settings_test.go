@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"cobranch.dev/internal/services/auth"
+	"cobranch.dev/internal/services/issues"
 	"cobranch.dev/internal/services/overview"
 )
 
@@ -79,7 +80,9 @@ func TestRepositorySettingsCounts(t *testing.T) {
 	}
 	const mirrored = `INSERT INTO mirrors (id, org_id, repo_id, principal_id, url, host, username, visibility, on_drift, state, sync, protection)
 		VALUES (gen_random_uuid(), $1, $2, $3, $4, 'git', 'git', 'private', 'repair', $5, $6, $7)`
-	var want overview.RepositorySettingsCounts
+	// Creating the repository gave it the built-in labels.
+	want := overview.RepositorySettingsCounts{Labels: overview.LabelsSummary{LabelCount: int64(len(issues.BuiltInLabels))}}
+	const label = "INSERT INTO labels (id, org_id, repo_id, name) VALUES ($1, $2, $3, 'Design')"
 	for _, step := range []struct {
 		name, change string
 		args         []any
@@ -100,6 +103,8 @@ func TestRepositorySettingsCounts(t *testing.T) {
 		{name: "one that takes others' writes", change: mirrored, args: mirror("active", "in_sync", "broken"), moved: func() { want.Mirrors.MirrorCount++; want.Mirrors.FailingMirrorCount++ }},
 		{name: "one paused after it failed", change: mirrored, args: mirror("paused", "failed", "enforced"), moved: func() { want.Mirrors.MirrorCount++ }},
 		{name: "one being deleted", change: mirrored, args: mirror("deleting", "failed", "enforced")},
+		{name: "a label", change: label, args: []any{uuid.New(), f.acme.ID, f.website.ID}, moved: func() { want.Labels.LabelCount++ }},
+		{name: "a label of another repository's", change: label, args: []any{uuid.New(), f.acme.ID, f.secret.ID}},
 	} {
 		exec(ctx, t, f.pool, step.change, step.args...)
 		if step.moved != nil {

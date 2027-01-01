@@ -158,6 +158,12 @@ type CommitDay struct {
 	PeopleCommitCount int64 `json:"peopleCommitCount"`
 }
 
+// LabelsSummary The labels that a repository's issues are tagged with.
+type LabelsSummary struct {
+	// LabelCount Its labels, the built-in ones that it still has among them.
+	LabelCount int64 `json:"labelCount"`
+}
+
 // Language A programming language, and how much is written in it.
 type Language struct {
 	// Bytes The bytes of the files written in it.
@@ -286,6 +292,9 @@ type RepositorySettingsSummary struct {
 
 	// ArchivePolicy When Cobranch archives its branches by itself; absent before the first push to main, and while main's /cobranch.yaml doesn't parse.
 	ArchivePolicy *externalRef0.ArchivePolicy `json:"archivePolicy,omitempty"`
+
+	// Labels Absent without issues.read on the repository.
+	Labels *LabelsSummary `json:"labels,omitempty"`
 
 	// Mirrors A repository's mirrors, but those being deleted.
 	Mirrors MirrorsSummary `json:"mirrors"`

@@ -47,12 +47,11 @@ const modulePaths = Object.entries({ org: "/acme", repo: "/acme/website", settin
     .filter((file) => file.endsWith(".js")).map((file) => `${parentPath}/${file.slice(0, -".js".length)}`.replace(/\/index$/, "")));
 
 // movedPaths are the modules' paths that lead to another page, each with that page's: one that moved, or one of something,
-// such as a commit, which its path alone doesn't name, or New issue's and Labels', which open over the list. pages.json opens the pages of something that the demo data has: an
+// such as a commit, which its path alone doesn't name, or New issue's, which opens over the list. pages.json opens the pages of something that the demo data has: an
 // agent's by its username, a task's and an archived branch's by their numbers. * is an ID, which each stack makes anew.
 const movedPaths = {
   "/@builder": "/orchard/agents/*",
   "/acme/api-keys": "/acme/settings/api-keys",
-  "/acme/issues/labels": "/acme/issues",
   "/acme/issues/new": "/acme/issues",
   "/acme/members": "/acme/settings/members",
   "/acme/roles": "/acme/settings/roles",

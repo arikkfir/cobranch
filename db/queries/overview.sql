@@ -149,8 +149,8 @@ SELECT
 
 -- RepositorySettingsCounts counts what the parts of the repository's settings hold of its own: its secrets, its mirrors but
 -- those being deleted, those waiting for someone to confirm their first sync and the active ones that failed or whose
--- remote takes others' writes among them, and its webhooks, those whose newest event that was tried wasn't delivered
--- among them.
+-- remote takes others' writes among them, its webhooks, those whose newest event that was tried wasn't delivered
+-- among them, and its issues' labels.
 -- name: RepositorySettingsCounts :one
 SELECT
     (SELECT count(*) FROM secrets s WHERE s.repo_id = @repo_id::uuid)::bigint AS secret_count,
@@ -165,4 +165,5 @@ SELECT
          WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
          ORDER BY d.queued_at DESC, d.id DESC LIMIT 1
      ) newest
-     WHERE w.repo_id = @repo_id::uuid AND newest.state <> 'delivered')::bigint AS failing_webhook_count;
+     WHERE w.repo_id = @repo_id::uuid AND newest.state <> 'delivered')::bigint AS failing_webhook_count,
+    (SELECT count(*) FROM labels l WHERE l.repo_id = @repo_id::uuid)::bigint AS label_count;

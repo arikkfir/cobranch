@@ -41,5 +41,6 @@ Then take the branch to its merge with the `ship-a-branch` skill.
 
 `create_issue` files an issue. It takes `repositoryID`, the `id` that `get_repository` answers: every issue belongs to a repository. Pick the one the work is about, among those where you hold `issues.write`. Everyone who may read that repository's issues reads this one, and in a public repository that is anyone, so say nothing there that shouldn't be public.
 
+- **Label it** with what kind of work it is, such as Bug or New feature: `labelIDs`, from `list_labels` with the repository's ID. Each repository has labels of its own. `create_label` makes one that is missing, if none fits.
 - **Assign it** only to someone who may read it. Cobranch refuses anyone else, with 400 `assignee.unreadable`.
 - **Move it** with `update_issue` and another `repositoryID`, which takes `issues.write` in both. It keeps its number, and the new repository's readers read it from then on. Ask your person before you move one to a public repository.

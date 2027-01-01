@@ -4,47 +4,49 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 
 	"cobranch.dev/db/seeds/queries"
+	issuesservice "cobranch.dev/internal/services/issues"
 )
 
-// demoLabel is a label a demo organization starts with, and the demo issues that carry it, by ID.
-type demoLabel struct {
-	id                uuid.UUID
-	org               demoOrganization
-	name, color, what string
-	issues            []uuid.UUID
+// demoIssueLabels are the built-in labels that each demo issue carries, by name, so the Issues page's tags and label
+// filter show at once, and the Labels settings of each demo repository how many issues carry each.
+var demoIssueLabels = map[uuid.UUID][]string{
+	demoIssues[0].id: {"New feature"},
+	demoIssues[1].id: {"New feature", "Design"},
+	demoIssues[2].id: {"Bug", "Design"},
+	demoIssues[3].id: {"Documentation"},
+	demoIssues[4].id: {"Documentation", "Security"},
+	demoIssues[6].id: {"Maintenance"},
+	demoIssues[7].id: {"Maintenance"},
 }
 
-// demoLabels are Acme's labels in every colour, on most of its issues, some carrying two, and one of Globex's, so the
-// Issues page's chips and label filter show at once, and the Labels page what each is for.
-var demoLabels = []demoLabel{
-	{id: uuid.MustParse("00000000-0000-7000-8000-00000000d401"), org: demoOrganizations[0], name: "Bug", color: "red", what: "Something works wrongly",
-		issues: []uuid.UUID{demoIssues[2].id}},
-	{id: uuid.MustParse("00000000-0000-7000-8000-00000000d402"), org: demoOrganizations[0], name: "Feature", color: "blue", what: "Something new for visitors",
-		issues: []uuid.UUID{demoIssues[0].id, demoIssues[1].id}},
-	{id: uuid.MustParse("00000000-0000-7000-8000-00000000d403"), org: demoOrganizations[0], name: "Docs", color: "green", what: "Guides and policies",
-		issues: []uuid.UUID{demoIssues[3].id, demoIssues[4].id}},
-	{id: uuid.MustParse("00000000-0000-7000-8000-00000000d404"), org: demoOrganizations[0], name: "Design", color: "yellow", what: "How it looks",
-		issues: []uuid.UUID{demoIssues[0].id, demoIssues[2].id}},
-	{id: uuid.MustParse("00000000-0000-7000-8000-00000000d405"), org: demoOrganizations[0], name: "Chore", color: "gray", what: "Upkeep nobody sees",
-		issues: []uuid.UUID{demoIssues[6].id}},
-	{id: uuid.MustParse("00000000-0000-7000-8000-00000000d406"), org: demoOrganizations[1], name: "Finance", color: "green", what: "The books",
-		issues: []uuid.UUID{demoIssues[7].id}},
-}
+// demoDesignLabel is the one label that Acme's website has beside the built-in ones.
+var demoDesignLabel = issuesservice.LabelInput{Name: "Design", Color: issuesservice.ColorYellow, Description: "How it looks"}
 
-// labels seeds the demo labels and puts them on their issues.
+// labels seeds the built-in labels of each demo repository, as creating one does, and puts them on its issues.
 func labels(ctx context.Context, tx *sql.Tx) error {
 	q := queries.New(tx)
-	for _, l := range demoLabels {
-		if err := q.InsertSeedLabel(ctx, queries.InsertSeedLabelParams{ID: l.id, OrgID: l.org.id, Name: l.name, Color: l.color, Description: l.what}); err != nil {
-			return fmt.Errorf("seeding label %q of %s: %w", l.name, l.org.slug, err)
+	for _, r := range demoRepositories {
+		repositoryLabels := issuesservice.BuiltInLabels
+		if r.id == demoRepositories[0].id {
+			repositoryLabels = append([]issuesservice.LabelInput{demoDesignLabel}, repositoryLabels...)
 		}
-		for _, issue := range l.issues {
-			if err := q.InsertSeedIssueLabel(ctx, issue, l.id); err != nil {
-				return fmt.Errorf("putting label %q on issue %s: %w", l.name, issue, err)
+		for _, l := range repositoryLabels {
+			id := uuid.NewSHA1(r.id, []byte(l.Name))
+			if err := q.InsertSeedLabel(ctx, queries.InsertSeedLabelParams{ID: id, OrgID: r.org.id, RepoID: r.id, Name: l.Name, Color: string(l.Color),
+				Description: l.Description}); err != nil {
+				return fmt.Errorf("seeding label %q of %s/%s: %w", l.Name, r.org.slug, r.slug, err)
+			}
+		}
+	}
+	for _, issue := range demoIssues {
+		for _, name := range demoIssueLabels[issue.id] {
+			if err := q.InsertSeedIssueLabel(ctx, issue.id, name); err != nil {
+				return fmt.Errorf("putting labels %s on issue %s: %w", strings.Join(demoIssueLabels[issue.id], ", "), issue.id, err)
 			}
 		}
 	}

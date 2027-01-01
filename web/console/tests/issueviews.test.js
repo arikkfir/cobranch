@@ -24,7 +24,7 @@ const closed = { property: "status", operator: "none_of", values: ["delivered", 
 const choices = {
   members: [{ userID: "u1", displayName: "bea" }, { userID: "u2", displayName: "Al" }],
   agents: [{ id: "a1", name: "Builder" }],
-  labels: [{ id: "l1", name: "bug" }, { id: "l2", name: "Api" }],
+  labels: [{ id: "l1", name: "bug", repositoryID: "r1" }, { id: "l2", name: "Api", repositoryID: "r1" }, { id: "l3", name: "Bug", repositoryID: "r2" }],
   repositories: [{ id: "r1", slug: "web", name: "web" }, { id: "r2", slug: "api", name: "api" }],
   epics: [{ number: 7, identifier: "ACME-7", title: "Billing", open: true }, { number: 9, identifier: "ACME-9", title: "A *public* API", open: true },
     { number: 3, identifier: "ACME-3", title: "Dark mode", open: false }],
@@ -197,7 +197,8 @@ test("conditionWords, sortWords and groupWords", () => {
     { name: "the viewer and someone since gone", c: { property: "assignee", operator: "any_of", values: ["me", "u9"] }, want: ["Assignee", "is", "me, someone"] },
     { name: "nobody, by the viewer's own ID too", c: { property: "assignee", operator: "any_of", values: ["none", "u1"] }, meID: "u1", want: ["Assignee", "is", "nobody, me"] },
     { name: "more than three", c: { property: "priority", operator: "any_of", values: ["urgent", "high", "medium", "low"] }, want: ["Priority", "is", "Urgent, High and 2 more"] },
-    { name: "labels and repositories by name", c: { property: "labels", operator: "is", values: ["l2"] }, want: ["Labels", "is", "Api"] },
+    { name: "labels and repositories by name", c: { property: "labels", operator: "is", values: ["api"] }, want: ["Labels", "is", "Api"] },
+    { name: "labels by their IDs, by a name that no repository read has, and none", c: { property: "labels", operator: "any_of", values: ["l2", "ops", "none"] }, want: ["Labels", "is", "Api, ops, no label"] },
     { name: "a repository", c: { property: "repository", operator: "none_of", values: ["r2", "none"] }, want: ["Repository", "is not", "api, no repository"] },
     { name: "a kind", c: { property: "kind", operator: "is", values: ["epic"] }, want: ["Kind", "is", "epic"] },
     { name: "epics by their numbers or their keys, and none", c: { property: "epic", operator: "any_of", values: ["9", "ACME-3", "none"] }, want: ["Epic", "is", "A public API, Dark mode, no epic"] },
@@ -269,8 +270,11 @@ test("shownGroups", () => {
     { name: "on a repository's tab, its repository alone", shown: { ...saved, groupBy: ["repository"], emptyGroupsShown: true }, repositoryID: "r1",
       answer: [], want: ["r1:0"] },
     { name: "labels set: no group of none", shown: { ...saved, groupBy: ["labels"], emptyGroupsShown: true,
-      filter: { match: "all", conditions: [{ property: "labels", operator: "is_set" }] } }, answer: [{ value: "l1", count: 1, label: { id: "l1", name: "bug" } }],
-      want: ["l2:0", "l1:1"] },
+      filter: { match: "all", conditions: [{ property: "labels", operator: "is_set" }] } }, answer: [{ value: "bug", count: 1, label: { id: "l1", name: "bug" } }],
+      want: ["api:0", "bug:1"] },
+    { name: "labels that a condition names, by an ID or in another case", shown: { ...saved, groupBy: ["labels"], emptyGroupsShown: true,
+      filter: { match: "all", conditions: [{ property: "labels", operator: "any_of", values: ["l2", "BUG"] }] } }, answer: [], want: ["api:0", "bug:0"] },
+    { name: "labels on a repository's tab, its own alone", shown: { ...saved, groupBy: ["labels"], emptyGroupsShown: true }, repositoryID: "r2", answer: [], want: ["bug:0", "none:0"] },
     { name: "epics by subject line, those open", shown: { ...saved, groupBy: ["epic"], emptyGroupsShown: true }, answer: [{ value: "none", count: 2 }],
       want: ["9:0", "7:0", "none:2"] },
     { name: "an epic that a condition names by its key", shown: { ...saved, groupBy: ["epic"], emptyGroupsShown: true,
@@ -322,11 +326,11 @@ test("isOnward", async (t) => {
 });
 
 test("movedIssue", () => {
-  const [bug, apiLabel] = choices.labels;
+  const [bug, apiLabel, bugOfAPI] = choices.labels;
   const olivia = { id: "u1", displayName: "bea" };
   const issue = { number: 4, status: "todo", priority: "low", estimate: "none", assignee: olivia, repository: { id: "r1", slug: "web" }, labels: [bug], version: 3 };
   const at = (...values) => values.map((value) => (typeof value === "string" ? { value } : value));
-  const label = (l) => ({ value: l.id, label: l });
+  const label = (l) => ({ value: l.name.toLowerCase(), label: l });
   const tt = [
     { name: "back where it was: nothing", groupBy: ["status"], from: at("todo"), to: at("todo"), want: null },
     { name: "another status", groupBy: ["status"], from: at("todo"), to: at("in_review"), want: { issue: { ...issue, status: "in_review" }, patch: { status: "in_review" } } },
@@ -342,6 +346,9 @@ test("movedIssue", () => {
     { name: "a label it carries too", groupBy: ["labels"], issue: { ...issue, labels: [bug, apiLabel] }, from: at(label(bug)), to: at(label(apiLabel)),
       want: { issue: { ...issue, labels: [apiLabel] }, patch: { labelIDs: ["l2"] } } },
     { name: "its first label", groupBy: ["labels"], issue: { ...issue, labels: [] }, from: at("none"), to: at(label(bug)), want: { issue, patch: { labelIDs: ["l1"] } } },
+    { name: "a label as its repository has it", groupBy: ["labels"], issue: { ...issue, repository: { id: "r2", slug: "api" }, labels: [] }, from: at("none"), to: at(label(bug)),
+      want: { issue: { ...issue, repository: { id: "r2", slug: "api" }, labels: [bugOfAPI] }, patch: { labelIDs: ["l3"] } } },
+    { name: "a label that its repository has none of: refused", groupBy: ["labels"], issue: { ...issue, repository: { id: "r2", slug: "api" }, labels: [] }, from: at("none"), to: at(label(apiLabel)), want: null },
     { name: "an epic's lane", groupBy: ["status", "epic"], from: at("todo", "none"), to: at("todo", { value: "7", epic: { number: 7, title: "Billing" } }),
       want: { issue: { ...issue, epic: { number: 7, title: "Billing" } }, patch: { epicNumber: 7 } } },
     { name: "No epic", groupBy: ["epic"], issue: { ...issue, epic: { number: 7 } }, from: at("7"), to: at("none"), want: { issue: { ...issue, epic: undefined }, patch: { epicNumber: null } } },
@@ -352,7 +359,7 @@ test("movedIssue", () => {
     { name: "another column in its creator's lane", groupBy: ["status", "creator"], from: at("todo", "u1"), to: at("merged", "u1"),
       want: { issue: { ...issue, status: "merged" }, patch: { status: "merged" } } },
   ];
-  for (const c of tt) assert.deepEqual(movedIssue(c.issue || issue, c.groupBy, c.from, c.to), c.want, c.name);
+  for (const c of tt) assert.deepEqual(movedIssue(c.issue || issue, c.groupBy, c.from, c.to, choices.labels), c.want, c.name);
 });
 
 test("agentStateOf", () => {

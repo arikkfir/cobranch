@@ -242,11 +242,12 @@ func (q *Queries) InsertSeedIssue(ctx context.Context, arg InsertSeedIssueParams
 }
 
 const insertSeedIssueLabel = `-- name: InsertSeedIssueLabel :exec
-INSERT INTO issue_labels (issue_id, label_id) VALUES ($1, $2)
+INSERT INTO issue_labels (issue_id, label_id)
+SELECT i.id, l.id FROM issues i JOIN labels l ON l.repo_id = i.repo_id WHERE i.id = $1 AND l.name = $2
 `
 
-func (q *Queries) InsertSeedIssueLabel(ctx context.Context, issueID uuid.UUID, labelID uuid.UUID) error {
-	_, err := q.db.ExecContext(ctx, insertSeedIssueLabel, issueID, labelID)
+func (q *Queries) InsertSeedIssueLabel(ctx context.Context, issueID uuid.UUID, name string) error {
+	_, err := q.db.ExecContext(ctx, insertSeedIssueLabel, issueID, name)
 	return err
 }
 
@@ -260,21 +261,25 @@ func (q *Queries) InsertSeedIssueNumber(ctx context.Context, orgID uuid.UUID, la
 }
 
 const insertSeedLabel = `-- name: InsertSeedLabel :exec
-INSERT INTO labels (id, org_id, name, color, description) VALUES ($1, $2, $3, $4, $5)
+INSERT INTO labels (id, org_id, repo_id, name, color, description) VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (repo_id, lower(name)) DO NOTHING
 `
 
 type InsertSeedLabelParams struct {
 	ID          uuid.UUID
 	OrgID       uuid.UUID
+	RepoID      uuid.UUID
 	Name        string
 	Color       string
 	Description string
 }
 
+// A demo installation from before its repositories had labels got the built-in ones from migration 00208.
 func (q *Queries) InsertSeedLabel(ctx context.Context, arg InsertSeedLabelParams) error {
 	_, err := q.db.ExecContext(ctx, insertSeedLabel,
 		arg.ID,
 		arg.OrgID,
+		arg.RepoID,
 		arg.Name,
 		arg.Color,
 		arg.Description,

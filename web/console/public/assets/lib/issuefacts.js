@@ -7,13 +7,13 @@ import { capitalized, monthDay, since, whenExactly } from "./format.js";
 import { shareDialog } from "./issueshare.js";
 import { epicItems, epicValue, issuePath, issueStatuses, labelPill, mayMove, moveDialog, propertyIcon, statusItems } from "./issues.js";
 import { issueEstimates, issuePriorities } from "./issueviews.js";
-import { labelsLink } from "./labels.js";
+import { issueLabelsMenu } from "./labels.js";
 import { principalAvatar, principalParts } from "./principal.js";
 import { base, me } from "./state.js";
 import { subjectLine } from "./subjectline.js";
 import { link, valueButton } from "./ui/actions.js";
 import { fact, noValue } from "./ui/containers.js";
-import { choicesButton, menuButton, menuDivider, menuItem, menuNote, showSaving } from "./ui/overlay.js";
+import { menuButton, menuDivider, menuItem, showSaving } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { statusWord } from "./ui/status.js";
 
@@ -54,13 +54,6 @@ export function valueMenu(name, value, build, save, size = "xs") {
   return menuButton(button, () => build((picked, patch) => showSaving(button, picked, save(patch))), { name });
 }
 
-// labelsMenu is the same for labels, whose menu holds choices, labelChoices, and saves what changed as it closes:
-// save(added, removed) takes their IDs, and shown(picked), given the choices then checked, is what shows meanwhile.
-export function labelsMenu(value, choices, save, shown, size = "xs") {
-  const button = valueButton(value, { size, "aria-label": "Labels: change them" }), ids = (changed) => changed.map((c) => c.id);
-  return choicesButton(button, choices, (added, removed, picked) => showSaving(button, shown(ids(picked)), save(ids(added), ids(removed))), { name: "Labels" });
-}
-
 // choiceItems are the items of a menu that picks a value of property among choices, words by value, each with its
 // icon, the one at value checked, which shows as shown answers it once it is picked.
 export const choiceItems = (property, choices, value, choose, shown = choiceValue) => Object.entries(choices).map(([v, { word }]) =>
@@ -74,34 +67,27 @@ export const assigneeItems = ({ members, agents }, assigneeID, choose) => [
     onclick: () => choose([personAvatar(m.displayName), m.displayName], { assigneeID: m.userID }) })),
   agents.map((a) => menuItem(a.name, { lead: agentAvatar(a.name), checked: a.id === assigneeID, onclick: () => choose([agentAvatar(a.name), a.name], { assigneeID: a.id }) }))];
 
-// labelChoices are the organization's labels as the choices of a menu (choicesButton in lib/ui/overlay.js), marks(label)
-// saying how each is marked.
-export const labelChoices = (labels, marks) => labels.map((l) => ({ id: l.id, name: l.name, words: labelPill(l), title: l.description, ...marks(l) }));
-
 // leadValue is an epic's assignee on its page, who leads it.
 const leadValue = ({ assignee }) => (assignee ? [principalAvatar(assignee), assignee.displayName + " leads it"] : [unclaimedAvatar(), noValue("Nobody leads it")]);
 
 // issueProperties are the properties of page's issue (issueContext), in the order that its page and the side panel show them, each
 // its name, el, which shows it, and isSet, whether the issue has one. For a viewer with issues.write, el is a Value button of
 // size that opens a Menu of its choices, checked as the issue stands, and saves a pick at once, showing it saving
-// (showSaving); its labels save as their menu closes (labelsMenu). The Status menu's Duplicate asks first which issue it
+// (showSaving); its labels save as their menu closes (issueLabelsMenu). The Status menu's Duplicate asks first which issue it
 // duplicates (duplicateDialog), and the Repository menu, of those the viewer may move it to (mayMove), whether to move it
 // there (moveDialog). An epic is in none. shown answers what the value of a property that takes one of a few shows as.
 function issueProperties(page, size, shown) {
-  const { issue, can, choices: { members, agents, repositories, labels, epics }, save } = page, write = can("issues.write");
+  const { issue, can, choices: { members, agents, repositories, epics }, save } = page, write = can("issues.write");
   const changed = (name, value, build) => (write ? valueMenu(name, value, build, save, size) : value);
   const listed = (name, property) => ({ name, isSet: issue[property] !== "none", el: changed(name, shown(property, issue[property]), (choose) => choiceItems(property, propertyChoices[property], issue[property], choose, shown)) });
   const offered = agents.filter((a) => (can("agents.assign") && worksIn(a, issue.repository?.id)) || a.id === issue.assignee?.id);
-  const labelIDs = issue.labels.map((l) => l.id);
-  const labelsEl = write && labels.length ? labelsMenu(labelsValue(issue.labels), labelChoices(labels, (l) => ({ checked: labelIDs.includes(l.id) })),
-    (added, removed) => save({ labelIDs: [...labelIDs.filter((id) => !removed.includes(id)), ...added] }), (picked) => labelsValue(labels.filter((l) => picked.includes(l.id))), size)
-    : changed("Labels", labelsValue(issue.labels), () => [can("issues.manage", null) ? menuItem("No labels yet: make one", labelsLink(page, () => page.refresh())) : menuNote("No labels yet. Whoever manages issues makes them.")]);
+  const labelsEl = write ? issueLabelsMenu(valueButton(labelsValue(issue.labels), { size, "aria-label": "Labels: change them" }), [issue], page, (patchOf) => save(patchOf(issue)), labelsValue) : labelsValue(issue.labels);
   return [
     { name: "Status", isSet: true, el: changed("Status", propertyValue("status", issue), (choose) => statusItems(page, choose)) },
     listed("Priority", "priority"),
     listed("Size", "estimate"),
     { name: "Assignee", isSet: Boolean(issue.assignee), el: changed("Assignee", issue.kind === "epic" && shown === aloneValue ? leadValue(issue) : propertyValue("assignee", issue), (choose) => assigneeItems({ members, agents: offered }, issue.assignee?.id ?? null, choose)) },
-    { name: "Labels", isSet: labelIDs.length > 0, el: labelsEl },
+    { name: "Labels", isSet: issue.labels.length > 0, el: labelsEl },
     issue.kind === "epic" ? null : { name: "Epic", isSet: Boolean(issue.epic), el: epicOf(page, epics, write, size) },
     { name: "Repository", isSet: true, el: repositoryOf(page, repositories, size) },
   ].filter(Boolean);

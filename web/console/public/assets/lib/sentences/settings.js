@@ -120,10 +120,11 @@ const ofItsOwn = (count, ...more) => joined(", ", (count ? count.toLocaleString(
 function repositoryLines(repo, summary, managesMirrors) {
   const general = { "": line(capitalized(repo.visibility) + " · merges through the queue") };
   if (!summary) return general;
-  const { access, secrets, mirrors, webhooks, reviewers, publication } = summary, check = checkLine(publication?.newestCheck);
+  const { access, secrets, mirrors, webhooks, reviewers, labels, publication } = summary, check = checkLine(publication?.newestCheck);
   return { ...general, access: line(joined(" · ", peopleSaid(access.memberCount), access.agentCount && plural(access.agentCount, "agent"), access.apiKeyCount && plural(access.apiKeyCount, "API key"))),
     secrets: secrets && line(ofItsOwn(secrets.secretCount)), mirrors: line(listed(mirrors.mirrorCount, "mirror", counted(mirrors.failingMirrorCount, "failing"), counted(mirrors.waitingMirrorCount, "to review")), managesMirrors && mirrors.failingMirrorCount + mirrors.waitingMirrorCount > 0),
     webhooks: webhooks && line(ofItsOwn(webhooks.webhookCount, counted(webhooks.failingWebhookCount, "failing")), webhooks.failingWebhookCount > 0), reviewers: reviewersLine(reviewers),
+    labels: labels && line(listed(labels.labelCount, "label")),
     publication: publication && line(capitalized(repo.visibility) + " · " + check.note, check.waits) };
 }
 

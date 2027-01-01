@@ -14,13 +14,13 @@ import (
 	"cobranch.dev/internal/services/issues"
 )
 
-// Issues is what the API needs of the issues' service, its organizations' labels included.
+// Issues is what the API needs of the issues' service, their labels included.
 type Issues interface {
 	ViewerPermissions(ctx context.Context, v issues.Viewer, orgID uuid.UUID) ([]string, error)
 	Access(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) ([]issues.Grant, error)
 	Share(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, principalID uuid.UUID, role issues.Role) error
 	Unshare(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, principalID uuid.UUID) error
-	Labels(ctx context.Context, v issues.Viewer, orgID uuid.UUID) ([]issues.Label, error)
+	Labels(ctx context.Context, v issues.Viewer, orgID uuid.UUID, repoID *uuid.UUID) ([]issues.Label, error)
 	CreateLabel(ctx context.Context, v issues.Viewer, orgID uuid.UUID, in issues.LabelInput) (issues.Label, error)
 	UpdateLabel(ctx context.Context, v issues.Viewer, orgID, labelID uuid.UUID, p issues.LabelPatch) (issues.Label, error)
 	DeleteLabel(ctx context.Context, v issues.Viewer, orgID, labelID uuid.UUID, version int64) error
@@ -468,8 +468,9 @@ func issueOrg(ctx context.Context, organizationID string) (issues.Viewer, uuid.U
 }
 
 // labelColors maps the domain's colours to the schema's.
-var labelColors = map[issues.Color]models.LabelColor{issues.ColorGray: models.LabelColorGray, issues.ColorBlue: models.LabelColorBlue, issues.ColorGreen: models.LabelColorGreen,
-	issues.ColorYellow: models.LabelColorYellow, issues.ColorRed: models.LabelColorRed}
+var labelColors = map[issues.Color]models.LabelColor{issues.ColorGray: models.LabelColorGray, issues.ColorRed: models.LabelColorRed, issues.ColorOrange: models.LabelColorOrange,
+	issues.ColorYellow: models.LabelColorYellow, issues.ColorGreen: models.LabelColorGreen, issues.ColorTeal: models.LabelColorTeal, issues.ColorBlue: models.LabelColorBlue,
+	issues.ColorPink: models.LabelColorPink}
 
 // colorOf is the domain's colour of the schema's.
 func colorOf(c models.LabelColor) issues.Color {
@@ -483,7 +484,7 @@ func colorOf(c models.LabelColor) issues.Color {
 
 // labelOf is l as the API shows it.
 func labelOf(l issues.Label) *models.Label {
-	return &models.Label{ID: l.ID.String(), Name: l.Name, Color: labelColors[l.Color], Description: l.Description, Issues: l.IssueCount,
+	return &models.Label{ID: l.ID.String(), RepositoryID: l.RepoID.String(), Name: l.Name, Color: labelColors[l.Color], Description: l.Description, Issues: l.IssueCount,
 		CreatedAt: l.CreatedAt.UTC(), UpdatedAt: l.UpdatedAt.UTC(), Version: int(l.Version)}
 }
 

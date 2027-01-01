@@ -5,14 +5,13 @@
 import { repositories } from "./dataspecimens.js";
 import { ask, openDialog } from "./dialog.js";
 import { h } from "./dom.js";
-import { plural } from "./format.js";
 import { icon } from "./icons.js";
 import { grid, section, states } from "./specimens.js";
 import { issueStatuses } from "./statusicons.js";
-import { iconButton, primaryButton, secondaryButton, segmentedControl, showBusy, valueButton } from "./ui/actions.js";
+import { iconButton, secondaryButton, segmentedControl, showBusy, valueButton } from "./ui/actions.js";
 import { card } from "./ui/containers.js";
-import { checkbox, copyField, formField, groupField, option, optionsField, searchField, select, swatches, textArea, textField } from "./ui/forms.js";
-import { choicesButton, choicesValue, dialog, dialogAdd, dialogAddName, dialogNote, dialogRow, dialogRows, draftAgentButton, draftFact, draftFacts, draftSubject, draftText, draftWords, fileItem, filesMenu, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote,
+import { checkbox, copyField, formField, groupField, option, optionsField, searchField, select, textArea, textField } from "./ui/forms.js";
+import { choicesButton, choicesValue, dialog, dialogNote, draftAgentButton, draftFact, draftFacts, draftSubject, draftText, draftWords, fileItem, filesMenu, fullSizeDialog, menu, menuButton, menuDivider, menuGroup, menuItem, menuNote,
   moreButton, popover, popoverButton, searchMenu, showDraftFact, showSaving, tooltip } from "./ui/overlay.js";
 import { agentAvatar, personAvatar, unclaimedAvatar } from "./ui/people.js";
 import { pill, statusIcon } from "./ui/status.js";
@@ -91,11 +90,6 @@ const draft = (isWritten) => {
   return drawn(dialog({ draft: true, title: "A new issue in Acme", tools: segmentedControl("View", [{ value: "write", words: "Write" }, { value: "preview", words: "Preview" }], "write", () => {}, { size: "s" }),
     body: [draftWords(subject, text), draftFacts("Properties", values.map(([name, value]) => factOf(name, value)))], other: isWritten ? null : draftAgentButton("Create and give to an agent"), action: "Create issue" }).el);
 };
-// listing is a Dialog that lists things, for who may add one and change them, or not.
-const listed = [["bug", "danger", "Something does what it should not", 2], ["docs", "info", "What a page says", 1], ["later", "neutral", "", 0]];
-const listing = (isManager) => drawn(dialog({ title: "Labels of Acme", body: [h("p", {}, "Three labels, shared by every repository. Click one to see its issues."),
-  dialogRows("Labels", listed.map(([name, tone, words, count]) => dialogRow({ tag: pill(name, { tone }), words, aside: plural(count, "issue"), href: "#", more: isManager ? moreButton("More for " + name, branchRows) : null })))],
-foot: isManager ? dialogAdd({ name: dialogAddName({ placeholder: "New label", "aria-label": "Name of a new label" }) }, swatches("listing-color", [["blue", "Blue", "info"], ["red", "Red", "danger"]], "blue", { role: "radiogroup", "aria-label": "Its colour" }), primaryButton("Add label", { size: "l", type: "submit" })) : null }).el);
 const rotation = () => h("p", { class: "specimens-drawing" }, "Key secret A → Rotate → Successor secret B, while A works for an hour");
 
 // Some to open: what they do is only to wait, or to be refused once.
@@ -133,7 +127,7 @@ export const overlaySpecimens = () => [
       ["Tooltip, short", tooltip("Tooltip")], ["Tooltip, long", tooltip("What a number means, or why a thing stands as it does, on as many lines as it takes: at most 320 wide.")]),
     h("div", { class: "specimens-row" }, popoverButton(secondaryButton("Open a popover", { menu: true }), grouping, { name: "Group" }), iconButton("copy", "Copy the SHA", { type: "outlined", size: 32 }), h("span", { class: "specimens-head" }, "Rest on the button, or reach it with Tab"))]),
   section("Dialogs", "A Dialog is a question or a few fields over the page, on the scrim: 520 wide, or 720 with a table or a log. Its title says what it does, and its button says it again, Cancel first and the action last. Its first field has the focus, or Cancel. Escape, the x and a press on the scrim close it. A refusal says why at its head, and everything typed stays. While its action runs, its button is busy. What puts an agent to work is in its violet. What can’t be undone is in danger, and asks for a name typed where much would go. One that only answers has a single button. One that shows a secret once closes by its button alone. One that is taller than the window scrolls between its title and its buttons, and a drawing opened at its full size stands alone. A draft is one that is written in rather than filled in, such as a new issue: its title is a small line, its words have no box, a press on a button under them sets one thing about it, what isn’t set reads as less, and closing it asks before what was written goes. One that lists things is 640 wide: a press on a row goes to what it names, its rows scroll where they don’t all fit, and what adds one stands at its foot.",
-    [["Dialog", "dialog() dialogNote() openDialog() showOnce() ask() fullSizeDialog()"], ["Draft", "draftWords() draftSubject() draftText() draftSubjectShown() draftFacts() draftFact() showDraftFact() draftAgentButton()"], ["Listing", "dialogRows() dialogRow() dialogAdd() dialogAddName()"]],
+    [["Dialog", "dialog() dialogNote() openDialog() showOnce() ask() fullSizeDialog()"], ["Draft", "draftWords() draftSubject() draftText() draftSubjectShown() draftFacts() draftFact() showDraftFact() draftAgentButton()"]],
     () => [states(["Form", drawn(dialog(invitation()).el)], ["Form, refused", refused()], ["Form, busy", busy()], ["Form, long", long()],
       ["Question", drawn(dialog({ title: "Archive feature/search?", body: h("p", {}, "Its commits and its conversation stay, and it can be restored at any time."), action: "Archive" }).el)],
       ["Can’t be undone", drawn(dialog({ title: "Delete ACME-2?", body: h("p", {}, "It goes with its activity and comments. An issue that won’t be done is Canceled instead."), action: "Delete", danger: true }).el)],
@@ -145,7 +139,6 @@ export const overlaySpecimens = () => [
       ["With another action", drawn(dialog({ title: "Edit the webhook", action: "Save", body: formField("Address", textField({ size: "l", type: "url", value: "https://hooks.example.com/cobranch" })), lead: secondaryButton("New signing secret", { size: "l" }) }).el)],
       ["With two actions", drawn(dialog({ title: "Answer or ask for changes", action: "Approve with answers", also: "Ask for changes", body: textArea({ rows: 3, placeholder: "Your answers, or what should change", "aria-label": "Your answers, or what should change" }) }).el)],
       ["Draft, just opened", draft(false)], ["Draft, written", draft(true)],
-      ["Lists things", listing(true)], ["Lists things, to a reader", listing(false)],
       ["Wide", drawn(dialog(month()).el)], ["Full size", drawn(fullSizeDialog("Diagram at full size", rotation()))]),
     h("div", { class: "specimens-row" }, secondaryButton("Open a form", { onclick: invites }),
       secondaryButton("Open a question", { onclick: () => ask("Delete ACME-2?", "It goes with its activity and comments. An issue that won’t be done is Canceled instead.", "Delete", waited) }),

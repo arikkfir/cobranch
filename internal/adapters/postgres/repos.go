@@ -114,6 +114,9 @@ func (s *RepoStore) Create(ctx context.Context, actor uuid.UUID, repo repos.Repo
 		}); err != nil {
 			return fmt.Errorf("granting its creator Maintainer: %w", err)
 		}
+		if err := insertBuiltInLabels(ctx, q, repo.OrgID, repo.ID, repo.CreatedAt); err != nil {
+			return fmt.Errorf("giving it the built-in labels: %w", err)
+		}
 		return orgEvent(ctx, q, &repo.OrgID, actor, "repo.created", repo.ID, map[string]any{"slug": repo.Slug, "name": repo.Name})
 	})
 }

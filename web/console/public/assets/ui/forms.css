@@ -136,6 +136,9 @@
 .swatch-success { --swatch-color: var(--color-status-success-solid); }
 .swatch-warning { --swatch-color: var(--color-status-warning-solid); }
 .swatch-danger { --swatch-color: var(--color-status-danger-solid); }
+.swatch-orange { --swatch-color: var(--color-label-orange-solid); }
+.swatch-teal { --swatch-color: var(--color-label-teal-solid); }
+.swatch-pink { --swatch-color: var(--color-label-pink-solid); }
 
 /* Sentences: those of one part of the settings, at the width they read well in. Sentence: a setting read as words, and
    under them why a change to one was refused. */

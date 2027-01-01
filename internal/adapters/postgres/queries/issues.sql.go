@@ -270,16 +270,17 @@ func (q *Queries) IssueEvents(ctx context.Context, issueID *uuid.UUID) ([]IssueE
 const issueGroups = `-- name: IssueGroups :many
 SELECT (CASE GROUPING(g1.value, g2.value) WHEN 3 THEN 0 WHEN 1 THEN 1 ELSE 2 END)::integer AS level,
        coalesce(g1.value, '')::text AS value_1, coalesce(g2.value, '')::text AS value_2, count(DISTINCT i.id)::integer AS issue_count,
-       issue_group_info($1::text, g1.value, $2) AS info_1, issue_group_info($3::text, g2.value, $2) AS info_2
+       issue_group_info($1::text, g1.value, $2, $3::uuid[], $4::uuid) AS info_1,
+       issue_group_info($5::text, g2.value, $2, $3::uuid[], $4::uuid) AS info_2
 FROM issues i
-    CROSS JOIN LATERAL issue_groups(i, $1::text, $4::uuid[], $5::uuid[]) AS g1 (value, rank)
-    CROSS JOIN LATERAL issue_groups(i, $3::text, $4::uuid[], $5::uuid[]) AS g2 (value, rank)
+    CROSS JOIN LATERAL issue_groups(i, $1::text, $6::uuid[], $3::uuid[]) AS g1 (value, rank)
+    CROSS JOIN LATERAL issue_groups(i, $5::text, $6::uuid[], $3::uuid[]) AS g2 (value, rank)
 WHERE i.org_id = $2
-  AND ($6::boolean OR i.kind = 'issue')
-  AND ($5::uuid[] IS NULL OR i.repo_id = ANY ($5::uuid[]) OR i.id = ANY ($5::uuid[]))
-  AND ($7::uuid IS NULL OR i.repo_id = $7::uuid)
+  AND ($7::boolean OR i.kind = 'issue')
+  AND ($3::uuid[] IS NULL OR i.repo_id = ANY ($3::uuid[]) OR i.id = ANY ($3::uuid[]))
+  AND ($4::uuid IS NULL OR i.repo_id = $4::uuid)
   AND ($8::uuid IS NULL OR i.epic_id = $8::uuid)
-  AND issue_matches(i, $9::jsonb, $4::uuid[], $5::uuid[])
+  AND issue_matches(i, $9::jsonb, $6::uuid[], $3::uuid[])
 GROUP BY GROUPING SETS ((), (g1.value, g1.rank), (g1.value, g1.rank, g2.value, g2.rank))
 ORDER BY g1.rank NULLS LAST, g1.value NULLS FIRST, GROUPING(g2.value) DESC, g2.rank NULLS LAST, g2.value
 `
@@ -287,11 +288,11 @@ ORDER BY g1.rank NULLS LAST, g1.value NULLS FIRST, GROUPING(g2.value) DESC, g2.r
 type IssueGroupsParams struct {
 	GroupBy1        string
 	OrgID           uuid.UUID
+	IssueScopeIDs   []uuid.UUID
+	RepoID          *uuid.UUID
 	GroupBy2        string
 	ReadableRepoIDs []uuid.UUID
-	IssueScopeIDs   []uuid.UUID
 	EpicsListed     bool
-	RepoID          *uuid.UUID
 	EpicID          *uuid.UUID
 	Filter          []byte
 }
@@ -314,11 +315,11 @@ func (q *Queries) IssueGroups(ctx context.Context, arg IssueGroupsParams) ([]Iss
 	rows, err := q.db.Query(ctx, issueGroups,
 		arg.GroupBy1,
 		arg.OrgID,
+		arg.IssueScopeIDs,
+		arg.RepoID,
 		arg.GroupBy2,
 		arg.ReadableRepoIDs,
-		arg.IssueScopeIDs,
 		arg.EpicsListed,
-		arg.RepoID,
 		arg.EpicID,
 		arg.Filter,
 	)

@@ -3,6 +3,7 @@ package issues_test
 import (
 	"context"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/google/uuid"
@@ -155,38 +156,62 @@ func TestAssignReaders(t *testing.T) {
 	}
 }
 
-// TestLabelsRead checks who lists Acme's labels: whoever reads any of its issues, whichever it is, but a visitor. Bug is
-// on ACME-1, website's, and on ACME-2, secret's, and counts those the viewer reads.
+// labelCounts are the names of labels, each with how many issues carry it.
+func labelCounts(labels []issues.Label) []string {
+	names := make([]string, 0, len(labels))
+	for _, l := range labels {
+		names = append(names, l.Name+" "+strconv.Itoa(l.IssueCount))
+	}
+	return names
+}
+
+// TestLabelsRead checks who lists the labels of which of Acme's repositories: whoever reads an issue there, but a
+// visitor. Website's Bug is on ACME-1, and secret's on ACME-2, which Sam holds a role on.
 func TestLabelsRead(t *testing.T) {
 	t.Parallel()
 	f, _ := publicFixture(t)
 	bug := f.label(t, "Bug", issues.ColorRed)
 	f.label(t, "Docs", issues.ColorGray)
+	secretBug := f.labelIn(t, f.secret.ID, "Bug", issues.ColorPink)
 	ctx := context.Background()
-	for number := range 2 {
-		if _, err := f.service.Update(ctx, f.olivia, f.acme.ID, number+1, issues.Patch{LabelIDs: &[]uuid.UUID{bug.ID}}); err != nil {
+	for n, label := range []issues.Label{bug, secretBug} {
+		if _, err := f.service.Update(ctx, f.olivia, f.acme.ID, n+1, issues.Patch{LabelIDs: &[]uuid.UUID{label.ID}}); err != nil {
 			t.Fatal(err)
 		}
+	}
+	sam := user("Sam")
+	f.orgs.AddUser(sam.ID, sam.DisplayName)
+	f.orgs.AddMember(f.acme.ID, sam.ID, auth.RoleGuest)
+	if err := f.service.Share(ctx, f.olivia, f.acme.ID, 2, sam.ID, issues.RoleEditor); err != nil {
+		t.Fatal(err)
 	}
 	for _, tc := range []struct {
 		name   string
 		viewer issues.Viewer
-		count  int
+		repoID *uuid.UUID
+		// labels are the names of those listed, each with how many issues carry it.
+		labels []string
 		want   error
 	}{
-		{"an Owner", f.olivia, 2, nil},
-		{"a Developer of website", f.max, 1, nil},
-		{"a Reader of website", f.member("Dana", auth.RoleReader), 1, nil},
-		{"a visitor", f.nia, 0, auth.ErrForbidden},
+		{"an Owner", f.olivia, nil, []string{"Bug 1", "Bug 1", "Docs 0"}, nil},
+		{"an Owner, of one repository", f.olivia, &f.secret.ID, []string{"Bug 1"}, nil},
+		{"a Developer of website", f.max, nil, []string{"Bug 1", "Docs 0"}, nil},
+		{"a Reader of website", f.member("Dana", auth.RoleReader), nil, []string{"Bug 1", "Docs 0"}, nil},
+		{"a Reader of website, of secret", f.max, &f.secret.ID, nil, nil},
+		{"who reads one issue of secret too", sam, nil, []string{"Bug 1", "Bug 1", "Docs 0"}, nil},
+		{"a visitor", f.nia, nil, nil, auth.ErrForbidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			list, err := f.service.Labels(ctx, tc.viewer, f.acme.ID)
-			if !failed(t, "Labels()", err, tc.want) && (len(list) != 2 || list[0].Name != "Bug" || list[0].IssueCount != tc.count || list[1].Name != "Docs") {
-				t.Errorf("Labels() = %+v, want Bug on %d issues, and Docs", list, tc.count)
+			list, err := f.service.Labels(ctx, tc.viewer, f.acme.ID, tc.repoID)
+			if !failed(t, "Labels()", err, tc.want) {
+				names := labelCounts(list)
+				if !slices.Equal(names, tc.labels) {
+					t.Errorf("Labels() = %v, want %v", names, tc.labels)
+				}
 			}
 			label, err := f.service.Label(ctx, tc.viewer, f.acme.ID, bug.ID)
-			if !failed(t, "Label()", err, tc.want) && label.IssueCount != tc.count {
-				t.Errorf("Label() = %+v, want it on %d issues", label, tc.count)
+			if !failed(t, "Label()", err, tc.want) && (label.IssueCount != 1 || label.RepoID != f.website.ID) {
+				t.Errorf("Label() = %+v, want website's, on one issue", label)
 			}
 		})
 	}
@@ -199,7 +224,7 @@ func TestUpdateLabelCounts(t *testing.T) {
 	f, wes := writerFixture(t)
 	bug := f.label(t, "Bug", issues.ColorRed)
 	ctx := context.Background()
-	for _, number := range []int{1, 3} {
+	for _, number := range []int{1, 2} {
 		if _, err := f.service.Update(ctx, f.olivia, f.acme.ID, number, issues.Patch{LabelIDs: &[]uuid.UUID{bug.ID}}); err != nil {
 			t.Fatal(err)
 		}
@@ -215,7 +240,7 @@ func TestUpdateLabelCounts(t *testing.T) {
 		}
 	}
 	check(f.olivia, "Changed by who reads all", 2)
-	check(wes, "Changed by who reads website's", 1)
+	check(wes, "Changed by who reads website's", 2)
 	f.orgs.Grants = slices.DeleteFunc(f.orgs.Grants, func(g orgstest.Grant) bool { return g.Principal == wes.ID && g.ScopeID == f.website.ID })
 	check(wes, "Changed by who reads none", 0)
 }

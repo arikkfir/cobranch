@@ -574,7 +574,7 @@ type IssueBranch struct {
 	VerbOrigin externalRef0.VerbOrigin `json:"verbOrigin"`
 }
 
-// IssueCondition One test of a filter. Identifier takes is, is_not, any_of and none_of, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. Kind, status, priority and estimate take those four, and priority and estimate also is_set and is_not_set, with the API's names, none for not set. Epic takes those six, with epics' identifiers or numbers, or none, for the issues in an epic. Assignee, creator, labels, repository, branches and relations take those six, with IDs, or none; assignee and creator also take me, the viewer. Agent takes those six, with where the agent that works on the issue stands: needs_you, planning, working, asleep or paused, or none for an issue no agent works on. Relations are the other issues, whichever way each relation points. Created and updated take before and after; closed also takes is_set and is_not_set. The times are in RFC 3339. Text takes contains, with the text to look for in the subject line or the description, or an identifier such as ACME-42. is, is_not, before, after and contains take one value, any_of and none_of one or more, is_set and is_not_set none. A filter holds at most 100 values in all.
+// IssueCondition One test of a filter. Identifier takes is, is_not, any_of and none_of, with issues' identifiers such as ACME-42, whatever their key, or their numbers alone. Kind, status, priority and estimate take those four, and priority and estimate also is_set and is_not_set, with the API's names, none for not set. Epic takes those six, with epics' identifiers or numbers, or none, for the issues in an epic. Assignee, creator, repository, branches and relations take those six, with IDs, or none; labels take those six, with names whatever their case, each of which finds the labels of that name in every repository, IDs, or none; assignee and creator also take me, the viewer. Agent takes those six, with where the agent that works on the issue stands: needs_you, planning, working, asleep or paused, or none for an issue no agent works on. Relations are the other issues, whichever way each relation points. Created and updated take before and after; closed also takes is_set and is_not_set. The times are in RFC 3339. Text takes contains, with the text to look for in the subject line or the description, or an identifier such as ACME-42. is, is_not, before, after and contains take one value, any_of and none_of one or more, is_set and is_not_set none. A filter holds at most 100 values in all.
 type IssueCondition struct {
 	Operator IssueConditionOperator `json:"operator"`
 	Property IssueConditionProperty `json:"property"`
@@ -686,7 +686,7 @@ type IssueGrant struct {
 // IssueGrantKind defines model for IssueGrant.Kind.
 type IssueGrantKind string
 
-// IssueGroup One group of a list: its value, how many issues it holds, and in a grouping by two properties its own groups by the second. A group of people, labels or repositories names what its ID is, and an epic's what its number is.
+// IssueGroup One group of a list: its value, how many issues it holds, and in a grouping by two properties its own groups by the second. A group of people or repositories names what its ID is, and an epic's what its number is. A group of labels holds the issues that carry a label of its name, in any repository, and names one of those labels: the repository's, in a list of one repository.
 type IssueGroup struct {
 	Count int `json:"count"`
 
@@ -705,7 +705,7 @@ type IssueGroup struct {
 	// Repository The repository an issue belongs to; absent for a viewer who doesn't read it.
 	Repository *externalRef0.IssueRepository `json:"repository,omitempty"`
 
-	// Value A status's, a priority's or an estimate's name, where an agent stands, a principal's, a label's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
+	// Value A status's, a priority's or an estimate's name, where an agent stands, a label's name in lower case, a principal's or a repository's ID, an epic's number, or none for the issues where the property isn't set.
 	Value string `json:"value"`
 }
 
@@ -763,7 +763,7 @@ type IssueInput struct {
 	// Kind What an issue is: an issue, or an epic, which holds the issues of one large piece of work. An epic has a title, a description, comments and the rest of what an issue has, but no branches, no epic of its own, and a status that follows its issues. It is set when the issue is created, issue when left out, and never changes.
 	Kind *externalRef0.IssueKind `json:"kind,omitempty"`
 
-	// LabelIDs The organization's labels it carries, at most 20.
+	// LabelIDs Its repository's labels it carries, at most 20.
 	LabelIDs *[]openapi_types.UUID `json:"labelIDs,omitempty"`
 
 	// Priority How urgent an issue is.
@@ -799,7 +799,7 @@ type IssuePatch struct {
 	// Estimate How big an issue is, as a size from xs to xl, or none.
 	Estimate *externalRef0.IssueEstimate `json:"estimate,omitempty"`
 
-	// LabelIDs The organization's labels it carries from now on, at most 20, in place of those it did; empty for none.
+	// LabelIDs Its repository's labels it carries from now on, at most 20, in place of those it did; empty for none. An issue that moves to another repository without them keeps the labels whose names that repository has.
 	LabelIDs *[]openapi_types.UUID `json:"labelIDs,omitempty"`
 
 	// Priority How urgent an issue is.
@@ -973,7 +973,7 @@ type IssueViewPatch struct {
 	Shared *bool `json:"shared,omitempty"`
 }
 
-// Label One of an organization's labels, which its issues carry.
+// Label One of a repository's labels, which its issues carry.
 type Label struct {
 	// Color A label's colour, which the Console draws in its tones of both themes.
 	Color     externalRef0.LabelColor `json:"color"`
@@ -986,9 +986,12 @@ type Label struct {
 	// Issues How many of the issues the viewer reads carry it.
 	Issues int `json:"issues"`
 
-	// Name 1 to 50 characters on one line, unlike the organization's other labels' whatever their case.
-	Name      string    `json:"name"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	// Name 1 to 50 characters on one line, without a comma, never none, and unlike the repository's other labels' whatever their case.
+	Name string `json:"name"`
+
+	// RepositoryID The repository whose label it is.
+	RepositoryID openapi_types.UUID `json:"repositoryID"`
+	UpdatedAt    time.Time          `json:"updatedAt"`
 
 	// Version Counts its changes from 1; its ETag.
 	Version int64 `json:"version"`
@@ -1002,8 +1005,11 @@ type LabelInput struct {
 	// Description What it is for, at most 200 characters on one line.
 	Description *string `json:"description,omitempty"`
 
-	// Name 1 to 50 characters on one line, unlike the organization's other labels' whatever their case.
+	// Name 1 to 50 characters on one line, without a comma, never none, and unlike the repository's other labels' whatever their case.
 	Name string `json:"name"`
+
+	// RepositoryID The repository whose label it is, one of the organization's where the viewer holds issues.write (400 repository.required without it, and repository.invalid for any other).
+	RepositoryID *openapi_types.UUID `json:"repositoryID,omitempty"`
 }
 
 // LabelPatch What changes a label, as a merge patch; a field left out keeps its value.
@@ -1014,7 +1020,7 @@ type LabelPatch struct {
 	// Description What it is for, at most 200 characters on one line.
 	Description *string `json:"description,omitempty"`
 
-	// Name 1 to 50 characters on one line, unlike the organization's other labels' whatever their case.
+	// Name 1 to 50 characters on one line, without a comma, never none, and unlike the repository's other labels' whatever their case.
 	Name *string `json:"name,omitempty"`
 }
 
@@ -1249,6 +1255,12 @@ type ListIssueRelationsParams struct {
 	IfNoneMatch *externalRef0.IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
+// ListLabelsParams defines parameters for ListLabels.
+type ListLabelsParams struct {
+	// Repository Only the labels of this repository, by ID.
+	Repository *openapi_types.UUID `form:"repository,omitempty" json:"repository,omitempty"`
+}
+
 // DeleteLabelParams defines parameters for DeleteLabel.
 type DeleteLabelParams struct {
 	// IfMatch The ETag of the label the change was made from; a change made meanwhile is refused with 412.
@@ -1448,19 +1460,19 @@ type ServerInterface interface {
 	// AddIssueRelation Relates one of the organization's issues to another as kind says, in this issue's words, for the viewer. Takes issues.write, on the issue, its repository or the organization, and reading the other issue; duplicated_by takes issues.write on the other issue too, whose status it changes. Two issues have one relation at most: the same relation again changes nothing, and another one answers 409 relation.exists. duplicates makes this issue a Duplicate, which closes it, and duplicated_by makes the other one. A duplicate points at the original: 409 relation.duplicate_of_duplicate when the original is itself a duplicate, relation.already_duplicate when the duplicate duplicates another issue already, and relation.has_duplicates when other issues duplicate it. An issue never relates to itself: 400 relation.self.
 	// (PUT /orgs/{org}/issues/{number}/relations/{kind}/{other})
 	AddIssueRelation(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, kind RelationKind, other OtherIssue)
-	// ListLabels The organization's labels by name, whatever its case, with how many of the issues the viewer reads carry each; takes issues.read, on any issue, any repository or the organization. A visitor is refused with 403.
+	// ListLabels The labels of the organization's repositories where the viewer reads an issue, by name whatever its case, with how many of the issues the viewer reads carry each; takes issues.read, on any issue, any repository or the organization. A visitor is refused with 403.
 	// (GET /orgs/{org}/labels)
-	ListLabels(w http.ResponseWriter, r *http.Request, org externalRef0.Org)
-	// CreateLabel Creates a label in the organization, named unlike its others whatever their case; takes issues.manage at the organization.
+	ListLabels(w http.ResponseWriter, r *http.Request, org externalRef0.Org, params ListLabelsParams)
+	// CreateLabel Creates a label in one of the organization's repositories, named unlike its others whatever their case; takes issues.write there, or at the organization. A repository starts out with built-in labels.
 	// (POST /orgs/{org}/labels)
 	CreateLabel(w http.ResponseWriter, r *http.Request, org externalRef0.Org)
-	// DeleteLabel Deletes one of the organization's labels, which takes it off every issue; takes issues.manage at the organization. The deletion names the ETag it was decided on in If-Match; without it, the answer is 428.
+	// DeleteLabel Deletes a label, which takes it off every issue; takes issues.manage on its repository, or at the organization. The deletion names the ETag it was decided on in If-Match; without it, the answer is 428.
 	// (DELETE /orgs/{org}/labels/{label})
 	DeleteLabel(w http.ResponseWriter, r *http.Request, org externalRef0.Org, labelID LabelID, params DeleteLabelParams)
-	// GetLabel One of the organization's labels; takes issues.read, on any issue, any repository or the organization. A visitor is refused with 403.
+	// GetLabel One of the labels listLabels lists; takes issues.read, on any issue, any repository or the organization. A visitor is refused with 403.
 	// (GET /orgs/{org}/labels/{label})
 	GetLabel(w http.ResponseWriter, r *http.Request, org externalRef0.Org, labelID LabelID, params GetLabelParams)
-	// UpdateLabel Changes the fields the merge patch (RFC 7396) names of one of the organization's labels, which its issues then show; takes issues.manage at the organization. The change names the ETag it was made from in If-Match; without it, the answer is 428.
+	// UpdateLabel Changes the fields the merge patch (RFC 7396) names of a label, which its issues then show; takes issues.manage on its repository, or at the organization. The change names the ETag it was made from in If-Match; without it, the answer is 428.
 	// (PATCH /orgs/{org}/labels/{label})
 	UpdateLabel(w http.ResponseWriter, r *http.Request, org externalRef0.Org, labelID LabelID, params UpdateLabelParams)
 	// ListBranchIssues The issues the branch works on: those it fixes first, then those it is part of, each by number. Takes repo.read and lists only the issues the viewer reads. main works on none. A branch only Cobranch writes isn't found (404, branch.not_found). With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
@@ -3581,8 +3593,24 @@ func (siw *ServerInterfaceWrapper) ListLabels(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLabelsParams
+
+	// ------------- Optional query parameter "repository" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "repository", r.URL.Query(), &params.Repository, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "repository"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repository", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListLabels(w, r, org)
+		siw.Handler.ListLabels(w, r, org, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8535,7 +8563,8 @@ func (response AddIssueRelationdefaultApplicationProblemPlusJSONResponse) VisitA
 }
 
 type ListLabelsRequestObject struct {
-	Org externalRef0.Org `json:"org"`
+	Org    externalRef0.Org `json:"org"`
+	Params ListLabelsParams
 }
 
 type ListLabelsResponseObject interface {
@@ -9514,19 +9543,19 @@ type StrictServerInterface interface {
 	// AddIssueRelation Relates one of the organization's issues to another as kind says, in this issue's words, for the viewer. Takes issues.write, on the issue, its repository or the organization, and reading the other issue; duplicated_by takes issues.write on the other issue too, whose status it changes. Two issues have one relation at most: the same relation again changes nothing, and another one answers 409 relation.exists. duplicates makes this issue a Duplicate, which closes it, and duplicated_by makes the other one. A duplicate points at the original: 409 relation.duplicate_of_duplicate when the original is itself a duplicate, relation.already_duplicate when the duplicate duplicates another issue already, and relation.has_duplicates when other issues duplicate it. An issue never relates to itself: 400 relation.self.
 	// (PUT /orgs/{org}/issues/{number}/relations/{kind}/{other})
 	AddIssueRelation(ctx context.Context, request AddIssueRelationRequestObject) (AddIssueRelationResponseObject, error)
-	// ListLabels The organization's labels by name, whatever its case, with how many of the issues the viewer reads carry each; takes issues.read, on any issue, any repository or the organization. A visitor is refused with 403.
+	// ListLabels The labels of the organization's repositories where the viewer reads an issue, by name whatever its case, with how many of the issues the viewer reads carry each; takes issues.read, on any issue, any repository or the organization. A visitor is refused with 403.
 	// (GET /orgs/{org}/labels)
 	ListLabels(ctx context.Context, request ListLabelsRequestObject) (ListLabelsResponseObject, error)
-	// CreateLabel Creates a label in the organization, named unlike its others whatever their case; takes issues.manage at the organization.
+	// CreateLabel Creates a label in one of the organization's repositories, named unlike its others whatever their case; takes issues.write there, or at the organization. A repository starts out with built-in labels.
 	// (POST /orgs/{org}/labels)
 	CreateLabel(ctx context.Context, request CreateLabelRequestObject) (CreateLabelResponseObject, error)
-	// DeleteLabel Deletes one of the organization's labels, which takes it off every issue; takes issues.manage at the organization. The deletion names the ETag it was decided on in If-Match; without it, the answer is 428.
+	// DeleteLabel Deletes a label, which takes it off every issue; takes issues.manage on its repository, or at the organization. The deletion names the ETag it was decided on in If-Match; without it, the answer is 428.
 	// (DELETE /orgs/{org}/labels/{label})
 	DeleteLabel(ctx context.Context, request DeleteLabelRequestObject) (DeleteLabelResponseObject, error)
-	// GetLabel One of the organization's labels; takes issues.read, on any issue, any repository or the organization. A visitor is refused with 403.
+	// GetLabel One of the labels listLabels lists; takes issues.read, on any issue, any repository or the organization. A visitor is refused with 403.
 	// (GET /orgs/{org}/labels/{label})
 	GetLabel(ctx context.Context, request GetLabelRequestObject) (GetLabelResponseObject, error)
-	// UpdateLabel Changes the fields the merge patch (RFC 7396) names of one of the organization's labels, which its issues then show; takes issues.manage at the organization. The change names the ETag it was made from in If-Match; without it, the answer is 428.
+	// UpdateLabel Changes the fields the merge patch (RFC 7396) names of a label, which its issues then show; takes issues.manage on its repository, or at the organization. The change names the ETag it was made from in If-Match; without it, the answer is 428.
 	// (PATCH /orgs/{org}/labels/{label})
 	UpdateLabel(ctx context.Context, request UpdateLabelRequestObject) (UpdateLabelResponseObject, error)
 	// ListBranchIssues The issues the branch works on: those it fixes first, then those it is part of, each by number. Takes repo.read and lists only the issues the viewer reads. main works on none. A branch only Cobranch writes isn't found (404, branch.not_found). With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
@@ -10737,10 +10766,11 @@ func (sh *strictHandler) AddIssueRelation(w http.ResponseWriter, r *http.Request
 }
 
 // ListLabels operation middleware
-func (sh *strictHandler) ListLabels(w http.ResponseWriter, r *http.Request, org externalRef0.Org) {
+func (sh *strictHandler) ListLabels(w http.ResponseWriter, r *http.Request, org externalRef0.Org, params ListLabelsParams) {
 	var request ListLabelsRequestObject
 
 	request.Org = org
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ListLabels(ctx, request.(ListLabelsRequestObject))

@@ -201,7 +201,7 @@ function options() {
       boxes.map(([name, build]) => [name, ...[false, true].flatMap((checked) => states.map((state) => own(name, build)({ checked, ...state })))])),
     grid(["Option", "Default", "Disabled", "Without help"], boxes.map(([name, build]) => [name,
       ...[false, true].map((disabled) => option(build({ checked: true, disabled }), "What it picks", "What it means")), option(build({ checked: true }), "What it picks")])),
-    h("div", { class: "specimens-row" }, swatches("option-colors", [["gray", "Gray", "neutral"], ["blue", "Blue", "info"], ["green", "Green", "success"], ["yellow", "Yellow", "warning"], ["red", "Red", "danger"]], "blue", { role: "radiogroup", "aria-label": "Colour" }))]);
+    h("div", { class: "specimens-row" }, swatches("option-colors", [["gray", "Gray", "neutral"], ["red", "Red", "danger"], ["orange", "Orange", "orange"], ["yellow", "Yellow", "warning"], ["green", "Green", "success"], ["teal", "Teal", "teal"], ["blue", "Blue", "info"], ["pink", "Pink", "pink"]], "blue", { role: "radiogroup", "aria-label": "Colour" }))]);
 }
 
 function fields() {

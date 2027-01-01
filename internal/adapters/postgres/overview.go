@@ -115,6 +115,7 @@ func (s *OverviewStore) RepositorySettingsCounts(ctx context.Context, repoID uui
 		Secrets:  overview.SecretsSummary{SecretCount: c.SecretCount},
 		Mirrors:  overview.MirrorsSummary{MirrorCount: c.MirrorCount, WaitingMirrorCount: c.WaitingMirrorCount, FailingMirrorCount: c.FailingMirrorCount},
 		Webhooks: overview.WebhooksSummary{WebhookCount: c.WebhookCount, FailingWebhookCount: c.FailingWebhookCount},
+		Labels:   overview.LabelsSummary{LabelCount: c.LabelCount},
 	}, nil
 }
 

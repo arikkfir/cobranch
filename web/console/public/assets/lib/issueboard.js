@@ -181,7 +181,7 @@ function factOf(t, i, p) {
 // may not move to the repository where it would go (mayMove).
 function droppedIn(t, leaf, e) {
   const { issue, leaf: from } = t.drag;
-  const move = movedIssue(issue, t.shown.groupBy, from.place, leaf.place);
+  const move = movedIssue(issue, t.shown.groupBy, from.place, leaf.place, t.choices.labels);
   if (leaf !== from && !move) return null;
   if (move && !(t.can("issues.write", issue) && (!move.patch.repositoryID || mayMove(t.can, issue, move.issue.repository)))) return null;
   const place = placeIn(t, leaf, issue.number, e.clientY);

@@ -106,7 +106,8 @@ LIMIT @lim::integer OFFSET @skip::integer;
 -- name: IssueGroups :many
 SELECT (CASE GROUPING(g1.value, g2.value) WHEN 3 THEN 0 WHEN 1 THEN 1 ELSE 2 END)::integer AS level,
        coalesce(g1.value, '')::text AS value_1, coalesce(g2.value, '')::text AS value_2, count(DISTINCT i.id)::integer AS issue_count,
-       issue_group_info(@group_by_1::text, g1.value, @org_id) AS info_1, issue_group_info(@group_by_2::text, g2.value, @org_id) AS info_2
+       issue_group_info(@group_by_1::text, g1.value, @org_id, sqlc.narg(issue_scope_ids)::uuid[], sqlc.narg(repo_id)::uuid) AS info_1,
+       issue_group_info(@group_by_2::text, g2.value, @org_id, sqlc.narg(issue_scope_ids)::uuid[], sqlc.narg(repo_id)::uuid) AS info_2
 FROM issues i
     CROSS JOIN LATERAL issue_groups(i, @group_by_1::text, @readable_repo_ids::uuid[], sqlc.narg(issue_scope_ids)::uuid[]) AS g1 (value, rank)
     CROSS JOIN LATERAL issue_groups(i, @group_by_2::text, @readable_repo_ids::uuid[], sqlc.narg(issue_scope_ids)::uuid[]) AS g2 (value, rank)

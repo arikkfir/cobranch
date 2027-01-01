@@ -186,7 +186,7 @@ func (s *story) ask(ctx context.Context, conversation func(ctx context.Context, 
 func (s *story) planNextWeek(ctx context.Context) error {
 	packer := *s.people[ines]
 	number, err := s.file(ctx, ines, issues.Input{Kind: issues.KindIssue, Title: "Labels print twice when the printer wakes up", Status: issues.StatusBlocked, Priority: issues.PriorityHigh,
-		Estimate: issues.EstimateS, AssigneeID: s.people[theo].ID, RepositoryID: s.handbook.ID, Description: "The first label of the morning comes out twice, and the second one ends up on another box."}, "bug", "packing")
+		Estimate: issues.EstimateS, AssigneeID: s.people[theo].ID, RepositoryID: s.handbook.ID, Description: "The first label of the morning comes out twice, and the second one ends up on another box."}, "Bug", "Packing")
 	if err != nil {
 		return err
 	}
@@ -194,11 +194,11 @@ func (s *story) planNextWeek(ctx context.Context) error {
 		return err
 	}
 	if _, err := s.file(ctx, theo, issues.Input{Kind: issues.KindIssue, Title: "The handbook says how to pack a box over 12 kg", Status: issues.StatusTodo, Priority: issues.PriorityLow,
-		AssigneeID: s.people[rosa].ID, RepositoryID: s.handbook.ID, Description: "Three boxes, or two and a call to the customer? The bench decides differently every day."}, "packing"); err != nil {
+		AssigneeID: s.people[rosa].ID, RepositoryID: s.handbook.ID, Description: "Three boxes, or two and a call to the customer? The bench decides differently every day."}, "Documentation", "Packing"); err != nil {
 		return err
 	}
 	view, err := s.issues.CreateView(packer.calling(ctx), packer.User, s.org.ID, issues.ViewInput{Name: "At the bench", Shared: true, Definition: issues.Definition{
-		Filter: issues.Filter{Match: issues.MatchAll, Conditions: []issues.Condition{{Property: issues.PropertyLabels, Operator: issues.OperatorIs, Values: []string{s.labels["packing"].String()}}}},
+		Filter: issues.Filter{Match: issues.MatchAll, Conditions: []issues.Condition{{Property: issues.PropertyLabels, Operator: issues.OperatorIs, Values: []string{"packing"}}}},
 		Sort:   []issues.SortKey{{Property: issues.PropertyPriority, Descending: true}}}})
 	if err != nil {
 		return fmt.Errorf("saving a view: %w", err)

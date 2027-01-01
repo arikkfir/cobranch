@@ -198,7 +198,7 @@ type Issue struct {
 	Progress *Progress
 	// Tallies are an epic's progress by the repository its issues are about, as the store reads them.
 	Tallies []Tally
-	// Labels are the organization's labels it carries, by name.
+	// Labels are its repository's labels it carries, by name.
 	Labels []IssueLabel
 	// BlockedBy are the identifiers of the open issues the viewer reads that block it. The service picks them from
 	// Blockers. They change no status: an issue is Blocked only once someone says so.
@@ -255,7 +255,7 @@ type Input struct {
 	RepositoryID uuid.UUID
 	// EpicNumber is the number of the epic it is in.
 	EpicNumber int
-	// LabelIDs are the organization's labels it carries.
+	// LabelIDs are its repository's labels it carries.
 	LabelIDs []uuid.UUID
 }
 

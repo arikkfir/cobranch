@@ -13,15 +13,15 @@ import (
 	"cobranch.dev/internal/services/issues"
 )
 
-// withLabels is withIssues' fixture with Acme's labels Bug, red, and UI, blue, and ACME-1 carrying Bug.
+// withLabels is withIssues' fixture with website's labels Bug, red, and UI, blue, and ACME-1 carrying Bug.
 func withLabels(viewer func(f *orgFixture) *auth.Authentication) func(f *orgFixture) *auth.Authentication {
 	return withIssues(func(f *orgFixture) *auth.Authentication {
 		ctx := context.Background()
-		bug, err := f.issues.CreateLabel(ctx, f.olivia.User, f.acme.ID, issues.LabelInput{Name: "Bug", Color: issues.ColorRed})
+		bug, err := f.issues.CreateLabel(ctx, f.olivia.User, f.acme.ID, issues.LabelInput{RepositoryID: f.website.ID, Name: "Bug", Color: issues.ColorRed})
 		if err != nil {
 			panic(err)
 		}
-		if _, err := f.issues.CreateLabel(ctx, f.olivia.User, f.acme.ID, issues.LabelInput{Name: "UI", Color: issues.ColorBlue}); err != nil {
+		if _, err := f.issues.CreateLabel(ctx, f.olivia.User, f.acme.ID, issues.LabelInput{RepositoryID: f.website.ID, Name: "UI", Color: issues.ColorBlue}); err != nil {
 			panic(err)
 		}
 		if _, err := f.issues.Update(ctx, f.olivia.User, f.acme.ID, 1, issues.Patch{LabelIDs: &[]uuid.UUID{bug.ID}}); err != nil {
@@ -31,9 +31,9 @@ func withLabels(viewer func(f *orgFixture) *auth.Authentication) func(f *orgFixt
 	})
 }
 
-// labelID is the ID of Acme's label of that name.
+// labelID is the ID of website's label of that name.
 func labelID(f *orgFixture, name string) string {
-	labels, err := f.issues.Labels(context.Background(), f.olivia.User, f.acme.ID)
+	labels, err := f.issues.Labels(context.Background(), f.olivia.User, f.acme.ID, nil)
 	if err != nil {
 		panic(err)
 	}
@@ -60,17 +60,33 @@ func TestLabelsAPI(t *testing.T) {
 				}
 			}},
 		{name: "an Owner creates one", viewer: olivia, method: http.MethodPost, path: fixed("/v1/orgs/acme/labels"),
-			body: `{"name":"Docs","color":"green","description":"Guides"}`, wantStatus: 201, wantHeader: http.Header{"Etag": {`"1-0"`}},
-			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if l := decode[issuesapi.Label](t, body); l.Name != "Docs" || l.Color != "green" || l.Description != "Guides" || l.Version != 1 {
+			bodyOf: onWebsite(`{"repositoryID":"$repo","name":"Docs","color":"pink","description":"Guides"}`), wantStatus: 201, wantHeader: http.Header{"Etag": {`"1-0"`}},
+			check: func(t *testing.T, f *orgFixture, body []byte) {
+				if l := decode[issuesapi.Label](t, body); l.RepositoryID != f.website.ID || l.Name != "Docs" || l.Color != "pink" || l.Description != "Guides" || l.Version != 1 {
 					t.Errorf("label = %s", body)
 				}
 			}},
-		{name: "a member creates none", viewer: developer, method: http.MethodPost, path: fixed("/v1/orgs/acme/labels"), body: `{"name":"Docs"}`,
-			wantStatus: 403},
-		{name: "a name another has", viewer: withLabels(olivia), method: http.MethodPost, path: fixed("/v1/orgs/acme/labels"), body: `{"name":"bug"}`,
+		{name: "a developer creates one", viewer: developer, method: http.MethodPost, path: fixed("/v1/orgs/acme/labels"),
+			bodyOf: onWebsite(`{"repositoryID":"$repo","name":"Docs"}`), wantStatus: 201},
+		{name: "one of no repository", viewer: olivia, method: http.MethodPost, path: fixed("/v1/orgs/acme/labels"), body: `{"name":"Docs"}`,
+			wantStatus: 400, wantCode: "repository.required"},
+		{name: "those of a repository", viewer: withLabels(maxim), method: http.MethodGet,
+			path: func(f *orgFixture) string { return "/v1/orgs/acme/labels?repository=" + f.website.ID.String() }, wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				if list := decode[struct{ Labels []issuesapi.Label }](t, body).Labels; len(list) != 2 {
+					t.Errorf("labels = %s", body)
+				}
+			}},
+		{name: "those of a repository that isn't there", viewer: withLabels(maxim), method: http.MethodGet,
+			path: fixed("/v1/orgs/acme/labels?repository=" + uuid.NewString()), wantStatus: 200,
+			check: func(t *testing.T, _ *orgFixture, body []byte) {
+				if list := decode[struct{ Labels []issuesapi.Label }](t, body).Labels; len(list) != 0 {
+					t.Errorf("labels = %s", body)
+				}
+			}},
+		{name: "a name another has", viewer: withLabels(olivia), method: http.MethodPost, path: fixed("/v1/orgs/acme/labels"), bodyOf: onWebsite(`{"repositoryID":"$repo","name":"bug"}`),
 			wantStatus: 409, wantCode: "label.taken"},
-		{name: "a colour that isn't", viewer: olivia, method: http.MethodPost, path: fixed("/v1/orgs/acme/labels"), body: `{"name":"x","color":"pink"}`,
+		{name: "a colour that isn't", viewer: olivia, method: http.MethodPost, path: fixed("/v1/orgs/acme/labels"), bodyOf: onWebsite(`{"repositoryID":"$repo","name":"x","color":"mauve"}`),
 			wantStatus: 400},
 		{name: "one, by ID", viewer: withLabels(maxim), method: http.MethodGet, path: labelPath("UI"), wantStatus: 200,
 			wantHeader: http.Header{"Etag": {`"1-0"`}, "Cache-Control": {"private, no-cache"}}},
@@ -132,8 +148,8 @@ func TestIssueLabelsAPI(t *testing.T) {
 					t.Errorf("issue = %s", body)
 				}
 			}},
-		{name: "a member labels one", viewer: withLabels(maxim), method: http.MethodPatch, path: fixed("/v1/orgs/acme/issues/3"),
-			header: mergePatchAt(`"1-ACME"`), wantStatus: 200, bodyOf: func(f *orgFixture) string {
+		{name: "a member labels one", viewer: withLabels(maxim), method: http.MethodPatch, path: fixed("/v1/orgs/acme/issues/1"),
+			header: mergePatchAt("*"), wantStatus: 200, bodyOf: func(f *orgFixture) string {
 				return `{"labelIDs":["` + labelID(f, "UI") + `","` + labelID(f, "Bug") + `"]}`
 			}, check: func(t *testing.T, _ *orgFixture, body []byte) {
 				if i := decode[commonapi.Issue](t, body); len(i.Labels) != 2 || i.Labels[0].Name != "Bug" || i.Labels[1].Name != "UI" {
@@ -149,8 +165,17 @@ func TestIssueLabelsAPI(t *testing.T) {
 					t.Errorf("issue = %s", body)
 				}
 			}},
+		{name: "another repository's label", viewer: withLabels(maxim), method: http.MethodPatch, path: fixed("/v1/orgs/acme/issues/3"),
+			header: mergePatchAt("*"), bodyOf: func(f *orgFixture) string { return `{"labelIDs":["` + labelID(f, "UI") + `"]}` }, wantStatus: 400, wantCode: "labels.invalid"},
 		{name: "another organization's label", viewer: withLabels(maxim), method: http.MethodPost, path: fixed("/v1/orgs/acme/issues"),
 			bodyOf: onWebsite(`{"repositoryID":"$repo","title":"Fix it","labelIDs":["` + uuid.NewString() + `"]}`), wantStatus: 400, wantCode: "labels.invalid"},
+	})
+}
+
+// TestIssuesByLabelAPI lists and groups issues by their labels.
+func TestIssuesByLabelAPI(t *testing.T) {
+	t.Parallel()
+	runOrgCases(t, []orgCase{
 		{name: "those carrying a label", viewer: withLabels(maxim), method: http.MethodGet,
 			path: func(f *orgFixture) string {
 				return "/v1/orgs/acme/issues?" + filtered(`{"conditions":[{"property":"labels","operator":"is","values":["`+labelID(f, "Bug")+`"]}]}`)
@@ -160,13 +185,17 @@ func TestIssueLabelsAPI(t *testing.T) {
 					t.Errorf("issues = %s", body)
 				}
 			}},
-		{name: "a label that isn't an ID", viewer: developer, method: http.MethodGet,
-			path:       fixed("/v1/orgs/acme/issues?" + filtered(`{"conditions":[{"property":"labels","operator":"is","values":["bug"]}]}`)),
-			wantStatus: 400, wantCode: "filter.invalid"},
+		{name: "those carrying a label of a name", viewer: withLabels(maxim), method: http.MethodGet,
+			path:       fixed("/v1/orgs/acme/issues?" + filtered(`{"conditions":[{"property":"labels","operator":"is","values":["BUG"]}]}`)),
+			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
+				if list := decode[struct{ Issues []commonapi.Issue }](t, body).Issues; len(list) != 1 || list[0].Identifier != "ACME-1" {
+					t.Errorf("issues = %s", body)
+				}
+			}},
 		{name: "grouped by label, each group naming its label", viewer: withLabels(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/groups?groupBy=labels"),
 			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
 				got := decode[issuesapi.IssueGroups](t, body)
-				if got.Count != 3 || len(got.Groups) != 2 || got.Groups[0].Label == nil || got.Groups[0].Label.Name != "Bug" || got.Groups[1].Value != "none" {
+				if got.Count != 3 || len(got.Groups) != 2 || got.Groups[0].Label == nil || got.Groups[0].Label.Name != "Bug" || got.Groups[0].Value != "bug" || got.Groups[1].Value != "none" {
 					t.Errorf("groups = %s, want Bug's, then those without a label", body)
 				}
 			}},

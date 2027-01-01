@@ -17,11 +17,10 @@ import { holdsIssues, issueCan, issueChoices } from "./issues.js";
 import { issueTable } from "./issuetable.js";
 import { changedParts, groupProperties, groupWords, issueNumber, laidOut, laneProperties, patchOf, propertyWords, savedDefinition, shownDefinition, shownProperties, sortProperties, sortWords,
   toggledProperty, viewAddress, viewWords } from "./issueviews.js";
-import { labelsLink } from "./labels.js";
 import { readTagged } from "./live.js";
 import { visiting } from "./organization.js";
 import { go, unlessLeft } from "./router.js";
-import { base, me } from "./state.js";
+import { me } from "./state.js";
 import { addressOf, change, editsView, listedDefinition, offeredProperties, phoneWidth, showIssueKey, viewHref, widen, withConditions } from "./viewchange.js";
 import { viewConditions } from "./viewconditions.js";
 import { isEmpty, isUnmatched, keptConditions, noneHint } from "./viewempty.js";
@@ -123,7 +122,7 @@ const maxSearch = 200;
 // openerOf(n), the button that opens the editor of the condition at n; and focusCondition(property), which gives the focus
 // to that of the condition on property; and clear(), which takes away every condition and the search. In it are, first, what decides which issues show, Table or Board, the conditions,
 // Filter and the search; then how they show: that the view is changed, Match, once there are several conditions to meet,
-// Group, Sort, Labels and Properties. While nothing matches, Clear all does what clear() does, but on an epic's page, whose list
+// Group, Sort and Properties. While nothing matches, Clear all does what clear() does, but on an epic's page, whose list
 // says it in its place. A list with no issue to show has no bar.
 function viewBar(v) {
   const layout = segmentedControl("Layout", [{ value: "table", words: "Table", glyph: "table" }, { value: "board", words: "Board", glyph: "kanban" }], v.shown.layout, (picked) => change(v, laidOut(v.saved, v.shown, picked)));
@@ -139,10 +138,9 @@ function viewBar(v) {
   const match = menuButton(settingButton("Match", "", { glyph: "list-filter" }), () => matchItems(v), { name: "Match" });
   const group = popoverButton(settingButton("Group", "", { glyph: "layers" }), () => groupPanel(v), { name: "Group" });
   const sort = popoverButton(settingButton("Sort", "", { glyph: "arrow-up-down" }), () => sortPanel(v), { name: "Sort", class: "view-sort-panel" });
-  const labels = visiting(v.org) ? null : iconButton("tag", "Labels", { size: 32, ...labelsLink(v, () => refresh()) });
   const properties = menuButton(iconButton("list-checks", "Properties", { size: 32 }), () => propertyItems(v));
   const el = h("div", { class: "view-bar" }, h("div", { class: "view-bar-part" }, layout, conditions.chips, conditions.add, search.parts, clear),
-    h("div", { class: "view-bar-part" }, note, match, group, sort, labels, properties));
+    h("div", { class: "view-bar-part" }, note, match, group, sort, properties));
   const showStanding = () => {
     el.hidden = isEmpty(v);
     clear.hidden = Boolean(v.epic) || !isUnmatched(v);

@@ -267,7 +267,17 @@ export function leafPath(org, shown, values, options = {}, limit = 50) {
   return "/orgs/" + org.slug + "/issues?" + params;
 }
 
-// choiceOf finds a principal, a label or a repository of choices by its ID.
+// labelsOf are those of labels that the repository of ID repositoryID has. isNamed answers whether a label has name, in
+// whatever case: a repository has one label of a name, and each has its own. labelNames are one label of each name, of that
+// repository or, without one, of every repository, by which a list filters and groups its issues: labelValue is the value of
+// such a filter as its groups have it, a name in lower case, also where it is a label's ID.
+export const labelsOf = (labels, repositoryID) => labels.filter((l) => l.repositoryID === repositoryID);
+export const isNamed = (name) => (l) => l.name.toLowerCase() === name.toLowerCase();
+export const labelNames = (labels, repositoryID) => (repositoryID ? labelsOf(labels, repositoryID) : labels).filter((l, n, all) => all.findIndex(isNamed(l.name)) === n);
+
+export const labelValue = (labels, value) => (labels.find((l) => l.id === value)?.name ?? value).toLowerCase();
+
+// principalOf finds a member or an agent of choices by its ID.
 const principalOf = (choices, id) => choices.members.find((m) => m.userID === id) || choices.agents.find((a) => a.id === id);
 const principalName = (p) => p?.displayName || p?.name;
 // epicOf finds an epic of choices by the identifier or the number that names it.
@@ -289,7 +299,7 @@ export function valueWord(property, value, choices, meID = null) {
       if (value === "me" || value === meID) return "me";
       return value === "none" ? "nobody" : principalName(principalOf(choices, value)) || "someone";
     case "agent": return value === "none" ? "no agent" : agentStates[value]?.word || value;
-    case "labels": return value === "none" ? "no label" : choices.labels.find((l) => l.id === value)?.name || "a label";
+    case "labels": return value === "none" ? "no label" : choices.labels.find(isNamed(labelValue(choices.labels, value)))?.name || value;
     case "repository": return value === "none" ? "no repository" : choices.repositories.find((r) => r.id === value)?.slug || "a repository";
     case "created": case "updated": case "closed": return new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" });
     case "text": return "“" + value + "”";
@@ -358,8 +368,8 @@ function rankOf(property, g) {
 }
 
 // knownGroups are every group a grouping by property may hold, each without issues: the statuses, priorities,
-// estimates and agents' states, and the organization's members and agents, labels, open epics, each with none, and repositories (only the one
-// a repository's tab is about), without none, since every issue belongs to one.
+// estimates and agents' states, and the organization's members and agents, its repositories' labels, open epics, each with none, and repositories (only
+// the one, and the labels of the one, that a repository's tab is about), without none, since every issue belongs to one.
 function knownGroups(property, choices, repositoryID) {
   const none = { value: "none", count: 0 };
   const people = [...choices.members.map((m) => ({ value: m.userID, count: 0, principal: { id: m.userID, displayName: m.displayName } })),
@@ -370,7 +380,7 @@ function knownGroups(property, choices, repositoryID) {
     case "estimate": return Object.keys(issueEstimates).map((value) => ({ value, count: 0 }));
     case "agent": return [...Object.keys(agentStates).map((value) => ({ value, count: 0 })), none];
     case "assignee": case "creator": return [...people, none];
-    case "labels": return [...choices.labels.map((l) => ({ value: l.id, count: 0, label: l })), none];
+    case "labels": return [...labelNames(choices.labels, repositoryID).map((l) => ({ value: l.name.toLowerCase(), count: 0, label: l })), none];
     case "epic": return [...choices.epics.filter((e) => e.open).map((e) => ({ value: String(e.number), count: 0, epic: e })), none];
     case "repository": return [...choices.repositories.filter((r) => !repositoryID || r.id === repositoryID).map((r) => ({ value: r.id, count: 0, repository: r }))];
   }
@@ -379,10 +389,10 @@ function knownGroups(property, choices, repositoryID) {
 
 // allowedBy is whether a filter lets a group of a grouping by property hold issues: a filter that every issue must
 // meet rules out the values its conditions on the property exclude.
-function allowedBy(filter, property, value, meID) {
+function allowedBy(filter, property, value, choices, meID) {
   if (filter.match !== "all" && filter.conditions.length > 1) return true;
   return filter.conditions.filter((c) => c.property === property).every((c) => {
-    const values = (c.values || []).map((v) => (v === "me" ? meID : property === "epic" ? issueNumber(v) || v : v));
+    const values = (c.values || []).map((v) => (v === "me" ? meID : property === "epic" ? issueNumber(v) || v : property === "labels" ? labelValue(choices.labels, v) : v));
     switch (c.operator) {
       case "is": case "any_of": return values.includes(value);
       case "is_not": case "none_of": return !values.includes(value);
@@ -399,7 +409,7 @@ export function shownGroups(answer, shown, choices, { meID = null, repositoryID 
   if (!shown.emptyGroupsShown || !shown.groupBy.length) return answer.groups;
   const property = shown.groupBy[0];
   const byValue = new Map(answer.groups.map((g) => [g.value, g]));
-  const extra = knownGroups(property, choices, repositoryID).filter((g) => !byValue.has(g.value) && allowedBy(shown.filter, property, g.value, meID));
+  const extra = knownGroups(property, choices, repositoryID).filter((g) => !byValue.has(g.value) && allowedBy(shown.filter, property, g.value, choices, meID));
   return ranked(property, [...answer.groups, ...extra]);
 }
 
@@ -431,12 +441,13 @@ export function boardOf(answer, shown, choices, options = {}) {
 }
 
 // valuesOfGroup give an issue the value of a group g of a grouping by each property, in place of the value from: a card
-// that leaves a label's column takes the label it moves to instead, and keeps its others, or none in No label's.
+// that leaves a label's column takes its repository's label, one of labels, of the name it moves to instead, and keeps its
+// others, or none in No label's.
 const valuesOfGroup = {
   status: (i, g) => ({ status: g.value }), priority: (i, g) => ({ priority: g.value }), estimate: (i, g) => ({ estimate: g.value }),
   assignee: (i, g) => ({ assignee: g.principal }), repository: (i, g) => ({ repository: g.repository }),
   epic: (i, g) => ({ epic: g.epic }),
-  labels: (i, g, from) => ({ labels: g.value === "none" ? [] : [...i.labels.filter((l) => l.id !== from.value && l.id !== g.value), g.label] }),
+  labels: (i, g, from, labels) => ({ labels: g.value === "none" ? [] : [...i.labels.filter((l) => !isNamed(from.value)(l) && !isNamed(g.value)(l)), ...labelsOf(labels, i.repository?.id).filter(isNamed(g.value))] }),
 };
 // patchesOf are the merge patches that save each property of an issue as it is.
 const patchesOf = {
@@ -448,12 +459,14 @@ const patchesOf = {
 // movedIssue is what dropping issue's card changes, from the cell of groups from to the cell of groups to, the column's
 // and then the lane's on a board grouped by groupBy: the issue as it will be, and the merge patch that makes it so. It is
 // null for a drop that changes nothing, for one on another lane of laneProperties, for an epic's on another epic, since an
-// epic is in none, and for one on No repository, since every issue belongs to one.
-export function movedIssue(issue, groupBy, from, to) {
+// epic is in none, for one on No repository, since every issue belongs to one, and for one on a label that its repository
+// has none of among labels.
+export function movedIssue(issue, groupBy, from, to, labels = []) {
   const changed = groupBy.filter((p, n) => from[n].value !== to[n].value);
   if (!changed.length || changed.some((p) => laneProperties.includes(p)) || (issue.kind === "epic" && changed.includes("epic")) ||
     (changed.includes("repository") && to[groupBy.indexOf("repository")].value === "none")) return null;
-  const moved = changed.reduce((i, p) => ({ ...i, ...valuesOfGroup[p](i, to[groupBy.indexOf(p)], from[groupBy.indexOf(p)]) }), issue);
+  const moved = changed.reduce((i, p) => ({ ...i, ...valuesOfGroup[p](i, to[groupBy.indexOf(p)], from[groupBy.indexOf(p)], labels) }), issue);
+  if (changed.includes("labels") && to[groupBy.indexOf("labels")].value !== "none" && !moved.labels.some(isNamed(to[groupBy.indexOf("labels")].value))) return null;
   return { issue: moved, patch: Object.assign({}, ...changed.map((p) => patchesOf[p](moved))) };
 }
 

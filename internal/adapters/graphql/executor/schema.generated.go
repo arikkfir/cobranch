@@ -197,7 +197,7 @@ type OrganizationResolver interface {
 	IssueView(ctx context.Context, obj *models.Organization, id string) (*models.IssueView, error)
 	Issue(ctx context.Context, obj *models.Organization, number int) (*models.Issue, error)
 	IssueDescriptionPreview(ctx context.Context, obj *models.Organization, description string) (*models.IssueDescriptionPreview, error)
-	Labels(ctx context.Context, obj *models.Organization) ([]*models.Label, error)
+	Labels(ctx context.Context, obj *models.Organization, repositoryID *string) ([]*models.Label, error)
 	PublicationChecks(ctx context.Context, obj *models.Organization, first int, after *string) (*models.PublicationCheckPage, error)
 	PublicationCheck(ctx context.Context, obj *models.Organization, id string) (*models.PublicationCheck, error)
 	Repositories(ctx context.Context, obj *models.Organization) ([]*models.Repository, error)
@@ -5050,6 +5050,20 @@ func (ec *executionContext) field_Organization_issues_args(ctx context.Context, 
 		return nil, err
 	}
 	args["after"] = arg8
+	return args, nil
+}
+
+func (ec *executionContext) field_Organization_labels_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "repositoryID",
+		func(ctx context.Context, v any) (*string, error) {
+			return ec.unmarshalOID2ᚖstring(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["repositoryID"] = arg0
 	return args, nil
 }
 
@@ -14802,7 +14816,8 @@ func (ec *executionContext) _Organization_labels(ctx context.Context, field grap
 			return ec.fieldContext_Organization_labels(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Organization().Labels(ctx, obj)
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Organization().Labels(ctx, obj, fc.Args["repositoryID"].(*string))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*models.Label) graphql.Marshaler {
@@ -14812,7 +14827,7 @@ func (ec *executionContext) _Organization_labels(ctx context.Context, field grap
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Organization_labels(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Organization_labels(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Organization",
 		Field:      field,
@@ -14821,6 +14836,17 @@ func (ec *executionContext) fieldContext_Organization_labels(_ context.Context, 
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_Label(ctx, field)
 		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Organization_labels_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
 	}
 	return fc, nil
 }

@@ -9,7 +9,6 @@
     "/acme/issues/views/board",
     "/acme/issues/views/mine",
     "/acme/issues/views/epics",
-    "/acme/issues/labels",
     "/acme/issues/new",
     "/acme/issues/ACME-2",
     "/acme/issues/ACME-3#message-00000000-0000-7000-8000-00000000d522"
@@ -119,6 +118,7 @@
     "/acme/website/settings/access",
     "/acme/website/settings/secrets",
     "/acme/website/settings/mirrors",
+    "/acme/website/settings/labels",
     "/acme/website/settings/publication"
   ] },
   "account": { "user": "owner", "paths": [

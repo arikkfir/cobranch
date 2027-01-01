@@ -401,7 +401,8 @@ SELECT
          WHERE d.webhook_id = w.id AND (d.state <> 'pending' OR d.attempt_count > 0)
          ORDER BY d.queued_at DESC, d.id DESC LIMIT 1
      ) newest
-     WHERE w.repo_id = $1::uuid AND newest.state <> 'delivered')::bigint AS failing_webhook_count
+     WHERE w.repo_id = $1::uuid AND newest.state <> 'delivered')::bigint AS failing_webhook_count,
+    (SELECT count(*) FROM labels l WHERE l.repo_id = $1::uuid)::bigint AS label_count
 `
 
 type RepositorySettingsCountsRow struct {
@@ -411,12 +412,13 @@ type RepositorySettingsCountsRow struct {
 	FailingMirrorCount  int64
 	WebhookCount        int64
 	FailingWebhookCount int64
+	LabelCount          int64
 }
 
 // RepositorySettingsCounts counts what the parts of the repository's settings hold of its own: its secrets, its mirrors but
 // those being deleted, those waiting for someone to confirm their first sync and the active ones that failed or whose
-// remote takes others' writes among them, and its webhooks, those whose newest event that was tried wasn't delivered
-// among them.
+// remote takes others' writes among them, its webhooks, those whose newest event that was tried wasn't delivered
+// among them, and its issues' labels.
 func (q *Queries) RepositorySettingsCounts(ctx context.Context, repoID uuid.UUID) (RepositorySettingsCountsRow, error) {
 	row := q.db.QueryRow(ctx, repositorySettingsCounts, repoID)
 	var i RepositorySettingsCountsRow
@@ -427,6 +429,7 @@ func (q *Queries) RepositorySettingsCounts(ctx context.Context, repoID uuid.UUID
 		&i.FailingMirrorCount,
 		&i.WebhookCount,
 		&i.FailingWebhookCount,
+		&i.LabelCount,
 	)
 	return i, err
 }

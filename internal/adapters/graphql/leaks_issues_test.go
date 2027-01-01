@@ -25,7 +25,7 @@ func TestVisitorsReadIssues(t *testing.T) {
 				`deleteIssue(organizationID: ` + acmeID + `, number: 1)`,
 				`linkBranch(organizationID: ` + acmeID + `, repositoryID: ` + websiteID + `, branch: "feature", number: 1) { __typename }`,
 				`unlinkBranch(organizationID: ` + acmeID + `, repositoryID: ` + websiteID + `, branch: "feature", number: 2)`,
-				`createLabel(organizationID: ` + acmeID + `, input: {name: "spam"}) { id }`,
+				`createLabel(organizationID: ` + acmeID + `, input: {repositoryID: ` + websiteID + `, name: "spam"}) { id }`,
 				`addIssueRelation(organizationID: ` + acmeID + `, number: 1, kind: RELATED, other: 2) { kind }`,
 				`removeIssueRelation(organizationID: ` + acmeID + `, number: 1, kind: RELATED, other: 2)`,
 				`placeIssueInEpic(organizationID: ` + acmeID + `, epicNumber: 7, number: 8, beforeNumber: 1)`,

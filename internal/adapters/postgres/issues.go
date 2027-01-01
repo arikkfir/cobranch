@@ -416,7 +416,7 @@ func writeIssue(ctx context.Context, q *queries.Queries, issue *issues.Issue, ve
 		return fmt.Errorf("writing the issue: %w", invalidEpic(err))
 	}
 	issue.Version, issue.UpdatedAt = row.Version, row.UpdatedAt
-	if slices.ContainsFunc(changes, func(c issues.Change) bool { return c.Field == "labels" }) {
+	if slices.ContainsFunc(changes, func(c issues.Change) bool { return c.Field == "labels" || c.Field == "repository" }) {
 		return relabel(ctx, q, issue.ID, issue.Labels)
 	}
 	return nil

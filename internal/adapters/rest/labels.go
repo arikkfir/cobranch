@@ -15,9 +15,9 @@ import (
 	"cobranch.dev/internal/services/issues"
 )
 
-// Labels is what the API needs of the issues' service for the organization's labels.
+// Labels is what the API needs of the issues' service for the labels of an organization's repositories.
 type Labels interface {
-	Labels(ctx context.Context, v issues.Viewer, orgID uuid.UUID) ([]issues.Label, error)
+	Labels(ctx context.Context, v issues.Viewer, orgID uuid.UUID, repoID *uuid.UUID) ([]issues.Label, error)
 	Label(ctx context.Context, v issues.Viewer, orgID, labelID uuid.UUID) (issues.Label, error)
 	CreateLabel(ctx context.Context, v issues.Viewer, orgID uuid.UUID, in issues.LabelInput) (issues.Label, error)
 	UpdateLabel(ctx context.Context, v issues.Viewer, orgID, labelID uuid.UUID, p issues.LabelPatch) (issues.Label, error)
@@ -26,7 +26,7 @@ type Labels interface {
 
 // labelOf is l as the API shows it.
 func labelOf(l issues.Label) issuesapi.Label {
-	return issuesapi.Label{Id: l.ID, Name: l.Name, Color: commonapi.LabelColor(l.Color), Description: l.Description, Issues: l.IssueCount, CreatedAt: l.CreatedAt.UTC(),
+	return issuesapi.Label{Id: l.ID, RepositoryID: l.RepoID, Name: l.Name, Color: commonapi.LabelColor(l.Color), Description: l.Description, Issues: l.IssueCount, CreatedAt: l.CreatedAt.UTC(),
 		UpdatedAt: l.UpdatedAt.UTC(), Version: l.Version}
 }
 
@@ -68,12 +68,12 @@ func failLabel(err error) error {
 	case errors.Is(err, issues.ErrLabelChanged):
 		return refuse(http.StatusPreconditionFailed, "precondition.failed", "The label changed since you read it: read it again.")
 	case errors.Is(err, issues.ErrLabelTaken):
-		return refuse(http.StatusConflict, "label.taken", "The organization has a label of that name.")
+		return refuse(http.StatusConflict, "label.taken", "The repository has a label of that name.")
 	}
 	return failIssue(err)
 }
 
-// ListLabels lists the organization's labels.
+// ListLabels lists the labels of the organization's repositories, or of the one the caller names.
 func (a api) ListLabels(ctx context.Context, req issuesapi.ListLabelsRequestObject) (issuesapi.ListLabelsResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
@@ -83,14 +83,14 @@ func (a api) ListLabels(ctx context.Context, req issuesapi.ListLabelsRequestObje
 	if err != nil {
 		return nil, err
 	}
-	labels, err := a.issues.Labels(ctx, v, org.ID)
+	labels, err := a.issues.Labels(ctx, v, org.ID, req.Params.Repository)
 	if err != nil {
 		return nil, failLabel(err)
 	}
 	return issuesapi.ListLabels200JSONResponse{Labels: mapAll(labels, labelOf)}, nil
 }
 
-// CreateLabel creates a label in the organization.
+// CreateLabel creates a label in one of the organization's repositories.
 func (a api) CreateLabel(ctx context.Context, req issuesapi.CreateLabelRequestObject) (issuesapi.CreateLabelResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
@@ -101,6 +101,9 @@ func (a api) CreateLabel(ctx context.Context, req issuesapi.CreateLabelRequestOb
 		return nil, err
 	}
 	in := issues.LabelInput{Name: req.Body.Name}
+	if req.Body.RepositoryID != nil {
+		in.RepositoryID = *req.Body.RepositoryID
+	}
 	if req.Body.Color != nil {
 		in.Color = issues.Color(*req.Body.Color)
 	}

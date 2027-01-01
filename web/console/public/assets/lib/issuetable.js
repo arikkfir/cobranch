@@ -19,12 +19,13 @@ import { h, putChildren } from "./dom.js";
 import { planRow } from "./epicplans.js";
 import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
-import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issuefacts.js";
+import { assigneeItems, choiceItems, propertyValue } from "./issuefacts.js";
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
 import { changeIssue, clickedIssue, createGroups, drawItems, holdFocus, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, noteWords, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, showSaved, stopGroups } from "./issuegroups.js";
 import { agentMark, blockedByMark, closedStatuses, epicIcon, epicItems, epicLink, issueBranchLink, issueKeyLink, issuePath, labelPill, progressMeter, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, agentStates, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
+import { issueLabelsMenu } from "./labels.js";
 import { principal, principalAvatar } from "./principal.js";
 import { go } from "./router.js";
 import { issueStanding } from "./sentences/issues.js";
@@ -36,7 +37,7 @@ import { ghostButton, valueButton } from "./ui/actions.js";
 import { cell, cellBranch, cellIssue, cellLed, cellLines, cellNothing, cellSays, cellTags, codeCell, draggedColumnClass, draggedRowClass, dropLineClasses, groupRow, liftedRowClass, menuCell, noteRow,
   selectedRowClass, table, tableBody, tableRow, tickCell, tickColumn, timeCell } from "./ui/data.js";
 import { checkbox } from "./ui/forms.js";
-import { choicesButton, menuButton, showSaving } from "./ui/overlay.js";
+import { menuButton, showSaving } from "./ui/overlay.js";
 import { unclaimedAvatar } from "./ui/people.js";
 import { statusIcon } from "./ui/status.js";
 import { besideWidth, phoneWidth } from "./viewchange.js";
@@ -366,18 +367,12 @@ function propertyCell(t, i, label, value, build) {
 // agents.assign, beside the one it is assigned to now.
 const agentsFor = (t, i) => t.choices.agents.filter((a) => (t.can("agents.assign") && worksIn(a, i.repository?.id)) || a.id === i.assignee?.id);
 
-// labelsCell is an issue's labels as a Table cell Kind=Tags, which a viewer with issues.write changes from a
-// menu of the organization's labels; it saves them all once the menu closes.
+// labelsCell is an issue's labels as a Table cell Kind=Tags, which a viewer with issues.write changes from their menu
+// (issueLabelsMenu).
 function labelsCell(t, i) {
-  const pills = (labels) => (labels.length ? cellTags(labels.map(labelPill)) : cellNothing());
-  const write = t.can("issues.write", i) && t.choices.labels.length > 0;
-  const button = valueButton(pills(i.labels), { size: "xs", "aria-haspopup": "menu", "aria-label": "Labels of " + i.identifier + ": change them", disabled: !write });
-  if (write) {
-    const labelIDs = i.labels.map((l) => l.id);
-    choicesButton(button, labelChoices(t.choices.labels, (l) => ({ checked: labelIDs.includes(l.id) })),
-      (added, removed, picked) => showSaving(button, pills(picked.map((c) => t.choices.labels.find((l) => l.id === c.id))),
-        save(t, i, { labelIDs: picked.map((c) => c.id) })), { name: "Labels" });
-  }
+  const pills = (labels) => (labels.length ? cellTags(labels.map(labelPill)) : cellNothing()), write = t.can("issues.write", i);
+  const button = valueButton(pills(i.labels), { size: "xs", "aria-haspopup": "dialog", "aria-label": "Labels of " + i.identifier + ": change them", disabled: !write });
+  if (write) issueLabelsMenu(button, [i], t, (patchOf) => save(t, i, patchOf(i)), pills);
   return menuCell(button);
 }
 

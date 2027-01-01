@@ -6,18 +6,17 @@
 import { worksIn } from "./agent.js";
 import { api } from "./api.js";
 import { dialogLink, openDialog } from "./dialog.js";
-import { h } from "./dom.js";
 import { icon } from "./icons.js";
 import { draftOf, whileStill } from "./issuedraft.js";
 import { assigneeItems, choiceItems, propertyChoices } from "./issuefacts.js";
 import { epicItems, issuePath, labelPill, propertyIcon } from "./issues.js";
-import { epicName } from "./issueviews.js";
-import { handOver, opens } from "./menu.js";
+import { epicName, isNamed, labelsOf } from "./issueviews.js";
+import { createLabel, labelsMenu } from "./labels.js";
+import { handOver } from "./menu.js";
 import { go } from "./router.js";
 import { base } from "./state.js";
 import { subjectLine } from "./subjectline.js";
-import { clearSearch, searchField } from "./ui/forms.js";
-import { draftAgentButton, draftFact, draftFacts, menuButton, menuDivider, menuItem, menuNote, searchMenu, showChecked, showDraftFact } from "./ui/overlay.js";
+import { draftAgentButton, draftFact, draftFacts, menuButton, menuDivider, menuItem, menuNote, showDraftFact } from "./ui/overlay.js";
 import { agentAvatar, personAvatar } from "./ui/people.js";
 
 // newIssueLink are the attributes of a link to New issue on page, which holds org, can as issueCan answers it, and choices
@@ -64,13 +63,10 @@ export function openNewIssue(page, { kind = "issue", epicNumber = null, reposito
   return el;
 }
 
-// create creates the issue that draft and its words describe, once it has made the labels that the organization lacks. A
-// label made stays the draft's, so that another try doesn't make it again.
+// create creates the issue that draft and its words describe, once it has made the labels that its repository lacks. A label
+// made stays the draft's, so that another try doesn't make it again.
 async function create({ page: { org, choices }, kind, status, priority, estimate, assigneeID, epic, repository, labels }, { subject, text }) {
-  for (const l of labels.filter((one) => !one.id)) {
-    Object.assign(l, await api("POST", "/orgs/" + org.slug + "/labels", { name: l.name, color: l.color, description: "" }));
-    choices.labels.push(l);
-  }
+  for (const l of labels.filter((one) => !one.id)) choices.labels.push(Object.assign(l, await createLabel(org, repository.id, l.name)));
   return api("POST", "/orgs/" + org.slug + "/issues", { kind, title: subject.value.trim(), description: text.value, status, priority, estimate, assigneeID: assigneeID ?? undefined,
     epicNumber: epic?.number, repositoryID: repository.id, labelIDs: labels.map((l) => l.id) });
 }
@@ -112,8 +108,10 @@ function factsOf(draft, changed) {
     fact("Assignee", () => assigneeValue(draft), () => assigneeItems({ members, agents: agentsFor(draft) }, draft.assigneeID, choose)),
     labels, kind === "epic" ? null : epicFact(), repository].filter(Boolean);
   const show = () => facts.forEach((one) => one.show());
-  // An agent that doesn't work in the repository picked since can't keep the issue.
+  // An agent that doesn't work in the repository picked since can't keep the issue, and its labels become that repository's
+  // of the same names, where it has them.
   const set = (changes) => {
+    if (changes.repository && changes.repository !== draft.repository) draft.labels = labelsIn(changes.repository, draft);
     Object.assign(draft, changes);
     if (choices.agentIDs.has(draft.assigneeID) && !agentsFor(draft).some((a) => a.id === draft.assigneeID)) draft.assigneeID = null;
     show();
@@ -134,9 +132,8 @@ function assigneeValue({ page: { choices }, assigneeID }) {
   return agent ? { lead: agentAvatar(agent.name), shown: agent.name } : { lead: icon("user"), shown: "Nobody yet", isSet: false };
 }
 
-// labelsFact is the button that sets draft's labels, whose menu finds the organization's by name and checks any of them.
-// Whoever may manage issues is offered one of the name typed that no label has, in lower case as labels are (lib/labels.js),
-// which is made as the issue is created.
+// labelsFact is the button that sets draft's labels, whose menu (labelsMenu) finds its repository's. Whoever may write the
+// repository's issues makes one there as its name is typed, which is created with the issue.
 function labelsFact(draft) {
   const { choices } = draft.page;
   const show = () => showDraftFact(button, "Labels", { lead: icon("tag"), ...(draft.labels.length ? { shown: draft.labels.map(labelPill), says: draft.labels.map((l) => l.name).join(", ") } : { shown: "Labels", says: "None", isSet: false }) });
@@ -145,36 +142,13 @@ function labelsFact(draft) {
     show();
     handOver(button); // its new width may have moved it to another line
   };
-  const labelRow = (l) => {
-    const row = menuItem(labelPill(l), { role: "checkbox", checked: draft.labels.includes(l), onclick: () => {
-      toggle(l);
-      showChecked(row, draft.labels.includes(l));
-    } });
-    return row;
-  };
-  const button = opens(draftFact(), () => {
-    const rows = h("div", { role: "group", "aria-label": "Labels" });
-    const draw = (typed) => rows.replaceChildren(...labelsFound(draft, typed, { labelRow, make: (name) => {
-      toggle({ name, color: "gray" });
-      clearSearch(search);
-      search.querySelector("input").focus();
-    } }));
-    const search = searchField("Find a label", draw, { maxlength: 50 });
-    draw("");
-    return searchMenu("Labels", search, rows);
-  });
-  button.setAttribute("aria-haspopup", "dialog");
+  const button = labelsMenu(draftFact(), () => ({ checkedOf: (l) => draft.labels.includes(l), toggle, make: (name) => toggle({ name, color: "gray" }),
+    offered: () => [...labelsOf(choices.labels, draft.repository?.id), ...draft.labels.filter((l) => !l.id)], none: draft.repository ? null : "Choose its repository first: each has labels of its own." }));
   return { button, show };
 }
 
-// labelsFound are what the labels' menu shows for typed: a labelRow for each label whose name holds it, the
-// organization's and those that draft will make, then the way to make one of that name (make), or who may: whoever
-// manages issues at the organization, not only the epic that New issue opened from.
-function labelsFound({ page: { can, choices }, labels }, typed, { labelRow, make }) {
-  const known = [...choices.labels, ...labels.filter((l) => !l.id)], name = typed.toLowerCase(), mayMake = can("issues.manage", null);
-  const found = known.filter((l) => l.name.toLowerCase().includes(name)).map(labelRow);
-  if (!known.length && !typed) return [menuNote("No labels yet." + (mayMake ? " Type a name to make the first." : " Whoever manages issues makes them."))];
-  if (!typed || known.some((l) => l.name.toLowerCase() === name)) return found;
-  if (mayMake) return [...found, ...(found.length ? [menuDivider()] : []), menuItem("New label “" + name + "”", { glyph: "plus", keepsOpen: true, onclick: () => make(name) })];
-  return found.length ? found : [menuNote("No label is named “" + typed + "”. Whoever manages issues makes new ones.")];
-}
+// labelsIn are draft's labels as repository has them: its own of the same names, and those to make where it has none.
+const labelsIn = (repository, { page: { choices }, labels }) => {
+  const own = labelsOf(choices.labels, repository.id);
+  return labels.map((l) => own.find(isNamed(l.name)) ?? (l.id ? null : l)).filter(Boolean);
+};

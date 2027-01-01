@@ -42,7 +42,7 @@ async function until(done, what) {
   }
 }
 
-const [ui, api] = ["ui", "api"].map((name) => ({ id: name, name, color: "gray" }));
+const [ui, api] = ["ui", "api"].map((name) => ({ id: name, name, color: "gray", repositoryID: "r1" }));
 const al = { id: "al", displayName: "Al" };
 const issue = (number, more) => ({ number, version: 1, identifier: "ACME-" + number, title: "Issue " + number, status: "todo", priority: "none", estimate: "none",
   assignee: null, repository: null, labels: [], branches: [], ...more });
@@ -99,7 +99,7 @@ test("a dropped card moves at once, and goes back when the API refuses the chang
       from: "Todo, High", to: "Merged, Low", wantMoved: { cards: { "Merged, Low": "1… 2" }, counts: { Merged: "2", Low: "2" } } },
     { name: "the only card of someone who left", groupBy: ["assignee"], issues: [issue(1, { assignee: al }), issue(2)], from: "Al", to: "Unassigned",
       wantMoved: { cards: { "Unassigned": "1… 2" }, counts: { "Unassigned": "2" } } },
-    { name: "onto a label the issue has too", groupBy: ["labels"], issues: [issue(1, { labels: [ui, api] }), issue(2, { labels: [api] }), issue(3, { labels: [ui] })],
+    { name: "onto a label the issue has too", groupBy: ["labels"], issues: [issue(1, { labels: [ui, api], repository: { id: "r1", slug: "web" } }), issue(2, { labels: [api] }), issue(3, { labels: [ui] })],
       from: "ui", to: "api", wantMoved: { cards: { ui: "3", api: "1… 2" }, counts: { ui: "1", api: "2" } } },
   ];
   for (const c of cases) {
@@ -107,7 +107,7 @@ test("a dropped card moves at once, and goes back when the API refuses the chang
       await t.test(`${c.name}, answered ${status}`, async () => {
         const answerChange = serveIssues(c.issues, c.groupBy);
         const failures = [];
-        const board = issueBoard({ org: { slug: "acme" }, choices: { members: [], agents: [], labels: [], repositories: [] }, can: () => true, onCount() {},
+        const board = issueBoard({ org: { slug: "acme" }, choices: { members: [], agents: [], labels: [ui, api], repositories: [] }, can: () => true, onCount() {},
           empty: () => document.createElement("p"), fail: (err) => failures.push(err) });
         await board.show({ filter: { match: "all", conditions: [] }, groupBy: c.groupBy, sort: [], properties: [] }, "");
         const box = (name) => board.el.querySelectorAll(".board-cell").find((b) => b.getAttribute("aria-label") === name);

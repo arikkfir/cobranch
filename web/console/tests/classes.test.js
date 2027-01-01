@@ -173,12 +173,12 @@ function drawnForms() {
     sentences(sentence(editableWord("Address", "acme", { code: true })), sentence(editableWord("Name", "Acme", { opens() {} }), ".")), wordPanel(formField("Address", textField()), () => {}, () => {}),
     ...["m", "s"].map((size) => searchField("Find a repository", () => {}, { size, shortcut: "T" })),
     optionsField("Who may read it", [option(checkbox(), "What it picks", "What it means"), option(radio(), "What it picks"), option(switchControl(), "What it picks")], "What it is for"),
-    swatches("color", ["neutral", "info", "success", "warning", "danger"].map((tone) => [tone, tone, tone]), "info")];
+    swatches("color", ["neutral", "info", "success", "warning", "danger", "orange", "teal", "pink"].map((tone) => [tone, tone, tone]), "info")];
 }
 function drawnStatusAndPeople() {
   const tones = ["neutral", "info", "success", "warning", "danger", "ai"];
   const faces = [20, 24, 28, 32, 36, 40, 64, 88].map((size) => personAvatar("Noa Levi", { size }));
-  return [...[...tones, "quiet", "merged"].map((tone) => pill("Passed", { tone })), ...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))), statusWord("success", null, "Passed"),
+  return [...[...tones, "quiet", "merged", "orange", "teal", "pink"].map((tone) => pill("Passed", { tone })), ...["m", "s"].flatMap((size) => [...tones, "merged"].map((tone) => statusWord(tone, "check", "Passed", { size }))), statusWord("success", null, "Passed"),
     ...[16, 14].flatMap((size) => [...tones, "merged"].map((tone) => statusIcon(tone, "check", "Passed", { size }))), ...[24, 28, 32, 40, 64].flatMap((size) => [...tones, "merged"].map((tone) => statusDisc(tone, "check", { size }))),
     codeChip("main"), key("⌘K"), ...["present", "working", "free", "retired"].map((state) => agentAvatar("Builder", { state })), machineAvatar("ci/test"), unclaimedAvatar(), ...[24, 28].map((size) => avatarStack("Who works on it", faces, { size })),
     principal(null, "Noa Levi"), principalFace(faces[0]), principalCard(faces[0], "Noa Levi", { username: "noa", words: "What it does." }),
@@ -273,14 +273,13 @@ function drawnData() {
     table("Issues", [tickColumn, { name: "Updated", time: true, class: draggedColumnClass, draggable: "true", resize() {} }], tableBody([groupRow(null, "Noa", 1, 2, { open: false, toggle() {} }), tableRow([tickCell(checkbox({})), timeCell("Now"), menuCell(actions.valueButton("High", { size: "xs" })), cell(cellBranch("main", actions.iconButton("copy", "Copy"))), cell(cellLed(statusIcon("danger", "bot"), personAvatar("Noa Levi")))]), noteRow("bot", cellSays("danger", "Blocked"), 2, { failed: true })]), { onPage: true })];
 }
 function drawnOverlays() {
-  const { dialog, dialogAdd, dialogAddName, dialogNote, dialogRow, dialogRows, draftAgentButton, draftFact, draftFacts, draftSubject, draftText, draftWords, fileItem, filesMenu, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover, searchMenu, showDraftFact, tooltip } = overlay;
+  const { dialog, dialogNote, draftAgentButton, draftFact, draftFacts, draftSubject, draftText, draftWords, fileItem, filesMenu, fullSizeDialog, menu, menuDivider, menuGroup, menuItem, menuNote, popover, searchMenu, showDraftFact, tooltip } = overlay;
   const [status, labels] = [draftFact(), draftFact()];
   showDraftFact(status, "Status", { shown: "Todo" });
   showDraftFact(labels, "Labels", { shown: [] });
   return [menu("More", [menuGroup("Name", [menuItem("Rename", { glyph: "pencil", tail: "3" }), menuItem("Status", { checked: true }), menuItem("rotate.go", { code: true })]), menuDivider(), menuItem("Archive", { danger: true, why: "It is main." }), menuNote("It asks first.")]),
     filesMenu(fileItem("web/app.js", [4])), searchMenu("Labels", "", []), searchMenu("Repository", "", [], { isOfField: true }), popover("Clone", []), tooltip("Copy"), ...[false, true].map((wide) => dialog({ title: "Invite someone", body: dialogNote("By email."), action: "Invite", lead: "Skip", wide }).el), fullSizeDialog("Diagram", ""),
-    dialog({ title: "Answer or ask for changes", body: "", action: "Approve with answers", also: "Ask for changes" }).el, dialog({ draft: true, title: "A new issue", body: [draftWords(draftSubject({}), draftText({})), draftFacts("Properties", [status, labels])], action: "Create", other: draftAgentButton("Give it") }).el,
-    dialog({ title: "Labels", body: dialogRows("Labels", [dialogRow({ tag: "bug", words: "What is wrong", aside: "2 issues", href: "/" })]), foot: dialogAdd({ name: dialogAddName({}) }, "Add") }).el];
+    dialog({ title: "Answer or ask for changes", body: "", action: "Approve with answers", also: "Ask for changes" }).el, dialog({ draft: true, title: "A new issue", body: [draftWords(draftSubject({}), draftText({})), draftFacts("Properties", [status, labels])], action: "Create", other: draftAgentButton("Give it") }).el];
 }
 function drawnShell() {
   const { crumbTrail, island, islandChat, islandDonate, islandMenu, islandSearch, latestAgent, latestIssue, latestRepository, latestRows, menuSetting, organizationChoice, phoneActions, phoneBar, phoneChat, phoneHeader, showAnswered } = shell;
