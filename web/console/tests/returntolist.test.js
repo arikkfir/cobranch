@@ -31,6 +31,12 @@ test("what each page's module names as its list", async (t) => {
   }
 });
 
+test("an artifact's page is under the organization's artifacts, which a visitor's doesn't name", async () => {
+  const { crumbs } = await import("../public/assets/pages/org/artifacts.js");
+  const above = (viewerPermissions) => crumbs({ org: { slug: "acme", viewerPermissions }, root: "/acme", sub: "a1" }).slice(0, -1).map(({ href }) => href);
+  assert.deepEqual([above(["org.read"]), above([])], [["/acme/artifacts"], []]);
+});
+
 test("the list of the page shown", async (t) => {
   const org = { id: "o1", slug: "acme", name: "Acme", viewerPermissions: ["org.read"] };
   const issues = [{ label: "Acme", href: "/acme" }, { label: "Issues", href: "/acme/issues" }, { label: "ACME-7" }];
@@ -42,6 +48,7 @@ test("the list of the page shown", async (t) => {
     { name: "the page above it", draw: () => draw({ list: "above" }), want: "/acme/issues" },
     { name: "the one above it once it read what it shows", draw: () => recrumb(draw({ list: "above" }), epics), want: "/acme/issues/views/epics" },
     { name: "none where nothing above it leads anywhere", draw: () => draw({ list: "above", crumbs: [{ label: "Acme" }, { label: "ACME-7" }] }), want: null },
+    { name: "none where only its organization is above it", draw: () => draw({ list: "above", crumbs: [issues[0], { label: "ACME-7" }] }), want: null },
     { name: "none once the viewer moves on", draw: () => { draw({ list: "above" }); showMove(); }, want: null },
   ];
   for (const c of cases) {
