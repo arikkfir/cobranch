@@ -48,7 +48,8 @@ flowchart LR
 | `backup.json`     | The manifest: Cobranch's version, when the backup started and finished, the dump's size, and how many objects and bytes it copied                                                                                                                                                                                                                                                                                                                                                | Last, once everything else is written                                                             |
 
 - **A folder without `backup.json` is a backup that didn't finish.** A run that fails cancels the object it was writing and writes no manifest; a retry writes a folder of its own.
-- **The database first, then the objects.** The dump is one snapshot. Packs are immutable and the database lists only packs already stored, so every pack the dump lists is in the store when the copy runs; maintenance deletes a pack only a day after nothing lists it. Objects added after the snapshot are copied too, harmlessly.
+- **The objects, then the database, then the objects written since** ([KFIRS-740](https://cobranch.app/kfirs/issues/KFIRS-740)). Cobranch writes an object before a row needs it, and deletes objects all day: expired logs and artifacts, superseded packs, and what deleted repositories and files leave. The copy takes hours in a large store. The first pass copies what the store holds, the dump is one snapshot, and a second pass copies only what the first didn't. So the backup holds every object the dump names, even one deleted right after the dump. Objects the dump doesn't name are copied too, harmlessly.
+- **An object deleted before its copy doesn't fail the backup, unless the database needs it.** Each pass lists the store and reads the objects one by one, so one may be gone once its turn comes. After the second pass, the backup asks the database about each of those, by the rules maintenance deletes by: a pack's row, a run and its logs' retention, an artifact's row, a file's artifact. One that is still needed is lost, and fails the backup.
 - **Each object is checked**: its size against the listing's, and its MD5, where the store keeps one, by the target on upload. The first object that fails fails the backup.
 
 ## The chart
@@ -59,11 +60,16 @@ sequenceDiagram
   participant P as PostgreSQL
   participant S as Object store
   participant B as backup.url
-  K->>P: pg_dump --format=custom
-  P-->>B: database.dump (streamed)
   opt blob.url is a bucket or a directory
     K->>S: list and read every object
     S-->>B: objects/<key>
+  end
+  K->>P: pg_dump --format=custom
+  P-->>B: database.dump (streamed)
+  opt blob.url is a bucket or a directory
+    K->>S: list again, read the objects written since
+    S-->>B: objects/<key>
+    K->>P: does a row still need an object that was gone?
   end
   K->>B: backup.json
 ```
@@ -114,7 +120,8 @@ A test backs up a database of Cobranch's schema whose packs are large objects, r
 ## Risks
 
 - **A backup's size is the database's,** packs included, each day: size the target and its lifecycle rule for it.
-- **pg_dump holds a snapshot for the backup's length,** which keeps PostgreSQL from vacuuming rows changed meanwhile. It runs at a quiet hour by default.
+- **pg_dump holds a snapshot for the dump's length,** which keeps PostgreSQL from vacuuming rows changed meanwhile. It runs at a quiet hour by default.
+- **A dump that fails does so late** when the objects are copied first: in a large store, hours after the backup started.
 - **An external database newer than the image's pg_dump** fails the backup with pg_dump's version error, which the Job's log shows.
 
 ## Decisions
@@ -122,6 +129,7 @@ A test backs up a database of Cobranch's schema whose packs are large objects, r
 | Choice                                                           | Why                                                                                                      | Rejected                                                                                                                    |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `pg_dump` of the whole database, in its custom format            | One consistent snapshot of rows and large objects, restored by a tool every operator has                 | A physical backup or volume snapshot: needs the server's own access and a matching server, and isn't portable across clouds |
+| The objects on both sides of the dump                            | The backup holds every object the dump names, whatever Cobranch deletes meanwhile                        | The dump first: what is deleted during the copy would be in the dump without its bytes                                      |
 | One folder per backup, named for its start, with a manifest last | Listing shows backups oldest first, and a half-written one is told apart without reading it              | One rolling copy: a failure would ruin the only backup                                                                      |
 | Any Go Cloud URL as the target                                   | The same object stores Cobranch already speaks for its packs                                             | A cloud's own backup service: ties the product to a cloud                                                                   |
 | No restore command                                               | The owner's choice, 2026-12-15: `pg_restore` and the cloud's copy tool restore it, documented and tested | A `cobranch restore` subcommand                                                                                             |

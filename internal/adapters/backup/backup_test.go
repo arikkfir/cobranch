@@ -23,6 +23,7 @@ import (
 
 	"cobranch.dev/db/migrations"
 	"cobranch.dev/internal/adapters/backup"
+	objectstore "cobranch.dev/internal/adapters/blob"
 	"cobranch.dev/internal/adapters/postgres"
 	"cobranch.dev/internal/adapters/postgres/postgrestest"
 	"cobranch.dev/internal/services/auth"
@@ -67,7 +68,7 @@ func TestRun(t *testing.T) {
 		{name: "an empty store", dumper: dumper{dump: "PGDMP"}, objects: map[string]string{},
 			want: map[string]string{"2026-12-15T03-00-00Z/database.dump": "PGDMP"}},
 		{name: "a dump that fails", dumper: dumper{dump: "PGD", err: failed}, objects: map[string]string{"git/r1/pack-1.pack": "PACK"},
-			want: map[string]string{}, wantErr: failed},
+			want: map[string]string{"2026-12-15T03-00-00Z/objects/git/r1/pack-1.pack": "PACK"}, wantErr: failed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -98,6 +99,92 @@ func TestRun(t *testing.T) {
 				checkManifest(t, stored, manifest, tt.dumper.dump, tt.objects)
 			}
 		})
+	}
+}
+
+// busyDumper writes a dump, and has Cobranch delete and write objects of store meanwhile.
+type busyDumper struct {
+	store   *blob.Bucket
+	deleted string            // a key
+	written map[string]string // objects by key
+}
+
+func (d busyDumper) Dump(ctx context.Context, w io.Writer) error {
+	if err := d.store.Delete(ctx, d.deleted); err != nil {
+		return fmt.Errorf("deleting %s: %w", d.deleted, err)
+	}
+	for key, body := range d.written {
+		if err := d.store.WriteAll(ctx, key, []byte(body), nil); err != nil {
+			return fmt.Errorf("writing %s: %w", key, err)
+		}
+	}
+	return dumper{dump: "PGDMP"}.Dump(ctx, w)
+}
+
+// TestRunWhileObjectsChange backs up a store that Cobranch deletes from and writes to meanwhile: one object is deleted
+// between its listing and its copy, another once it is copied, and one is written once the copy is past.
+func TestRunWhileObjectsChange(t *testing.T) {
+	const goneKey = "logs/r1/run1/step"
+	failed := errors.New("connection refused")
+	tests := []struct {
+		name         string
+		need         objectstore.Need // what the database says of the object that is gone
+		needErr      error
+		wantErr      error
+		wantComplete bool
+	}{
+		{name: "nothing needs the object that is gone", need: objectstore.Unneeded, wantComplete: true},
+		{name: "the object that is gone isn't Cobranch's", need: objectstore.NeedUnknown, wantComplete: true},
+		{name: "the database needs the object that is gone", need: objectstore.Needed, wantErr: backup.ErrObjectMissing},
+		{name: "the database doesn't answer", needErr: failed, wantErr: failed},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			store, err := objectstore.Open(t.Context(), "file://"+dir, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			putAll(t, store, map[string]string{"git/r1/pack-1.pack": "PACK", "logs/r1/run1/main": "hello"})
+			// A link to nothing is listed, and gone once it is read.
+			if err := os.Symlink("nothing", filepath.Join(dir, goneKey)); err != nil {
+				t.Fatal(err)
+			}
+			target := memblob.OpenBucket(nil)
+			run := backup.Backup{Target: target, Store: store, Now: func() time.Time { return startedAt },
+				Dumper: busyDumper{store: store, deleted: "git/r1/pack-1.pack", written: map[string]string{"git/r1/pack-2.pack": "PACK2"}},
+				Needs: func(_ context.Context, key string, _ time.Time) (objectstore.Need, error) {
+					if key != goneKey {
+						t.Errorf("Needs(%q), want only %q, which is gone", key, goneKey)
+					}
+					return tt.need, tt.needErr
+				}}
+			manifest, folder, err := run.Run(t.Context())
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("Run() = %v, want %v", err, tt.wantErr)
+			}
+			checkBusyBackup(t, readAll(t, target), folder, manifest, tt.wantComplete)
+		})
+	}
+}
+
+// checkBusyBackup checks that got, the target's objects, are a backup of TestRunWhileObjectsChange's store: what the
+// dump names, and a manifest that counts it if the backup is complete.
+func checkBusyBackup(t *testing.T, got map[string]string, folder string, manifest backup.Manifest, wantComplete bool) {
+	t.Helper()
+	_, complete := got[folder+backup.ManifestKey]
+	delete(got, folder+backup.ManifestKey)
+	want := map[string]string{folder + "database.dump": "PGDMP", folder + "objects/git/r1/pack-1.pack": "PACK",
+		folder + "objects/git/r1/pack-2.pack": "PACK2", folder + "objects/logs/r1/run1/main": "hello"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the target holds %v, want %v", got, want)
+	}
+	if complete != wantComplete {
+		t.Fatalf("the target holds a manifest: %t, want %t", complete, wantComplete)
+	}
+	wantObjects := backup.Objects{Prefix: backup.ObjectsPrefix, Count: 3, SizeBytes: 14}
+	if complete && (manifest.Objects == nil || *manifest.Objects != wantObjects) {
+		t.Errorf("the manifest counts %+v, want %+v", manifest.Objects, wantObjects)
 	}
 }
 

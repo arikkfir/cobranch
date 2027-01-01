@@ -475,6 +475,8 @@ func TestLoadBackup(t *testing.T) {
 	}{
 		{name: "the database alone", env: map[string]string{"COBRANCH_BACKUP_URL": "gs://backups"},
 			want: Backup{BackupURL: "gs://backups"}},
+		{name: "logs kept 30 days", env: map[string]string{"COBRANCH_BACKUP_URL": "gs://backups", "COBRANCH_JOBS_LOGS_RETENTION": "720h"},
+			want: Backup{BackupURL: "gs://backups", LogsRetention: 720 * time.Hour}},
 		{name: "a bucket of objects", env: map[string]string{"COBRANCH_BACKUP_URL": "s3://backups?region=eu-west-1",
 			"COBRANCH_DATABASE_URL": "postgres://db/cobranch", "COBRANCH_BLOB_URL": "gs://objects"},
 			want: Backup{BackupURL: "s3://backups?region=eu-west-1", DatabaseURL: "postgres://db/cobranch", BlobURL: "gs://objects"}},

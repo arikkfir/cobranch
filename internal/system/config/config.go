@@ -474,6 +474,9 @@ type Backup struct {
 	BackupURL string `envconfig:"BACKUP_URL" required:"true"`
 	// PgDumpPath is pg_dump's; empty finds it on the PATH.
 	PgDumpPath string `envconfig:"BACKUP_PG_DUMP_PATH"`
+	// LogsRetention is how long the store keeps runs' logs, as maintenance's: a log deleted past it is no loss. 0,
+	// unset, keeps them.
+	LogsRetention time.Duration `envconfig:"JOBS_LOGS_RETENTION"`
 }
 
 // LoadBackup reads the backup CronJob's configuration through lookup.
