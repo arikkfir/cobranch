@@ -23,7 +23,7 @@ sequenceDiagram
 | --- | --- |
 | The MCP server | The chart runs it once `urls.mcp` names its public URL, such as `https://mcp.cobranch.example.com` or `https://cobranch.example.com/mcp`. With `httpRoute.enabled`, the chart routes it too. Under the Console's host its path is `/mcp`, which no organization's slug may be. |
 | A credential | None, to sign in as yourself with OAuth: the Auth server (`urls.auth`) signs the client in. Or an API key of your organization, which acts as itself with the roles you give it, or a personal token, which acts as you. Create a key in the Console, under the organization's settings, API keys: its secret is shown once. |
-| A role for the key | The tools do exactly what the key may. Member gives `org.read`, to see the organization, and `repos.create`, to create repositories. A role on a repository gives the rest there: Reader reads its issues, Developer files and changes them, and Maintainer deletes them; managing labels takes `issues.manage` at the organization, which Owner gives. Reading a repository's code takes `repo.read` there, which Developer gives, and so does starting, rerunning and cancelling runs, `jobs.run`, and redelivering, pausing and resuming environments, `delivery.run`. |
+| A role for the key | The tools do exactly what the key may. Member gives `org.read`, to see the organization, and `repos.create`, to create repositories. A role on a repository gives the rest there: Reader reads its issues, Developer files and changes them, and Maintainer deletes them; adding labels takes Developer, and changing them Maintainer. Reading a repository's code takes `repo.read` there, which Developer gives, and so does starting, rerunning and cancelling runs, `jobs.run`, and redelivering, pausing and resuming environments, `delivery.run`. |
 
 ## Signing in as you, with OAuth
 
@@ -137,7 +137,7 @@ Every tool that works in an organization takes its slug as `org`, and one that w
 | `list_issue_artifacts`, `attach_issue_artifact`, `update_issue_artifact`, `detach_issue_artifact` | An issue's artifacts; attaches one, saying whether the issue's readers may open it; opens or closes it; takes it off |
 | `create_issue_file_upload` | An address and a password that take one file for an issue, once, within the hour: send it there with `curl`, as the tool says. `openToReaders` says whether the issue's readers may open it |
 | `get_issue_access`, `share_issue`, `unshare_issue` | Whom an issue is shared with; gives a member, agent or API key the role reader or editor on that issue alone; takes it back |
-| `list_labels`, `get_label`, `create_label`, `update_label`, `delete_label` | An organization's labels |
+| `list_labels`, `get_label`, `create_label`, `update_label`, `delete_label` | A repository's labels    |
 
 A page of a list that has another after it answers `nextCursor`: pass it as `cursor` for the next page. It holds the page's filters and size too, so it is enough alone, and it wins over arguments repeated beside it.
 
