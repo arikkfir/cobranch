@@ -173,7 +173,11 @@ for (const { name, drawn, markup } of [
   { name: "a Board column, whose cards go to the next one", drawn: boardColumn(icon("eye"), "In review", 2, { onward: true, class: "issues-head" }),
     markup: `<div class="board-column issues-head"><span class="board-column-stop">${glyph("eye")}</span><span class="board-column-way"></span><div class="board-column-words">${boardMarkup("In review", 2)}</div></div>` },
   { name: "the last Board column on their way", drawn: boardColumn(icon("eye"), "Delivered", 0), markup: `<div class="board-column"><span class="board-column-stop">${glyph("eye")}</span><div class="board-column-words">${boardMarkup("Delivered", 0)}</div></div>` },
-  { name: "a Board lane", drawn: boardLane(icon("user"), "Needs you", 2), markup: `<div class="board-lane"><div class="board-lane-words">${glyph("user")}${boardMarkup("Needs you", 2)}</div></div>` },
+  { name: "a Board lane, whose button has its name", drawn: boardLane(icon("user"), "Needs you", 2, { open: true, key: "needs_you" }),
+    markup: `<div class="board-lane"><div class="board-lane-words"><button class="board-lane-toggle" type="button" aria-expanded="true" aria-label="Needs you" data-key="needs_you">${glyph("chevron-down")}</button>${glyph("user")}${boardMarkup("Needs you", 2)}</div></div>` },
+  { name: "a closed Board lane, whose name is a link", drawn: boardLane(icon("boxes"), "KF-64 What agents cost", 2, { open: false, key: "64", nameLink: { href: "/kfirs/issues/KF-64" } }),
+    markup: `<div class="board-lane"><div class="board-lane-words"><button class="board-lane-toggle" type="button" aria-expanded="false" aria-label="KF-64 What agents cost" data-key="64">${glyph("chevron-right")}</button>${glyph("boxes")}` +
+      `<span class="board-name"><a data-key="64" href="/kfirs/issues/KF-64">KF-64 What agents cost</a></span> <span class="board-count">2</span></div></div>` },
   { name: "a Board cell, a group under its name", drawn: boardCell(["a card"], { label: "In review, Noa Levi" }), markup: `<div class="board-cell" role="group" aria-label="In review, Noa Levi">a card</div>` },
   { name: "a line in the place of cards that load", drawn: boardNote("eye", "Loading 2 issues"), markup: `<div class="board-note">${glyph("eye")}<div class="board-note-words">Loading 2 issues</div></div>` },
   { name: "a line in the place of cards that didn't load, over what tries again", drawn: boardNote("eye", "They didn’t load.", { failed: true, action: "Try again" }),

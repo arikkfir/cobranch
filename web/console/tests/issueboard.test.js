@@ -51,6 +51,7 @@ const groupsOfIssue = {
   status: (i) => [{ value: i.status }], priority: (i) => [{ value: i.priority }],
   assignee: (i) => [{ value: i.assignee?.id || "none", principal: i.assignee }],
   repository: (i) => [{ value: i.repository.id, repository: i.repository }],
+  epic: (i) => [i.epic ? { value: i.epic.id, epic: i.epic } : { value: "none" }],
   labels: (i) => (i.labels.length ? i.labels.map((label) => ({ value: label.id, label })) : [{ value: "none" }]),
 };
 
@@ -127,6 +128,63 @@ test("a dropped card moves at once, and goes back when the API refuses the chang
         board.stop();
       });
     }
+  }
+});
+
+// showBoard shows a board of groupBy's columns and lanes on the page.
+async function showBoard(groupBy) {
+  const board = issueBoard({ org: { slug: "acme" }, choices: { members: [], agents: [], labels: [], epics: [], repositories: [] }, can: () => true, onCount() {},
+    empty: () => document.createElement("p"), fail: (err) => assert.fail(err.message) });
+  const show = (more = {}) => board.show({ filter: { match: "all", conditions: [] }, groupBy, sort: [], properties: ["identifier"], ...more }, "");
+  body.replaceChildren(board.el);
+  await show();
+  return { board, show };
+}
+const costs = { id: "e64", identifier: "ACME-64", title: "What agents cost" };
+// lanesOf are the lanes of a board: the name of each, and whether it is open.
+const lanesOf = (board) => board.el.querySelectorAll(".board-lane").map((el) => [el.querySelector(".board-name").textContent, el.querySelector("button").getAttribute("aria-expanded") === "true"]);
+const laneButton = (board, name) => board.el.querySelectorAll(".board-lane-toggle").find((el) => el.getAttribute("aria-label") === name);
+
+test("a lane closes and opens, and stays as its viewer left it while the grouping stays", async () => {
+  serveIssues([issue(1, { epic: costs }), issue(2, { epic: costs, status: "merged" }), issue(3)], ["status", "epic"]);
+  const { board, show } = await showBoard(["status", "epic"]), name = "ACME-64 What agents cost";
+  const all = { ["Todo, " + name]: "1", ["Merged, " + name]: "2", "Todo, No epic": "3" };
+  await until(() => isDeepStrictEqual(cardsOf(board.el), all), "the cards show");
+
+  laneButton(board, name).focus();
+  laneButton(board, name).click();
+  assert.deepEqual([lanesOf(board), cardsOf(board.el)], [[[name, false], ["No epic", true]], { "Todo, No epic": "3" }]);
+  assert.equal(document.activeElement, laneButton(board, name));
+  assert.equal(countsShown(board.el)[name], "2");
+
+  board.el.dispatchEvent({ type: "keydown", key: "ArrowDown", target: board.el, preventDefault() {} });
+  assert.equal(board.el.querySelector(".issue-card-picked").dataset.number, "3");
+
+  await show({ properties: [] });
+  await until(() => isDeepStrictEqual(cardsOf(board.el), { "Todo, No epic": "3" }), "the open lane's cards show");
+  assert.deepEqual(lanesOf(board), [[name, false], ["No epic", true]]);
+  laneButton(board, name).click();
+  await until(() => isDeepStrictEqual(cardsOf(board.el), all), "the lane's cards show again");
+
+  laneButton(board, name).click();
+  await show({ groupBy: ["epic", "status"] });
+  await show();
+  assert.deepEqual(lanesOf(board), [[name, true], ["No epic", true]]);
+  board.stop();
+});
+
+test("the name of an epic's lane is the link to it, and no other lane's is one", async (t) => {
+  const cases = [
+    { lanes: "epic", want: [["ACME-64 What agents cost", "/acme/issues/ACME-64"], ["No epic", undefined]] },
+    { lanes: "priority", want: [["No priority", undefined]] },
+  ];
+  for (const { lanes, want } of cases) {
+    await t.test("by " + lanes, async () => {
+      serveIssues([issue(1, { epic: costs }), issue(2)], ["status", lanes]);
+      const { board } = await showBoard(["status", lanes]);
+      assert.deepEqual(board.el.querySelectorAll(".board-lane").map((el) => [el.querySelector(".board-name").textContent, el.querySelector("a")?.getAttribute("href")]), want);
+      board.stop();
+    });
   }
 });
 
