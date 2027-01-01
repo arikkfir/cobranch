@@ -57,16 +57,35 @@ export const descriptionView = (org, issue, nothing, ground = {}) => issue.descr
 // noDescription is what an issue without a description says in its place, to a viewer who may do what can answers.
 export const noDescription = (can) => (can("issues.write") ? "No description yet. Edit adds one." : "No description.");
 
-// mdxDescription is an issue's MDX description, which the browser renders (lib/mdx.js renderDescription): Rendering…,
-// and busy, until it shows, with the design pages' stylesheet when it draws a diagram. When it can't be shown, it says
-// why, over its source, which shows as a document's code block does.
+// keptDescription is issue's description (descriptionView) for what shows the issue again at each change of it: the one
+// shown, which it answered for the draw before, null on the first, while it would be drawn from the same (source), since
+// a frame that is made anew or moved loads again. Another is answered once it is rendered, so that the one shown stays
+// until then, and its frame starts as tall, so that the page keeps its reader's place (lib/markdown.js renderedFrame).
+export async function keptDescription(shown, org, issue, nothing, ground = {}) {
+  const source = JSON.stringify([issue.descriptionFormat, issue.description, issue.descriptionHTML, nothing]);
+  if (shown?.source === source) return shown;
+  if (!shown) return { source, el: descriptionView(org, issue, nothing, ground) };
+  const el = issue.descriptionFormat === "mdx" ? h("div", { class: "issue-description" }, await mdxParts(org, issue, ground)) : descriptionView(org, issue, nothing, ground);
+  const [before, now] = [shown.el, el].map((description) => (description.nodeName === "IFRAME" ? description : description.querySelector("iframe")));
+  if (before && now) now.style.height = before.style.height;
+  return { source, el };
+}
+
+// mdxDescription is an issue's MDX description, which the browser renders (mdxParts): Rendering…, and busy, until it
+// shows.
 function mdxDescription(org, issue, ground) {
   const el = h("div", { class: "issue-description", "aria-busy": "true" }, h("p", { class: "caption" }, "Rendering…"));
-  renderDescription(issue.description, org.slug, issue.identifier)
-    .then(async (page) => (page.error === undefined && page.html.includes("dg-fig") ? { ...page, style: page.style + await designStyle() } : page))
-    .catch((err) => ({ error: String((err && err.message) || err) }))
-    .then((page) => el.replaceChildren(...(page.error === undefined ? [writtenFrame(page.html, { ...ground, style: page.style })]
-      : [notice("danger", "This description can’t be shown", sentence(page.error) + " Its source is below."), renderedFrame(h("pre", {}, h("code", {}, issue.description)).outerHTML, ground)])))
-    .finally(() => el.removeAttribute("aria-busy"));
+  mdxParts(org, issue, ground).then((parts) => el.replaceChildren(...parts)).finally(() => el.removeAttribute("aria-busy"));
   return el;
+}
+
+// mdxParts are what shows an issue's MDX description once the browser rendered it (lib/mdx.js renderDescription), with
+// the design pages' stylesheet when it draws a diagram. When it can't be shown, they say why, over its source, which
+// shows as a document's code block does.
+async function mdxParts(org, issue, ground) {
+  const page = await renderDescription(issue.description, org.slug, issue.identifier)
+    .then(async (page) => (page.error === undefined && page.html.includes("dg-fig") ? { ...page, style: page.style + await designStyle() } : page))
+    .catch((err) => ({ error: String((err && err.message) || err) }));
+  return page.error === undefined ? [writtenFrame(page.html, { ...ground, style: page.style })]
+    : [notice("danger", "This description can’t be shown", sentence(page.error) + " Its source is below."), renderedFrame(h("pre", {}, h("code", {}, issue.description)).outerHTML, ground)];
 }

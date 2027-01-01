@@ -3,7 +3,7 @@
 
 import { h, putChildren } from "./dom.js";
 import { epicCard, readEpicIssues } from "./epicstanding.js";
-import { descriptionView, issueContext, noDescription, readIssue } from "./issue.js";
+import { issueContext, keptDescription, noDescription, readIssue } from "./issue.js";
 import { issueActivity } from "./issueactivity.js";
 import { filesOnPage } from "./issuefiles.js";
 import { issueCrumbs, issueHead } from "./issuehead.js";
@@ -30,7 +30,7 @@ import { viewHref } from "./viewchange.js";
 // viewer with issues.write, from the version the page shows. What is done with the issue as a whole is in its breadcrumbs
 // (issueCrumbs). An epic's page says how far its issues are (epicCard) in place of where it is, and shows them under its
 // description (epicSection), in the view of viewID. When the page draws itself again, message is what it has to say, words or a
-// notice's title and text, and kept what stays: the epic's section, how many issues it has, whether its description is
+// notice's title and text, and kept what stays: the epic's section, how many issues it has, its description, whether it is
 // unfolded, its activity, which of the two tabs shows, and what journeyParts keeps. It opens the issue by the number its
 // identifier ends in, so a link made before the organization changed its key still opens it. It follows the issue, its
 // activity, its files, its relations and its branches, and draws itself again once one changes, or once the issue is deleted.
@@ -56,16 +56,17 @@ export async function showIssue(org, main, can, identifier, { viewID = "all", me
   const again = (says) => showIssue(org, main, can, issue.identifier, { viewID, message: says, kept });
   const page = issueContext(read, { org, can: issueCan(can, choices.repositories), choices, fail, refresh: again, onDelete: () => go("/" + org.slug + "/issues") });
   if (its) kept.issueCount = its.standing.allCount;
+  kept.description = await unlessLeft(keptDescription(kept.description, org, issue, noDescription(page.can), { onCanvas: true }));
   const section = its ? kept.epic ??= await epicSection(page, viewID, kept) : null;
   const deliveredAt = issue.status === "delivered" ? statusHistory(issue, read.events).at(-1).at : null;
   const { els, actions } = section ? { els: [] } : journeyParts(page, journey, { branches: read.branches, deliveredAt }, kept);
   const tabs = kept.tabs ??= pageTabs(main);
   kept.activity = issueActivity(page, read.branches, "activity", { kept: kept.activity, show: () => tabs.show("activity"), onCount: tabs.count });
   recrumb(main, issueCrumbs(page, actions));
-  // The section and the activity stay in the page while the rest is drawn again, with their scroll, a drag and what is written
-  // there.
+  // The section, the activity and a description that is the same stay in the page while the rest is drawn again, with their
+  // scroll, a drag and what is written there.
   putChildren(main, [issueHead(page, read.grants, tabs.el), message ? notice("warning", message.title ?? null, message.text ?? message) : null, error.el, its ? epicCard(page, read, its.standing) : standingCard(page, read, journey), ...els,
-    issueText(descriptionView(org, issue, noDescription(page.can), { onCanvas: true }), its ? kept : null), section,
+    kept.description.box ??= issueText(kept.description.el, its ? kept : null), section,
     relationsOnPage(page, read.relations), filesOnPage(page, read.files), kept.activity.box ??= pageActivity(kept.activity.el)].filter(Boolean));
   const still = () => error.el.isConnected;
   // An epic's page follows its issues too, by turns with the rest, so that it holds no more requests than an issue's.
