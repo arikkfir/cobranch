@@ -109,9 +109,9 @@ func TestChatStoreIssueUpdates(t *testing.T) {
 		t.Errorf("the issue's chat events = %d, want 2, naming the issue", n)
 	}
 	// Its activity holds what happened to the issue alone.
-	events, err := f.is.Activity(ctx, f.issue.ID)
-	if err != nil || len(events) != 1 || events[0].Kind != "issue.created" {
-		t.Errorf("Activity() = %+v, %v; want issue.created alone", events, err)
+	events := issueEvents(t, f.pool, f.acme.ID, f.issue.ID)
+	if len(events) != 1 || events[0].Kind != "issue.created" {
+		t.Errorf("the events = %+v; want issue.created alone", events)
 	}
 }
 

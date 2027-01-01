@@ -455,8 +455,6 @@ type Issue {
   viewerPermissions: [String!]!
   "Whom it is shared with: the roles principals hold on the issue itself, by name. Whoever reads its repository's issues reads it too, and isn't listed. Null for a viewer without org.read."
   access: [IssueGrant!]
-  "What happened to it, oldest first; takes issues.read. A move between repositories names only those the viewer reads, as a link names only their branches."
-  activity: [IssueEvent!]! @visitor @deprecated(reason: "timeline reads its whole activity: what happened to it, beside its messages. Removed after 2027-01-31.")
   "The branches linked to it, those that fix it and those that are part of it, each with its verb: the live ones first, by repository and name. Takes issues.read, and lists only the branches of repositories the viewer reads."
   branches: [IssueBranch!]! @visitor
   "Its relations to the organization's other issues, by kind (BLOCKED_BY, BLOCKS, DUPLICATES, DUPLICATED_BY, RELATED) and then by the other issue's number; takes issues.read, and lists only the relations to issues the viewer reads."
@@ -658,35 +656,7 @@ type IssueRepository {
   name: String!
 }
 
-"Something that happened to an issue."
-type IssueEvent {
-  id: ID!
-  "issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started."
-  kind: String!
-  "Who did it; null once they are gone."
-  actor: IssuePrincipal
-  "The app the actor did it through, if they let one act as them; null for none."
-  app: App
-  at: Time!
-  "The fields an issue.changed changed."
-  changes: [IssueChange!]!
-  "Who set the status, for an issue.changed that changed it; null for other events."
-  statusOrigin: StatusOrigin
-  "What is behind an issue.changed that its branches made, or an epic's issues, and what happened to it; null for other events."
-  cause: IssueEventCause
-  "The branch an issue.branch_linked or issue.branch_unlinked names; null for the other kinds."
-  branch: IssueEventBranch
-  "The task an issue.task_started names; null for the other kinds. The event is left out for a viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work."
-  task: IssueEventTask
-  "The relation an issue.relation_added or issue.relation_removed names; null for the other kinds. The event is left out for a viewer who doesn't read the other issue. One to an issue deleted since shows only to viewers who read every issue of the organization."
-  relation: IssueEventRelation
-  "The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names; null for the other kinds. The event is left out for a visitor who may not open the artifact through the issue now."
-  artifact: IssueEventArtifact
-  "The drive an issue.drive_* is about; null for the other kinds. The event is left out for a visitor, who reads no agent's work."
-  drive: IssueEventDrive
-}
-
-"The artifact an event of an issue names."
+"The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names. The event is left out for a visitor who may not open the artifact through the issue now."
 type IssueEventArtifact {
   id: ID!
   "Its title now; null once it isn't on the issue."
@@ -735,7 +705,7 @@ enum BranchEvent {
   STATUS_CHANGED
 }
 
-"The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue."
+"The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue. The event is left out for a viewer who doesn't read the other issue. One to an issue deleted since shows only to viewers who read every issue of the organization."
 type IssueEventRelation {
   kind: IssueRelationKind!
   "The other issue's number."
@@ -746,7 +716,7 @@ type IssueEventRelation {
   deleted: Boolean!
 }
 
-"The task an agent assignee started on an issue."
+"The task an issue.task_started names, which an agent assignee started on the issue. The event is left out for a viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work."
 type IssueEventTask {
   "Its number among the organization's tasks."
   number: Int!

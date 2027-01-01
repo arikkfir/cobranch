@@ -328,7 +328,7 @@ func TestActivityNamesArtifacts(t *testing.T) {
 	}
 	want := func(step string, wantTitle string, wantKinds ...string) {
 		t.Helper()
-		events, err := f.service.Activity(ctx, f.gwen, f.acme.ID, f.website.Number)
+		events, err := f.visibleEvents(ctx, f.gwen, f.website.Number)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -368,12 +368,12 @@ func TestVisitorsReadOpenArtifacts(t *testing.T) {
 		if err != nil || len(list) != wantArtifactCount || (len(list) == 1 && (!list[0].Readable || list[0].Manageable)) {
 			t.Errorf("%s: a visitor's Artifacts = %+v, %v, want %d", step, list, err, wantArtifactCount)
 		}
-		events, err := f.service.Activity(visitor, anyone, f.acme.ID, f.website.Number)
+		events, err := f.visibleEvents(visitor, anyone, f.website.Number)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if events = slices.DeleteFunc(events, func(e issues.Event) bool { return e.Artifact == nil }); len(events) != wantEventCount {
-			t.Errorf("%s: a visitor's Activity names artifacts in %+v, want %d", step, events, wantEventCount)
+			t.Errorf("%s: a visitor's events name artifacts in %+v, want %d", step, events, wantEventCount)
 		}
 	}
 	want("closed", 0, 0)

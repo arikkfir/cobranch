@@ -101,10 +101,7 @@ func TestIssueArtifactWrites(t *testing.T) {
 			t.Errorf("%s = %v, want %v", tc.name, err, tc.want)
 		}
 	}
-	events, err := f.is.Activity(ctx, f.website.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	events := issueEvents(t, f.pool, f.acme.ID, f.website.ID)
 	var kinds []string
 	for _, e := range events {
 		if e.Artifact != nil && *e.Artifact == (issues.EventArtifact{ID: f.planID}) {

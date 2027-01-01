@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
 
+	"cobranch.dev/internal/adapters/rest/chatsapi"
 	"cobranch.dev/internal/adapters/rest/commonapi"
 	"cobranch.dev/internal/adapters/rest/issuesapi"
 	"cobranch.dev/internal/services/artifacts"
@@ -45,8 +46,6 @@ type Issues interface {
 	FollowIssue(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (<-chan issues.Issue, error)
 	Update(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, p issues.Patch) (issues.Issue, error)
 	Delete(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, version int64) error
-	Activity(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) ([]issues.Event, error)
-	FollowActivity(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (<-chan []issues.Event, error)
 	Branches(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) ([]issues.LinkedBranch, error)
 	FollowBranches(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (<-chan []issues.LinkedBranch, error)
 	OfBranch(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string) ([]issues.Link, error)
@@ -464,35 +463,10 @@ func (a api) DeleteIssue(ctx context.Context, req issuesapi.DeleteIssueRequestOb
 	return issuesapi.DeleteIssue204Response{}, nil
 }
 
-// ListIssueActivity lists what happened to one of the organization's issues, or 304 while the caller holds that list,
-// after waiting for more to happen as wait asks: deprecated for ListIssueTimeline.
-func (a api) ListIssueActivity(ctx context.Context, req issuesapi.ListIssueActivityRequestObject) (issuesapi.ListIssueActivityResponseObject, error) {
-	v, org, waits, err := a.orgList(ctx, req.Org, req.Params.WaitSeconds, req.Params.IfNoneMatch)
-	if err != nil {
-		return nil, err
-	}
-	return readList(ctx, waits, func(ctx context.Context) ([]issues.Event, error) {
-		events, err := a.issues.Activity(ctx, v, org.ID, req.Number)
-		return events, failIssue(err)
-	}, func(ctx context.Context) (<-chan []issues.Event, error) {
-		events, err := a.issues.FollowActivity(ctx, v, org.ID, req.Number)
-		return events, failIssue(err)
-	}, func(events []issues.Event) (issuesapi.ListIssueActivityResponseObject, bool, error) {
-		deprecation, sunset := chatListsDeprecation, chatListsSunset
-		out := issuesapi.ListIssueActivity200JSONResponse{Headers: issuesapi.ListIssueActivity200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
-		out.Body.Events = mapAll(events, issueEvent)
-		return listAnswer("issue activity", out.Body, req.Params.IfNoneMatch,
-			func(etag string) issuesapi.ListIssueActivityResponseObject { out.Headers.ETag = etag; return out },
-			func(etag string) issuesapi.ListIssueActivityResponseObject {
-				return issuesapi.ListIssueActivity304Response{Headers: issuesapi.ListIssueActivity304ResponseHeaders{ETag: etag, Deprecation: &deprecation, Sunset: &sunset}}
-			})
-	})
-}
-
-func issueEvent(e issues.Event) issuesapi.IssueEvent {
-	out := issuesapi.IssueEvent{Id: e.ID, Kind: e.Kind, At: e.At.UTC(), Changes: mapAll(e.Changes, issueChange), App: appOf(e.App)}
-	if e.Actor != nil {
-		out.Actor = &commonapi.Principal{Id: e.Actor.ID, DisplayName: e.Actor.DisplayName, Username: optional(e.Actor.Username)}
+// setIssueEvent sets on out the parts of what happened to an issue that its kind has.
+func setIssueEvent(out *chatsapi.TimelineEvent, e issues.Event) {
+	if len(e.Changes) > 0 {
+		out.Changes = new(mapAll(e.Changes, issueChange))
 	}
 	if e.StatusOrigin != "" {
 		origin := commonapi.IssueStatusOrigin(e.StatusOrigin)
@@ -529,7 +503,6 @@ func issueEvent(e issues.Event) issuesapi.IssueEvent {
 	if e.Artifact != nil {
 		out.Artifact = &commonapi.IssueEventArtifact{Id: e.Artifact.ID, Title: optional(e.Artifact.Title)}
 	}
-	return out
 }
 
 func issueChange(c issues.Change) commonapi.IssueChange {

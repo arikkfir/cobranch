@@ -154,12 +154,7 @@ func timelineEvent(e timeline.Event) chatsapi.TimelineEvent {
 	out := chatsapi.TimelineEvent{Kind: e.Kind, Sha: optional(e.SHA), ArchiveCause: unlessZero(commonapi.ArchiveCause(e.ArchiveCause)),
 		ArchivedName: optional(e.ArchivedName), RetryAt: unlessZero(e.RetryAt.UTC())}
 	if e.Issue != nil {
-		i := issueEvent(*e.Issue)
-		out.StatusOrigin, out.Cause, out.Branch, out.Task = i.StatusOrigin, i.Cause, i.Branch, i.Task
-		out.Relation, out.Artifact, out.Drive = i.Relation, i.Artifact, i.Drive
-		if len(i.Changes) > 0 {
-			out.Changes = &i.Changes
-		}
+		setIssueEvent(&out, *e.Issue)
 	}
 	if l := e.Link; l != nil {
 		out.IssueLink = &chatsapi.TimelineIssueLink{Issue: relatedIssue(l.Issue), Origin: commonapi.LinkOrigin(l.Origin),

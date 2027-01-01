@@ -1220,63 +1220,6 @@ paths:
           $ref: "common.yaml#/components/responses/Problem"
         default:
           $ref: "common.yaml#/components/responses/Problem"
-  /orgs/{org}/issues/{number}/activity:
-    get:
-      operationId: listIssueActivity
-      deprecated: true
-      x-sunset: "2027-01-31"
-      x-visitor: true
-      summary: What happened to one of the organization's issues, oldest first; takes issues.read, on the issue, its repository or the organization. A move between repositories names only those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for more to happen before it answers 304, so a client follows the activity by asking again with the answer's ETag. Deprecated, since the issue's activity holds what happened to it, beside its messages, and listIssueTimeline reads it.
-      parameters:
-        - $ref: "common.yaml#/components/parameters/org"
-        - $ref: "common.yaml#/components/parameters/number"
-        - $ref: "common.yaml#/components/parameters/ifNoneMatch"
-        - $ref: "common.yaml#/components/parameters/waitForChange"
-      responses:
-        "200":
-          description: The issue's events.
-          headers:
-            Deprecation:
-              description: When the route was deprecated, as RFC 9745 says.
-              schema:
-                type: string
-            Sunset:
-              description: When the route goes, as RFC 8594 says.
-              schema:
-                type: string
-            ETag:
-              $ref: "common.yaml#/components/headers/ETag"
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [events]
-                properties:
-                  events:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/IssueEvent"
-        "304":
-          description: The activity is still the one If-None-Match names, after waiting waitSeconds for a change.
-          headers:
-            Deprecation:
-              description: When the route was deprecated, as RFC 9745 says.
-              schema:
-                type: string
-            Sunset:
-              description: When the route goes, as RFC 8594 says.
-              schema:
-                type: string
-            ETag:
-              $ref: "common.yaml#/components/headers/ETag"
-        "401":
-          $ref: "common.yaml#/components/responses/Problem"
-        "403":
-          $ref: "common.yaml#/components/responses/Problem"
-        "404":
-          $ref: "common.yaml#/components/responses/Problem"
-        default:
-          $ref: "common.yaml#/components/responses/Problem"
   /orgs/{org}/issue-views:
     get:
       operationId: listIssueViews
@@ -2674,44 +2617,3 @@ components:
         description:
           type: string
           description: What it is for, at most 200 characters on one line.
-    IssueEvent:
-      type: object
-      description: Something that happened to an issue, with the app its actor did it through if they let one act as them.
-      required: [id, kind, at, changes]
-      properties:
-        id:
-          type: string
-          format: uuid
-        kind:
-          type: string
-          description: >-
-            issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked,
-            issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened,
-            issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved,
-            issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started.
-        actor:
-          $ref: "common.yaml#/components/schemas/Principal"
-        app:
-          $ref: "common.yaml#/components/schemas/App"
-        at:
-          type: string
-          format: date-time
-        changes:
-          type: array
-          description: The fields an issue.changed changed.
-          items:
-            $ref: "common.yaml#/components/schemas/IssueChange"
-        statusOrigin:
-          $ref: "common.yaml#/components/schemas/IssueStatusOrigin"
-        cause:
-          $ref: "common.yaml#/components/schemas/IssueEventCause"
-        branch:
-          $ref: "common.yaml#/components/schemas/IssueEventBranch"
-        task:
-          $ref: "common.yaml#/components/schemas/IssueEventTask"
-        relation:
-          $ref: "common.yaml#/components/schemas/IssueEventRelation"
-        artifact:
-          $ref: "common.yaml#/components/schemas/IssueEventArtifact"
-        drive:
-          $ref: "common.yaml#/components/schemas/IssueEventDrive"

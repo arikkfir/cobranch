@@ -64,17 +64,6 @@ func (s *Service) FollowDrive(ctx context.Context, v Viewer, orgID uuid.UUID, nu
 	return drive, wrap("following the issue's drive", err)
 }
 
-// FollowActivity sends what happened to one of the organization's issues, as Activity lists it, at once, then again
-// each time something more does (a change, a branch linked, a task's progress), until ctx ends or a read fails, and
-// then closes the channel. The issue's page follows it.
-func (s *Service) FollowActivity(ctx context.Context, v Viewer, orgID uuid.UUID, number int) (<-chan []Event, error) {
-	events, err := live.Follow(ctx, s.notifier, live.Poll, func(ctx context.Context) ([]Event, error) {
-		events, err := s.Activity(ctx, v, orgID, number)
-		return events, gone(err)
-	}, orgID)
-	return events, wrap("following the issue's activity", err)
-}
-
 // FollowBranches sends the branches linked to one of the organization's issues, as Branches lists them, at once, then
 // again each time they change (one linked or unlinked, pushed to, merged or deleted), until ctx ends or a read fails,
 // and then closes the channel. The issue's page follows them.

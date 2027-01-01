@@ -163,19 +163,20 @@ func TestTimelineRefusals(t *testing.T) {
 	}
 }
 
+// timelineEventCase is an event of an activity and the JSON the API shows of it, its keys sorted.
+type timelineEventCase struct {
+	name  string
+	event timeline.Event
+	want  string
+}
+
 // TestTimelineEvents checks what the API shows of each part an event has, and that it leaves out those it hasn't.
 func TestTimelineEvents(t *testing.T) {
 	t.Parallel()
 	id := uuid.MustParse("00000000-0000-7000-8000-000000000001")
 	const idText = `"00000000-0000-7000-8000-000000000001"`
-	for _, tt := range []struct {
-		name  string
-		event timeline.Event
-		want  string
-	}{
+	checkTimelineEvents(t, []timelineEventCase{
 		{"a kind alone", timeline.Event{Kind: "delivery.approved"}, `{"kind":"delivery.approved"}`},
-		{"an issue's", timeline.Event{Kind: "issue.changed", Issue: &issues.Event{StatusOrigin: issues.StatusOriginHand, Changes: []issues.Change{{Field: "title", From: "A", To: "B"}}}},
-			`{"changes":[{"field":"title","from":"A","to":"B"}],"kind":"issue.changed","statusOrigin":"hand"}`},
 		{"a link", timeline.Event{Kind: "issue.branch_linked", Link: &timeline.Link{Issue: issues.RelatedIssue{ID: id, Key: "ACME", Number: 7, Title: "Sign in", Status: "todo", RepositoryID: id},
 			Origin: "name", Verb: "fixes"}},
 			`{"issueLink":{"issue":{"identifier":"ACME-7","number":7,"status":"todo","title":"Sign in"},"origin":"name","verb":"fixes"},"kind":"issue.branch_linked"}`},
@@ -195,7 +196,47 @@ func TestTimelineEvents(t *testing.T) {
 		{"a root", timeline.Event{Kind: "delivery.root_ended", Root: &timeline.Root{ID: id, Name: "deploy", State: "succeeded"}},
 			`{"kind":"delivery.root_ended","root":{"id":` + idText + `,"name":"deploy","state":"succeeded"}}`},
 		{"a retry", timeline.Event{Kind: "delivery.retry_due", RetryAt: time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)}, `{"kind":"delivery.retry_due","retryAt":"2026-12-30T12:00:00Z"}`},
-	} {
+	})
+	e := timelineEntry(timeline.Entry{Thread: &chats.Thread{ID: id}, Review: &code.Review{ID: id}})
+	if e.Event != nil || e.Thread == nil || e.Thread.Id != id || e.Review == nil || e.Review.Id != id || e.Actor != nil || e.App != nil {
+		t.Errorf("entry = %+v, want its thread and its review alone", e)
+	}
+}
+
+// TestTimelineIssueEvents checks the same of each part an event of an issue has.
+func TestTimelineIssueEvents(t *testing.T) {
+	t.Parallel()
+	id := uuid.MustParse("00000000-0000-7000-8000-000000000001")
+	checkTimelineEvents(t, []timelineEventCase{
+		{"an issue's", timeline.Event{Kind: "issue.changed", Issue: &issues.Event{StatusOrigin: issues.StatusOriginHand, Changes: []issues.Change{{Field: "title", From: "A", To: "B"}}}},
+			`{"changes":[{"field":"title","from":"A","to":"B"}],"kind":"issue.changed","statusOrigin":"hand"}`},
+		{"a move by a branch", timeline.Event{Kind: "issue.changed", Issue: &issues.Event{StatusOrigin: issues.StatusOriginBranches,
+			Cause: &issues.EventCause{RepositorySlug: "website", Branch: "acme-1-login", Event: issues.BranchReviewed}}},
+			`{"cause":{"branch":"acme-1-login","event":"reviewed","repository":"website"},"kind":"issue.changed","statusOrigin":"branches"}`},
+		{"a move by a branch the viewer doesn't read", timeline.Event{Kind: "issue.changed", Issue: &issues.Event{Cause: &issues.EventCause{Event: issues.BranchMerged}}},
+			`{"cause":{"event":"merged"},"kind":"issue.changed"}`},
+		{"an epic's move by an issue", timeline.Event{Kind: "issue.changed", Issue: &issues.Event{StatusOrigin: issues.StatusOriginIssues,
+			Cause: &issues.EventCause{Issue: &issues.RelatedIssue{Key: "ACME", Number: 5}, Event: "joined"}}},
+			`{"cause":{"event":"joined","issue":"ACME-5"},"kind":"issue.changed","statusOrigin":"issues"}`},
+		{"an issue's branch", timeline.Event{Kind: "issue.branch_linked", Issue: &issues.Event{Branch: &issues.EventBranch{RepositorySlug: "website", Name: "login",
+			Origin: issues.LinkOriginHand, Verb: issues.VerbFixes, PreviousVerb: issues.VerbPartOf}}},
+			`{"branch":{"name":"login","origin":"hand","previousVerb":"part-of","repository":"website","verb":"fixes"},"kind":"issue.branch_linked"}`},
+		{"an issue's task", timeline.Event{Kind: "issue.task_started", Issue: &issues.Event{Task: &issues.EventTask{Number: 318, Branch: "login"}}},
+			`{"kind":"issue.task_started","task":{"branch":"login","number":318}}`},
+		{"an issue's relation", timeline.Event{Kind: "issue.relation_added", Issue: &issues.Event{Relation: &issues.EventRelation{Kind: issues.RelationBlockedBy,
+			Issue: issues.RelatedIssue{Key: "ACME", Number: 1}}}},
+			`{"kind":"issue.relation_added","relation":{"deleted":false,"identifier":"ACME-1","kind":"blocked_by","number":1}}`},
+		{"an issue's artifact", timeline.Event{Kind: "issue.artifact_added", Issue: &issues.Event{Artifact: &issues.EventArtifact{ID: id, Title: "Plan"}}},
+			`{"artifact":{"id":"00000000-0000-7000-8000-000000000001","title":"Plan"},"kind":"issue.artifact_added"}`},
+		{"an issue's drive", timeline.Event{Kind: "issue.drive_needs_you", Issue: &issues.Event{Drive: &issues.EventDrive{AgentName: "Scout", Needs: issues.NeedsApproval, PlanNumber: 1}}},
+			`{"drive":{"agentName":"Scout","needs":"approval","plan":1},"kind":"issue.drive_needs_you"}`},
+	})
+}
+
+// checkTimelineEvents checks what the API shows of each case's event.
+func checkTimelineEvents(t *testing.T, tests []timelineEventCase) {
+	t.Helper()
+	for _, tt := range tests {
 		got, err := json.Marshal(timelineEntry(timeline.Entry{Event: &tt.event}).Event)
 		if err != nil {
 			t.Fatal(err)
@@ -207,10 +248,6 @@ func TestTimelineEvents(t *testing.T) {
 		if got, err = json.Marshal(sorted); err != nil || string(got) != tt.want {
 			t.Errorf("%s = %s, %v; want %s", tt.name, got, err, tt.want)
 		}
-	}
-	e := timelineEntry(timeline.Entry{Thread: &chats.Thread{ID: id}, Review: &code.Review{ID: id}})
-	if e.Event != nil || e.Thread == nil || e.Thread.Id != id || e.Review == nil || e.Review.Id != id || e.Actor != nil || e.App != nil {
-		t.Errorf("entry = %+v, want its thread and its review alone", e)
 	}
 }
 

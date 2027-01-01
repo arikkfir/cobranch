@@ -24,6 +24,7 @@ git archive "$base" api | tar -x -C /tmp/main
 echo "api/rest/, compared with commit $base of main:"
 # --composed compares each operation with main's wherever its document is, and --flatten-allof what a schema holds rather
 # than its name, so an operation or a schema moves between documents freely. With a day to go at least, an operation
-# can't be deprecated without its x-sunset, before which it can't be removed.
-oasdiff breaking --composed --flatten-allof --fail-on WARN --deprecation-days-stable 1 --severity-levels /tmp/severity-levels \
+# can't be deprecated without its x-sunset, before which it can't be removed. The owner let the 25 operations that
+# ci/api-contract-exceptions.txt names go before theirs, once: the file goes right after them (KFIRS-1085).
+oasdiff breaking --err-ignore ci/api-contract-exceptions.txt --composed --flatten-allof --fail-on WARN --deprecation-days-stable 1 --severity-levels /tmp/severity-levels \
   '/tmp/main/api/rest/*.yaml' 'api/rest/*.yaml'

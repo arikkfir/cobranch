@@ -125,7 +125,7 @@ enum DrivePlanState {
   CLOSED
 }
 
-"What an issue.drive_* event names of the drive it is about."
+"What an issue.drive_* event names of the drive it is about. The event is left out for a visitor, who reads no agent's work."
 type IssueEventDrive {
   "The drive's agent's name, as it was then."
   agentName: String!

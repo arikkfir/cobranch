@@ -101,8 +101,8 @@ func TestMessagesForSomeLeaveNoTrace(t *testing.T) {
 		tool string
 		args map[string]any
 	}{
-		{"list_issue_timeline", issue}, {"list_issue_threads", issue}, {"list_issue_chat_updates", with(issue, "updatesCursor", "0")},
-		{"list_branch_timeline", branch}, {"list_branch_threads", branch}, {"list_branch_chat_updates", with(branch, "updatesCursor", "0")},
+		{"list_issue_timeline", issue},
+		{"list_branch_timeline", branch},
 	} {
 		for name, session := range map[string]*mcp.ClientSession{"owner": owner, "reader": reader} {
 			got := answerOf(t, session, read.tool, read.args)

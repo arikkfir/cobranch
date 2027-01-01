@@ -388,7 +388,7 @@ type TimelineEntry struct {
 	// At When it happened, or when a thread's latest message was posted, by which the entries are sorted.
 	At time.Time `json:"at"`
 
-	// Event What an action or a change was. kind names it, and says which of the other fields it has. An issue's events have those of IssueEvent. Clients show a kind they don't know by its name.
+	// Event What an action or a change was. kind names it, and says which of the other fields it has. Clients show a kind they don't know by its name.
 	Event *TimelineEvent     `json:"event,omitempty"`
 	Id    openapi_types.UUID `json:"id"`
 
@@ -405,7 +405,7 @@ type TimelineEntry struct {
 // TimelineEntryType What an entry is: an action, something done to the issue, the branch or the delivery; a change of its fields or its links; a message, which is a thread of the chat; a review_comment, which is a thread on lines of a file; or a review.
 type TimelineEntryType string
 
-// TimelineEvent What an action or a change was. kind names it, and says which of the other fields it has. An issue's events have those of IssueEvent. Clients show a kind they don't know by its name.
+// TimelineEvent What an action or a change was. kind names it, and says which of the other fields it has. Clients show a kind they don't know by its name.
 type TimelineEvent struct {
 	// ArchiveCause Why a branch was archived: someone asked Cobranch to (request), a client's push deleted its ref (push), or Cobranch archived it by the policy of main's /cobranch.yaml, for having merged at its head (merged) or for nobody having pushed to it, written in its conversation or reviewed its head for long enough (inactive).
 	ArchiveCause *externalRef0.ArchiveCause `json:"archiveCause,omitempty"`
@@ -443,7 +443,7 @@ type TimelineEvent struct {
 	// IssueLink The issue that a branch was linked to or unlinked from, as it is now, and how, as IssueEventBranch says it on the issue. The entry is left out for a viewer who doesn't read the issue.
 	IssueLink *TimelineIssueLink `json:"issueLink,omitempty"`
 
-	// Kind On an issue, a kind of IssueEvent. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due.
+	// Kind On an issue, issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due.
 	Kind string `json:"kind"`
 
 	// Push What a branch.pushed did to the branch.

@@ -100,7 +100,7 @@ A branch is the request to merge into `main`, so its chat is where people review
       { id: 'b', name: 'Bob’s client' },
     ]}
   steps={[
-      { from: 'b', to: 'g2', text: 'subscribe `chatUpdates(branch, after)`' },
+      { from: 'b', to: 'g2', text: 'subscribe `timelineUpdates(branch, updatesCursor)`' },
       { from: 'a', to: 'g1', text: '`postChatMessage`' },
       { from: 'g1', to: 'pg', text: 'one transaction' },
       { note: 'Insert the message; append event chat.message.posted, subject the branch; NOTIFY chats with the branch’s ID.', over: ['g1', 'pg'], w: 300, tone: 'accent' },
@@ -114,12 +114,12 @@ A branch is the request to merge into `main`, so its chat is where people review
       { end: true, over: ['g2', 'b'] },
     ]}
 >
-  The REST server’s long poll reads the same events, woken by the same NOTIFY, so the harness, the SDKs and the Console, whose pages call REST, follow a chat without WebSocket.
+  The REST server’s long poll reads the same changes, woken by the same NOTIFY, so the harness, the SDKs and the Console, whose pages call REST, follow a chat without WebSocket.
 </Sequence>
 
 - **Each change appends an event** in its transaction, naming the branch as its subject: `chat.thread.started`, `chat.message.posted`, `chat.message.edited`, `chat.message.deleted`, `chat.thread.resolved`, `chat.thread.reopened`. The event's sequence number is the cursor a client keeps.
 - **One listener per server.** Each GraphQL server holds one `LISTEN` connection; a notification names the branch, and wakes only that branch's subscribers, who read the events after their cursor and send them. A missed notification costs nothing: a subscriber also reads on every reconnect, and once a minute.
-- **The REST server waits too.** `GET …/chat/updates?updatesCursor=<cursor>&waitSeconds=15` answers at once when there are updates, or after the first notification within `waitSeconds` seconds, at most 15, under a server's 20-second shutdown, so the SDKs, the agent harness and the Console, whose pages call REST, follow a chat without WebSocket. The chat of a branch, an issue or a delivery is followed with [its activity](./activity.mdx#following), in the same way.
+- **The REST server waits too.** `GET …/timeline/updates?updatesCursor=<cursor>&waitSeconds=15` answers at once when there are updates, or after the first notification within `waitSeconds` seconds, at most 15, under a server's 20-second shutdown, so the SDKs, the agent harness and the Console, whose pages call REST, follow a chat without WebSocket. The chat of a branch, an issue or a delivery is followed with [its activity](./activity.mdx#following), in the same way.
 - **A WebSocket opens only from the Console's origin,** or from a client that sends no `Origin`, so another site's page can't follow a chat with its viewer's cookie, and closes after an hour, when its client connects again and its credential is checked again.
 - **Grants are checked at every read,** so a revoked `repo.read` ends a subscription at its next update.
 - **Changes to one chat are ordered.** Each takes a transaction lock on its branch's chat before it writes its event, so the events' sequence numbers follow the order the changes commit in, and a follower that read up to one never misses a lower one.
@@ -733,13 +733,11 @@ An installation with `jobs.podsEnabled: false` runs no agent pods: tasks fail wi
   A message an agent posts links its task’s page, so a reader sees how it got there.
 </Flow>
 
-| REST, under `/v1/orgs/{org}/repos/{repo}/branches/{branch}`                                                      | GraphQL                                | Takes                                                                                                                                |
-| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /chat`, a page of threads with their messages; [deprecated](./activity.mdx#the-lists-it-takes-the-place-of) | `Repository.chat(branch)`              | `repo.read`                                                                                                                          |
-| `POST /chat/threads`, `POST /chat/threads/{thread}/messages`                                                     | `startChatThread`, `postChatMessage`   | `messages.post`                                                                                                                      |
-| `PATCH`, `DELETE /chat/threads/{thread}/messages/{message}`                                                      | `editChatMessage`, `deleteChatMessage` | `messages.post` on one's own, `messages.moderate` to delete another's                                                                |
-| `PATCH /chat/threads/{thread}` (`resolved`)                                                                      | `resolveChatThread`                    | `messages.post` on one's own, and on a review's comment on a branch whose head one wrote or pushed; `messages.moderate` on another's |
-| `GET /chat/updates`; [deprecated](./activity.mdx#the-lists-it-takes-the-place-of)                                | `chatUpdates` (subscription)           | `repo.read`                                                                                                                          |
+| REST, under `/v1/orgs/{org}/repos/{repo}/branches/{branch}`  | GraphQL                                | Takes                                                                                                                                |
+| ------------------------------------------------------------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /chat/threads`, `POST /chat/threads/{thread}/messages` | `startChatThread`, `postChatMessage`   | `messages.post`                                                                                                                      |
+| `PATCH`, `DELETE /chat/threads/{thread}/messages/{message}`  | `editChatMessage`, `deleteChatMessage` | `messages.post` on one's own, `messages.moderate` to delete another's                                                                |
+| `PATCH /chat/threads/{thread}` (`resolved`)                  | `resolveChatThread`                    | `messages.post` on one's own, and on a review's comment on a branch whose head one wrote or pushed; `messages.moderate` on another's |
 
 | REST, under `/v1/orgs/{org}`                                                                                 | GraphQL                                                     | Takes                                                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |

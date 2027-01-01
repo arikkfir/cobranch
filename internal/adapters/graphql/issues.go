@@ -39,7 +39,6 @@ type Issues interface {
 	Get(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) (issues.Issue, error)
 	Update(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, p issues.Patch) (issues.Issue, error)
 	Delete(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int, version int64) error
-	Activity(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) ([]issues.Event, error)
 	Branches(ctx context.Context, v issues.Viewer, orgID uuid.UUID, number int) ([]issues.LinkedBranch, error)
 	OfBranch(ctx context.Context, v issues.Viewer, orgID, repoID uuid.UUID, name string) ([]issues.Link, error)
 	OfArchivedBranch(ctx context.Context, v issues.Viewer, orgID, repoID, branchID uuid.UUID) ([]issues.Link, error)
@@ -131,9 +130,8 @@ func issueEpic(e *issues.RelatedIssue) *models.IssueEpic {
 	return &models.IssueEpic{ID: e.ID.String(), Number: e.Number, Identifier: e.Identifier(), Title: e.Title, Status: models.IssueStatus(strings.ToUpper(string(e.Status)))}
 }
 
-func issueEvent(e issues.Event) *models.IssueEvent {
-	out := &models.IssueEvent{ID: e.ID.String(), Kind: e.Kind, Actor: issuePrincipal(e.Actor), App: appOf(e.App), At: e.At.UTC(),
-		Changes: make([]*models.IssueChange, 0, len(e.Changes))}
+// setIssueEvent sets on out the parts of what happened to an issue that its kind has.
+func setIssueEvent(out *models.TimelineEvent, e issues.Event) {
 	for _, c := range e.Changes {
 		change := &models.IssueChange{Field: c.Field}
 		if c.From != "" {
@@ -178,7 +176,6 @@ func issueEvent(e issues.Event) *models.IssueEvent {
 	if d := e.Drive; d != nil {
 		out.Drive = &models.IssueEventDrive{AgentName: d.AgentName, Needs: driveNeed(d.Needs), Plan: unlessZero(d.PlanNumber)}
 	}
-	return out
 }
 
 // issueEventArtifact is the artifact an event names, as the API shows it, without a title once it isn't on the issue;

@@ -133,7 +133,7 @@ func TestOnlyReadsThatWaitForAChangeWaitLonger(t *testing.T) {
 		wantRESTMaximum int
 	}{
 		{name: "a read that waits for its answer to change", operation: "getRepository", wantMaximum: "50", wantRESTMaximum: 15},
-		{name: "a conversation's updates, which wait for one of their own", operation: "listOrganizationConversationUpdates", wantMaximum: "15"},
+		{name: "a conversation's updates, which wait for one of their own", operation: "listAgentConversationUpdates", wantMaximum: "15"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

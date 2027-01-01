@@ -116,10 +116,7 @@ func (f *linkFixture) shows(t *testing.T, issueID uuid.UUID, branches ...string)
 
 func (f *linkFixture) events(t *testing.T, issueID uuid.UUID) []issues.Event {
 	t.Helper()
-	events, err := f.is.Activity(context.Background(), issueID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	events := issueEvents(t, f.pool, f.acme.ID, issueID)
 	return events
 }
 

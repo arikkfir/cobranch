@@ -266,10 +266,6 @@ func TestEpicsAPI(t *testing.T) {
 			}},
 		{name: "an issue with its epic", viewer: withEpics(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1"), wantStatus: 200,
 			check: bodyHolds(`"identifier":"ACME-4","number":4,"status":"in_progress","title":"Accounts"`)},
-		{name: "the epic's moves", viewer: withEpics(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/4/activity"), wantStatus: 200,
-			check: bodyHolds(`"cause":{"event":"joined","issue":"ACME-5"}`, `"statusOrigin":"issues"`)},
-		{name: "the issue's", viewer: withEpics(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/activity"), wantStatus: 200,
-			check: bodyHolds(`{"field":"epic","to":"ACME-4"}`)},
 		{name: "a merge patch into another epic", viewer: withEpics(maxim), method: http.MethodPatch, path: fixed("/v1/orgs/acme/issues/1"),
 			body: `{"epicNumber":6}`, header: mergePatchAt("*"), wantStatus: 200, check: bodyHolds(`"identifier":"ACME-6"`)},
 		{name: "a merge patch out of its epic", viewer: withEpics(maxim), method: http.MethodPatch, path: fixed("/v1/orgs/acme/issues/1"),
@@ -563,91 +559,6 @@ func TestDeleteIssueAPI(t *testing.T) {
 	})
 }
 
-func TestIssueActivityAPI(t *testing.T) {
-	t.Parallel()
-	runOrgCases(t, []orgCase{
-		{name: "its activity", viewer: withIssues(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/activity"), wantStatus: 200,
-			check: func(t *testing.T, f *orgFixture, body []byte) {
-				events := decode[struct{ Events []issuesapi.IssueEvent }](t, body).Events
-				if len(events) != 1 || events[0].Kind != "issue.created" || events[0].Actor == nil || events[0].Actor.Id != f.max.User.ID {
-					t.Errorf("events = %s", body)
-				}
-			}},
-		{name: "a task's start", viewer: withTaskStart(withIssues(maxim)), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/activity"), wantStatus: 200,
-			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				events := decode[struct{ Events []issuesapi.IssueEvent }](t, body).Events
-				if len(events) != 2 || events[1].Kind != "issue.task_started" || events[1].Task == nil || events[1].Task.Number != 318 ||
-					events[1].Task.Branch == nil || *events[1].Task.Branch != "feature/push-worker" {
-					t.Errorf("events = %s", body)
-				}
-			}},
-	})
-}
-
-// TestIssueActivityAPIBranchMoves checks how the activity shows the moves an issue's branches made: who set the
-// status, and the branch and the event behind the move. A branch of a repository the viewer doesn't read comes
-// without its repository's slug and its name.
-func TestIssueActivityAPIBranchMoves(t *testing.T) {
-	t.Parallel()
-	runOrgCases(t, []orgCase{
-		{name: "the moves its branches made", viewer: withBranchMoves(withIssues(maxim)), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/activity"),
-			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				events := decode[struct{ Events []issuesapi.IssueEvent }](t, body).Events
-				if len(events) != 3 {
-					t.Fatalf("events = %s, want 3", body)
-				}
-				for i, want := range []struct {
-					repository, branch *string
-					event              commonapi.IssueEventCauseEvent
-				}{{new("website"), new("acme-1-login"), commonapi.IssueEventCauseEventReviewed}, {nil, nil, commonapi.IssueEventCauseEventMerged}} {
-					e := events[i+1]
-					if e.StatusOrigin == nil || *e.StatusOrigin != commonapi.IssueStatusOriginBranches || e.Cause == nil || e.Cause.Event != want.event ||
-						!equalPtr(e.Cause.Repository, want.repository) || !equalPtr(e.Cause.Branch, want.branch) {
-						t.Errorf("event %d = %+v, want %s by the branches, of %v/%v", i+1, e, want.event, want.repository, want.branch)
-					}
-				}
-			}},
-	})
-}
-
-// withBranchMoves is viewer's fixture with two moves of ACME-1 by its branches: a review of website's acme-1-login,
-// and a merge of a branch whose repository the viewer doesn't read.
-func withBranchMoves(viewer func(f *orgFixture) *auth.Authentication) func(f *orgFixture) *auth.Authentication {
-	return func(f *orgFixture) *auth.Authentication {
-		v := viewer(f)
-		for _, issue := range f.issueStore.Issues {
-			if issue.Number != 1 {
-				continue
-			}
-			f.issueStore.Events[issue.ID] = append(f.issueStore.Events[issue.ID],
-				issues.Event{ID: uuid.New(), Kind: "issue.changed", At: time.Now(), StatusOrigin: issues.StatusOriginBranches,
-					Changes: []issues.Change{{Field: "status", From: string(issues.StatusInProgress), To: string(issues.StatusInReview)}},
-					Cause:   &issues.EventCause{RepositoryID: f.website.ID, RepositorySlug: "website", Branch: "acme-1-login", Event: issues.BranchReviewed}},
-				issues.Event{ID: uuid.New(), Kind: "issue.changed", At: time.Now(), StatusOrigin: issues.StatusOriginBranches,
-					Changes: []issues.Change{{Field: "status", From: string(issues.StatusInReview), To: string(issues.StatusMerged)}},
-					Cause:   &issues.EventCause{RepositoryID: uuid.New(), RepositorySlug: "secret", Branch: "acme-1-api", Event: issues.BranchMerged}})
-		}
-		return v
-	}
-}
-
-// equalPtr says whether got and want point to equal values, or are both nil.
-func equalPtr[T comparable](got, want *T) bool {
-	return (got == nil) == (want == nil) && (got == nil || *got == *want)
-}
-
-// withTaskStart is viewer's fixture with an agent's start of task 318 on ACME-1, on website's feature/push-worker.
-func withTaskStart(viewer func(f *orgFixture) *auth.Authentication) func(f *orgFixture) *auth.Authentication {
-	return func(f *orgFixture) *auth.Authentication {
-		v := viewer(f)
-		for id := range f.issueStore.Events {
-			f.issueStore.Events[id] = append(f.issueStore.Events[id], issues.Event{ID: uuid.New(), Kind: "issue.task_started", At: time.Now(),
-				Task: &issues.EventTask{Number: 318, RepoID: f.website.ID, Branch: "feature/push-worker"}})
-		}
-		return v
-	}
-}
-
 func TestIssueKeyAPI(t *testing.T) {
 	t.Parallel()
 	runOrgCases(t, []orgCase{
@@ -802,15 +713,6 @@ func branchLinkReads() []orgCase {
 					t.Errorf("feature = %s, want no issue", body)
 				}
 			}},
-		{name: "the link in the activity", viewer: withLinks(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/activity"), wantStatus: 200,
-			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				events := decode[struct{ Events []issuesapi.IssueEvent }](t, body).Events
-				if len(events) != 3 || events[1].Kind != "issue.branch_linked" || events[1].Branch == nil || events[1].Branch.Name == nil ||
-					*events[1].Branch.Name != "feature" || *events[1].Branch.Repository != "website" || events[1].Branch.Origin != commonapi.LinkOriginHand ||
-					events[1].Branch.Verb == nil || *events[1].Branch.Verb != commonapi.LinkVerbFixes || events[2].Changes[0].Field != "status" {
-					t.Errorf("events = %s", body)
-				}
-			}},
 	}
 }
 
@@ -896,17 +798,9 @@ func TestIssueRelationsAPI(t *testing.T) {
 	})
 }
 
-func TestIssueRelationsActivityAPI(t *testing.T) {
+func TestIssueRelationsRemovedAPI(t *testing.T) {
 	t.Parallel()
 	runOrgCases(t, []orgCase{
-		{name: "the relation in the activity", viewer: withRelations(maxim), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/3/activity"),
-			wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
-				events := decode[struct{ Events []issuesapi.IssueEvent }](t, body).Events
-				if len(events) != 2 || events[1].Kind != "issue.relation_added" || events[1].Relation == nil || events[1].Relation.Kind != "blocked_by" ||
-					events[1].Relation.Identifier != "ACME-1" {
-					t.Errorf("events = %s", body)
-				}
-			}},
 		{name: "a member removes a relation", viewer: withRelations(maxim), method: http.MethodDelete, path: fixed("/v1/orgs/acme/issues/3/relations/blocked_by/1"),
 			wantStatus: 204, check: unrelated},
 		{name: "a related relation removed by the issue that added it", viewer: withRelated(maxim), method: http.MethodDelete,
@@ -938,7 +832,7 @@ func TestIssueRelationsRefusedAPI(t *testing.T) {
 
 // issueLists are what Acme's issue lists and ACME-1's page read, which a read may wait on.
 var issueLists = []string{"/v1/orgs/acme/issues", "/v1/orgs/acme/issues?groupBy=status&limit=1", "/v1/orgs/acme/issues/groups?groupBy=status",
-	"/v1/orgs/acme/issues/1", "/v1/orgs/acme/issues/1/activity", "/v1/orgs/acme/issues/1/branches", "/v1/orgs/acme/issues/1/relations"}
+	"/v1/orgs/acme/issues/1", "/v1/orgs/acme/issues/1/branches", "/v1/orgs/acme/issues/1/relations"}
 
 func TestIssueListsTagged(t *testing.T) {
 	t.Parallel()

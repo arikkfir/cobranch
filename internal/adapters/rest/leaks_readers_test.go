@@ -237,8 +237,8 @@ func TestMessagesForSomeLeaveNoTrace(t *testing.T) {
 			seen++
 		}
 	}
-	// Of each activity: its page and those of a type and an author, its updates, its thread; and the deprecated lists.
-	if want := 4*5 + 3*2; seen < want {
+	// Of each activity: its page and those of a type and an author, its updates, its thread.
+	if want := 4 * 5; seen < want {
 		t.Errorf("Gwen reads the messages in %d places, want %d at least", seen, want)
 	}
 }
@@ -283,14 +283,14 @@ func TestMessagesForSomeWakeNobodyElse(t *testing.T) {
 		took time.Duration
 	}
 	// follow waits for updates again and again, from where they stand now, until one ends or the message is settled.
-	follow := func(caller, updates string) <-chan wait {
+	follow := func(caller string) <-chan wait {
 		var page struct{ UpdatesCursor string }
-		decodeInto(t, s.call(caller, http.MethodGet, path+updates[:strings.LastIndex(updates, "/")]), &page)
+		decodeInto(t, s.call(caller, http.MethodGet, path+"/timeline"), &page)
 		answer := make(chan wait, 1)
 		go func() {
 			for {
 				start := time.Now()
-				rec := s.call(caller, http.MethodGet, path+updates+"?waitSeconds=3&updatesCursor="+page.UpdatesCursor)
+				rec := s.call(caller, http.MethodGet, path+"/timeline/updates?waitSeconds=3&updatesCursor="+page.UpdatesCursor)
 				last := wait{rec.Body.String(), time.Since(start)}
 				select {
 				case <-settled:
@@ -306,8 +306,8 @@ func TestMessagesForSomeWakeNobodyElse(t *testing.T) {
 		return answer
 	}
 	waits := map[string]<-chan wait{}
-	for _, updates := range []string{"/timeline/updates", "/chat/updates"} {
-		waits["olivia "+updates], waits["gwen "+updates] = follow("olivia", updates), follow("gwen", updates)
+	for _, caller := range []string{"olivia", "gwen"} {
+		waits[caller] = follow(caller)
 	}
 	time.Sleep(200 * time.Millisecond)
 	s.post(t, "max", "issue", s.forGwen)
@@ -315,7 +315,7 @@ func TestMessagesForSomeWakeNobodyElse(t *testing.T) {
 	time.Sleep(200 * time.Millisecond) // for a wait that ended just before to be followed by another
 	close(settled)
 	for name, answer := range waits {
-		got, isReader := <-answer, strings.HasPrefix(name, "gwen")
+		got, isReader := <-answer, name == "gwen"
 		isUndisturbed := strings.Contains(got.body, `":[]`) && got.took >= 3*time.Second
 		if strings.Contains(got.body, whispered) != isReader || isUndisturbed == isReader {
 			t.Errorf("%s answers %s after %s, want the message: %t", name, got.body, got.took, isReader)

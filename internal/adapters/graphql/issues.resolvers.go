@@ -62,19 +62,6 @@ func (r *issueResolver) Access(ctx context.Context, obj *models.Issue) ([]*model
 	return nonNil(mapAll(grants, issueGrant)), nil
 }
 
-// Activity is the resolver for the activity field.
-func (r *issueResolver) Activity(ctx context.Context, obj *models.Issue) ([]*models.IssueEvent, error) {
-	v, orgID, err := issueOrg(ctx, obj.OrganizationID)
-	if err != nil {
-		return nil, err
-	}
-	events, err := r.IssueService.Activity(ctx, v, orgID, obj.Number)
-	if err != nil {
-		return nil, issueFail(ctx, err, "reading the issue's activity")
-	}
-	return mapAll(events, issueEvent), nil
-}
-
 // Branches is the resolver for the branches field.
 func (r *issueResolver) Branches(ctx context.Context, obj *models.Issue) ([]*models.IssueBranch, error) {
 	v, orgID, err := issueOrg(ctx, obj.OrganizationID)

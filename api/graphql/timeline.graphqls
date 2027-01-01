@@ -8,7 +8,7 @@ extend type Issue {
 }
 
 extend type Repository {
-  "A page of the activity of one of the repository's branches or deliveries, read and filtered as Issue.timeline is: by branch, a branch's name as chat takes it; by archivedBranchID, an archived branch's ID; or by deliveryNumber, a delivery's number. Name it one way (BAD_USER_INPUT, subject.invalid otherwise). Null unless it is there; takes repo.read."
+  "A page of the activity of one of the repository's branches or deliveries, read and filtered as Issue.timeline is: by branch, a branch's name without refs/heads/, the live one, or else the one of that name archived last; by archivedBranchID, an archived branch's ID; or by deliveryNumber, a delivery's number. Name it one way (BAD_USER_INPUT, subject.invalid otherwise). Null unless it is there; takes repo.read."
   timeline(branch: String, archivedBranchID: ID, deliveryNumber: Int, types: [TimelineEntryType!], authors: [ID!], open: Boolean! = false, first: Int! = 30, after: String): TimelinePage @visitor
 }
 
@@ -89,9 +89,9 @@ type TimelineEntry {
   review: Review
 }
 
-"What an action or a change was. kind names it, and says which of the other fields it has. An issue's events have those of IssueEvent. Clients show a kind they don't know by its name."
+"What an action or a change was. kind names it, and says which of the other fields it has. Clients show a kind they don't know by its name."
 type TimelineEvent {
-  "On an issue, a kind of IssueEvent. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due."
+  "On an issue, issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due."
   kind: String!
   "The fields an issue.changed changed."
   changes: [IssueChange!]

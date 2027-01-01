@@ -130,7 +130,7 @@ Every tool that works in an organization takes its slug as `org`, and one that w
 | `pause_issue_drive`, `resume_issue_drive` | Pauses the agent's work on an issue; lets it go on. They take what answering a plan takes |
 | `import_issue` | Brings in an issue from elsewhere, with its number, creator, dates and comments; it takes `issues.import`, which Owner gives |
 | `preview_issue_description` | Shows a draft of an issue's description as the issue will show it, and saves nothing |
-| `list_issue_branches`, `list_issue_activity` | The branches linked to an issue, each with its verb, fixes or part-of; what happened to it, deprecated for `list_issue_timeline` |
+| `list_issue_branches` | The branches linked to an issue, each with its verb, fixes or part-of |
 | `list_branch_issues`, `link_branch_issue`, `unlink_branch_issue` | The issues a branch fixes or is part of; links it to one by hand, or sets the link's verb; unlinks it from one |
 | `list_issue_relations`, `add_issue_relation`, `remove_issue_relation` | An issue's relations to other issues; relates it to another; removes a relation |
 | `place_issue_in_epic` | Moves an issue before or after another in the order of its epic's issues |
@@ -153,15 +153,14 @@ A branch, an issue and a delivery each have an activity: what happened to them, 
 | --- | --- |
 | `list_branch_timeline`, `list_archived_branch_timeline`, `list_issue_timeline`, `list_delivery_timeline` | The activity of a branch, an archived branch, an issue or a delivery, a page newest first: what happened to it, its messages and its reviews. `types`, `authors` and `open` filter it, and `counts` counts its entries. On a branch, `types` `["review_comment"]` with `open` true answers every review comment that is still open |
 | `…_timeline_updates` | The entries of an activity that are new or changed after `updatesCursor`, which its page answers, to follow it |
-| `list_branch_threads`, `get_branch_thread`, `get_branch_message` | A branch's messages and review comments, a page of threads newest first, deprecated for `list_branch_timeline`; one thread with its messages; one message |
+| `get_branch_thread`, `get_branch_message` | One thread of a branch's messages or review comments, with its messages; one message |
 | `start_branch_thread`, `post_branch_message` | Starts a thread, on lines of a file at a commit with `anchor`; replies in one |
-| `list_branch_chat_updates` | The changes after `updatesCursor`, which a list's page answers, to follow it. Deprecated for `list_branch_timeline_updates` |
 | `resolve_branch_thread` | Resolves a thread, or with `resolved` false opens it again |
 | `edit_branch_message`, `delete_branch_message` | Changes the body of one of the caller's messages; deletes a message, which keeps its place marked deleted |
 | `…_archived_branch_…` | The same for an archived branch's chat, by its `archivedBranchID` |
 | `…_issue_…` | The same for an issue's chat, by its `number` |
 | `start_delivery_thread`, `get_delivery_thread`, `post_delivery_message`, `get_delivery_message`, `edit_delivery_message`, `delete_delivery_message` | The same for a delivery's messages, by its `number`: they point at no lines |
-| `…_repository_conversation_…`, `…_organization_conversation_…`, `…_agent_conversation_…` | The same for the caller's own conversations; a thread with an agent asks it |
+| `…_repository_conversation_…`, `…_organization_conversation_…`, `…_agent_conversation_…` | The same for the caller's own conversations, with a list of their threads, newest first, and of the changes after its `updatesCursor`; a thread with an agent asks it |
 | `list_reviews`, `get_review` | The reviews of a commit, such as a branch's head; one review |
 | `submit_review` | Reviews a commit: approved, changes_requested or neutral, with comments on lines that open threads on the branch's chat, and replies to threads already open there, posted with it |
 | `request_review` | Asks one of the agents reviewing a branch's head, by username or the only one, to review it again |

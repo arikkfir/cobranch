@@ -70,8 +70,6 @@ func TestDrives(t *testing.T) {
 		{name: "who is paused", viewer: maxim, document: direct("pauseIssueDrive", "", "id"), wantCode: conflict, wantReason: "drive.paused"},
 		{name: "and resumes Scout", viewer: maxim, document: direct("resumeIssueDrive", "", "state pausedAt task { number state }"),
 			want: []string{`"state":"WORKING","pausedAt":null,"task":{"number":7,"state":"QUEUED"}`}},
-		{name: "the activity tells it", viewer: maxim, document: `{ organization(slug: "acme") { issue(number: 1) { activity { kind drive { agentName needs plan } } } } }`, want: []string{
-			`{"kind":"issue.drive_needs_you","drive":{"agentName":"Scout","needs":"APPROVAL","plan":1}}`, `{"kind":"issue.drive_approved","drive":{"agentName":"Scout","needs":null,"plan":2}}`}},
 		{name: "Max closes the issue", viewer: maxim, document: `mutation { updateIssue(organizationID: "{org}", number: 1, input: {status: CANCELED}) { drive { state } } }`, want: []string{`"drive":null`}},
 		{name: "which ends Scout's work", viewer: maxim, document: drive, want: []string{`"state":"ENDED"`, `"endReason":"ISSUE_CLOSED","task":{"number":7,"state":"CANCELLED"}`}},
 		{name: "for good", viewer: maxim, document: direct("resumeIssueDrive", "", "id"), wantCode: conflict, wantReason: "drive.ended"},

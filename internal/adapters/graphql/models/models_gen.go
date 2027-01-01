@@ -706,13 +706,13 @@ type ChatMessageInput struct {
 	ReaderIDs []string `json:"readerIDs,omitempty"`
 }
 
-// A page of a branch's chat.
+// A page of a conversation.
 type ChatPage struct {
 	// Its threads, newest first.
 	Threads []*ChatThread `json:"threads"`
-	// Where the next page starts, as chat's after; null after the last page.
+	// Where the next page starts, as the conversation's after; null after the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
-	// Where the chat's updates stood when the page was read: chatUpdates after it sends every change the page may lack.
+	// Where the conversation's updates stood when the page was read: conversationUpdates after it sends every change the page may lack.
 	UpdatesCursor string `json:"updatesCursor"`
 }
 
@@ -771,7 +771,7 @@ type ChatThreadInput struct {
 
 // A change to a chat, with the thread and the message it changed as they are now: applying updates in order, replacing threads and messages by ID, holds the chat as it is.
 type ChatUpdate struct {
-	// Where it stands among the chat's updates: chatUpdates after it sends those that follow.
+	// Where it stands among the chat's updates: conversationUpdates after it sends those that follow.
 	Cursor string         `json:"cursor"`
 	Kind   ChatUpdateKind `json:"kind"`
 	// The thread it changed, or the thread of the message it changed, without its messages.
@@ -1515,16 +1515,12 @@ type Issue struct {
 	ViewerPermissions []string `json:"viewerPermissions"`
 	// Whom it is shared with: the roles principals hold on the issue itself, by name. Whoever reads its repository's issues reads it too, and isn't listed. Null for a viewer without org.read.
 	Access []*IssueGrant `json:"access,omitempty"`
-	// What happened to it, oldest first; takes issues.read. A move between repositories names only those the viewer reads, as a link names only their branches.
-	Activity []*IssueEvent `json:"activity"`
 	// The branches linked to it, those that fix it and those that are part of it, each with its verb: the live ones first, by repository and name. Takes issues.read, and lists only the branches of repositories the viewer reads.
 	Branches []*IssueBranch `json:"branches"`
 	// Its relations to the organization's other issues, by kind (BLOCKED_BY, BLOCKS, DUPLICATES, DUPLICATED_BY, RELATED) and then by the other issue's number; takes issues.read, and lists only the relations to issues the viewer reads.
 	Relations []*IssueRelation `json:"relations"`
 	// The artifacts on it, the first attached first; takes issues.read. A visitor gets only those they may open.
 	Artifacts []*IssueArtifact `json:"artifacts"`
-	// A page of its chat, its comments: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. first is 1 to 100.
-	Chat *ChatPage `json:"chat"`
 	// A page of its activity, newest first, from the newest entry or from after, where the previous page's nextCursor says the next one starts; takes issues.read, on the issue, its repository or the organization. types keeps the entries of those types, all of them when it is left out. authors, at most 100 principals by ID, keeps the messages and review comments whose thread holds a message of one of them, and their reviews, so no action and no change. open leaves out the review comments that are resolved. first is 1 to 100.
 	Timeline *TimelinePage `json:"timeline"`
 }
@@ -1620,35 +1616,7 @@ type IssueEpic struct {
 	Status IssueStatus `json:"status"`
 }
 
-// Something that happened to an issue.
-type IssueEvent struct {
-	ID string `json:"id"`
-	// issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started.
-	Kind string `json:"kind"`
-	// Who did it; null once they are gone.
-	Actor *IssuePrincipal `json:"actor,omitempty"`
-	// The app the actor did it through, if they let one act as them; null for none.
-	App *App      `json:"app,omitempty"`
-	At  time.Time `json:"at"`
-	// The fields an issue.changed changed.
-	Changes []*IssueChange `json:"changes"`
-	// Who set the status, for an issue.changed that changed it; null for other events.
-	StatusOrigin *StatusOrigin `json:"statusOrigin,omitempty"`
-	// What is behind an issue.changed that its branches made, or an epic's issues, and what happened to it; null for other events.
-	Cause *IssueEventCause `json:"cause,omitempty"`
-	// The branch an issue.branch_linked or issue.branch_unlinked names; null for the other kinds.
-	Branch *IssueEventBranch `json:"branch,omitempty"`
-	// The task an issue.task_started names; null for the other kinds. The event is left out for a viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work.
-	Task *IssueEventTask `json:"task,omitempty"`
-	// The relation an issue.relation_added or issue.relation_removed names; null for the other kinds. The event is left out for a viewer who doesn't read the other issue. One to an issue deleted since shows only to viewers who read every issue of the organization.
-	Relation *IssueEventRelation `json:"relation,omitempty"`
-	// The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names; null for the other kinds. The event is left out for a visitor who may not open the artifact through the issue now.
-	Artifact *IssueEventArtifact `json:"artifact,omitempty"`
-	// The drive an issue.drive_* is about; null for the other kinds. The event is left out for a visitor, who reads no agent's work.
-	Drive *IssueEventDrive `json:"drive,omitempty"`
-}
-
-// The artifact an event of an issue names.
+// The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names. The event is left out for a visitor who may not open the artifact through the issue now.
 type IssueEventArtifact struct {
 	ID string `json:"id"`
 	// Its title now; null once it isn't on the issue.
@@ -1681,7 +1649,7 @@ type IssueEventCause struct {
 	Event BranchEvent `json:"event"`
 }
 
-// What an issue.drive_* event names of the drive it is about.
+// What an issue.drive_* event names of the drive it is about. The event is left out for a visitor, who reads no agent's work.
 type IssueEventDrive struct {
 	// The drive's agent's name, as it was then.
 	AgentName string `json:"agentName"`
@@ -1691,7 +1659,7 @@ type IssueEventDrive struct {
 	Plan *int `json:"plan,omitempty"`
 }
 
-// The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue.
+// The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue. The event is left out for a viewer who doesn't read the other issue. One to an issue deleted since shows only to viewers who read every issue of the organization.
 type IssueEventRelation struct {
 	Kind IssueRelationKind `json:"kind"`
 	// The other issue's number.
@@ -1702,7 +1670,7 @@ type IssueEventRelation struct {
 	Deleted bool `json:"deleted"`
 }
 
-// The task an agent assignee started on an issue.
+// The task an issue.task_started names, which an agent assignee started on the issue. The event is left out for a viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work.
 type IssueEventTask struct {
 	// Its number among the organization's tasks.
 	Number int `json:"number"`
@@ -3441,8 +3409,6 @@ type Repository struct {
 	Summary *RepositorySummary `json:"summary,omitempty"`
 	// The artifacts attached to the repository that the viewer may list or read, of kind when it is given, newest change first; takes repo.read. Each one's permissions say which of artifacts.list and artifacts.read the viewer holds on it.
 	Artifacts []*Artifact `json:"artifacts"`
-	// A page of the chat of one of the repository's branches: by branch, its name without refs/heads/, the live one, or else the one of that name archived last; or by archivedBranchID, an archived branch's ID, which names it whatever took its name since. Name it one way (BAD_USER_INPUT, branch.invalid otherwise). An archived branch's chat stays open. Its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; null unless such a branch is or was there; takes repo.read. first is 1 to 100.
-	Chat *ChatPage `json:"chat,omitempty"`
 	// The repository's live branches, main first and then the latest pushed first, by name among equals, each with the commit it is at, its status as a request to merge into its base and what a merge into it needs; takes repo.read.
 	Branches []*Branch `json:"branches"`
 	// One of the repository's live branches by name, without refs/heads/, as branches answers each: null unless it is there; takes repo.read.
@@ -3529,7 +3495,7 @@ type Repository struct {
 	Secrets []*Secret `json:"secrets"`
 	// The repository's jobs, the principals its secrets are granted to, by name; takes repo.read. A job becomes a principal when it first queues a run.
 	JobPrincipals []*Grantee `json:"jobPrincipals"`
-	// A page of the activity of one of the repository's branches or deliveries, read and filtered as Issue.timeline is: by branch, a branch's name as chat takes it; by archivedBranchID, an archived branch's ID; or by deliveryNumber, a delivery's number. Name it one way (BAD_USER_INPUT, subject.invalid otherwise). Null unless it is there; takes repo.read.
+	// A page of the activity of one of the repository's branches or deliveries, read and filtered as Issue.timeline is: by branch, a branch's name without refs/heads/, the live one, or else the one of that name archived last; by archivedBranchID, an archived branch's ID; or by deliveryNumber, a delivery's number. Name it one way (BAD_USER_INPUT, subject.invalid otherwise). Null unless it is there; takes repo.read.
 	Timeline *TimelinePage `json:"timeline,omitempty"`
 	// How the repository stands now: where main runs, and its open branches, who works on them, running runs and open issues; takes repo.read.
 	Standing *RepositoryStanding `json:"standing"`
@@ -4294,9 +4260,9 @@ type TimelineEntry struct {
 	Review *Review        `json:"review,omitempty"`
 }
 
-// What an action or a change was. kind names it, and says which of the other fields it has. An issue's events have those of IssueEvent. Clients show a kind they don't know by its name.
+// What an action or a change was. kind names it, and says which of the other fields it has. Clients show a kind they don't know by its name.
 type TimelineEvent struct {
-	// On an issue, a kind of IssueEvent. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due.
+	// On an issue, issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due.
 	Kind string `json:"kind"`
 	// The fields an issue.changed changed.
 	Changes      []*IssueChange      `json:"changes,omitempty"`

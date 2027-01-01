@@ -457,7 +457,7 @@ func TestLinkEventsHideRepositories(t *testing.T) {
 		{"a member who doesn't read the repository", func(f *fixture) issues.Viewer { return f.max }, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			events, err := f.service.Activity(ctx, tc.viewer(f), f.acme.ID, issue.Number)
+			events, err := f.visibleEvents(ctx, tc.viewer(f), issue.Number)
 			if err != nil {
 				t.Fatal(err)
 			}

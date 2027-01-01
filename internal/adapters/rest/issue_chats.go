@@ -25,21 +25,6 @@ func (a api) issueChat(ctx context.Context, orgSlug string, number int) (chats.V
 	return v, subj, nil
 }
 
-// ListIssueChatThreads lists a page of an issue's chat, and links the next: deprecated for ListIssueTimeline.
-func (a api) ListIssueChatThreads(ctx context.Context, req chatsapi.ListIssueChatThreadsRequestObject) (chatsapi.ListIssueChatThreadsResponseObject, error) {
-	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
-	if err != nil {
-		return nil, err
-	}
-	deprecation, sunset := chatListsDeprecation, chatListsSunset
-	out := chatsapi.ListIssueChatThreads200JSONResponse{Headers: chatsapi.ListIssueChatThreads200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
-	out.Body.Threads, out.Body.UpdatesCursor, out.Headers.Link, err = a.chatPage(ctx, v, subj, req.Params.Cursor, req.Params.Limit)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // StartIssueChatThread starts a thread on an issue's chat for the viewer.
 func (a api) StartIssueChatThread(ctx context.Context, req chatsapi.StartIssueChatThreadRequestObject) (chatsapi.StartIssueChatThreadResponseObject, error) {
 	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
@@ -134,21 +119,4 @@ func (a api) DeleteIssueChatMessage(ctx context.Context, req chatsapi.DeleteIssu
 		return nil, err
 	}
 	return chatsapi.DeleteIssueChatMessage204Response{}, nil
-}
-
-// ListIssueChatUpdates lists the changes to an issue's chat after a cursor, waiting for one when there is none yet:
-// deprecated for ListIssueTimelineUpdates.
-func (a api) ListIssueChatUpdates(ctx context.Context, req chatsapi.ListIssueChatUpdatesRequestObject) (chatsapi.ListIssueChatUpdatesResponseObject, error) {
-	v, subj, err := a.issueChat(ctx, req.Org, req.Number)
-	if err != nil {
-		return nil, err
-	}
-	updates, after, err := a.chatUpdates(ctx, v, subj, req.Params.UpdatesCursor, req.Params.WaitSeconds)
-	if err != nil {
-		return nil, err
-	}
-	deprecation, sunset := chatListsDeprecation, chatListsSunset
-	out := chatsapi.ListIssueChatUpdates200JSONResponse{Headers: chatsapi.ListIssueChatUpdates200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
-	out.Body.Updates, out.Body.UpdatesCursor = updates, after
-	return out, nil
 }
