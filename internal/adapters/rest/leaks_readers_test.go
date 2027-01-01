@@ -213,6 +213,10 @@ func (s *leakStack) read(caller, path string) sighting {
 func TestMessagesForSomeLeaveNoTrace(t *testing.T) {
 	t.Parallel()
 	s := newReadersStack(t)
+	// A caller's token says when it was last used, once a minute: the clock stands still, for the reads to answer the same
+	// however long the test takes.
+	now := time.Now()
+	s.Sessions.SetClock(func() time.Time { return now })
 	paths := s.reads(t, s.cursors(t, "olivia"))
 	before := map[string]sighting{}
 	for _, path := range paths {
