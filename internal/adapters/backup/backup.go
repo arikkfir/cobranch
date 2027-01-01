@@ -96,9 +96,9 @@ type Backup struct {
 
 // Run writes one backup: the store's objects first, then the database's dump, then the objects written since, then the
 // manifest, and returns the manifest and the folder it wrote, such as "2026-12-15T03-00-00Z/". Cobranch deletes objects
-// all the while. In this order the backup holds each one the dump names, even one deleted since the dump. A failure
-// leaves the folder without a manifest, as a backup that didn't finish, for the store's lifecycle rules to delete with
-// the rest.
+// all the while. In this order the dump names none that was deleted during the first copy, and the backup holds those of
+// that copy deleted since. A failure leaves the folder without a manifest, as a backup that didn't finish, for the
+// store's lifecycle rules to delete with the rest.
 func (b Backup) Run(ctx context.Context) (Manifest, string, error) {
 	now := b.Now
 	if now == nil {

@@ -445,8 +445,8 @@ func LoadMaintenance(lookup Lookup) (Maintenance, error) {
 	if c.CompactMinPacks != 0 && c.CompactMinPacks < 2 {
 		return Maintenance{}, fmt.Errorf("COBRANCH_GIT_COMPACT_MIN_PACKS is %d: compacting takes 2 packs or more", c.CompactMinPacks)
 	}
-	if c.LogsRetention < 0 {
-		return Maintenance{}, fmt.Errorf("COBRANCH_JOBS_LOGS_RETENTION is %s: a retention is 0, to keep the logs, or more", c.LogsRetention)
+	if err := checkLogsRetention(c.LogsRetention); err != nil {
+		return Maintenance{}, err
 	}
 	if !slices.Contains([]string{"identical", "unreferenced", "none"}, c.BlobRetiredDeletes) {
 		return Maintenance{}, fmt.Errorf("COBRANCH_BLOB_RETIRED_DELETES is %q: it is identical, unreferenced or none", c.BlobRetiredDeletes)
@@ -485,6 +485,9 @@ func LoadBackup(lookup Lookup) (Backup, error) {
 	if err := Read(lookup, &c); err != nil {
 		return Backup{}, fmt.Errorf("reading the backup job's configuration from the COBRANCH_ variables: %w", err)
 	}
+	if err := checkLogsRetention(c.LogsRetention); err != nil {
+		return Backup{}, err
+	}
 	if strings.HasPrefix(c.BackupURL, "postgres") {
 		return Backup{}, errors.New("COBRANCH_BACKUP_URL names a database: backups go to a bucket or a directory, apart from what they back up")
 	}
@@ -494,6 +497,14 @@ func LoadBackup(lookup Lookup) (Backup, error) {
 		}
 	}
 	return c, nil
+}
+
+// checkLogsRetention refuses a retention of runs' logs below 0.
+func checkLogsRetention(retention time.Duration) error {
+	if retention < 0 {
+		return fmt.Errorf("COBRANCH_JOBS_LOGS_RETENTION is %s: a retention is 0, to keep the logs, or more", retention)
+	}
+	return nil
 }
 
 // sameStore tells whether backupURL names the object store at storeURL or a part of it: the same bucket, whatever the
