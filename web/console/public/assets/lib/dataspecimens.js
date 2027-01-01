@@ -120,7 +120,7 @@ const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { h
   ["Three lines", cell(cellLines("Run #41", "The log of test, line 3 · 2 days ago", "Why: rotated on Monday"))],
   ["Two lines with icon", cell(cellLed(icon("folder-git-2"), cellLines(h("code", {}, "storefront"), "The shop's pages and its cart"), { href: "#" }))],
   ["Two lines with agent", cell(cellLed(agentAvatar("Builder", { size: 32 }), cellLines("Builder", "Builds what an issue asks"), { href: "#" }))],
-  ["Issue", cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], issueKey("KF-42"), "Show pushes as they land", [blockedByMark({ blockedBy: ["KF-57"] })]), { wide: true })],
+  ["Issue", cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], [issueKey("KF-42"), copyKey("KF-42")], "Show pushes as they land", [blockedByMark({ blockedBy: ["KF-57"] })]), { wide: true })],
   ["Issue in two lines", cell(cellLed(groupIcon(issueStatuses.in_progress), [cellLines("Show pushes as they land", [issueKey("KF-42"), " ", cellSays("danger", "Blocked by KF-57")]), personAvatar("Noa Levi", { size: 28, alone: true })]), { wide: true })],
   ["Branch", codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "#412"), lineOfStops("The stops of feature/push-worker", upTo(2, "failed"), { size: "mini" }), iconButton("copy", "Copy branch name feature/push-worker")))],
   ["Tags", cell(cellTags([pill("bug", { tone: "danger" }), pill("api", { tone: "info" })]))], ["Progress", cell(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }))],
