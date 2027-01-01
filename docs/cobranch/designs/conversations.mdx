@@ -339,7 +339,7 @@ sequenceDiagram
   - **What stayed.** A thread that asked nobody, or whose agents were all deleted, had no chat to go to. Moving deleted nothing.
 - **Conversations about an organization or a repository are gone** ([KFIRS-1085](https://cobranch.app/kfirs/issues/KFIRS-1085)): their routes, `Organization.conversation`, `Repository.conversation`, `ConversationScope.repositoryID`, their MCP tools and the maintenance's step. They answered beside the chats with agents for a few days, marked deprecated, with 31 January 2027 as their end; the owner dropped them at once instead (2027-01-01).
   - **Nothing stored was deleted.** Table `conversations` keeps the rows of those conversations, and their threads, messages and events stay under them; no query reads them. Deleting their organization, owner or repository still deletes them.
-  - **Before upgrading** to the release without them, an installation lets the last one run its hourly maintenance once more, so every thread that can move has moved. One that is left stays stored, and nothing moves it later.
+  - **Before upgrading** to the release without them, an installation lets the last one run its hourly maintenance once more, so every thread that can move has moved. It upgrades once no task that was asked in such a conversation is queued, running or waiting: its thread hasn't moved, and its answer would reach nobody. A thread that is left stays stored, and nothing moves it later.
 
 ## Open questions
 
