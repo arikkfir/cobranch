@@ -502,7 +502,7 @@ type SetChangedPathsParams struct {
 }
 
 // SetChangedPaths stores the paths a live branch's change against main touches at its head, which a push to it
-// brought: null when they aren't known.
+// brought, or, of main, those the push changed: null when they aren't known.
 func (q *Queries) SetChangedPaths(ctx context.Context, arg []SetChangedPathsParams) *SetChangedPathsBatchResults {
 	batch := &pgx.Batch{}
 	for _, a := range arg {

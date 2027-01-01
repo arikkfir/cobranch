@@ -3,7 +3,9 @@ package code_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +14,7 @@ import (
 
 	"cobranch.dev/internal/services/code"
 	"cobranch.dev/internal/services/jobs"
+	"cobranch.dev/internal/services/reviewers"
 )
 
 const secretID = "0193a8c2-5c1e-7f20-9d4b-3e1f6a2b7c90"
@@ -149,7 +152,43 @@ func TestParseSettingsRefusesPaths(t *testing.T) {
 			wantErr: "/cobranch.yaml: line 5: paths must be a list of paths from the root, or their patterns such as docs/**/*.md"},
 		{name: "a tag's paths", settings: "jobs:\n  a:\n    on:\n      tag: {paths: [go.mod]}\n    script: x\n",
 			wantErr: `/cobranch.yaml: line 4: tag takes no "paths"`},
+		{name: "a push's too many paths", settings: pathsSettings(append(distinctPaths(reviewers.MaxPatterns), "go.mod")...),
+			wantErr: "/cobranch.yaml: line 106: paths lists at most 100 patterns"},
+		{name: "a push's path too long", settings: pathsSettings("go.mod", strings.Repeat("x", reviewers.MaxPathPattern+1)),
+			wantErr: "/cobranch.yaml: line 7: paths lists a pattern of more than 4096 bytes"},
+		{name: "a push's excluded path too long", settings: pathsSettings("!" + strings.Repeat("x", reviewers.MaxPathPattern+1)),
+			wantErr: "/cobranch.yaml: line 6: paths lists a pattern of more than 4096 bytes"},
 	})
+}
+
+func TestParseSettingsTakesPathsAtTheirLimits(t *testing.T) {
+	paths := distinctPaths(reviewers.MaxPatterns)
+	paths[0] = "!" + strings.Repeat("x", reviewers.MaxPathPattern)
+	settings, err := code.ParseSettings([]byte(pathsSettings(paths...)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := settings.Jobs[0].On.Push.Paths; !slices.Equal(got, paths) {
+		t.Errorf("got paths %q, want %q", got, paths)
+	}
+}
+
+// pathsSettings is a /cobranch.yaml of one job whose push trigger lists paths, one on each line from line 6.
+func pathsSettings(paths ...string) string {
+	var list strings.Builder
+	for _, path := range paths {
+		fmt.Fprintf(&list, "          - %q\n", path)
+	}
+	return "jobs:\n  a:\n    on:\n      push:\n        paths:\n" + list.String() + "    script: x\n"
+}
+
+// distinctPaths are count paths, each once.
+func distinctPaths(count int) []string {
+	paths := make([]string, count)
+	for i := range paths {
+		paths[i] = fmt.Sprintf("docs/%d.md", i)
+	}
+	return paths
 }
 
 func TestParseSettingsRefused(t *testing.T) {

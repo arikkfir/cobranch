@@ -128,8 +128,8 @@ type Push struct {
 	// Requirements replace the repository's merge requirements when the push moves the default branch: those of
 	// SettingsFile at its new tip, none without one or when the push deletes the branch.
 	Requirements []Requirements
-	// Changes are the changes of the branches but the default that the push moves to a commit, against the default
-	// branch once the push applies; nil when it moves none.
+	// Changes are the changes of the branches that the push moves to a commit, the default branch and the merge queue's
+	// candidates among them; nil when it moves none.
 	Changes []Change
 	// Facts are every live branch's but the default's once the push applies, when it moves a branch; nil when it moves
 	// none.
