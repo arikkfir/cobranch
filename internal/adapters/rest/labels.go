@@ -118,7 +118,7 @@ func (a api) CreateLabel(ctx context.Context, req issuesapi.CreateLabelRequestOb
 	return issuesapi.CreateLabel201JSONResponse{Body: labelOf(createdLabel), Headers: issuesapi.CreateLabel201ResponseHeaders{ETag: labelTag(createdLabel), Location: location}}, nil
 }
 
-// GetLabel answers one of the organization's labels, or 304 while the caller holds it.
+// GetLabel answers a label of one of the organization's repositories, or 304 while the caller holds it.
 func (a api) GetLabel(ctx context.Context, req issuesapi.GetLabelRequestObject) (issuesapi.GetLabelResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {
@@ -165,7 +165,7 @@ func (a api) UpdateLabel(ctx context.Context, req issuesapi.UpdateLabelRequestOb
 	return issuesapi.UpdateLabel200JSONResponse{Body: labelOf(updatedLabel), Headers: issuesapi.UpdateLabel200ResponseHeaders{ETag: labelTag(updatedLabel)}}, nil
 }
 
-// DeleteLabel deletes one of the organization's labels.
+// DeleteLabel deletes a label of one of the organization's repositories.
 func (a api) DeleteLabel(ctx context.Context, req issuesapi.DeleteLabelRequestObject) (issuesapi.DeleteLabelResponseObject, error) {
 	v, err := viewer(ctx)
 	if err != nil {

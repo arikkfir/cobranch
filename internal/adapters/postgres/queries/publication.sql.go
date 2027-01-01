@@ -1171,7 +1171,7 @@ type PublishedLabelsRow struct {
 	Description string
 }
 
-// PublishedLabels lists the organization's labels that the issues attached to the repository bear.
+// PublishedLabels lists the labels that the repository's issues bear.
 func (q *Queries) PublishedLabels(ctx context.Context, repoID uuid.UUID) ([]PublishedLabelsRow, error) {
 	rows, err := q.db.Query(ctx, publishedLabels, repoID)
 	if err != nil {
