@@ -2,6 +2,7 @@ package jobs_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,10 +35,35 @@ func TestMatch(t *testing.T) {
 		{"fix.1", "fix-1", false},
 		{"[a]", "[a]", true},
 		{"!main", "!main", true},
+		{"a*b*c", "a-b-b-c", true},
+		{"a*b*c", "a-b/b-c", false},
+		{"a**b*c", "a/b/b-c", true},
+		{"**/*.go", "a/b/c.go", true},
+		{"**/*.go", "c.go", false},
+		{"*?é", "aéé", true},
+		{"*?", "", false},
+		{"*?", "a/", false},
+		{"***x", "a/x", true},
 	}
 	for _, tt := range tests {
 		if got := jobs.Match(tt.pattern, tt.name); got != tt.want {
 			t.Errorf("Match(%q, %q) = %v, want %v", tt.pattern, tt.name, got, tt.want)
+		}
+	}
+}
+
+// A pattern of many stars that matches nothing is told so at once, however many ways its stars could share the name.
+func TestMatchManyStars(t *testing.T) {
+	for _, star := range []string{"*", "**"} {
+		matched := make(chan bool, 1)
+		go func() { matched <- jobs.Match(strings.Repeat(star+"a", 50)+star+"b", strings.Repeat("a", 200)) }()
+		select {
+		case got := <-matched:
+			if got {
+				t.Errorf("a pattern of 51 %s and a b matched a name without one", star)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("a pattern of 51 %s took over 10 seconds", star)
 		}
 	}
 }
