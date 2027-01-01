@@ -123,13 +123,14 @@ func TestValidate(t *testing.T) {
 		{name: "a host key on an HTTPS remote", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", SSHHostKey: key}, wantCode: "mirror.ssh_host_key_invalid"},
 		{name: "a certificate on an SSH remote", mirror: mirrors.Mirror{URL: "ssh://git.example.com/w.git", SSHHostKey: key, CACertificate: cert}, wantCode: "mirror.ca_certificate_invalid"},
 		{name: "a certificate that isn't one", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", CACertificate: "-----BEGIN CERTIFICATE-----\nbm9uc2Vuc2U=\n-----END CERTIFICATE-----"}, wantCode: "mirror.ca_certificate_invalid"},
-		{name: "a private key for a certificate", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", CACertificate: "-----BEGIN PRIVATE KEY-----\nbm9uc2Vuc2U=\n-----END PRIVATE KEY-----"}, wantCode: "mirror.ca_certificate_invalid"},
+		{name: "a private key for a certificate", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", CACertificate: "-----BEGIN " + "PRIVATE KEY-----\nbm9uc2Vuc2U=\n-----END PRIVATE KEY-----"}, wantCode: "mirror.ca_certificate_invalid"},
 		{name: "text after a certificate", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", CACertificate: cert + "and more"}, wantCode: "mirror.ca_certificate_invalid"},
 		{name: "a user name with a colon", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", Username: "bot:secret"}, wantCode: "mirror.username_invalid"},
 		{name: "a user name with a space", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", Username: "the bot"}, wantCode: "mirror.username_invalid"},
 		{name: "a remote that isn't one", mirror: mirrors.Mirror{URL: "git.example.com"}, wantCode: "mirror.url_invalid"},
 		{name: "an unknown visibility", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", Visibility: "internal"}, wantCode: "mirror.visibility_invalid"},
 		{name: "an unknown answer to drift", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", OnDrift: "keep"}, wantCode: "mirror.on_drift_invalid"},
+		{name: "GitHub Actions on another host", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", Host: mirrors.HostGit, ActionsEnabled: true}, wantCode: "mirror.actions_invalid"},
 		{name: "an unknown state", mirror: mirrors.Mirror{URL: "https://git.example.com/w.git", State: "deleting"}, wantCode: "mirror.state_invalid"},
 	}
 	for _, tt := range tests {

@@ -1,5 +1,5 @@
 // The dialog that adds a mirror to a repository (Figma "Settings", Mirrors), from its settings: where the remote is, how
-// Cobranch signs in to it, what it does with what someone else writes there and who reads it. A mirror on GitHub goes through
+// Cobranch signs in to it, what it does with what someone else writes there, whether GitHub runs its workflows and who reads it. A mirror on GitHub goes through
 // GitHub's own page and back (lib/github.js, pages/connect.js).
 
 import { api } from "./api.js";
@@ -33,11 +33,13 @@ export async function addMirror({ org, repo, path, publishes }) {
   const hostKeyField = formField("Host key", hostKey, "The public key the host must present, as ssh-keyscan prints it, without the host’s name.");
   const onDrift = oneOf("When someone else writes there", "onDrift", [["repair", "Put it back at once"], ["pause", "Pause, and wait for someone here to look"]]);
   const readers = oneOf("Who reads it", "visibility", [["private", "Only those its host lets in"], ["public", "Anyone: it publishes this repository", "It syncs only while a check of the whole history is clean, and Cobranch starts one."]]);
+  const actions = oneOf("GitHub Actions", "actionsEnabled", [["false", "Off"], ["true", "On: its workflows run on GitHub", "With the secrets GitHub keeps for it, for any branch pushed here."]]);
   const github = githubChoice(path, address, () => aim());
   const isSSH = () => address.value.startsWith("ssh://");
   const aim = () => {
     const throughApp = github.aim();
     signIn.hidden = throughApp;
+    actions.el.hidden = !throughApp;
     secret.required = !throughApp;
     hostKeyField.hidden = throughApp || !isSSH();
     hostKey.required = !throughApp && isSSH();
@@ -46,10 +48,10 @@ export async function addMirror({ org, repo, path, publishes }) {
   aim();
   openDialog({ title: "New mirror", action: github.action,
     body: [formField("Address", address, "An https:// or ssh:// address, without a password in it. It becomes an exact copy: what it holds that this repository doesn’t is deleted."),
-      github.field, signIn, hostKeyField, onDrift.el, publishes ? readers.el : null, github.notice],
+      github.field, signIn, hostKeyField, onDrift.el, actions.el, publishes ? readers.el : null, github.notice],
     submit: async () => {
       const mirror = { url: address.value, visibility: publishes ? readers.value() : "private", onDrift: onDrift.value() };
-      if (await github.asked()) return continueOnGitHub({ org: { slug: org.slug, name: org.name }, slug: repo.slug }, mirror);
+      if (await github.asked()) return continueOnGitHub({ org: { slug: org.slug, name: org.name }, slug: repo.slug }, { ...mirror, actionsEnabled: actions.value() === "true" });
       return api("POST", path + "/mirrors", { ...mirror, username: username.value || undefined, secretID: secret.value, sshHostKey: isSSH() ? hostKey.value.trim() : undefined }).then(render);
     } });
 }

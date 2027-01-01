@@ -27,7 +27,7 @@ func (s *Syncer) protect(ctx context.Context, c Claimed, wanted map[string]strin
 		slog.ErrorContext(ctx, "Reading the GitHub App to protect a mirror's remote failed", "error", err, "mirror", c.ID)
 		return "", ""
 	}
-	want := GitHubProtection{Private: c.Visibility == VisibilityPrivate}
+	want := GitHubProtection{Private: c.Visibility == VisibilityPrivate, ActionsEnabled: c.ActionsEnabled}
 	if _, ok := wanted["refs/heads/main"]; ok {
 		want.DefaultBranch = "main"
 	}

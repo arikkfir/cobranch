@@ -14,45 +14,46 @@ import (
 
 const changeMirror = `-- name: ChangeMirror :one
 UPDATE mirrors SET url = $1, username = $2, secret_id = $3::uuid, ssh_host_key = $4,
-    ca_certificate = $5, visibility = $6, on_drift = $7,
-    state = CASE WHEN $8::bool AND $9::text = 'waiting' THEN 'active' ELSE $9 END,
-    plan = CASE WHEN $8::bool THEN NULL ELSE plan END,
-    plan_id = CASE WHEN $8::bool THEN NULL ELSE plan_id END,
-    confirmed_plan_id = CASE WHEN $8::bool THEN NULL ELSE confirmed_plan_id END,
-    synced_generation = CASE WHEN $8::bool THEN 0 ELSE synced_generation END,
-    due_at = CASE WHEN $9::text = 'paused' THEN NULL
-                  WHEN $8::bool OR state = 'paused' THEN now()
+    ca_certificate = $5, visibility = $6, on_drift = $7, actions_enabled = $8,
+    state = CASE WHEN $9::bool AND $10::text = 'waiting' THEN 'active' ELSE $10 END,
+    plan = CASE WHEN $9::bool THEN NULL ELSE plan END,
+    plan_id = CASE WHEN $9::bool THEN NULL ELSE plan_id END,
+    confirmed_plan_id = CASE WHEN $9::bool THEN NULL ELSE confirmed_plan_id END,
+    synced_generation = CASE WHEN $9::bool THEN 0 ELSE synced_generation END,
+    due_at = CASE WHEN $10::text = 'paused' THEN NULL
+                  WHEN $9::bool OR state = 'paused' OR (state = 'active' AND actions_enabled <> $8) THEN now()
                   ELSE due_at END,
-    due_trigger = CASE WHEN $9::text <> 'paused' AND ($8::bool OR state = 'paused') THEN 'change' ELSE due_trigger END,
+    due_trigger = CASE WHEN $10::text <> 'paused' AND ($9::bool OR state = 'paused' OR actions_enabled <> $8) THEN 'change' ELSE due_trigger END,
     remote_refs = CASE WHEN url <> $1 THEN NULL ELSE remote_refs END,
-    behind_since = CASE WHEN $8::bool THEN coalesce(behind_since, now()) ELSE behind_since END,
-    lease_until = CASE WHEN $8::bool OR $9::text = 'paused' THEN NULL ELSE lease_until END,
-    attempts = CASE WHEN $8::bool THEN 0 ELSE attempts END,
-    sync = CASE WHEN $8::bool THEN 'pending' ELSE sync END,
-    sync_reason = CASE WHEN $8::bool THEN NULL ELSE sync_reason END,
+    behind_since = CASE WHEN $9::bool THEN coalesce(behind_since, now()) ELSE behind_since END,
+    lease_until = CASE WHEN $9::bool OR $10::text = 'paused' OR actions_enabled <> $8 THEN NULL ELSE lease_until END,
+    attempts = CASE WHEN $9::bool THEN 0 ELSE attempts END,
+    sync = CASE WHEN $9::bool OR (sync = 'syncing' AND actions_enabled <> $8) THEN 'pending' ELSE sync END,
+    sync_reason = CASE WHEN $9::bool THEN NULL ELSE sync_reason END,
     synced_at = CASE WHEN url <> $1 THEN NULL ELSE synced_at END,
     checked_at = CASE WHEN url <> $1 THEN NULL ELSE checked_at END,
     protection = CASE WHEN url <> $1 THEN 'unverified' ELSE protection END,
     protection_reason = CASE WHEN url <> $1 THEN NULL ELSE protection_reason END,
-    updated_by = $10::uuid, updated_at = now()
-WHERE id = $11
-RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+    updated_by = $11::uuid, updated_at = now()
+WHERE id = $12
+RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared
 `
 
 type ChangeMirrorParams struct {
-	Url           string
-	Username      string
-	SecretID      *uuid.UUID
-	SshHostKey    *string
-	CaCertificate *string
-	Visibility    string
-	OnDrift       string
-	Stale         bool
-	State         string
-	ActorID       uuid.UUID
-	ID            uuid.UUID
+	Url            string
+	Username       string
+	SecretID       *uuid.UUID
+	SshHostKey     *string
+	CaCertificate  *string
+	Visibility     string
+	OnDrift        string
+	ActionsEnabled bool
+	Stale          bool
+	State          string
+	ActorID        uuid.UUID
+	ID             uuid.UUID
 }
 
 type ChangeMirrorRow struct {
@@ -68,6 +69,7 @@ type ChangeMirrorRow struct {
 	CaCertificate        *string
 	Visibility           string
 	OnDrift              string
+	ActionsEnabled       bool
 	State                string
 	Sync                 string
 	SyncReason           *string
@@ -90,7 +92,8 @@ type ChangeMirrorRow struct {
 // One on another remote also forgets what its last sync and inspection said of the remote it left.
 // A stale or paused one also drops the lease of a sync in flight, whose result is then of a mirror that no longer is.
 // A stale one forgets its plan and the one confirmed, which were of the remote it left, and waits no longer.
-// One resumed is due its check at once, whatever its repository did meanwhile.
+// One resumed is due its check at once, whatever its repository did meanwhile. So is an active one whose remote's GitHub
+// Actions were turned on or off, which that check's inspection does; a sync in flight, which would leave them, is dropped.
 func (q *Queries) ChangeMirror(ctx context.Context, arg ChangeMirrorParams) (ChangeMirrorRow, error) {
 	row := q.db.QueryRow(ctx, changeMirror,
 		arg.Url,
@@ -100,6 +103,7 @@ func (q *Queries) ChangeMirror(ctx context.Context, arg ChangeMirrorParams) (Cha
 		arg.CaCertificate,
 		arg.Visibility,
 		arg.OnDrift,
+		arg.ActionsEnabled,
 		arg.Stale,
 		arg.State,
 		arg.ActorID,
@@ -119,6 +123,7 @@ func (q *Queries) ChangeMirror(ctx context.Context, arg ChangeMirrorParams) (Cha
 		&i.CaCertificate,
 		&i.Visibility,
 		&i.OnDrift,
+		&i.ActionsEnabled,
 		&i.State,
 		&i.Sync,
 		&i.SyncReason,
@@ -149,7 +154,7 @@ WHERE id = (
             AND (m.visibility = 'private' OR publication_check_clean(m.repo_id))))
     ORDER BY m.due_at, m.id LIMIT 1 FOR UPDATE SKIP LOCKED
 )
-RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared,
     wanted_generation, synced_generation, attempts, lease_until, confirmed_plan_id, due_trigger, remote_refs,
@@ -172,6 +177,7 @@ type ClaimMirrorRow struct {
 	CaCertificate        *string
 	Visibility           string
 	OnDrift              string
+	ActionsEnabled       bool
 	State                string
 	Sync                 string
 	SyncReason           *string
@@ -221,6 +227,7 @@ func (q *Queries) ClaimMirror(ctx context.Context, leaseSeconds float64) (ClaimM
 		&i.CaCertificate,
 		&i.Visibility,
 		&i.OnDrift,
+		&i.ActionsEnabled,
 		&i.State,
 		&i.Sync,
 		&i.SyncReason,
@@ -417,14 +424,14 @@ func (q *Queries) GitHubInstallationLinked(ctx context.Context, iD int64, orgID 
 const insertMirror = `-- name: InsertMirror :one
 WITH principal AS (
     INSERT INTO principals (id, kind, display_name, created_at, org_id, created_by)
-    VALUES ($4, 'mirror', $16, now(), $2, $15::uuid)
+    VALUES ($4, 'mirror', $17, now(), $2, $16::uuid)
 )
 INSERT INTO mirrors (id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift,
-    github_installation_id, github_repository_id, due_at, created_by, updated_by)
+    actions_enabled, github_installation_id, github_repository_id, due_at, created_by, updated_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9,
-    $10, $11, $12, $13::bigint, $14::bigint,
-    now(), $15::uuid, $15::uuid)
-RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+    $10, $11, $12, $13, $14::bigint, $15::bigint,
+    now(), $16::uuid, $16::uuid)
+RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared
 `
@@ -442,6 +449,7 @@ type InsertMirrorParams struct {
 	CaCertificate        *string
 	Visibility           string
 	OnDrift              string
+	ActionsEnabled       bool
 	GithubInstallationID *int64
 	GithubRepositoryID   *int64
 	ActorID              uuid.UUID
@@ -461,6 +469,7 @@ type InsertMirrorRow struct {
 	CaCertificate        *string
 	Visibility           string
 	OnDrift              string
+	ActionsEnabled       bool
 	State                string
 	Sync                 string
 	SyncReason           *string
@@ -494,6 +503,7 @@ func (q *Queries) InsertMirror(ctx context.Context, arg InsertMirrorParams) (Ins
 		arg.CaCertificate,
 		arg.Visibility,
 		arg.OnDrift,
+		arg.ActionsEnabled,
 		arg.GithubInstallationID,
 		arg.GithubRepositoryID,
 		arg.ActorID,
@@ -513,6 +523,7 @@ func (q *Queries) InsertMirror(ctx context.Context, arg InsertMirrorParams) (Ins
 		&i.CaCertificate,
 		&i.Visibility,
 		&i.OnDrift,
+		&i.ActionsEnabled,
 		&i.State,
 		&i.Sync,
 		&i.SyncReason,
@@ -628,7 +639,7 @@ func (q *Queries) MarkMirrorDeleting(ctx context.Context, actorID uuid.UUID, iD 
 }
 
 const mirror = `-- name: Mirror :one
-SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared
 FROM mirrors WHERE id = $1
@@ -647,6 +658,7 @@ type MirrorRow struct {
 	CaCertificate        *string
 	Visibility           string
 	OnDrift              string
+	ActionsEnabled       bool
 	State                string
 	Sync                 string
 	SyncReason           *string
@@ -680,6 +692,7 @@ func (q *Queries) Mirror(ctx context.Context, id uuid.UUID) (MirrorRow, error) {
 		&i.CaCertificate,
 		&i.Visibility,
 		&i.OnDrift,
+		&i.ActionsEnabled,
 		&i.State,
 		&i.Sync,
 		&i.SyncReason,
@@ -718,7 +731,7 @@ func (q *Queries) MirrorCredential(ctx context.Context, iD uuid.UUID, orgID uuid
 }
 
 const mirrorForUpdate = `-- name: MirrorForUpdate :one
-SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared
 FROM mirrors WHERE id = $1 FOR UPDATE
@@ -737,6 +750,7 @@ type MirrorForUpdateRow struct {
 	CaCertificate        *string
 	Visibility           string
 	OnDrift              string
+	ActionsEnabled       bool
 	State                string
 	Sync                 string
 	SyncReason           *string
@@ -771,6 +785,7 @@ func (q *Queries) MirrorForUpdate(ctx context.Context, id uuid.UUID) (MirrorForU
 		&i.CaCertificate,
 		&i.Visibility,
 		&i.OnDrift,
+		&i.ActionsEnabled,
 		&i.State,
 		&i.Sync,
 		&i.SyncReason,
@@ -963,7 +978,7 @@ func (q *Queries) MirrorSyncs(ctx context.Context, arg MirrorSyncsParams) ([]Mir
 }
 
 const mirrors = `-- name: Mirrors :many
-SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared
 FROM mirrors WHERE org_id = $1 AND repo_id = $2 ORDER BY created_at, id
@@ -982,6 +997,7 @@ type MirrorsRow struct {
 	CaCertificate        *string
 	Visibility           string
 	OnDrift              string
+	ActionsEnabled       bool
 	State                string
 	Sync                 string
 	SyncReason           *string
@@ -1021,6 +1037,7 @@ func (q *Queries) Mirrors(ctx context.Context, orgID uuid.UUID, repoID uuid.UUID
 			&i.CaCertificate,
 			&i.Visibility,
 			&i.OnDrift,
+			&i.ActionsEnabled,
 			&i.State,
 			&i.Sync,
 			&i.SyncReason,
@@ -1111,7 +1128,7 @@ UPDATE mirrors SET state = 'active', due_at = now(), due_trigger = 'request', at
     sync_reason = CASE WHEN sync = 'syncing' THEN sync_reason ELSE NULL END,
     updated_by = $1::uuid, updated_at = now()
 WHERE id = $2 AND (state = 'active' OR (state = 'waiting' AND plan_id = $3::text))
-RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared
 `
@@ -1129,6 +1146,7 @@ type SyncMirrorRow struct {
 	CaCertificate        *string
 	Visibility           string
 	OnDrift              string
+	ActionsEnabled       bool
 	State                string
 	Sync                 string
 	SyncReason           *string
@@ -1165,6 +1183,7 @@ func (q *Queries) SyncMirror(ctx context.Context, actorID uuid.UUID, iD uuid.UUI
 		&i.CaCertificate,
 		&i.Visibility,
 		&i.OnDrift,
+		&i.ActionsEnabled,
 		&i.State,
 		&i.Sync,
 		&i.SyncReason,
@@ -1185,7 +1204,8 @@ func (q *Queries) SyncMirror(ctx context.Context, actorID uuid.UUID, iD uuid.UUI
 }
 
 const wantMirrors = `-- name: WantMirrors :exec
-UPDATE mirrors SET wanted_generation = wanted_generation + 1, due_trigger = 'push', behind_since = coalesce(behind_since, now()),
+UPDATE mirrors SET wanted_generation = wanted_generation + 1, due_trigger = CASE WHEN due_trigger = 'change' THEN 'change' ELSE 'push' END,
+    behind_since = coalesce(behind_since, now()),
     due_at = CASE WHEN state = 'active' THEN least(due_at, now() + interval '2 seconds') ELSE due_at END,
     sync = CASE WHEN sync = 'syncing' OR (state = 'paused' AND sync = 'failed') THEN sync ELSE 'pending' END,
     sync_reason = CASE WHEN sync = 'syncing' OR (state = 'paused' AND sync = 'failed') THEN sync_reason ELSE NULL END
@@ -1194,7 +1214,8 @@ WHERE repo_id = $1
 
 // WantMirrors marks the repository's mirrors behind it, as its refs move: each wants one generation more, and an
 // active one is due two seconds on at the latest, so a burst of pushes is one sync. A paused mirror whose last sync
-// failed keeps saying why, which is what paused it when its remote turned public, until someone resumes it.
+// failed keeps saying why, which is what paused it when its remote turned public, until someone resumes it. One due for a
+// change stays due for it, since a push alone has the sync leave its remote's protection uninspected.
 func (q *Queries) WantMirrors(ctx context.Context, repoID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, wantMirrors, repoID)
 	return err

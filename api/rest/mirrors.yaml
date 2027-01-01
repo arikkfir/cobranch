@@ -358,7 +358,7 @@ components:
       description: >-
         A mirror of a repository: a remote on another Git host that Cobranch keeps as an exact, read-only copy of it,
         never shown with its credential.
-      required: [id, orgID, repositoryID, principalID, url, host, username, credentialGranted, visibility, publicationCleared, onDrift, state, sync, protection, version, createdAt, updatedAt]
+      required: [id, orgID, repositoryID, principalID, url, host, username, credentialGranted, visibility, publicationCleared, onDrift, actionsEnabled, state, sync, protection, version, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -405,6 +405,9 @@ components:
           type: string
           enum: [repair, pause]
           description: What the mirror does with what someone else wrote to its remote, force it back or stop syncing until someone looks.
+        actionsEnabled:
+          type: boolean
+          description: Whether the repository of a mirror through the installation's GitHub App runs GitHub Actions. Cobranch keeps them as this says, and it is false on any other remote.
         credentialGranted:
           type: boolean
           description: Whether the mirror's principal may read its secret. While it may not, the mirror can't sync; someone holding org.grants.manage and secrets.read on the secret grants it Secret reader there.
@@ -589,6 +592,9 @@ components:
           type: string
           enum: [repair, pause]
           description: What the mirror does with what someone else wrote to its remote, force it back or stop syncing until someone looks; repair by default.
+        actionsEnabled:
+          type: boolean
+          description: Whether a GitHub mirror's repository runs GitHub Actions, off by default; any other mirror refuses true. Its workflows then run on GitHub with the secrets GitHub holds for it, those of any branch pushed here included.
     MirrorConnection:
       type: object
       description: How the repository would mirror to a remote.
@@ -636,6 +642,9 @@ components:
           type: string
           enum: [repair, pause]
           description: What the mirror does with what someone else wrote to its remote, force it back or stop syncing until someone looks; repair by default.
+        actionsEnabled:
+          type: boolean
+          description: Turns a GitHub mirror's repository's GitHub Actions on or off, at the sync this starts; any other mirror refuses true. Its workflows then run on GitHub with the secrets GitHub holds for it, those of any branch pushed here included.
         state:
           type: string
           enum: [active, paused]

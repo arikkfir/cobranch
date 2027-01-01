@@ -32,6 +32,8 @@ type Repository struct {
 	// ActionsEnabled what it turns on.
 	DefaultBranch, Description, Homepage            string
 	HasIssues, HasWiki, HasProjects, ActionsEnabled bool
+	// ActionsByPolicy is whether an organization's policy decides ActionsEnabled, which then doesn't change.
+	ActionsByPolicy bool
 	// Rulesets holds its rulesets by ID; NoRulesets has GitHub refuse them, as it does on a private repository of a
 	// free plan.
 	Rulesets   map[int64]*Ruleset

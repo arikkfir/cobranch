@@ -52,6 +52,8 @@ func protectCases() []protectCase {
 		{name: "a first sync protects the repository", wantProtection: mirrors.ProtectionEnforced, wantSet: protected(nil)},
 		{name: "a public mirror leaves its visibility to its publication", set: func(r *protectRun) { r.claimed.Visibility = mirrors.VisibilityPublic },
 			wantProtection: mirrors.ProtectionEnforced, wantSet: protected(func(p *mirrors.GitHubProtection) { p.Private = false })},
+		{name: "a mirror that keeps its Actions on", set: func(r *protectRun) { r.claimed.ActionsEnabled = true },
+			wantProtection: mirrors.ProtectionEnforced, wantSet: protected(func(p *mirrors.GitHubProtection) { p.ActionsEnabled = true })},
 		{name: "a repository without main keeps its default branch", set: func(r *protectRun) {
 			r.fixture.snapshot = git.Snapshot{Refs: []git.Ref{{Name: "refs/heads/dev", SHA: sha("a")}}}
 		}, wantProtection: mirrors.ProtectionEnforced, wantSet: protected(func(p *mirrors.GitHubProtection) { p.DefaultBranch = "" })},

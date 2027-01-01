@@ -80,7 +80,7 @@ func mirror(m mirrors.Mirror) *models.Mirror {
 	return &models.Mirror{ID: m.ID.String(), OrganizationID: m.OrgID.String(), RepositoryID: m.RepoID.String(), PrincipalID: m.PrincipalID.String(),
 		URL: m.URL, Host: models.MirrorHost(strings.ToUpper(string(m.Host))), Username: m.Username, SecretID: idOrNil(m.SecretID),
 		CredentialGranted: m.CredentialGranted, SSHHostKey: text(m.SSHHostKey), CaCertificate: text(m.CACertificate),
-		Visibility: models.MirrorVisibility(strings.ToUpper(string(m.Visibility))), PublicationCleared: m.PublicationCleared, OnDrift: models.MirrorOnDrift(strings.ToUpper(string(m.OnDrift))),
+		Visibility: models.MirrorVisibility(strings.ToUpper(string(m.Visibility))), PublicationCleared: m.PublicationCleared, OnDrift: models.MirrorOnDrift(strings.ToUpper(string(m.OnDrift))), ActionsEnabled: m.ActionsEnabled,
 		State: models.MirrorState(strings.ToUpper(string(m.State))), Sync: models.MirrorSync(strings.ToUpper(string(m.Sync))), SyncReason: text(m.SyncReason),
 		SyncedAt: timeOrNil(m.SyncedAt.UTC()), Protection: models.MirrorProtection(strings.ToUpper(string(m.Protection))),
 		ProtectionReason: text(m.ProtectionReason), CheckedAt: timeOrNil(m.CheckedAt.UTC()), Version: int(m.Version), CreatedByID: idOrNil(m.CreatedBy),
@@ -116,13 +116,16 @@ func newMirror(ctx context.Context, input models.NewMirror) (mirrors.Input, erro
 	if onDrift := lowered[models.MirrorOnDrift, mirrors.OnDrift](input.OnDrift); onDrift != nil {
 		in.OnDrift = *onDrift
 	}
+	if input.ActionsEnabled != nil {
+		in.ActionsEnabled = *input.ActionsEnabled
+	}
 	return in, nil
 }
 
 // mirrorPatch is what an input sets of a mirror; it refuses a secret that is no ID.
 func mirrorPatch(ctx context.Context, input models.MirrorChange) (mirrors.Patch, error) {
 	p := mirrors.Patch{URL: input.URL, Username: input.Username, SSHHostKey: input.SSHHostKey, CACertificate: input.CaCertificate,
-		Visibility: lowered[models.MirrorVisibility, mirrors.Visibility](input.Visibility), OnDrift: lowered[models.MirrorOnDrift, mirrors.OnDrift](input.OnDrift),
+		Visibility: lowered[models.MirrorVisibility, mirrors.Visibility](input.Visibility), OnDrift: lowered[models.MirrorOnDrift, mirrors.OnDrift](input.OnDrift), ActionsEnabled: input.ActionsEnabled,
 		State: lowered[models.MirrorState, mirrors.State](input.State)}
 	if input.SecretID != nil {
 		secretID, err := uuid.Parse(*input.SecretID)

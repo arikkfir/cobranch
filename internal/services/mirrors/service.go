@@ -376,7 +376,8 @@ func (s *Service) Create(ctx context.Context, v Viewer, orgID, repoID uuid.UUID,
 		return Mirror{}, invalid("host", "mirror.host_invalid", "a mirror's host is git or github")
 	}
 	m, err := Validate(Mirror{ID: s.newID(), OrgID: orgID, RepoID: repoID, PrincipalID: s.newID(), URL: in.URL, Host: HostGit, Username: in.Username,
-		SecretID: in.SecretID, SSHHostKey: in.SSHHostKey, CACertificate: in.CACertificate, Visibility: in.Visibility, OnDrift: in.OnDrift})
+		SecretID: in.SecretID, SSHHostKey: in.SSHHostKey, CACertificate: in.CACertificate, Visibility: in.Visibility, OnDrift: in.OnDrift,
+		ActionsEnabled: in.ActionsEnabled})
 	if err != nil {
 		return Mirror{}, err
 	}
@@ -436,6 +437,7 @@ func patched(m Mirror, p Patch) Mirror {
 	set(&m.CACertificate, p.CACertificate)
 	set(&m.Visibility, p.Visibility)
 	set(&m.OnDrift, p.OnDrift)
+	set(&m.ActionsEnabled, p.ActionsEnabled)
 	set(&m.State, p.State)
 	if p.URL != nil && p.Username == nil {
 		if _, named, err := Remote(*p.URL); err == nil && named != "" {

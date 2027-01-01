@@ -2351,8 +2351,10 @@ type Mirror struct {
 	// Whether it may publish its repository: always on a private remote, and on a public one while the repository's newest publication check is clean. Until it is, the mirror doesn't sync.
 	PublicationCleared bool          `json:"publicationCleared"`
 	OnDrift            MirrorOnDrift `json:"onDrift"`
-	State              MirrorState   `json:"state"`
-	Sync               MirrorSync    `json:"sync"`
+	// Whether the repository of a mirror through the installation's GitHub App runs GitHub Actions. Cobranch keeps them as this says, and it is false on any other remote.
+	ActionsEnabled bool        `json:"actionsEnabled"`
+	State          MirrorState `json:"state"`
+	Sync           MirrorSync  `json:"sync"`
 	// Why its last sync failed; null otherwise.
 	SyncReason *string `json:"syncReason,omitempty"`
 	// When the remote last held what the repository held; null before the first sync.
@@ -2383,7 +2385,9 @@ type MirrorChange struct {
 	CaCertificate *string           `json:"caCertificate,omitempty"`
 	Visibility    *MirrorVisibility `json:"visibility,omitempty"`
 	OnDrift       *MirrorOnDrift    `json:"onDrift,omitempty"`
-	State         *MirrorState      `json:"state,omitempty"`
+	// Turns a GitHub mirror's repository's GitHub Actions on or off, at the sync this starts; any other mirror refuses true.
+	ActionsEnabled *bool        `json:"actionsEnabled,omitempty"`
+	State          *MirrorState `json:"state,omitempty"`
 }
 
 // How a repository would mirror to a remote.
@@ -2651,6 +2655,8 @@ type NewMirror struct {
 	Visibility *MirrorVisibility `json:"visibility,omitempty"`
 	// REPAIR when left out.
 	OnDrift *MirrorOnDrift `json:"onDrift,omitempty"`
+	// Whether a GitHub mirror's repository runs GitHub Actions, off when left out; any other mirror refuses true. Its workflows then run on GitHub with the secrets GitHub holds for it, those of any branch pushed here included.
+	ActionsEnabled *bool `json:"actionsEnabled,omitempty"`
 }
 
 // What makes one of the organization's reviewers; a list left out takes everything, and include left out is none.

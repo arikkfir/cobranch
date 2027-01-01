@@ -25,7 +25,7 @@ beforeEach(() => {
   for (const known of [statuses, problemCodes, answers]) for (const at of Object.keys(known)) delete known[at];
   document.querySelector("dialog")?.close();
   const mirrors = [mirror("synced"), mirror("waiting", { state: "waiting", syncedAt: undefined }), mirror("checking", { visibility: "public", publicationCleared: false }), mirror("paused", { state: "paused" }),
-    mirror("locked", { credentialGranted: false }), mirror("going", { host: "github", protection: "enforced", state: "deleting" })];
+    mirror("locked", { credentialGranted: false }), mirror("going", { host: "github", protection: "enforced", state: "deleting" }), mirror("quiet", { host: "github", actionsEnabled: false }), mirror("running", { host: "github", actionsEnabled: true })];
   Object.assign(answers, { [listPath]: { mirrors }, "/orgs/acme/secrets/s1": { id: "s1", name: "MIRROR_TOKEN" }, "/orgs/acme/secrets/s1/access": {}, [path + "/secrets"]: { secrets: [{ id: "s2", name: "OWN_TOKEN" }] }, "/orgs/acme/secrets": { secrets: [{ id: "s1", name: "MIRROR_TOKEN" }] },
     [listPath + "/waiting/plan"]: { id: "plan1", changes: [{ ref: main, action: "move", fromSHA: sha("9f27c1e"), toSHA: sha("04b5d4c") }] }, [listPath + "/synced/syncs"]: { syncs: [{ id: "y1", trigger: "push", result: "synced", createdCount: 0, movedCount: 2, deletedCount: 0, finishedAt: "2026-12-28T12:00:00Z", drift: [] }] } });
   for (const { id } of mirrors) answers[listPath + "/" + id] = answers[listPath + "/" + id + "/syncs"] ??= {};
@@ -98,6 +98,19 @@ test("what is done to a mirror goes by its version, and a secret is given to the
     await press("synced", "Sync now");
     assert.deepEqual(failures, ["Refused"]);
   });
+});
+
+test("a GitHub mirror's Actions are turned on once asked what that lets workflows do, and off at once", async () => {
+  const { offers, press } = await drawn();
+  assert.deepEqual(["quiet", "running"].map((id) => offers(id)[1][3]), ["Turn on GitHub Actions", "Turn off GitHub Actions"]);
+  await press("quiet", "Turn on GitHub Actions");
+  assert.match(dialog().textContent, /Turn on GitHub Actions for git\.example\.com\/acme\/quiet\.git\?.*Whoever may push a branch to this repository can change a workflow/);
+  assert.deepEqual(sent, []);
+  dialog().querySelector("form").dispatchEvent({ type: "submit", preventDefault() {} });
+  await passed();
+  await press("running", "Turn off GitHub Actions");
+  assert.deepEqual(sent, [["PATCH", listPath + "/quiet", { actionsEnabled: true }], ["PATCH", listPath + "/running", { actionsEnabled: false }]]);
+  assert.ok(!(await drawn("repo.mirrors.manage")).offers("quiet")[1].includes("Turn on GitHub Actions"));
 });
 
 test("deleting a mirror says what becomes of its remote, and asks", async () => {
@@ -174,15 +187,15 @@ test("a mirror on GitHub goes through GitHub's App, unless a token is picked", a
   const { fill, shows, action, submit } = await adding(), url = "https://github.com/acme/copy.git";
   fill({ url });
   await new Promise((resolve) => setTimeout(resolve, 350));
-  assert.deepEqual([shows(), action()], [["url", "means", "onDrift", "visibility"], "Continue on GitHub"]);
+  assert.deepEqual([shows(), action()], [["url", "means", "onDrift", "actionsEnabled", "visibility"], "Continue on GitHub"]);
   assert.match(dialog().textContent, /GitHub asks first.*Install Cobranch’s App on acme\/copy there\./);
   fill({ means: "token" });
   assert.deepEqual([shows(), action()], [["url", "means", "username", "secretID", "onDrift", "visibility"], "Add mirror"]);
-  fill({ means: "app" });
+  fill({ means: "app", actionsEnabled: "true" });
   await submit();
   const [[key, pending]] = [...kept];
   assert.match(key, /^cobranch\.mirror\./);
-  assert.deepEqual(JSON.parse(pending), { repository: { org: { slug: "acme", name: "Acme" }, slug: "web" }, github: "acme/copy", mirror: { url, visibility: "private", onDrift: "repair" } });
+  assert.deepEqual(JSON.parse(pending), { repository: { org: { slug: "acme", name: "Acme" }, slug: "web" }, github: "acme/copy", mirror: { url, visibility: "private", onDrift: "repair", actionsEnabled: true } });
   assert.deepEqual([went, sent], [[connection.connectURL], []]);
 });
 

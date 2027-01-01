@@ -33,7 +33,7 @@ type Mirrors interface {
 // mirror is m as the API shows it.
 func mirror(m mirrors.Mirror) mirrorsapi.Mirror {
 	out := mirrorsapi.Mirror{Id: m.ID, OrgID: m.OrgID, RepositoryID: m.RepoID, PrincipalID: m.PrincipalID, Url: m.URL, Host: mirrorsapi.MirrorHost(m.Host),
-		Username: m.Username, CredentialGranted: m.CredentialGranted, Visibility: mirrorsapi.MirrorVisibility(m.Visibility), OnDrift: mirrorsapi.MirrorOnDrift(m.OnDrift),
+		Username: m.Username, CredentialGranted: m.CredentialGranted, Visibility: mirrorsapi.MirrorVisibility(m.Visibility), OnDrift: mirrorsapi.MirrorOnDrift(m.OnDrift), ActionsEnabled: m.ActionsEnabled,
 		PublicationCleared: m.PublicationCleared, State: mirrorsapi.MirrorState(m.State), Sync: mirrorsapi.MirrorSync(m.Sync), Protection: mirrorsapi.MirrorProtection(m.Protection), Version: m.Version,
 		CreatedAt: m.CreatedAt.UTC(), UpdatedAt: m.UpdatedAt.UTC()}
 	for to, from := range map[**uuid.UUID]uuid.UUID{&out.SecretID: m.SecretID, &out.CreatedByID: m.CreatedBy, &out.UpdatedByID: m.UpdatedBy} {
@@ -190,6 +190,9 @@ func (a api) CreateMirror(ctx context.Context, req mirrorsapi.CreateMirrorReques
 	if req.Body.OnDrift != nil {
 		in.OnDrift = mirrors.OnDrift(*req.Body.OnDrift)
 	}
+	if req.Body.ActionsEnabled != nil {
+		in.ActionsEnabled = *req.Body.ActionsEnabled
+	}
 	m, err := a.mirrors.Create(ctx, v, repo.OrgID, repo.ID, in)
 	if err != nil {
 		return nil, mirrorFail(err, "repository")
@@ -247,7 +250,7 @@ func (a api) GetMirror(ctx context.Context, req mirrorsapi.GetMirrorRequestObjec
 // mirrorPatch is what a merge patch sets of a mirror.
 func mirrorPatch(body mirrorsapi.MirrorPatch) mirrors.Patch {
 	return mirrors.Patch{URL: body.Url, Username: body.Username, SecretID: body.SecretID, SSHHostKey: body.SshHostKey, CACertificate: body.CaCertificate,
-		Visibility: (*mirrors.Visibility)(body.Visibility), OnDrift: (*mirrors.OnDrift)(body.OnDrift), State: (*mirrors.State)(body.State)}
+		Visibility: (*mirrors.Visibility)(body.Visibility), OnDrift: (*mirrors.OnDrift)(body.OnDrift), ActionsEnabled: body.ActionsEnabled, State: (*mirrors.State)(body.State)}
 }
 
 // ChangeMirror changes what the body sets of a mirror.

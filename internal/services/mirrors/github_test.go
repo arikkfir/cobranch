@@ -302,12 +302,14 @@ func public(r mirrors.GitHubRepository) mirrors.GitHubRepository {
 
 func TestChangeMirrorOnGitHub(t *testing.T) {
 	for _, tt := range []struct {
-		name    string
-		patch   func(*fixture) mirrors.Patch
-		wantErr error
+		name        string
+		patch       func(*fixture) mirrors.Patch
+		wantActions bool
+		wantErr     error
 	}{
 		{name: "pause it", patch: func(*fixture) mirrors.Patch { return mirrors.Patch{State: ptr(mirrors.StatePaused)} }},
 		{name: "have it pause on drift", patch: func(*fixture) mirrors.Patch { return mirrors.Patch{OnDrift: ptr(mirrors.OnDriftPause)} }},
+		{name: "turn its Actions on", patch: func(*fixture) mirrors.Patch { return mirrors.Patch{ActionsEnabled: ptr(true)} }, wantActions: true},
 		{name: "aim it at another remote", patch: func(*fixture) mirrors.Patch { return mirrors.Patch{URL: ptr("https://github.com/acme/docs")} },
 			wantErr: mirrors.ErrGitHubFixed},
 		{name: "give it a secret", patch: func(f *fixture) mirrors.Patch { return mirrors.Patch{SecretID: ptr(f.token)} }, wantErr: mirrors.ErrGitHubFixed},
@@ -323,8 +325,8 @@ func TestChangeMirrorOnGitHub(t *testing.T) {
 			f.store.Add(site)
 			got, err := f.service.Change(t.Context(), f.olivia, f.acme, f.website, site.ID, mirrors.AnyVersion, tt.patch(f))
 			assertErr(t, err, tt.wantErr)
-			if err == nil && (got.URL != site.URL || got.GitHubRepositoryID != gitHubRepository || !got.CredentialGranted) {
-				t.Errorf("Change() = %+v, want it on acme/site still, its credential granted", got)
+			if err == nil && (got.URL != site.URL || got.GitHubRepositoryID != gitHubRepository || !got.CredentialGranted || got.ActionsEnabled != tt.wantActions) {
+				t.Errorf("Change() = %+v, want it on acme/site still, its credential granted, its Actions on: %v", got, tt.wantActions)
 			}
 		})
 	}
