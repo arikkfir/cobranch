@@ -588,6 +588,52 @@ func (q *Queries) RepositoriesLeft(ctx context.Context, ids []uuid.UUID) ([]uuid
 	return items, nil
 }
 
+const requeueRun = `-- name: RequeueRun :one
+UPDATE job_runs r SET state = 'queued', reason = $1, lost_pod_count = r.lost_pod_count + 1, lease_until = $2::timestamptz,
+    started_at = NULL, steps_started_at = NULL, start_failed_at = NULL, start_attempt_count = 0, start_error = '', start_stalled_at = NULL
+FROM jobs j
+WHERE r.id = $3 AND r.state = 'running' AND r.lost_pod_count = $4 AND j.principal_id = r.job_id
+RETURNING r.id, r.org_id, r.repo_id, r.job_id, r.sha, j.name AS job_name
+`
+
+type RequeueRunParams struct {
+	Reason       string
+	RetryAt      time.Time
+	ID           uuid.UUID
+	LostPodCount int32
+}
+
+type RequeueRunRow struct {
+	ID      uuid.UUID
+	OrgID   uuid.UUID
+	RepoID  uuid.UUID
+	JobID   uuid.UUID
+	Sha     string
+	JobName string
+}
+
+// RequeueRun puts a running run whose pod was lost back in its queue until a time, with why, as one that never started;
+// lost_pod_count is how many it had lost before, so that of the controllers that saw it lost one requeues it. It answers
+// the run's commit and its job's name; no row when the run no longer runs, or another controller requeued it.
+func (q *Queries) RequeueRun(ctx context.Context, arg RequeueRunParams) (RequeueRunRow, error) {
+	row := q.db.QueryRow(ctx, requeueRun,
+		arg.Reason,
+		arg.RetryAt,
+		arg.ID,
+		arg.LostPodCount,
+	)
+	var i RequeueRunRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrgID,
+		&i.RepoID,
+		&i.JobID,
+		&i.Sha,
+		&i.JobName,
+	)
+	return i, err
+}
+
 const runListed = `-- name: RunListed :one
 SELECT EXISTS (SELECT 1 FROM job_runs WHERE id = $1 AND repo_id = $2)
 `
@@ -669,7 +715,7 @@ func (q *Queries) RunningRunAnnotation(ctx context.Context, id uuid.UUID) (Runni
 }
 
 const runningRuns = `-- name: RunningRuns :many
-SELECT id, org_id, repo_id, number, started_at, definition, reason, start_failed_at, start_stalled_at, steps_started_at FROM job_runs
+SELECT id, org_id, repo_id, number, started_at, definition, reason, start_failed_at, start_stalled_at, steps_started_at, lost_pod_count FROM job_runs
 WHERE state = 'running' AND definition -> 'webhook' IS NULL AND definition -> 'agent' IS NULL
 ORDER BY started_at
 `
@@ -685,6 +731,7 @@ type RunningRunsRow struct {
 	StartFailedAt  *time.Time
 	StartStalledAt *time.Time
 	StepsStartedAt *time.Time
+	LostPodCount   int32
 }
 
 // RunningRuns lists the runs of pods and scripts that run, with what the controller follows each by.
@@ -708,6 +755,7 @@ func (q *Queries) RunningRuns(ctx context.Context) ([]RunningRunsRow, error) {
 			&i.StartFailedAt,
 			&i.StartStalledAt,
 			&i.StepsStartedAt,
+			&i.LostPodCount,
 		); err != nil {
 			return nil, err
 		}
@@ -720,7 +768,7 @@ func (q *Queries) RunningRuns(ctx context.Context) ([]RunningRunsRow, error) {
 }
 
 const runningWebhookRuns = `-- name: RunningWebhookRuns :many
-SELECT id, org_id, repo_id, number, started_at, definition, reason, start_failed_at, start_stalled_at, steps_started_at FROM job_runs
+SELECT id, org_id, repo_id, number, started_at, definition, reason, start_failed_at, start_stalled_at, steps_started_at, lost_pod_count FROM job_runs
 WHERE state = 'running' AND definition -> 'webhook' IS NOT NULL
 ORDER BY started_at
 `
@@ -736,6 +784,7 @@ type RunningWebhookRunsRow struct {
 	StartFailedAt  *time.Time
 	StartStalledAt *time.Time
 	StepsStartedAt *time.Time
+	LostPodCount   int32
 }
 
 // RunningWebhookRuns lists the webhook runs that run, waiting for their receivers to report.
@@ -759,6 +808,7 @@ func (q *Queries) RunningWebhookRuns(ctx context.Context) ([]RunningWebhookRunsR
 			&i.StartFailedAt,
 			&i.StartStalledAt,
 			&i.StepsStartedAt,
+			&i.LostPodCount,
 		); err != nil {
 			return nil, err
 		}

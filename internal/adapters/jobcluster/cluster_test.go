@@ -790,6 +790,52 @@ func TestPods(t *testing.T) {
 	}
 }
 
+// TestLossOf tells a pod lost to its machine from one that ended by itself, as Kubernetes 1.36 reported each.
+func TestLossOf(t *testing.T) {
+	exited := func(code int32, reason string) []corev1.ContainerStatus {
+		return []corev1.ContainerStatus{{Name: "main", State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: code, Reason: reason}}}}
+	}
+	unstarted := []corev1.ContainerStatus{{Name: "main", State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "ContainerCreating"}}}}
+	disrupted := func(message string) []corev1.PodCondition {
+		return []corev1.PodCondition{{Type: corev1.DisruptionTarget, Status: corev1.ConditionTrue, Reason: "TerminationByKubelet", Message: message}}
+	}
+	const shutdown = "Pod was terminated in response to imminent node shutdown."
+	tests := []struct {
+		name   string
+		status corev1.PodStatus
+		want   string
+	}{
+		{name: "its machine shut down, its container killed", status: corev1.PodStatus{Phase: corev1.PodFailed, Conditions: disrupted(shutdown), ContainerStatuses: exited(137, "Error")},
+			want: "its pod was disrupted: " + shutdown},
+		{name: "its machine shut down, its container exited 0", status: corev1.PodStatus{Phase: corev1.PodSucceeded, Conditions: disrupted(shutdown), ContainerStatuses: exited(0, "Completed")},
+			want: "its pod was disrupted: " + shutdown},
+		{name: "its machine ran out of disk", status: corev1.PodStatus{Phase: corev1.PodFailed, Reason: "Evicted", ContainerStatuses: exited(137, "Error"),
+			Conditions: disrupted("The node was low on resource: ephemeral-storage.")}, want: "its pod was disrupted: The node was low on resource: ephemeral-storage."},
+		{name: "a disruption without a message", status: corev1.PodStatus{Phase: corev1.PodFailed, Conditions: disrupted("")}, want: "its pod was disrupted: TerminationByKubelet"},
+		{name: "a machine that shuts down turned it away", status: corev1.PodStatus{Phase: corev1.PodFailed, Reason: "NodeShutdown", Message: "Pod was rejected as the node is shutting down."},
+			want: "its pod failed: Pod was rejected as the node is shutting down."},
+		{name: "a full machine turned it away, its containers unstarted", status: corev1.PodStatus{Phase: corev1.PodFailed, Reason: "Evicted", ContainerStatuses: unstarted,
+			Message: "Pod was rejected: The node had condition: [DiskPressure]."}, want: "its pod failed: Pod was rejected: The node had condition: [DiskPressure]."},
+		{name: "its machine is shutting down, its containers still run", status: corev1.PodStatus{Phase: corev1.PodRunning, Conditions: disrupted(shutdown)}},
+		{name: "a disruption that didn't happen", status: corev1.PodStatus{Phase: corev1.PodFailed, ContainerStatuses: exited(1, "Error"),
+			Conditions: []corev1.PodCondition{{Type: corev1.DisruptionTarget, Status: corev1.ConditionFalse}}}},
+		{name: "its job failed", status: corev1.PodStatus{Phase: corev1.PodFailed, ContainerStatuses: exited(1, "Error")}},
+		{name: "its checkout failed, its container unstarted", status: corev1.PodStatus{Phase: corev1.PodFailed, InitContainerStatuses: exited(1, "Error"), ContainerStatuses: unstarted}},
+		{name: "it ran out of its own memory", status: corev1.PodStatus{Phase: corev1.PodFailed, ContainerStatuses: exited(137, "OOMKilled")}},
+		{name: "it went over its own disk limit", status: corev1.PodStatus{Phase: corev1.PodFailed, Reason: "Evicted", ContainerStatuses: exited(137, "Error"),
+			Message: "Pod ephemeral local storage usage exceeds the total limit of containers 50Mi."}},
+		{name: "its deadline passed before it started", status: corev1.PodStatus{Phase: corev1.PodFailed, Reason: "DeadlineExceeded"}},
+		{name: "it succeeded", status: corev1.PodStatus{Phase: corev1.PodSucceeded, ContainerStatuses: exited(0, "Completed")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := outcomeOf(&corev1.Pod{Status: tt.status}).LossReason; got != tt.want {
+				t.Errorf("outcomeOf().LossReason = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestFailureOfCheckout(t *testing.T) {
 	tests := []struct{ name, message, want string }{
 		{name: "the reason it left", message: "the Git server didn't answer in 8 tries\n", want: "the Git server didn't answer in 8 tries"},

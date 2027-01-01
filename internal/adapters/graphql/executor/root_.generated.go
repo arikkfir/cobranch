@@ -4216,6 +4216,8 @@ type Run {
   "When its first step started. The run waits until then: in its queue, then for its pod. Null until then, and for a run of a webhook or an agent, which has no steps."
   stepsStartedAt: Time
   endedAt: Time
+  "How many times its pod was lost to its machine, which was shut down, was removed, ran low or turned the pod away: each time it went back to its queue and started again. The third loss fails it, and isn't counted."
+  lostPodCount: Int!
   "What to estimate its end from, while it is queued or runs: how its job did over the fewest of 7, 30 and 90 days in which 5 of its runs succeeded. Such a run usually waits waitSeconds and then runs runSeconds. Null otherwise, while fewer of its job's runs succeeded in 90 days, and in the answer of a mutation."
   estimate: Performance
   "How its job did over 7, 30 and 90 days, in that order; null unless the run is read by its number or its log stream sends it."
@@ -11205,6 +11207,8 @@ func (ec *executionContext) childFields_Run(ctx context.Context, field graphql.C
 		return ec.fieldContext_Run_stepsStartedAt(ctx, field)
 	case "endedAt":
 		return ec.fieldContext_Run_endedAt(ctx, field)
+	case "lostPodCount":
+		return ec.fieldContext_Run_lostPodCount(ctx, field)
 	case "estimate":
 		return ec.fieldContext_Run_estimate(ctx, field)
 	case "performance":

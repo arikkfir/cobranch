@@ -14,7 +14,8 @@ RUN setcap -r /usr/bin/caddy
 FROM docker.io/library/node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS vendor
 WORKDIR /build
 COPY web/console/package.json web/console/package-lock.json ./
-RUN npm ci --ignore-scripts --no-audit --no-fund
+# One connection that npm's registry cuts short fails npm ci, so it has three tries.
+RUN for delay in 5 15 0; do npm ci --ignore-scripts --no-audit --no-fund && exit 0; sleep "$delay"; done; exit 1
 COPY web/console/vendor/ vendor/
 RUN sh vendor/build.sh /vendor
 

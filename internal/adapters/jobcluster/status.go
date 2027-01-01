@@ -56,6 +56,34 @@ func (c *Cluster) pods(ctx context.Context, orgID uuid.UUID, w workload) (_ map[
 
 // outcomeOf is how a run's pod stands: Pending until it ends, which a pod being deleted hasn't.
 func outcomeOf(pod *corev1.Pod) runner.Pod {
+	out := endOf(pod)
+	if out.Outcome != runner.Pending {
+		out.LossReason = lossOf(pod)
+	}
+	return out
+}
+
+// lossOf is why an ended pod was lost to its machine, as Kubernetes says it, or "" for one that ended by itself. The
+// kubelet and the control plane set condition DisruptionTarget on a pod they end: its machine shut down, was removed or
+// ran low. A pod that failed before any of its containers started was turned away by its machine, unless its deadline
+// passed first. Its containers' exit codes say neither: one killed with its machine exits as one out of memory does.
+func lossOf(pod *corev1.Pod) string {
+	for _, c := range pod.Status.Conditions {
+		if c.Type == corev1.DisruptionTarget && c.Status == corev1.ConditionTrue {
+			return "its pod was disrupted: " + cmp.Or(c.Message, c.Reason)
+		}
+	}
+	started := slices.ContainsFunc(slices.Concat(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses), func(s corev1.ContainerStatus) bool {
+		return s.State.Running != nil || s.State.Terminated != nil
+	})
+	if pod.Status.Phase == corev1.PodFailed && pod.Status.Reason != "DeadlineExceeded" && !started {
+		return failureOf(pod)
+	}
+	return ""
+}
+
+// endOf is how pod ended by what its containers exited with, or Pending, with what it waits for, until it ends.
+func endOf(pod *corev1.Pod) runner.Pod {
 	switch pod.Status.Phase {
 	case corev1.PodSucceeded:
 		// Kubernetes counts a sidecar's failure for nothing; a run whose artifacts weren't kept failed.

@@ -59,6 +59,16 @@ FROM jobs j
 WHERE r.id = @id AND r.state = 'queued' AND j.principal_id = r.job_id
 RETURNING r.id, r.org_id, r.repo_id, r.job_id, r.sha, j.name AS job_name;
 
+-- RequeueRun puts a running run whose pod was lost back in its queue until a time, with why, as one that never started;
+-- lost_pod_count is how many it had lost before, so that of the controllers that saw it lost one requeues it. It answers
+-- the run's commit and its job's name; no row when the run no longer runs, or another controller requeued it.
+-- name: RequeueRun :one
+UPDATE job_runs r SET state = 'queued', reason = @reason, lost_pod_count = r.lost_pod_count + 1, lease_until = @retry_at::timestamptz,
+    started_at = NULL, steps_started_at = NULL, start_failed_at = NULL, start_attempt_count = 0, start_error = '', start_stalled_at = NULL
+FROM jobs j
+WHERE r.id = @id AND r.state = 'running' AND r.lost_pod_count = @lost_pod_count AND j.principal_id = r.job_id
+RETURNING r.id, r.org_id, r.repo_id, r.job_id, r.sha, j.name AS job_name;
+
 -- KeepRunStepsStart keeps when a run's first step started, unless it kept that already.
 -- name: KeepRunStepsStart :exec
 UPDATE job_runs SET steps_started_at = $2 WHERE id = $1 AND steps_started_at IS NULL;
@@ -119,13 +129,13 @@ WHERE r.id = t.run_id AND (r.state NOT IN ('queued', 'running') OR t.expires_at 
 
 -- RunningRuns lists the runs of pods and scripts that run, with what the controller follows each by.
 -- name: RunningRuns :many
-SELECT id, org_id, repo_id, number, started_at, definition, reason, start_failed_at, start_stalled_at, steps_started_at FROM job_runs
+SELECT id, org_id, repo_id, number, started_at, definition, reason, start_failed_at, start_stalled_at, steps_started_at, lost_pod_count FROM job_runs
 WHERE state = 'running' AND definition -> 'webhook' IS NULL AND definition -> 'agent' IS NULL
 ORDER BY started_at;
 
 -- RunningWebhookRuns lists the webhook runs that run, waiting for their receivers to report.
 -- name: RunningWebhookRuns :many
-SELECT id, org_id, repo_id, number, started_at, definition, reason, start_failed_at, start_stalled_at, steps_started_at FROM job_runs
+SELECT id, org_id, repo_id, number, started_at, definition, reason, start_failed_at, start_stalled_at, steps_started_at, lost_pod_count FROM job_runs
 WHERE state = 'running' AND definition -> 'webhook' IS NOT NULL
 ORDER BY started_at;
 

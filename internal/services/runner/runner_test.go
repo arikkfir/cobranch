@@ -43,6 +43,8 @@ type store struct {
 	agentRuns []runner.AgentRun
 	// taskEnded is a run's task that ended after AgentRuns read it, which CancelTask then finds ended.
 	taskEnded bool
+	// requeued is a running run another controller requeued first: Requeue finds it lost another pod.
+	requeued bool
 	// orphans are how many tasks of ended runs CancelOrphanTasks cancels.
 	orphans int64
 }
@@ -89,6 +91,14 @@ func (s *store) MarkRunning(context.Context, uuid.UUID) (bool, error) {
 		return false, nil
 	}
 	s.events = append(s.events, "running")
+	return true, nil
+}
+
+func (s *store) Requeue(_ context.Context, _ uuid.UUID, lostPodCount int, retryAt time.Time, reason string) (bool, error) {
+	if s.requeued {
+		return false, nil
+	}
+	s.events = append(s.events, fmt.Sprintf("queued again until %s after %d lost: %s", retryAt.Format(time.TimeOnly), lostPodCount, reason))
 	return true, nil
 }
 
@@ -671,7 +681,7 @@ func TestFollow(t *testing.T) {
 			wantCluster: []string{"removed aaaa"}, wantLogs: []string{"aaaa/main"}},
 		{name: "a pod not there yet", running: []runner.Running{running("aaaa", org, now.Add(-time.Second), 0)}},
 		{name: "a pod that vanished", running: []runner.Running{running("aaaa", org, started, 0)},
-			wantEvents: []string{"failed: its pod vanished"}, wantCluster: []string{"removed aaaa"}, wantLogs: []string{"aaaa/main"}},
+			wantEvents: []string{"queued again until 09:00:15 after 0 lost: its machine went away, so it starts again"}, wantCluster: []string{"removed aaaa"}},
 		{name: "a pod that never ran past its timeout", running: []runner.Running{running("aaaa", org, now.Add(-16*time.Minute), 10*time.Minute)},
 			pods:       map[uuid.UUID]map[uuid.UUID]runner.Pod{org: {id("aaaa"): {Outcome: runner.Pending}}},
 			wantEvents: []string{"failed: timed out after 10m0s without its pod running"}, wantCluster: []string{"removed aaaa"}, wantLogs: []string{"aaaa/main"}},
@@ -698,6 +708,58 @@ func TestFollow(t *testing.T) {
 			err := svc.Follow(context.Background())
 			if (err == nil) != (tt.wantErr == "") || (err != nil && err.Error() != tt.wantErr) {
 				t.Fatalf("Follow() = %v, want %q", err, tt.wantErr)
+			}
+			checkSwept(t, s, c, a, tt.wantEvents, tt.wantCluster, tt.wantLogs)
+		})
+	}
+}
+
+// TestFollowLostPods starts a run again whose pod was lost to its machine, however its containers ended, and fails it
+// once it lost three.
+func TestFollowLostPods(t *testing.T) {
+	org := id("0001")
+	again := func(lostPodCount int) []string {
+		return []string{fmt.Sprintf("queued again until 09:00:15 after %d lost: its machine went away, so it starts again", lostPodCount)}
+	}
+	shutdown := "its pod was disrupted: Pod was terminated in response to imminent node shutdown."
+	tests := []struct {
+		name         string
+		lostPodCount int
+		// requeued is whether another controller requeued the run first.
+		requeued    bool
+		pod         *runner.Pod
+		wantEvents  []string
+		wantCluster []string
+		wantLogs    []string
+	}{
+		{name: "one whose container failed with its machine", pod: &runner.Pod{Outcome: runner.Failed, Reason: "container main exited 137", LossReason: shutdown},
+			wantEvents: again(0), wantCluster: []string{"removed aaaa"}},
+		{name: "one whose containers exited 0 as its machine shut down", pod: &runner.Pod{Outcome: runner.Succeeded, LossReason: shutdown},
+			wantEvents: again(0), wantCluster: []string{"removed aaaa"}},
+		{name: "a second one", lostPodCount: 1, pod: &runner.Pod{Outcome: runner.Failed, LossReason: shutdown},
+			wantEvents: again(1), wantCluster: []string{"removed aaaa"}},
+		{name: "one that another controller saw first", requeued: true, pod: &runner.Pod{Outcome: runner.Failed, LossReason: shutdown}},
+		{name: "a third one", lostPodCount: 2, pod: &runner.Pod{Outcome: runner.Failed, Reason: "container main exited 137", LossReason: shutdown},
+			wantEvents: []string{"failed: its machine went away 3 times; the last time, " + shutdown}, wantCluster: []string{"removed aaaa"}, wantLogs: []string{"aaaa/main"}},
+		{name: "a third one that vanished", lostPodCount: 2,
+			wantEvents: []string{"failed: its machine went away 3 times; the last time, its pod vanished"}, wantCluster: []string{"removed aaaa"}, wantLogs: []string{"aaaa/main"}},
+		{name: "a failure of the job's own after one", lostPodCount: 1, pod: &runner.Pod{Outcome: runner.Failed, Reason: "container main exited 1"},
+			wantEvents: []string{"failed: container main exited 1"}, wantCluster: []string{"removed aaaa"}, wantLogs: []string{"aaaa/main"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := &store{requeued: tt.requeued, running: []runner.Running{{ID: id("aaaa"), OrgID: org, RepoID: id("0002"), StartedAt: now.Add(-10 * time.Minute),
+				LostPodCount: tt.lostPodCount}}}
+			pods := map[uuid.UUID]runner.Pod{}
+			if tt.pod != nil {
+				pods[id("aaaa")] = *tt.pod
+			}
+			c := &cluster{pods: map[uuid.UUID]map[uuid.UUID]runner.Pod{org: pods}}
+			a := archive{}
+			svc := runner.NewService(s, c, vault{}, a, &poster{}, authz{}, settings)
+			svc.SetClock(func() time.Time { return now })
+			if err := svc.Follow(context.Background()); err != nil {
+				t.Fatalf("Follow() = %v", err)
 			}
 			checkSwept(t, s, c, a, tt.wantEvents, tt.wantCluster, tt.wantLogs)
 		})
@@ -994,7 +1056,8 @@ func TestSchedule(t *testing.T) {
 }
 
 // TestNoPods runs an installation without pods: its controller fails a queued run of a script, still delivers a
-// webhook, fails a run left running when pods went off once its pod counts as vanished, and sweeps without a cluster.
+// webhook, queues again a run left running when pods went off once its pod counts as vanished, which then fails as a
+// queued one does, and sweeps without a cluster.
 func TestNoPods(t *testing.T) {
 	off := settings
 	off.RunsPods = false
@@ -1019,7 +1082,7 @@ func TestNoPods(t *testing.T) {
 		{name: "a run still running", store: &store{running: []runner.Running{{ID: id("aaaa"), OrgID: id("0001"), RepoID: id("0002"),
 			StartedAt: now.Add(-10 * time.Minute)}}},
 			step:       func(svc *runner.Service) error { return svc.Follow(context.Background()) },
-			wantEvents: []string{"failed: its pod vanished"}},
+			wantEvents: []string{"queued again until 09:00:15 after 0 lost: its machine went away, so it starts again"}},
 		{name: "a sweep", store: &store{}, step: func(svc *runner.Service) error { return svc.Sweep(context.Background()) },
 			wantEvents: []string{"dropped dead tokens", "dropped slots before 2026-11-01 09:00:00"}},
 	}

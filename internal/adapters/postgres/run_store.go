@@ -151,6 +151,28 @@ func (s *RunStore) MarkRunning(ctx context.Context, runID uuid.UUID) (bool, erro
 	return marked, err
 }
 
+// Requeue puts a running run that lost its pod back in its queue until retryAt, its job's annotation Pending again,
+// unless it no longer runs or another controller requeued it (runner.Store).
+func (s *RunStore) Requeue(ctx context.Context, runID uuid.UUID, lostPodCount int, retryAt time.Time, reason string) (bool, error) {
+	requeued := false
+	err := s.db.Everywhere(controllerQueues).Transact(ctx, "queueing the run again", uuid.Nil, func(ctx context.Context, q *queries.Queries) error {
+		if err := q.LockRunQueueOfRun(ctx, runID); err != nil {
+			return fmt.Errorf("locking run %s's repository's runs: %w", runID, err)
+		}
+		row, err := q.RequeueRun(ctx, queries.RequeueRunParams{ID: runID, LostPodCount: int32(lostPodCount), RetryAt: retryAt, Reason: reason}) //nolint:gosec // at most runner.MaxPods
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("queueing run %s again: %w", runID, err)
+		}
+		requeued = true
+		in := code.AnnotationInput{Status: code.AnnotationPending, Summary: capitalize(reason)}
+		return annotateRun(ctx, q, runRef(row), in, false)
+	})
+	return requeued, err
+}
+
 // Finish ends a run that hasn't ended, in state with reason, sets its job's annotation to match, works out the status
 // of the branches at its commit again, and deletes its token (runner.Store). What its job said on that annotation while
 // it ran stays there and becomes the run's reason, ahead of why a run failed.
@@ -272,7 +294,8 @@ func runningOf(rows []queries.RunningRunsRow) ([]runner.Running, error) {
 			return nil, fmt.Errorf("decoding run %s's definition: %w", r.ID, err)
 		}
 		out = append(out, runner.Running{ID: r.ID, OrgID: r.OrgID, RepoID: r.RepoID, Number: r.Number, StartedAt: orZero(r.StartedAt),
-			Timeout: time.Duration(job.Timeout), PodWait: startProblem(r.Reason, r.StartFailedAt, 0, nil, r.StartStalledAt), StepsStartedAt: r.StepsStartedAt})
+			Timeout: time.Duration(job.Timeout), PodWait: startProblem(r.Reason, r.StartFailedAt, 0, nil, r.StartStalledAt), StepsStartedAt: r.StepsStartedAt,
+			LostPodCount: int(r.LostPodCount)})
 	}
 	return out, nil
 }

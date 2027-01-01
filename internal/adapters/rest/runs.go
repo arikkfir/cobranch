@@ -30,6 +30,9 @@ func run(r code.Run) (commonapi.Run, error) {
 		out.CauseRun = &r.CauseRun
 	}
 	out.Attempt = max(r.Attempt, 1)
+	if r.LostPodCount != 0 {
+		out.LostPodCount = &r.LostPodCount
+	}
 	out.Estimate, out.Performance = estimate(r.Estimate), performances(r.Performance)
 	if r.RerunOf != 0 {
 		out.RerunOf = &r.RerunOf
