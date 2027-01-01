@@ -202,7 +202,7 @@ func (s *Store) Update(_ context.Context, _ uuid.UUID, repo repos.Repository) er
 
 // Access lists the principals holding roles on the repository, by display name, each with its grants on it, then
 // its roles at its organization; a grant is Since the zero time.
-func (s *Store) Access(_ context.Context, repoID uuid.UUID) ([]repos.Access, error) {
+func (s *Store) Access(ctx context.Context, repoID uuid.UUID) ([]repos.Access, error) {
 	var out []repos.Access
 	orgID := s.Repos[repoID].OrgID
 	for _, through := range []repos.Through{repos.ThroughRepository, repos.ThroughOrganization} {
@@ -217,11 +217,7 @@ func (s *Store) Access(_ context.Context, repoID uuid.UUID) ([]repos.Access, err
 			role, _ := s.role(g.Role)
 			i := slices.IndexFunc(out, func(a repos.Access) bool { return a.Principal.ID == g.Principal })
 			if i < 0 {
-				kind := auth.KindUser
-				if _, ok := s.Orgs.AgentOrgs[g.Principal]; ok {
-					kind = auth.KindAgent
-				}
-				out = append(out, repos.Access{Principal: repos.Principal{ID: g.Principal, Kind: kind, DisplayName: s.Orgs.Names[g.Principal]}})
+				out = append(out, repos.Access{Principal: s.holder(ctx, orgID, g.Principal)})
 				i = len(out) - 1
 			}
 			out[i].Grants = append(out[i].Grants, repos.Grant{Role: role, Through: through})
@@ -229,6 +225,21 @@ func (s *Store) Access(_ context.Context, repoID uuid.UUID) ([]repos.Access, err
 	}
 	slices.SortStableFunc(out, func(a, b repos.Access) int { return strings.Compare(a.Principal.DisplayName, b.Principal.DisplayName) })
 	return out, nil
+}
+
+// holder is the principal that holds a grant at the organization or on a repository of it: an agent, Anonymous, one
+// that Principal finds, or else a user.
+func (s *Store) holder(ctx context.Context, orgID, id uuid.UUID) repos.Principal {
+	if _, ok := s.Orgs.AgentOrgs[id]; ok {
+		return repos.Principal{ID: id, Kind: auth.KindAgent, DisplayName: s.Orgs.Names[id]}
+	}
+	if id == auth.AnonymousID {
+		return repos.Principal{ID: id, Kind: auth.KindAnonymous, DisplayName: auth.Anonymous.DisplayName}
+	}
+	if p, err := s.Principal(ctx, orgID, id); err == nil {
+		return p
+	}
+	return repos.Principal{ID: id, Kind: auth.KindUser, DisplayName: s.Orgs.Names[id]}
 }
 
 func (s *Store) role(id uuid.UUID) (orgs.Role, bool) {
