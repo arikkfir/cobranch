@@ -1,6 +1,6 @@
 // The issues board (Figma "The board" and "In lanes"): a view's issues as cards, in a column for
 // each value of its first grouping and, with a second, in a swim-lane for each group of that one: a row across every
-// column. A cell is where a column crosses a lane, or the whole column without lanes. lib/issuegroups.js reads and
+// column, which the viewer closes and opens. A cell is where a column crosses a lane, or the whole column without lanes. lib/issuegroups.js reads and
 // follows the cells, and draws again only the cards whose issue changed. A card holds its issue's subject line, what holds
 // the issue and where its agent stands, and the properties the view picked, those the issue has. A viewer with issues.write drags a card to another cell, which gives
 // the issue that column's value and that lane's: the card moves at once, and goes back if the API refuses the change. A
@@ -15,7 +15,7 @@ import { h, putChildren } from "./dom.js";
 import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { handOrdered, placeIn, placeItem, savePlace, takeDrags } from "./issuedrag.js";
-import { changeIssue, clickedIssue, createGroups, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, moveItem, noteWords, placeLeaves, selectIssue, selectNone,
+import { changeIssue, clickedIssue, createGroups, holdFocus, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, moveItem, noteWords, placeLeaves, selectIssue, selectNone,
   showGroups, stopGroups } from "./issuegroups.js";
 import { agentMark, blockedByMark, duplicateDialog, epicIcon, holdsIssues, issueBranchLink, issueKeyLink, issuePath, labelPill, mayMove, moveDialog, progressMeter, propertyIcon } from "./issues.js";
 import { groupLeading } from "./issuetable.js";
@@ -24,7 +24,7 @@ import { principalAvatar } from "./principal.js";
 import { go } from "./router.js";
 import { reveal } from "./scroll.js";
 import { dragSentence } from "./sentences/issues.js";
-import { me } from "./state.js";
+import { base, me } from "./state.js";
 import { issueBranchIcon, issueStatuses, issueStatusIcon } from "./statusicons.js";
 import { subjectLine } from "./subjectline.js";
 import { secondaryButton } from "./ui/actions.js";
@@ -42,6 +42,8 @@ export function issueBoard({ org, ...options }) {
   const t = createGroups({ org, ...options, root, scroller: root, sync, box: () => boardCell([], { class: "issues-board-cell" }), itemOf: cardOf, noteOf, selectedClass: pickedCardClass });
   t.grid = h("div", { class: "issues-board-grid" });
   t.canvas = h("div", { class: "issues-board-canvas" }, t.grid);
+  // closedLanes holds the values of the lanes that the viewer closed.
+  t.closedLanes = new Set();
   // The cell under the card being dragged that takes it.
   t.over = null;
   root.addEventListener("click", (e) => clickedIssue(t, e));
@@ -53,11 +55,19 @@ export function issueBoard({ org, ...options }) {
     const card = !t.drag && root.contains(document.activeElement) && document.activeElement.closest("[data-number]");
     if (card) reveal(card, "nearest");
   }).observe(root);
-  return { el: root, show: (shown, q) => showGroups(t, shown, q), mark: () => markSelection(t), stop: () => stopGroups(t) };
+  return { el: root, show: (shown, q) => show(t, shown, q), mark: () => markSelection(t), stop: () => stopGroups(t) };
+}
+
+// show draws the board for a definition shown and the search text q (showGroups). Lanes that the viewer closed stay so
+// while the grouping stays, since another has other lanes.
+function show(t, shown, q) {
+  if (t.shown?.groupBy.join() !== shown.groupBy.join()) t.closedLanes.clear();
+  return showGroups(t, shown, q);
 }
 
 // sync draws the board's columns, lanes and cells as its counts say, keeping each cell it already shows with its cards
-// where they are. With first, it answers once the first cells' cards have shown.
+// where they are, and gives the focus back to what held it, since a lane's head is drawn again. A closed lane keeps its
+// cells out of the grid. With first, it answers once the first cells' cards have shown.
 async function sync(t, first = false) {
   const { answer } = t;
   const wanted = new Map();
@@ -69,6 +79,8 @@ async function sync(t, first = false) {
   const [columnsProperty, lanesProperty] = t.shown.groupBy;
   t.board = boardOf(answer, t.shown, t.choices, { meID: me?.id, repositoryID: t.repository?.id });
   const { columns, lanes } = t.board;
+  t.closed = new Set((lanes || []).filter((lane) => t.closedLanes.has(lane.value)).flatMap((lane) => columns.map((column) => cellKey(column, lane))));
+  const giveFocusBack = holdFocus(t);
   const row = (lane) => columns.map((column) => {
     const inLane = lane && column.groups?.find((g) => g.value === lane.value);
     const leaf = leafOf(t, wanted, [column.value, ...(lane ? [lane.value] : [])], lane ? inLane?.count || 0 : column.count);
@@ -78,13 +90,31 @@ async function sync(t, first = false) {
   });
   const heads = columns.map((column, n) => boardColumn(leadOf(columnsProperty, column, 24), groupWord(columnsProperty, column), column.count,
     { onward: isOnward(columnsProperty, column, columns[n + 1]), class: "issues-board-head" }));
-  const rows = lanes ? lanes.map((lane) => [boardLane(leadOf(lanesProperty, lane, 20), groupWord(lanesProperty, lane), lane.count, { class: "issues-board-lane" }), row(lane)]) : [row(null)];
+  const rows = lanes ? lanes.map((lane) => {
+    const cells = row(lane);
+    return [laneHead(t, lanesProperty, lane), t.closedLanes.has(lane.value) ? [] : cells];
+  }) : [row(null)];
   t.canvas.style.setProperty("--issues-board-columns", String(columns.length));
   t.grid.classList.toggle("issues-board-lanes", Boolean(lanes));
   putChildren(t.grid, [...heads, ...rows.flat(Infinity)]);
   putChildren(t.canvas, [t.grid, ...(mayDrag(t) ? [h("p", { class: "issues-board-hint" }, dragSentence(t.shown.groupBy, handOrdered(t)))] : [])]);
   putChildren(t.root, [t.canvas]);
+  giveFocusBack();
   await placeLeaves(t, wanted, first);
+}
+
+// cellKey is the key of the cell where column crosses lane, if any.
+const cellKey = (column, lane) => [column, lane].filter(Boolean).map((g) => g.value).join(",");
+
+// laneHead is the head of a lane of property's group g, which closes and opens the lane. An epic's name is the link to it.
+function laneHead(t, property, g) {
+  const open = !t.closedLanes.has(g.value);
+  const toggle = () => {
+    if (open) t.closedLanes.add(g.value); else t.closedLanes.delete(g.value);
+    sync(t);
+  };
+  const nameLink = property === "epic" && g.epic ? { href: base + issuePath(t.org, g.epic).slice(1), "data-nav": "", title: "Open its page" } : {};
+  return boardLane(leadOf(property, g, 20), groupWord(property, g), g.count, { open, toggle, key: g.value, nameLink, class: "issues-board-lane" });
 }
 
 // leadOf is what leads the name of a column or a lane of property's group g: its icon, or an avatar of size.
@@ -265,7 +295,8 @@ function keyed(t, e) {
   if (["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) {
     e.preventDefault();
     const { columns, lanes } = t.board;
-    const boxes = (lanes || [null]).map((lane) => columns.map((column) => t.leaves.get([column.value, ...(lane ? [lane.value] : [])].join(",")).box));
+    const open = lanes ? lanes.filter((lane) => !t.closedLanes.has(lane.value)) : [null];
+    const boxes = open.map((lane) => columns.map((column) => t.leaves.get(cellKey(column, lane)).box));
     const lane = el ? boxes.findIndex((row) => row.includes(el.parentElement)) : -1;
     const at = lane < 0 ? null : { lane, column: boxes[lane].indexOf(el.parentElement), index: cardsIn(el.parentElement).indexOf(el) };
     const to = movedPlace(boxes.map((row) => row.map((box) => cardsIn(box).length)), at, e.key);

@@ -1,5 +1,5 @@
 -- ReviewedBranch finds a repository's live branch of a name, its head, and the paths its change against main touches
--- there, null when they aren't known.
+-- there, or, of main, those the push that brought the head changed, null when they aren't known.
 -- name: ReviewedBranch :one
 SELECT id, head, changed_paths FROM branches WHERE repo_id = $1 AND name = $2 AND archived_at IS NULL;
 

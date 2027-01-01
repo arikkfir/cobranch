@@ -350,8 +350,12 @@ const boardWords = (name, count) => [h("span", { class: "board-name" }, name), "
 // and how many cards it has. onward draws the way from it to the next one, where its cards go next.
 export const boardColumn = (lead, name, count, { onward = false, class: layoutClass, ...attrs } = {}) => h("div", { class: classes("board-column", layoutClass), ...attrs },
   h("span", { class: "board-column-stop" }, lead), onward ? h("span", { class: "board-column-way" }) : null, h("div", { class: "board-column-words" }, boardWords(name, count)));
-// boardLane is a Board lane, over a row of cells: its icon or its person, its name and how many cards it has.
-export const boardLane = (lead, name, count, { class: layoutClass, ...attrs } = {}) => h("div", { class: classes("board-lane", layoutClass), ...attrs }, h("div", { class: "board-lane-words" }, lead, boardWords(name, count)));
+// boardLane is a Board lane, over a row of cells that it shows while it is open: an arrow that says whether it is, its icon
+// or its person, its name, a link where nameLink has an href, and how many cards it has. A press on it, but for that
+// link, closes or opens it, which toggle hears. key tells its button and its link from those of other lanes.
+export const boardLane = (lead, name, count, { open, toggle, key, nameLink = {}, class: layoutClass, ...attrs }) => h("div", { class: classes("board-lane", layoutClass), ...attrs }, h("div", { class: "board-lane-words" },
+  h("button", { class: "board-lane-toggle", type: "button", "aria-expanded": String(open), "aria-label": name, "data-key": key, onclick: toggle }, icon(open ? "chevron-down" : "chevron-right")),
+  lead, boardWords(nameLink.href ? h("a", { "data-key": key, ...nameLink }, name) : name, count)));
 // boardCell is a Board cell, the cards of a column, or of one lane of it. label names it.
 export const boardCell = (cards = [], { label, class: layoutClass, ...attrs } = {}) => h("div", { class: classes("board-cell", layoutClass), role: "group", "aria-label": label, ...attrs }, cards);
 // boardNote says in a cell, after the icon glyph names, that its cards load, or that they failed to, over what tries again.

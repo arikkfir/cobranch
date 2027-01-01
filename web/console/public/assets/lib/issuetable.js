@@ -21,7 +21,7 @@ import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
 import { assigneeItems, choiceItems, labelChoices, propertyValue } from "./issuefacts.js";
 import { handOrdered, placeIn, placeItem, takeDrags } from "./issuedrag.js";
-import { changeIssue, clickedIssue, createGroups, drawItems, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, noteWords, placeLeaves, selectIssue, selectNone, showGroups,
+import { changeIssue, clickedIssue, createGroups, drawItems, holdFocus, issueAPIPath, issueOf, keyedIssue, leafOf, loadAgain, markSelection, noteWords, placeLeaves, selectIssue, selectNone, showGroups,
   shownNumbers, showSaved, stopGroups } from "./issuegroups.js";
 import { agentMark, blockedByMark, closedStatuses, epicIcon, epicItems, epicLink, issueBranchLink, issueKeyLink, issuePath, labelPill, progressMeter, propertyIcon, statusItems } from "./issues.js";
 import { agentStateOf, agentStates, alikeProperties, columnsOf, columnWidths, groupWord, issueEstimates, issuePriorities, movedProperty, movedSelection, propertyWords, shownGroups } from "./issueviews.js";
@@ -108,13 +108,11 @@ const besidePanelWidth = (tableWidth) => 44 + Math.max(296, tableWidth * 2 / 5) 
 // once the first groups' rows have shown.
 async function sync(t, first = false) {
   const answer = t.answer;
-  const focused = t.root.contains(document.activeElement) ? document.activeElement : null;
+  const giveFocusBack = holdFocus(t);
   const wanted = new Map();
   const bodies = !answer.count ? null : t.shown.groupBy.length ? groupBodies(t, wanted) : [leafOf(t, wanted, [], answer.count).box];
   putChildren(t.root, [bodies ? grid(t, bodies) : t.empty()]);
-  const again = focused?.isConnected ? focused
-    : [...t.root.querySelectorAll("button[data-key]")].find((b) => b.dataset.key === focused?.dataset.key);
-  again?.focus({ preventScroll: true });
+  giveFocusBack();
   await placeLeaves(t, wanted, first);
 }
 

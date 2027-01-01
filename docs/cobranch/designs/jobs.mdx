@@ -17,7 +17,7 @@ How a repository runs work on its commits ([KFIRS-214](https://cobranch.app/kfir
 <Flow
   id="fig-scope"
   title="This slice runs jobs end to end; cloud tokens, artifacts and pinned security come later"
-  label="ENG-214 builds jobs in /cobranch.yaml, triggers from branch events, external events and cron, job principals and run tokens, the controller, job namespaces with pods and scripts, webhooks, secrets in settings, the outside-push gate, and runs in the Console and APIs. Later: ID tokens for clouds, artifacts and caches, path filters and concurrency options, organization-wide jobs, and phase 2’s pinned job security"
+  label="ENG-214 builds jobs in /cobranch.yaml, triggers from branch events, external events and cron, job principals and run tokens, the controller, job namespaces with pods and scripts, webhooks, secrets in settings, the outside-push gate, and runs in the Console and APIs. Later: ID tokens for clouds, artifacts and caches, concurrency options, organization-wide jobs, and phase 2’s pinned job security"
   groups={[
       { x: 8, y: 8, w: 364, h: 570, label: 'ENG-214 builds', tone: 'surface' },
       { x: 388, y: 8, w: 364, h: 570, label: 'Later slices' },
@@ -35,12 +35,11 @@ How a repository runs work on its commits ([KFIRS-214](https://cobranch.app/kfir
       { id: 'in9', x: 24, y: 512, w: 332, h: 44, title: 'Runs in the Console and APIs', lines: ['start, cancel, re-run, logs'] },
       { id: 'later0', x: 404, y: 44, w: 332, h: 44, title: 'ID tokens for clouds', lines: ['a run trades its token at the Auth server'], dashed: true },
       { id: 'later1', x: 404, y: 96, w: 332, h: 44, title: 'Artifacts and caches', lines: ['files a run publishes and keeps'], dashed: true },
-      { id: 'later2', x: 404, y: 148, w: 332, h: 44, title: 'Path filters', lines: ['built since, in KFIRS-1040'], dashed: true },
-      { id: 'later3', x: 404, y: 200, w: 332, h: 44, title: 'Concurrency options', lines: ['queue or keep the latest'], dashed: true },
-      { id: 'later4', x: 404, y: 252, w: 332, h: 44, title: 'Organization-wide jobs', lines: ['one definition for every repository'], dashed: true },
-      { id: 'later5', x: 404, y: 304, w: 332, h: 44, title: 'Pinned job security', lines: ['phase 2: `main` limits overrides'], dashed: true },
-      { id: 'later6', x: 404, y: 356, w: 332, h: 44, title: 'Agents', lines: ['ENG-215, in the same namespaces'], dashed: true },
-      { id: 'later7', x: 404, y: 408, w: 332, h: 44, title: 'Delete and merge triggers', lines: ['events without a commit to run on'], dashed: true },
+      { id: 'later2', x: 404, y: 148, w: 332, h: 44, title: 'Concurrency options', lines: ['queue or keep the latest'], dashed: true },
+      { id: 'later3', x: 404, y: 200, w: 332, h: 44, title: 'Organization-wide jobs', lines: ['one definition for every repository'], dashed: true },
+      { id: 'later4', x: 404, y: 252, w: 332, h: 44, title: 'Pinned job security', lines: ['phase 2: `main` limits overrides'], dashed: true },
+      { id: 'later5', x: 404, y: 304, w: 332, h: 44, title: 'Agents', lines: ['ENG-215, in the same namespaces'], dashed: true },
+      { id: 'later6', x: 404, y: 356, w: 332, h: 44, title: 'Delete and merge triggers', lines: ['events without a commit to run on'], dashed: true },
     ]}
 >
   Every later slice builds on the run, its principal and its namespace; agents run their pods beside jobs’.
@@ -161,10 +160,12 @@ ci/lint:
 | `main`                                         | The files the push changes                                                                               |
 
 - **A skipped job passes.** It starts no run, and its annotation is Successful at once: "Skipped: the change touches none of its paths". So `main` may require a job that some branches skip, and the jobs that follow its annotation still run.
+- **It cancels no run.** The job's runs at the branch's earlier commits go on, since only a newer run supersedes them. On `main` they check files that the later push didn't touch.
 - **In doubt, the job runs:** when the change touches more than 1,000 files, or there is no `main` to compare with, as when a push creates it.
 - **`**.go` is every Go file.** `**/*.go` needs a `/` before the name, so it leaves out those at the root.
 - **Nothing is implied.** A job that should run when its own definition changes lists `cobranch.yaml`. A job that takes another's artifacts lists the same paths as that job, or it finds none.
 - **Only `push` takes `paths`.** A manual start, a schedule, a tag or an event runs the job whatever changed.
+- **A list has a reviewer's limits:** at most 100 patterns, each of at most 4,096 bytes. A longer one is refused with its line, so that matching a push's files stays quick.
 
 <Sequence
   id="fig-trigger"
@@ -601,7 +602,7 @@ A job that fetches from the installation it runs on, a `git clone` of a public r
 
 - **`pod`** is a Kubernetes pod spec. The controller refuses what would leave the namespace's bounds: a ServiceAccount or its token, image pull secrets, which would pull with the installation's credentials, host namespaces, host paths, node names, node selectors, affinities, tolerations, priority classes, volumes other than `emptyDir` and ephemeral ones, an ephemeral volume that starts as a copy of another, such as an agent's task's, and variables read from the namespace's Secrets or ConfigMaps, which hold the other runs'. Its field names count only as Kubernetes spells them: one spelt in another case, or given twice, is refused. It sets what every run needs: `restartPolicy: Never`, `activeDeadlineSeconds` from the timeout, the operator's `jobs.nodeSelector`, `jobs.tolerations` and `jobs.affinity`, its labels ([below](#what-a-pod-says-it-runs-for)), and no service links.
 - **`script`** is shorthand for a pod of one container in `image`, the chart's `jobs.script.image` by default, which is Cobranch's own image, carrying Bash and Git, running the script with `bash -eo pipefail`. The script travels in the run's Secret, never in the pod's command line.
-- **The checkout.** An init container of Cobranch's own image fetches the run's commit into `/workspace`, which every container mounts, over Git's HTTPS URL with the run's token; `checkout: false` skips it.
+- **The checkout.** An init container of Cobranch's own image fetches the run's commit into `/workspace`, which every container mounts, over Git's HTTPS URL with the run's token; `checkout: false` skips it. A fetch that the Git server cut short or didn't answer, as when it is being replaced, is tried again, up to eight times over about a minute and a half. A run that still fails says that the Git server didn't answer. A commit that isn't there, or that the token may not read, fails the run at once, with what Git said as its reason ([KFIRS-800](https://cobranch.app/kfirs/issues/KFIRS-800)).
 - **What every container gets:** `/workspace`, `/cobranch/event.json`, and `COBRANCH_URL`, `COBRANCH_GIT_URL`, `COBRANCH_TOKEN`, `COBRANCH_ID_TOKEN_URL`, `COBRANCH_ORG`, `COBRANCH_REPO`, `COBRANCH_SHA`, `COBRANCH_REF`, `COBRANCH_JOB`, `COBRANCH_RUN` and `COBRANCH_EVENT`, plus each secret the job names, as the environment variable it names. `COBRANCH_URL` and `COBRANCH_GIT_URL` are the installation's Services in the cluster unless `jobs.urls` names others. The token and the secrets come from the run's Secret, which the controller writes once the pod exists, owned by it, so deleting the pod deletes it.
 - **Logs.** When the pod ends, the controller archives each container's log to the object store, under `logs/<repo-id>/<run-id>/<container>`, up to `jobs.logs.maxBytes` each, masking the run's secret values. While the run runs, the REST and GraphQL servers read its pod's logs from Kubernetes, up to `jobs.logs.maxBytes` each, masked with the values its Secret lists. The servers also stream them: while a page holds a run's stream open, the server follows each container's log and sends each new line once ([live logs](./live-logs.mdx)). Maintenance deletes archived logs after `jobs.logs.retention`. Each line is read with the time Kubernetes logged it, which the archive keeps before it and the APIs answer beside the text (`times`), so the Console shows each line's time since its step started; a log kept before logs kept their times has none. A run also keeps directories as [run artifacts](./run-artifacts.mdx), for the jobs and deliveries of its commit. A public repository's logs are then searched for what looks like a secret, and what is found is kept for the people who manage the repository ([push scanning](./push-scanning.mdx#run-logs)).
 - **Steps.** A run's steps are its pod's containers in the order they run: the checkout, the job's init containers, then its containers (a script's is `main`), each with its state (waiting, running, succeeded or failed), exit code, the cluster's reason where it says more (`OOMKilled`), and when it started and ended. While the run runs, the APIs read them from its pod; when it ends, the controller keeps them in `job_run_steps` (migration `00060`), beside its logs, and the sweep keeps those of a run cancelled while its pod ran. A step still running when its run ends, cancelled or past its timeout, is kept as failed when the run ended, with the reason `Stopped when its run ended`. A run that ended before steps were kept shows its logs' containers instead.

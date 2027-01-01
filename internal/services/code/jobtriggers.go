@@ -8,6 +8,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"cobranch.dev/internal/services/jobs"
+	"cobranch.dev/internal/services/reviewers"
 )
 
 // reviewStates are the states a review may be submitted in.
@@ -81,19 +82,27 @@ func tagTrigger(node *yaml.Node) (*jobs.TagTrigger, error) {
 }
 
 // pathPatterns reads a list of patterns of files' paths from the root, each once; nil when the key is absent. One that
-// starts with / would match no path, so it is refused.
+// starts with / would match no path, so it is refused. The list has the limits of a reviewer's paths, since each push
+// matches every file it changes against it.
 func pathPatterns(node *yaml.Node) ([]string, error) {
 	if node == nil || isNull(node) {
 		return nil, nil
 	}
 	const message = "paths must be a list of paths from the root, or their patterns such as docs/**/*.md"
+	if node.Kind == yaml.SequenceNode && len(node.Content) > reviewers.MaxPatterns {
+		return nil, &SettingsError{Line: node.Content[reviewers.MaxPatterns].Line, Message: fmt.Sprintf("paths lists at most %d patterns", reviewers.MaxPatterns)}
+	}
 	list, err := patternList(node, "paths", message)
 	if err != nil {
 		return nil, err
 	}
 	for i, p := range list {
-		if strings.HasPrefix(strings.TrimPrefix(p, "!"), "/") {
+		path := strings.TrimPrefix(p, "!")
+		switch {
+		case strings.HasPrefix(path, "/"):
 			return nil, &SettingsError{Line: node.Content[i].Line, Message: message + ", without a / at their start"}
+		case len(path) > reviewers.MaxPathPattern:
+			return nil, &SettingsError{Line: node.Content[i].Line, Message: fmt.Sprintf("paths lists a pattern of more than %d bytes", reviewers.MaxPathPattern)}
 		}
 	}
 	return list, nil

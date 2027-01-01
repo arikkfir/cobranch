@@ -110,7 +110,7 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 
 ## Continuous integration
 
-`/cobranch.yaml` declares the jobs, and `ci/` holds the scripts they run ([jobs](./jobs.mdx)). A push to any branch but `main` has eleven jobs, of which it runs those that read a file the branch changes ([paths](./jobs.mdx#paths)). Each runs in a pod of its own, whose steps are its init containers, in order: side by side, but for `test-console`, which starts once `images` ends. `main` requires ten of them, one approval and a linked issue, and a branch reaches it only through the [merge queue](./merge-queue.mdx), which runs them again on its candidate.
+`/cobranch.yaml` declares the jobs, and `ci/` holds the scripts they run ([jobs](./jobs.mdx)). A push to any branch but `main` has eleven jobs, of which it runs those that read a file the branch changes ([paths](./jobs.mdx#paths)). Each runs in a pod of its own, whose steps are its init containers, in order: side by side, but for `test-console`, which starts once `images` ends. `main` requires all of them, one approval and a linked issue, and a branch reaches it only through the [merge queue](./merge-queue.mdx), which runs them again on its candidate.
 
 | Job | What it does |
 | --- | --- |
@@ -122,7 +122,7 @@ Cobranch is a product of its own, not part of the Kfirs hub ([the product](./pro
 | `images` | Builds the four images with kaniko, side by side, and keeps each as an artifact, an OCI image layout: `cobranch`, `cobranch-console`, `cobranch-back-office` and `cobranch-opencode`, which holds [OpenCode](./agents.mdx#opencode) as `opencode/fetch.sh` fetches and checks it. Pushes nothing |
 | `links` | Checks the links of `docs/` against the docs site as it would be with them |
 | `pages` | Keeps `docs/` as an artifact |
-| `test-console`, not required yet | Opens every page of the Console in Chromium, on what `images` kept, so it starts once `images` ends ([below](#the-console-in-a-browser)) |
+| `test-console` | Opens every page of the Console in Chromium, on what `images` kept, so it starts once `images` ends ([below](#the-console-in-a-browser)) |
 
 Nine jobs name the files they read ([paths](./jobs.mdx#paths)), and pass without a run on a change that touches none: a change to `CLAUDE.md` alone lints no Go and starts no PostgreSQL. A job that comes to read a file outside its `paths`, such as a Go test that opens one of the Console's, adds it there in the same change: without it, a change to that file alone merges untested. `images` and `pages` name none, because a delivery of `main` takes what they kept of its commit.
 
@@ -256,13 +256,14 @@ Job `test-console` opens every page of the Console in Chromium, light, then turn
 | A link to a message (`#message-`) that doesn't open its thread | The message is visible, in a resolved thread, which is folded otherwise |
 | A page that holds more requests open than [its budget](./flow.mdx#held-requests) | The requests in flight once it is drawn and still, and again with the chat with an agent open over it, without those of a page that follows nothing, which are the shell's |
 | A list that a page follows and that doesn't wait for a change, so that the page asks again without pause | An answer that nothing changed, in under half the time the page asked to wait |
+| A live log that leaves a reader at its end behind, or takes one who scrolled up back to its end | Where the page is scrolled to once lines came, on a run that the browser shows as running |
 
 - **Every module's page, by itself.** The job takes the pages' addresses from the names of the Console's modules, as the Console does, and those that need more, such as a commit's, from `web/console/tools/shots/pages.json`. A page that shows at another address than its own fails the job, unless `movedPaths` of `check.js` names where it leads: a page that moved, or one of something, such as a commit, without it.
 - **Nothing sleeps.** The script asks each server whether it is ready, and a page is checked once it says it is drawn.
 - **It runs the stack's own files.** The pod gives each of the stack's names an address of its own (`hostAliases`), so `dev/stack.env`, `dev/seed.sh` and `dev/front.Caddyfile` serve Compose and the job alike.
-- **What still goes on isn't checked,** such as a run whose live log follows its end: everything in the demo data has ended, since a worker would take up what hasn't. Neither is a mention in a document, which the data doesn't have yet.
+- **Of what still goes on, only a live log is checked.** Everything in the demo data has ended, since a worker would take up what hasn't. So `livelog.js` answers the browser itself for one run, as if it still ran, and streams its log: that tests the Console, and not the server's stream. A mention in a document isn't checked either, since the data doesn't have one yet.
 - **Each page is opened once.** It is checked light, then the browser asks for dark and the page redraws its colours, as it does for a viewer whose system changes. Then come its styles again, the chat with an agent over it and the widths. What a page would draw wrong only when it opens dark isn't seen.
-- **The browser keeps the Console's files from one page to the next.** It keeps none that come over a certificate it doesn't trust, so `check.js` names the front's key to it, and the job's Console lets it keep them for an hour, where the real one has it ask again each time (`no-cache`). What a page stored in the browser is cleared before the next. Without either, two thirds of the job's time went into loading the same files 286 times.
+- **The browser keeps the Console's files from one page to the next.** It keeps none that come over a certificate it doesn't trust, so `check.js` names the front's key to it, and the job's Console lets it keep them for an hour, where the real one has it ask again each time (`no-cache`). The job fails when it finds no `no-cache` to change in the Console's `Caddyfile`. What a page stored in the browser is cleared as the next one starts. Without either, two thirds of the job's time went into loading the same files 286 times.
 - **It requests the four cores it uses,** or its time depends on what its neighbours on the machine leave: from 215 to 547 seconds on 2026-12-30, for nearly the same pages, on a request of two. With four cores on one machine that day, the 143 pages took 262 seconds opened twice, and 99 opened once with the files kept.
 
 ## Releases
@@ -314,7 +315,7 @@ Beside the jobs, organization `kfirs`'s review agent reviews every push, and its
 - A missing, unreadable or corrupt archive leaves its cache cold, never the run failed; a save that fails keeps the last one, and without a push to `main` it expires after 14 days.
 - A commit's jobs gate its delivery, and a delivery's annotation triggers no job yet ([KFIRS-624](https://cobranch.app/kfirs/issues/KFIRS-624)). So job `chart` runs on `main`'s push, before the delivery: an installation that follows `main` rolls the chart out, and its new pods wait a few minutes for their images. If `chart` fails, the delivery fails, and the old pods serve: rerun it, or merge the fix. Job `warm` would hold every delivery for minutes, up to an hour without caches to start from, so it runs every two hours at `main`'s tip, and by hand: the caches are about two hours behind `main` at most. Nightly caches were too old: with a day's merges missing from them, `go-lint` took 5 to 7 minutes on 2026-12-30, and 1 min 33 s once they were rebuilt. A run that starts while `main`'s tip is still being delivered joins that commit's jobs, and holds or fails its delivery as any of them would: a merge in the minutes before an even hour, UTC, or a start by hand before `main` is delivered.
 - Job `test-console` runs a branch's own pages in Chromium without a sandbox, which a container can't give it, as a user that isn't root and holds no capability. It holds no credential but the run's own token. Of the job's own steps, only `images` runs as root: kaniko writes its layers for root alone.
-- `test-console` isn't required, but a run of it that fails in the merge queue takes its branch out, as any job's does.
+- A wrong failure of `test-console` holds its branch, and takes it out of the merge queue: rerun the job, and fix the failure or file it. What `main` requires holds the branch that drops the job too, so if it always fails, only someone with `repo.bypass` merges that branch.
 - `test-console` takes what job `images` kept for the commit, which expires [after a day by default](./run-artifacts.mdx#retention). Rerun later, it fails without a pod, which says nothing of the Console: rerun `images` first.
 - `test-console` finds a server's error as the page's, which names the address that failed; the servers' logs, artifact `stack-logs` of the failed run, say why.
 - A chart that lints but breaks on install is first seen on cobranch.app ([KFIRS-620](https://cobranch.app/kfirs/issues/KFIRS-620)), where Helm rolls it back by hand ([runbook](https://cobranch.app/kfirs/infra/blob/main/docs/runbooks/cobranch-app.md)).
@@ -324,13 +325,7 @@ Beside the jobs, organization `kfirs`'s review agent reviews every push, and its
 
 Moved on 2026-12-23 ([KFIRS-619](https://cobranch.app/kfirs/issues/KFIRS-619), [the plan](./move-to-cobranch-app.mdx)): `kfirs/infra` granted the repository's delivery and jobs their Google roles, `main` and `v0.0.1` were pushed to `kfirs/cobranch`, a branch replaced `.octomaton.yaml` and `.tekton/` with `cobranch.yaml`, and GitHub's repository became a mirror.
 
-Job `test-console` becomes required in three steps, each a branch of its own. By hand, a wrong failure holds nothing. On every push it stays out of `main`'s `annotations`, so a branch it fails on is still Ready and the job can be dropped without touching what `main` requires; but the merge queue's candidate runs it too, and a wrong failure there takes the branch out of the queue with its auto-merge off, until someone adds it again. That week is what shows whether it may be required:
-
-| Step | What `cobranch.yaml` says | It moves on once |
-| --- | --- | --- |
-| 1. By hand, until 2026-12-28 | `on: {manual: {}}` | It passed on branches that touch the Console, each run within the time of `lint`, the slowest job then, and every step's requests and limits match what it took there |
-| 2. On every push, today | `on: {push: …}`, as the other jobs | A week of pushes shows no failure that isn't the Console's |
-| 3. Required | Its name among `main`'s `annotations` | |
+Job `test-console` became required on 2027-01-01, in three steps: by hand, then on every push from 2026-12-28, then among `main`'s `annotations`. The second was to last a week without a failure that isn't the Console's. It took two fixes instead, both of 2026-12-30: an issue list's groups, which the page follows in turns, were counted as the conversation's requests, and the catalogue of components didn't draw in time on a busy machine, until each page was opened once with the browser's files kept. Since the last such failure, that morning, 262 runs had passed by 2027-01-01, and the two that failed lacked the images, whose job had failed.
 
 ## Open questions
 

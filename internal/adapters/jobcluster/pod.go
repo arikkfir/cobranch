@@ -235,7 +235,7 @@ func (c *Cluster) podOf(l runner.Launch, w workload) (*corev1.Pod, error) {
 	// Before the job's own init containers, which sign in as its containers do.
 	spec.InitContainers = slices.Concat(cloud, spec.InitContainers)
 	if l.Checkout {
-		checkout := corev1.Container{Name: "cobranch-checkout", Image: c.cfg.CheckoutImage, Args: []string{"checkout"}}
+		checkout := corev1.Container{Name: runner.CheckoutContainer, Image: c.cfg.CheckoutImage, Args: []string{"checkout"}}
 		spec.InitContainers = append([]corev1.Container{checkout}, spec.InitContainers...)
 	}
 	secret := w.name(l.Run.ID)

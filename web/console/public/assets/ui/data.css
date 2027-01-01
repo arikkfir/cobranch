@@ -687,9 +687,16 @@ a.cell-led:hover .cell-line { text-decoration: underline; }
 .board-count { color: var(--color-fg-subtle); font: var(--text-small-regular); }
 
 /* Board lane: a row of cells across every column, under a line. Its name stays in sight where the board scrolls across,
-   --board-lane-left from its edge. */
+   --board-lane-left from its edge. Its button reaches over all its words, under the link that its name may be. */
 .board-lane { border-top: 1px solid var(--color-border-default); }
 .board-lane-words { position: sticky; left: var(--board-lane-left, 0px); display: flex; align-items: center; gap: var(--space-8); width: max-content; max-width: 100%; padding: var(--space-14) var(--space-6) var(--space-10); }
+.board-lane-toggle { display: grid; flex: none; padding: 0; border: 0; background: none; color: var(--color-fg-subtle); cursor: pointer; }
+.board-lane-toggle::after { content: ""; position: absolute; inset: var(--space-8) 0 var(--space-4); border-radius: var(--radius-full); }
+.board-lane-toggle:hover { color: var(--color-fg-default); }
+.board-lane-toggle:focus-visible { outline: none; }
+.board-lane-toggle:focus-visible::after { box-shadow: var(--shadow-focus-ring); }
+.board-lane-words > .board-name > a { position: relative; color: inherit; text-decoration: none; }
+.board-lane-words > .board-name > a:is(:hover, :focus-visible) { text-decoration: underline; }
 
 /* Board cell: the cards of a column, or of one lane of it, with the gap to the next column on its right. While it takes the
    card that is dragged over it, a ground shows around its cards. */

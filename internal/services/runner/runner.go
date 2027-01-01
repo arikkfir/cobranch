@@ -178,6 +178,9 @@ const TakesVariable = "COBRANCH_TAKES"
 // ArtifactsContainer is the container of a run's pod that keeps its artifacts once the job's own end: Cobranch's.
 const ArtifactsContainer = "cobranch-artifacts"
 
+// CheckoutContainer is the container of a run's pod that fetches its commit, before every other: Cobranch's.
+const CheckoutContainer = "cobranch-checkout"
+
 // ArtifactsCheckContainer is the container of a run's pod that checks, before the job's own start, that the run can
 // keep its artifacts: a run that can't reach the API or the object store fails there.
 const ArtifactsCheckContainer = "cobranch-artifacts-check"

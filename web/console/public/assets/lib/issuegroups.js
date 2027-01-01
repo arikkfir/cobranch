@@ -120,6 +120,17 @@ async function idle(t, signal) {
   while (!signal.aborted && (t.busyCount || pageCovered())) await new Promise((resolve) => setTimeout(resolve, 200));
 }
 
+// holdFocus answers what gives the focus back to what holds it in t, once t has drawn that again: a group's button or its
+// link, by the group's key.
+export function holdFocus({ root }) {
+  const focused = root.contains(document.activeElement) ? document.activeElement : null;
+  return () => {
+    const again = focused?.isConnected ? focused
+      : [...root.querySelectorAll("[data-key]")].find((el) => el.dataset.key === focused?.dataset.key && el.tagName === focused.tagName);
+    again?.focus({ preventScroll: true });
+  };
+}
+
 // stopGroups stops following a layout's groups, once another layout takes its place.
 export const stopGroups = (t) => t.stop?.abort();
 
