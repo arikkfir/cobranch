@@ -131,17 +131,14 @@ func TestIssueStoreUnrelate(t *testing.T) {
 	if err := f.is.Delete(ctx, f.olivia, other, other.Version); err != nil {
 		t.Fatal(err)
 	}
-	events, err := f.is.Activity(ctx, blocked.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
+	events := issueEvents(t, f.pool, f.acme.ID, blocked.ID)
 	want := []string{
 		"issue.relation_added blocked_by " + blocker.ID.String() + " " + f.website.ID.String(),
 		"issue.relation_added related " + other.ID.String() + " " + uuid.Nil.String() + " deleted",
 		"issue.relation_removed blocked_by " + blocker.ID.String() + " " + f.website.ID.String(),
 	}
 	if got := relationLines(events); !slices.Equal(got, want) {
-		t.Errorf("Activity() relations = %q, want %q", got, want)
+		t.Errorf("the events' relations = %q, want %q", got, want)
 	}
 }
 

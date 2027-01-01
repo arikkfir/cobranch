@@ -52,8 +52,6 @@ type Store interface {
 	// LockRepositoryIssues locks the repository's issues and epics, and what their deletion changes elsewhere, until the
 	// transaction of ctx ends. It answers the numbers of the repository's own, its epics last.
 	LockRepositoryIssues(ctx context.Context, orgID, repoID uuid.UUID) ([]int, error)
-	// Activity lists the issue's events, its tasks' starts among them, oldest first.
-	Activity(ctx context.Context, issueID uuid.UUID) ([]Event, error)
 	// IssuesByID finds those of the organization's issues that ids name, in no order.
 	IssuesByID(ctx context.Context, orgID uuid.UUID, ids []uuid.UUID) ([]RelatedIssue, error)
 	// Assignee finds whom an issue of the organization may be assigned to, one of its members or of its agents, or

@@ -23,7 +23,7 @@ func TestVisitorsReadIssues(t *testing.T) {
 	const acme, globex = "/v1/orgs/acme", "/v1/orgs/globex"
 	var cases []leak
 	for number, readOf := range map[string]func(string) leak{"1": read, "2": read, "4": hidden, "6": hidden} {
-		for _, path := range []string{"", "/activity", "/branches", "/relations"} {
+		for _, path := range []string{"", "/timeline", "/branches", "/relations"} {
 			cases = append(cases, readOf(acme+"/issues/"+number+path))
 		}
 	}

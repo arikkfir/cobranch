@@ -59,15 +59,12 @@ func agentOnTask(number int64) func(*orgFixture) *auth.Authentication {
 
 func TestChats(t *testing.T) {
 	const target = `repositoryID: "{repo}", branch: "feature/login"`
-	const chat = `{ organization(slug: "acme") { repository(slug: "website") { chat(branch: "feature/login") { updatesCursor nextCursor threads { id anchor { path startLine endLine } resolvedBy { displayName } messages { body deletedBy { displayName } } } } } } }`
 	anchor := `anchor: {sha: "` + shaOf("c") + `", path: "README.md", startLine: 1, endLine: 2}`
 	steps := []chatStep{
 		{name: "an Owner starts an anchored thread", viewer: olivia,
 			document: `mutation { startChatThread(` + target + `, input: {body: "Why *this*?", ` + anchor + `}) { id outdated position { side sha path startLine endLine changed } startedBy { displayName } version messages { html } } }`,
 			want: []string{`"outdated":false`, `"position":{"side":"HEAD","sha":"` + shaOf("c") + `","path":"README.md","startLine":2,"endLine":3,"changed":false}`,
 				`"startedBy":{"displayName":"Olivia"}`, `"version":1`, `"html":"\u003cp\u003eWhy \u003cem\u003ethis\u003c/em\u003e?\u003c/p\u003e\n"`}},
-		{name: "a Reader reads the chat", viewer: maxAs(auth.RoleReader), document: chat,
-			want: []string{`"updatesCursor":"1","nextCursor":null`, `"id":"{thread}","anchor":{"path":"README.md","startLine":1,"endLine":2}`}},
 		{name: "a Reader may not post", viewer: maxAs(auth.RoleReader),
 			document: `mutation { postChatMessage(` + target + `, threadID: "{thread}", input: {body: "Hi"}) { id } }`, wantCode: forbidden},
 		{name: "a Developer replies", viewer: maxAs(auth.RoleDeveloper),
@@ -90,8 +87,9 @@ func TestChats(t *testing.T) {
 			want:     []string{`"resolvedBy":{"displayName":"Olivia"},"version":4,"messages":[{"id":"`}},
 		{name: "an Owner moderates a reply away", viewer: olivia,
 			document: `mutation { deleteChatMessage(` + target + `, threadID: "{thread}", messageID: "{message}") }`, want: []string{`{"data":{"deleteChatMessage":true}}`}},
-		{name: "the deleted reply keeps its place", viewer: olivia, document: chat,
-			want: []string{`"resolvedBy":{"displayName":"Olivia"},"messages":[{"body":"Why *this*?","deletedBy":null},{"body":"","deletedBy":{"displayName":"Olivia"}}]`}},
+		{name: "the deleted reply keeps its place", viewer: olivia,
+			document: `mutation { resolveChatThread(` + target + `, threadID: "{thread}", resolved: true) { resolvedBy { displayName } messages { body deletedBy { displayName } } } }`,
+			want:     []string{`"resolvedBy":{"displayName":"Olivia"},"messages":[{"body":"Why *this*?","deletedBy":null},{"body":"","deletedBy":{"displayName":"Olivia"}}]`}},
 		{name: "a deleted reply takes no edit", viewer: maxAs(auth.RoleDeveloper),
 			document: `mutation { editChatMessage(` + target + `, threadID: "{thread}", messageID: "{message}", body: "Back") { body } }`,
 			wantCode: conflict, wantReason: "message.deleted"},
@@ -185,11 +183,6 @@ func TestChatErrors(t *testing.T) {
 		{name: "no such thread", viewer: olivia,
 			document: mutation(`postChatMessage(` + target + `, threadID: "` + uuid.NewString() + `", input: {body: "Hi"}) { id }`),
 			wantCode: notFound, wantReason: "thread.not_found"},
-		{name: "a cursor of no page", viewer: olivia,
-			document: fixed(`{ organization(slug: "acme") { repository(slug: "website") { chat(branch: "feature/login", after: "nope") { updatesCursor } } } }`),
-			wantCode: badUserInput, wantReason: "cursor.invalid"},
-		{name: "a branch that doesn't live has no chat", viewer: olivia,
-			document: fixed(`{ organization(slug: "acme") { repository(slug: "website") { chat(branch: "gone") { updatesCursor } } } }`), want: []string{`"chat":null`}},
 		{name: "an outsider finds no branch", viewer: nia, document: mutation(`startChatThread(` + target + `, input: {body: "Hi"}) { id }`),
 			wantCode: notFound, wantReason: "branch.not_found"},
 	})
@@ -274,7 +267,8 @@ func (c *wsClient) subscribe(document string) {
 	c.send(wsMessage{ID: "1", Type: "subscribe", Payload: payload})
 }
 
-func TestChatUpdatesSubscription(t *testing.T) {
+// TestSubscriptionOrigins checks that only the Console's pages open a WebSocket.
+func TestSubscriptionOrigins(t *testing.T) {
 	f := newOrgFixture()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -291,21 +285,7 @@ func TestChatUpdatesSubscription(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.CloseNow() }() // the test is done with it
-	c := &wsClient{t: t, ctx: ctx, conn: conn}
-	c.subscribe(`subscription { chatUpdates(repositoryID: "` + f.website.ID.String() + `", branch: "feature/login", updatesCursor: "0") { cursor kind thread { id } message { body } } }`)
-	if body := f.query(&f.olivia, `mutation { startChatThread(repositoryID: "`+f.website.ID.String()+`", branch: "feature/login", input: {body: "Hello"}) { id } }`); strings.Contains(body, `"errors"`) {
-		t.Fatal(body)
-	}
-	subj, err := f.chatStore.Subject(ctx, f.website.ID, "feature/login")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.notifier.Wake(subj.BranchID)
-	if m := c.read(); m.Type != "next" || m.ID != "1" || !strings.Contains(string(m.Payload), `"cursor":"1","kind":"THREAD_STARTED"`) ||
-		!strings.Contains(string(m.Payload), `"message":{"body":"Hello"}`) {
-		t.Fatalf("update = %s %s, want the thread started", m.Type, m.Payload)
-	}
+	_ = conn.CloseNow() // the test is done with it
 }
 
 func TestChatThreadNamesItsReview(t *testing.T) {
@@ -339,16 +319,9 @@ func TestArchivedChats(t *testing.T) {
 		t.Fatal(err)
 	}
 	live := subj.BranchID.String()
-	chat := func(args string) string {
-		return `{ organization(slug: "acme") { repository(slug: "website") { chat(` + args + `) { threads { id messages { body } } } } } }`
-	}
-	(chatStep{name: "a live branch's ID names no archived branch", viewer: olivia, document: chat(`archivedBranchID: "` + live + `"`),
-		want: []string{`"chat":null`}}).run(t, f, &ids)
 	f.chatStore.Archive(subj.BranchID)
 	target := `repositoryID: "{repo}", archivedBranchID: "` + live + `"`
 	steps := []chatStep{
-		{name: "a Reader reads the chat by the branch's ID", viewer: maxAs(auth.RoleReader), document: chat(`archivedBranchID: "` + live + `"`),
-			want: []string{`"id":"{thread}","messages":[{"body":"Why?"}]`}},
 		{name: "a Reader may not post", viewer: maxAs(auth.RoleReader),
 			document: `mutation { postChatMessage(` + target + `, threadID: "{thread}", input: {body: "Hi"}) { id } }`, wantCode: forbidden},
 		{name: "a Developer replies: the chat stays open", viewer: maxAs(auth.RoleDeveloper),
@@ -363,12 +336,13 @@ func TestArchivedChats(t *testing.T) {
 		{name: "its author deletes the reply", viewer: maxAs(auth.RoleDeveloper),
 			document: `mutation { deleteChatMessage(` + target + `, threadID: "{thread}", messageID: "{message}") }`, want: []string{`"deleteChatMessage":true`}},
 		{name: "a new thread", viewer: olivia, document: `mutation { startChatThread(` + target + `, input: {body: "One more"}) { id } }`, want: []string{`"id":"`}},
-		{name: "its name still finds its chat", viewer: olivia, document: chat(`branch: "feature/login"`), want: []string{`"body":"One more"`}},
-		{name: "named both ways", viewer: olivia, document: chat(`branch: "feature/login", archivedBranchID: "` + live + `"`),
-			wantCode: badUserInput, wantReason: "branch.invalid"},
+		{name: "its name still finds its chat", viewer: olivia,
+			document: `mutation { postChatMessage(repositoryID: "{repo}", branch: "feature/login", threadID: "{thread}", input: {body: "Found"}) { id threadID } }`,
+			want:     []string{`"threadID":"{thread}"`}},
+		{name: "named both ways", viewer: olivia,
+			document: `mutation { startChatThread(` + target + `, branch: "feature/login", input: {body: "Where?"}) { id } }`, wantCode: badUserInput, wantReason: "branch.invalid"},
 		{name: "named neither way", viewer: olivia, document: `mutation { startChatThread(repositoryID: "{repo}", input: {body: "Where?"}) { id } }`,
 			wantCode: badUserInput, wantReason: "branch.invalid"},
-		{name: "an ID that is none", viewer: olivia, document: chat(`archivedBranchID: "login"`), want: []string{`"chat":null`}},
 		{name: "an ID no branch has, changed", viewer: olivia,
 			document: `mutation { startChatThread(repositoryID: "{repo}", archivedBranchID: "` + uuid.NewString() + `", input: {body: "Hi"}) { id } }`,
 			wantCode: notFound, wantReason: "branch.not_found"},

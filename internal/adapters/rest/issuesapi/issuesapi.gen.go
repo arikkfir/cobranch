@@ -602,44 +602,6 @@ type IssueDescriptionPreview struct {
 	DescriptionHTML *string `json:"descriptionHTML,omitempty"`
 }
 
-// IssueEvent Something that happened to an issue, with the app its actor did it through if they let one act as them.
-type IssueEvent struct {
-	// Actor Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
-	Actor *externalRef0.Principal `json:"actor,omitempty"`
-
-	// App An app a person let act as them through OAuth, as its client document names it.
-	App *externalRef0.App `json:"app,omitempty"`
-
-	// Artifact The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names. The event is left out for a visitor who may not open the artifact through the issue now.
-	Artifact *externalRef0.IssueEventArtifact `json:"artifact,omitempty"`
-	At       time.Time                        `json:"at"`
-
-	// Branch The branch an issue.branch_linked or issue.branch_unlinked names, and how. An issue.branch_linked records a new link, or a change of a link's verb, which previousVerb then names. Its repository and name are left out for a viewer who doesn't read the repository.
-	Branch *externalRef0.IssueEventBranch `json:"branch,omitempty"`
-
-	// Cause What is behind an issue.changed that the branches made, or that an epic's issues made, and what happened to it; absent on other events. A branch's repository and name are left out for a viewer who doesn't read the repository, and an issue for a viewer who doesn't read the issue.
-	Cause *externalRef0.IssueEventCause `json:"cause,omitempty"`
-
-	// Changes The fields an issue.changed changed.
-	Changes []externalRef0.IssueChange `json:"changes"`
-
-	// Drive What an issue.drive_* names of the drive it is about. The event is left out for a visitor, who reads no agent's work.
-	Drive *externalRef0.IssueEventDrive `json:"drive,omitempty"`
-	Id    openapi_types.UUID            `json:"id"`
-
-	// Kind issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started.
-	Kind string `json:"kind"`
-
-	// Relation The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue. The event is left out for a viewer who doesn't read the other issue. An issue deleted since shows only to viewers who read every issue of the organization.
-	Relation *externalRef0.IssueEventRelation `json:"relation,omitempty"`
-
-	// StatusOrigin Who set an issue's status last: a person by hand, its branches, or an epic's issues. Only Cobranch sets it: a change that sends status sets it to hand, and a change that sends statusOrigin is refused with 400 statusOrigin.read_only. A status set by hand holds until a branch linked to the issue changes stage, or a link changes. An epic's holds until one of its issues changes status, joins it or leaves it. Canceled set by hand holds for good.
-	StatusOrigin *externalRef0.IssueStatusOrigin `json:"statusOrigin,omitempty"`
-
-	// Task The task an issue.task_started names, which its agent assignee started on it; the event is left out for a viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work.
-	Task *externalRef0.IssueEventTask `json:"task,omitempty"`
-}
-
 // IssueFileUpload An upload password, which adds one file to one issue, shown here and never again.
 type IssueFileUpload struct {
 	// ExpiresAt When it stops working, an hour after it was made at most; ask for another then.
@@ -1183,15 +1145,6 @@ type GetIssueAccessParams struct {
 	IfNoneMatch *externalRef0.IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
-// ListIssueActivityParams defines parameters for ListIssueActivity.
-type ListIssueActivityParams struct {
-	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
-	WaitSeconds *externalRef0.WaitForChange `form:"waitSeconds,omitempty" json:"waitSeconds,omitempty"`
-
-	// IfNoneMatch The ETag of the answer the caller holds; while it is still theirs, the answer is 304.
-	IfNoneMatch *externalRef0.IfNoneMatch `json:"If-None-Match,omitempty"`
-}
-
 // ListIssueArtifactsParams defines parameters for ListIssueArtifacts.
 type ListIssueArtifactsParams struct {
 	// WaitSeconds How many seconds to wait for the list to change while it is still the one If-None-Match names; at most 15, so a server that stops lets every wait end first.
@@ -1389,11 +1342,6 @@ type ServerInterface interface {
 	// UnshareIssue Takes the role a principal holds on the issue itself; takes issues.manage on the issue, and every permission that role gives. What the principal holds on the issue's repository or at the organization still reaches it.
 	// (DELETE /orgs/{org}/issues/{number}/access/{principal})
 	UnshareIssue(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, principalID externalRef0.PrincipalID)
-	// ListIssueActivity What happened to one of the organization's issues, oldest first; takes issues.read, on the issue, its repository or the organization. A move between repositories names only those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for more to happen before it answers 304, so a client follows the activity by asking again with the answer's ETag. Deprecated, since the issue's activity holds what happened to it, beside its messages, and listIssueTimeline reads it.
-	// (GET /orgs/{org}/issues/{number}/activity)
-	//
-	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	ListIssueActivity(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, params ListIssueActivityParams)
 	// ListIssueArtifacts The artifacts on one of the organization's issues, the first attached first, each with whether the issue's readers may open it and what the viewer may do with it. Takes issues.read, on the issue, its repository or the organization. A visitor gets only those they may open. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/issues/{number}/artifacts)
 	ListIssueArtifacts(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, params ListIssueArtifactsParams)
@@ -2549,78 +2497,6 @@ func (siw *ServerInterfaceWrapper) UnshareIssue(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UnshareIssue(w, r, org, number, principalID)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListIssueActivity operation middleware
-func (siw *ServerInterfaceWrapper) ListIssueActivity(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "org" -------------
-	var org externalRef0.Org
-
-	err = runtime.BindStyledParameterWithOptions("simple", "org", r.PathValue("org"), &org, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "org", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "number" -------------
-	var number externalRef0.Number
-
-	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListIssueActivityParams
-
-	// ------------- Optional query parameter "waitSeconds" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "waitSeconds", r.URL.Query(), &params.WaitSeconds, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "waitSeconds"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "waitSeconds", Err: err})
-		}
-		return
-	}
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "If-None-Match" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
-		var IfNoneMatch externalRef0.IfNoneMatch
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
-			return
-		}
-
-		params.IfNoneMatch = &IfNoneMatch
-
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListIssueActivity(w, r, org, number, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4132,7 +4008,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/plans/{plan}/request-changes", wrapper.RequestIssuePlanChanges)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/pause", wrapper.PauseIssueDrive)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issues/{number}/drive/resume", wrapper.ResumeIssueDrive)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/issues/{number}/activity", wrapper.ListIssueActivity)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/orgs/{org}/issue-views", wrapper.ListIssueViews)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/orgs/{org}/issue-views", wrapper.CreateIssueView)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/orgs/{org}/issue-views/{view}", wrapper.DeleteIssueView)
@@ -6305,131 +6180,6 @@ type UnshareIssuedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UnshareIssuedefaultApplicationProblemPlusJSONResponse) VisitUnshareIssueResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListIssueActivityRequestObject struct {
-	Org    externalRef0.Org    `json:"org"`
-	Number externalRef0.Number `json:"number"`
-	Params ListIssueActivityParams
-}
-
-type ListIssueActivityResponseObject interface {
-	VisitListIssueActivityResponse(w http.ResponseWriter) error
-}
-
-type ListIssueActivity200ResponseHeaders struct {
-	Deprecation *string
-	ETag        string
-	Sunset      *string
-}
-
-type ListIssueActivity200JSONResponse struct {
-	Body struct {
-		Events []IssueEvent `json:"events"`
-	}
-	Headers ListIssueActivity200ResponseHeaders
-}
-
-func (response ListIssueActivity200JSONResponse) VisitListIssueActivityResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.Deprecation != nil {
-		w.Header().Set("Deprecation", fmt.Sprint(*response.Headers.Deprecation))
-	}
-	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
-	if response.Headers.Sunset != nil {
-		w.Header().Set("Sunset", fmt.Sprint(*response.Headers.Sunset))
-	}
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListIssueActivity304ResponseHeaders struct {
-	Deprecation *string
-	ETag        string
-	Sunset      *string
-}
-
-type ListIssueActivity304Response struct {
-	Headers ListIssueActivity304ResponseHeaders
-}
-
-func (response ListIssueActivity304Response) VisitListIssueActivityResponse(w http.ResponseWriter) error {
-	if response.Headers.Deprecation != nil {
-		w.Header().Set("Deprecation", fmt.Sprint(*response.Headers.Deprecation))
-	}
-	w.Header().Set("ETag", fmt.Sprint(response.Headers.ETag))
-	if response.Headers.Sunset != nil {
-		w.Header().Set("Sunset", fmt.Sprint(*response.Headers.Sunset))
-	}
-	w.WriteHeader(304)
-	return nil
-}
-
-type ListIssueActivity401ApplicationProblemPlusJSONResponse struct {
-	externalRef0.ProblemApplicationProblemPlusJSONResponse
-}
-
-func (response ListIssueActivity401ApplicationProblemPlusJSONResponse) VisitListIssueActivityResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListIssueActivity403ApplicationProblemPlusJSONResponse externalRef0.Problem
-
-func (response ListIssueActivity403ApplicationProblemPlusJSONResponse) VisitListIssueActivityResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListIssueActivity404ApplicationProblemPlusJSONResponse externalRef0.Problem
-
-func (response ListIssueActivity404ApplicationProblemPlusJSONResponse) VisitListIssueActivityResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListIssueActivitydefaultApplicationProblemPlusJSONResponse struct {
-	Body       externalRef0.Problem
-	StatusCode int
-}
-
-func (response ListIssueActivitydefaultApplicationProblemPlusJSONResponse) VisitListIssueActivityResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -9455,11 +9205,6 @@ type StrictServerInterface interface {
 	// UnshareIssue Takes the role a principal holds on the issue itself; takes issues.manage on the issue, and every permission that role gives. What the principal holds on the issue's repository or at the organization still reaches it.
 	// (DELETE /orgs/{org}/issues/{number}/access/{principal})
 	UnshareIssue(ctx context.Context, request UnshareIssueRequestObject) (UnshareIssueResponseObject, error)
-	// ListIssueActivity What happened to one of the organization's issues, oldest first; takes issues.read, on the issue, its repository or the organization. A move between repositories names only those the viewer reads. With If-None-Match and wait, it waits up to wait seconds for more to happen before it answers 304, so a client follows the activity by asking again with the answer's ETag. Deprecated, since the issue's activity holds what happened to it, beside its messages, and listIssueTimeline reads it.
-	// (GET /orgs/{org}/issues/{number}/activity)
-	//
-	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	ListIssueActivity(ctx context.Context, request ListIssueActivityRequestObject) (ListIssueActivityResponseObject, error)
 	// ListIssueArtifacts The artifacts on one of the organization's issues, the first attached first, each with whether the issue's readers may open it and what the viewer may do with it. Takes issues.read, on the issue, its repository or the organization. A visitor gets only those they may open. With If-None-Match and wait, it waits up to wait seconds for them to change before it answers 304, so a client follows them by asking again with the answer's ETag.
 	// (GET /orgs/{org}/issues/{number}/artifacts)
 	ListIssueArtifacts(ctx context.Context, request ListIssueArtifactsRequestObject) (ListIssueArtifactsResponseObject, error)
@@ -10138,34 +9883,6 @@ func (sh *strictHandler) UnshareIssue(w http.ResponseWriter, r *http.Request, or
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UnshareIssueResponseObject); ok {
 		if err := validResponse.VisitUnshareIssueResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListIssueActivity operation middleware
-func (sh *strictHandler) ListIssueActivity(w http.ResponseWriter, r *http.Request, org externalRef0.Org, number externalRef0.Number, params ListIssueActivityParams) {
-	var request ListIssueActivityRequestObject
-
-	request.Org = org
-	request.Number = number
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListIssueActivity(ctx, request.(ListIssueActivityRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListIssueActivity")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListIssueActivityResponseObject); ok {
-		if err := validResponse.VisitListIssueActivityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -980,18 +980,13 @@ input NewArtifactVersion {
 # lines of a file at a commit, which its viewers follow live
 # (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/agents.mdx, "Branch chats").
 
-extend type Repository {
-  "A page of the chat of one of the repository's branches: by branch, its name without refs/heads/, the live one, or else the one of that name archived last; or by archivedBranchID, an archived branch's ID, which names it whatever took its name since. Name it one way (BAD_USER_INPUT, branch.invalid otherwise). An archived branch's chat stays open. Its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; null unless such a branch is or was there; takes repo.read. first is 1 to 100."
-  chat(branch: String, archivedBranchID: ID, first: Int! = 30, after: String): ChatPage @visitor @deprecated(reason: "A branch's messages and review comments are entries of its activity: timeline reads it. Removed after 2027-01-31.")
-}
-
-"A page of a branch's chat."
+"A page of a conversation."
 type ChatPage {
   "Its threads, newest first."
   threads: [ChatThread!]!
-  "Where the next page starts, as chat's after; null after the last page."
+  "Where the next page starts, as the conversation's after; null after the last page."
   nextCursor: String
-  "Where the chat's updates stood when the page was read: chatUpdates after it sends every change the page may lack."
+  "Where the conversation's updates stood when the page was read: conversationUpdates after it sends every change the page may lack."
   updatesCursor: String!
 }
 
@@ -1113,7 +1108,7 @@ enum ChatUpdateKind {
 
 "A change to a chat, with the thread and the message it changed as they are now: applying updates in order, replacing threads and messages by ID, holds the chat as it is."
 type ChatUpdate {
-  "Where it stands among the chat's updates: chatUpdates after it sends those that follow."
+  "Where it stands among the chat's updates: conversationUpdates after it sends those that follow."
   cursor: String!
   kind: ChatUpdateKind!
   "The thread it changed, or the thread of the message it changed, without its messages."
@@ -1166,7 +1161,7 @@ input ChatMessageInput {
 }
 
 extend type Mutation {
-  "Starts a thread on the chat of one of the repository's branches for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. The branch is named as Repository.chat names it, here and in every change to its chat: an archived branch's chat takes changes as a live one's does. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread is refused (CONFLICT, chat.id_taken)."
+  "Starts a thread on the chat of one of the repository's branches for the viewer, with its first message, perhaps anchored to lines of a file at one of the repository's commits; takes messages.post. The branch is named by branch, its name without refs/heads/, the live one, or else the one of that name archived last; or by archivedBranchID, an archived branch's ID, which names it whatever took its name since: one way (BAD_USER_INPUT, branch.invalid otherwise), here and in every change to its chat. An archived branch's chat takes changes as a live one's does. Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread is refused (CONFLICT, chat.id_taken)."
   startChatThread(repositoryID: ID!, branch: String, archivedBranchID: ID, input: ChatThreadInput!): ChatThread!
   "Posts a message to one of the threads of a branch's chat for the viewer; takes messages.post. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message is refused (CONFLICT, chat.id_taken)."
   postChatMessage(repositoryID: ID!, branch: String, archivedBranchID: ID, threadID: ID!, input: ChatMessageInput!): ChatMessage!
@@ -1178,18 +1173,8 @@ extend type Mutation {
   resolveChatThread(repositoryID: ID!, branch: String, archivedBranchID: ID, threadID: ID!, resolved: Boolean!, expectedVersion: Int): ChatThread!
 }
 
-type Subscription {
-  "The changes to the chat of one of the repository's branches, named as Repository.chat names it, after cursor updatesCursor, as a chat page's updatesCursor or an update's cursor names it, in order, as they come; takes repo.read, checked at every read, and ends once the viewer no longer reads the repository. Over WebSocket (graphql-transport-ws)."
-  chatUpdates(repositoryID: ID!, branch: String, archivedBranchID: ID, updatesCursor: String!): ChatUpdate! @visitor @deprecated(reason: "A branch's messages and review comments are entries of its activity: timelineUpdates follows it. Removed after 2027-01-31.")
-}
-
 # An issue's comments are a chat of its own, whose threads point at no file
 # (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/issues.mdx, "Comments").
-extend type Issue {
-  "A page of its chat, its comments: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes issues.read, on the issue, its repository or the organization. first is 1 to 100."
-  chat(first: Int! = 30, after: String): ChatPage! @visitor @deprecated(reason: "An issue's messages are entries of its activity: timeline reads it. Removed after 2027-01-31.")
-}
-
 extend type Mutation {
   "Starts a thread on the chat of one of the organization's issues, its comments, for the viewer, with its first message; takes messages.post, on the issue, its repository or the organization. An issue's threads point at no file (BAD_USER_INPUT, anchor.not_allowed). Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread is refused (CONFLICT, chat.id_taken)."
   startIssueChatThread(organizationID: ID!, number: Int!, input: ChatThreadInput!): ChatThread!
@@ -1201,11 +1186,6 @@ extend type Mutation {
   deleteIssueChatMessage(organizationID: ID!, number: Int!, threadID: ID!, messageID: ID!, expectedVersion: Int): Boolean!
   "Resolves one of the threads of an issue's chat, or opens it again when resolved is false, and answers it; takes messages.post for a thread the viewer started and messages.moderate for another's, on the issue, its repository or the organization. A thread already so is answered as it is; with expectedVersion, one at another version is refused (CONFLICT, precondition.failed)."
   resolveIssueChatThread(organizationID: ID!, number: Int!, threadID: ID!, resolved: Boolean!, expectedVersion: Int): ChatThread!
-}
-
-extend type Subscription {
-  "The changes to the chat of one of the organization's issues after cursor updatesCursor, as a chat page's updatesCursor or an update's cursor names it, in order, as they come; takes issues.read, on the issue, its repository or the organization, checked at every read, and ends once the viewer no longer reads the issue or it is deleted. Over WebSocket (graphql-transport-ws)."
-  issueChatUpdates(organizationID: ID!, number: Int!, updatesCursor: String!): ChatUpdate! @visitor @deprecated(reason: "An issue's messages are entries of its activity: issueTimelineUpdates follows it. Removed after 2027-01-31.")
 }
 
 # A delivery's chat, whose threads point at no file
@@ -2794,7 +2774,7 @@ enum DrivePlanState {
   CLOSED
 }
 
-"What an issue.drive_* event names of the drive it is about."
+"What an issue.drive_* event names of the drive it is about. The event is left out for a visitor, who reads no agent's work."
 type IssueEventDrive {
   "The drive's agent's name, as it was then."
   agentName: String!
@@ -3720,8 +3700,6 @@ type Issue {
   viewerPermissions: [String!]!
   "Whom it is shared with: the roles principals hold on the issue itself, by name. Whoever reads its repository's issues reads it too, and isn't listed. Null for a viewer without org.read."
   access: [IssueGrant!]
-  "What happened to it, oldest first; takes issues.read. A move between repositories names only those the viewer reads, as a link names only their branches."
-  activity: [IssueEvent!]! @visitor @deprecated(reason: "timeline reads its whole activity: what happened to it, beside its messages. Removed after 2027-01-31.")
   "The branches linked to it, those that fix it and those that are part of it, each with its verb: the live ones first, by repository and name. Takes issues.read, and lists only the branches of repositories the viewer reads."
   branches: [IssueBranch!]! @visitor
   "Its relations to the organization's other issues, by kind (BLOCKED_BY, BLOCKS, DUPLICATES, DUPLICATED_BY, RELATED) and then by the other issue's number; takes issues.read, and lists only the relations to issues the viewer reads."
@@ -3923,35 +3901,7 @@ type IssueRepository {
   name: String!
 }
 
-"Something that happened to an issue."
-type IssueEvent {
-  id: ID!
-  "issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started."
-  kind: String!
-  "Who did it; null once they are gone."
-  actor: IssuePrincipal
-  "The app the actor did it through, if they let one act as them; null for none."
-  app: App
-  at: Time!
-  "The fields an issue.changed changed."
-  changes: [IssueChange!]!
-  "Who set the status, for an issue.changed that changed it; null for other events."
-  statusOrigin: StatusOrigin
-  "What is behind an issue.changed that its branches made, or an epic's issues, and what happened to it; null for other events."
-  cause: IssueEventCause
-  "The branch an issue.branch_linked or issue.branch_unlinked names; null for the other kinds."
-  branch: IssueEventBranch
-  "The task an issue.task_started names; null for the other kinds. The event is left out for a viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work."
-  task: IssueEventTask
-  "The relation an issue.relation_added or issue.relation_removed names; null for the other kinds. The event is left out for a viewer who doesn't read the other issue. One to an issue deleted since shows only to viewers who read every issue of the organization."
-  relation: IssueEventRelation
-  "The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names; null for the other kinds. The event is left out for a visitor who may not open the artifact through the issue now."
-  artifact: IssueEventArtifact
-  "The drive an issue.drive_* is about; null for the other kinds. The event is left out for a visitor, who reads no agent's work."
-  drive: IssueEventDrive
-}
-
-"The artifact an event of an issue names."
+"The artifact an issue.artifact_added, issue.artifact_opened, issue.artifact_closed or issue.artifact_removed names. The event is left out for a visitor who may not open the artifact through the issue now."
 type IssueEventArtifact {
   id: ID!
   "Its title now; null once it isn't on the issue."
@@ -4000,7 +3950,7 @@ enum BranchEvent {
   STATUS_CHANGED
 }
 
-"The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue."
+"The relation an issue.relation_added or issue.relation_removed names, in the words of the event's issue, and the other issue. The event is left out for a viewer who doesn't read the other issue. One to an issue deleted since shows only to viewers who read every issue of the organization."
 type IssueEventRelation {
   kind: IssueRelationKind!
   "The other issue's number."
@@ -4011,7 +3961,7 @@ type IssueEventRelation {
   deleted: Boolean!
 }
 
-"The task an agent assignee started on an issue."
+"The task an issue.task_started names, which an agent assignee started on the issue. The event is left out for a viewer who doesn't read the task's repository, and for a visitor, who reads no agent's work."
 type IssueEventTask {
   "Its number among the organization's tasks."
   number: Int!
@@ -5536,7 +5486,7 @@ extend type User {
   joinRequests: [JoinRequest!]!
 }
 
-extend type Subscription {
+type Subscription {
   "The organizations the viewer belongs to, at once and then again each time the list changes: one created, joined, left, renamed or deleted elsewhere, or a role granted or revoked. Over WebSocket (graphql-transport-ws)."
   organizations: [Organization!]!
 }
@@ -6009,7 +5959,7 @@ extend type Issue {
 }
 
 extend type Repository {
-  "A page of the activity of one of the repository's branches or deliveries, read and filtered as Issue.timeline is: by branch, a branch's name as chat takes it; by archivedBranchID, an archived branch's ID; or by deliveryNumber, a delivery's number. Name it one way (BAD_USER_INPUT, subject.invalid otherwise). Null unless it is there; takes repo.read."
+  "A page of the activity of one of the repository's branches or deliveries, read and filtered as Issue.timeline is: by branch, a branch's name without refs/heads/, the live one, or else the one of that name archived last; by archivedBranchID, an archived branch's ID; or by deliveryNumber, a delivery's number. Name it one way (BAD_USER_INPUT, subject.invalid otherwise). Null unless it is there; takes repo.read."
   timeline(branch: String, archivedBranchID: ID, deliveryNumber: Int, types: [TimelineEntryType!], authors: [ID!], open: Boolean! = false, first: Int! = 30, after: String): TimelinePage @visitor
 }
 
@@ -6090,9 +6040,9 @@ type TimelineEntry {
   review: Review
 }
 
-"What an action or a change was. kind names it, and says which of the other fields it has. An issue's events have those of IssueEvent. Clients show a kind they don't know by its name."
+"What an action or a change was. kind names it, and says which of the other fields it has. Clients show a kind they don't know by its name."
 type TimelineEvent {
-  "On an issue, a kind of IssueEvent. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due."
+  "On an issue, issue.created, issue.imported, issue.changed, issue.branch_linked, issue.branch_unlinked, issue.relation_added, issue.relation_removed, issue.artifact_added, issue.artifact_opened, issue.artifact_closed, issue.artifact_removed, issue.drive_needs_you, issue.drive_approved, issue.drive_changes_asked, issue.drive_paused, issue.drive_resumed or issue.task_started. On a branch, issue.branch_linked, issue.branch_unlinked, branch.pushed, branch.merged, branch.delivered, branch.conflicted, branch.description_changed, branch.archived, branch.restored, branch.bypassed (a push past what main requires), auto_merge.changed, run.ended, check.ended, delivery.started or delivery.ended. On a delivery, delivery.queued, delivery.approved, delivery.started, delivery.root_ended, delivery.ended or delivery.retry_due."
   kind: String!
   "The fields an issue.changed changed."
   changes: [IssueChange!]
@@ -8745,16 +8695,12 @@ func (ec *executionContext) childFields_Issue(ctx context.Context, field graphql
 		return ec.fieldContext_Issue_viewerPermissions(ctx, field)
 	case "access":
 		return ec.fieldContext_Issue_access(ctx, field)
-	case "activity":
-		return ec.fieldContext_Issue_activity(ctx, field)
 	case "branches":
 		return ec.fieldContext_Issue_branches(ctx, field)
 	case "relations":
 		return ec.fieldContext_Issue_relations(ctx, field)
 	case "artifacts":
 		return ec.fieldContext_Issue_artifacts(ctx, field)
-	case "chat":
-		return ec.fieldContext_Issue_chat(ctx, field)
 	case "timeline":
 		return ec.fieldContext_Issue_timeline(ctx, field)
 	}
@@ -8871,38 +8817,6 @@ func (ec *executionContext) childFields_IssueEpic(ctx context.Context, field gra
 		return ec.fieldContext_IssueEpic_status(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type IssueEpic", field.Name)
-}
-
-func (ec *executionContext) childFields_IssueEvent(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-	switch field.Name {
-	case "id":
-		return ec.fieldContext_IssueEvent_id(ctx, field)
-	case "kind":
-		return ec.fieldContext_IssueEvent_kind(ctx, field)
-	case "actor":
-		return ec.fieldContext_IssueEvent_actor(ctx, field)
-	case "app":
-		return ec.fieldContext_IssueEvent_app(ctx, field)
-	case "at":
-		return ec.fieldContext_IssueEvent_at(ctx, field)
-	case "changes":
-		return ec.fieldContext_IssueEvent_changes(ctx, field)
-	case "statusOrigin":
-		return ec.fieldContext_IssueEvent_statusOrigin(ctx, field)
-	case "cause":
-		return ec.fieldContext_IssueEvent_cause(ctx, field)
-	case "branch":
-		return ec.fieldContext_IssueEvent_branch(ctx, field)
-	case "task":
-		return ec.fieldContext_IssueEvent_task(ctx, field)
-	case "relation":
-		return ec.fieldContext_IssueEvent_relation(ctx, field)
-	case "artifact":
-		return ec.fieldContext_IssueEvent_artifact(ctx, field)
-	case "drive":
-		return ec.fieldContext_IssueEvent_drive(ctx, field)
-	}
-	return nil, fmt.Errorf("no field named %q was found under type IssueEvent", field.Name)
 }
 
 func (ec *executionContext) childFields_IssueEventArtifact(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -10827,8 +10741,6 @@ func (ec *executionContext) childFields_Repository(ctx context.Context, field gr
 		return ec.fieldContext_Repository_summary(ctx, field)
 	case "artifacts":
 		return ec.fieldContext_Repository_artifacts(ctx, field)
-	case "chat":
-		return ec.fieldContext_Repository_chat(ctx, field)
 	case "branches":
 		return ec.fieldContext_Repository_branches(ctx, field)
 	case "branch":

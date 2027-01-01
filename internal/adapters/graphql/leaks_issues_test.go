@@ -98,7 +98,7 @@ func visitorsReadIssueArtifacts(t *testing.T, s *leakStack) {
 			SELECT i.created_by, i.org_id, 'issue.artifact_added', i.id, jsonb_build_object('artifactID', $1::text)
 			FROM issues i JOIN organizations o ON o.id = i.org_id WHERE o.slug = 'acme' AND i.number = $2`, on.artifactID, on.number)
 	}
-	document := acme(`issue(number: 1) { artifacts { title readable } activity { artifact { title } } } open: artifact(id: "` + openArtifactID +
+	document := acme(`issue(number: 1) { artifacts { title readable } timeline { entries { event { artifact { title } } } } } open: artifact(id: "` + openArtifactID +
 		`") { title } closed: artifact(id: "` + closedArtifactID + `") { title }`)
 	opened := []any{map[string]any{"title": "Open", "readable": true}}
 	for caller, want := range map[string]struct {
@@ -114,9 +114,9 @@ func visitorsReadIssueArtifacts(t *testing.T, s *leakStack) {
 	} {
 		got := s.query(t, caller, document)
 		named := 0
-		events, _ := lookup(got.Data, "organization", "issue", "activity").([]any) // no activity reads as none
+		events, _ := lookup(got.Data, "organization", "issue", "timeline", "entries").([]any) // no activity reads as none
 		for _, e := range events {
-			if lookup(e, "artifact") != nil {
+			if lookup(e, "event", "artifact") != nil {
 				named++
 			}
 		}
@@ -167,9 +167,9 @@ func issuesReads(s *leakStack) []read {
 		{document: `{ organization(slug: "globex") { issue(number: 1) { number } } }`, path: in("issue"), hidden: true},
 	}
 	for number, hidden := range map[string]bool{"1": false, "2": false, "4": true, "6": true} {
-		cases = append(cases, read{document: issue(number, `number activity { kind } branches { name } relations { kind }`), path: in("issue", "number"),
+		cases = append(cases, read{document: issue(number, `number timeline { entries { id } } branches { name } relations { kind }`), path: in("issue", "number"),
 			hidden: hidden})
 	}
 	return append(cases, read{document: issue("2", `branches { name }`), path: in("issue", "branches", "1", "name")},
-		read{document: issue("1", `activity { kind }`), path: in("issue", "activity", "0", "kind")})
+		read{document: issue("1", `timeline { entries { event { kind } } }`), path: in("issue", "timeline", "entries", "0", "event", "kind")})
 }

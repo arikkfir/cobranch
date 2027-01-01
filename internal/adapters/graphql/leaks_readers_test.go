@@ -20,10 +20,10 @@ const whispered = "Between us: the merger closes on Friday"
 
 // whisperedIn is an activity whose chat holds a message for some beside its messages for everyone: how a change of its
 // chat's names it, a change's name with the kind of chat it is of, how a repository's reads name it, "" for an issue's,
-// and the subscriptions that follow it.
+// and the subscription that follows it.
 type whisperedIn struct {
 	subject, kind, named string
-	updates, timeline    string
+	subscription         string
 }
 
 // whisperedInAll are website's feature, its archived branch old, ACME-2 and a delivery of website's.
@@ -33,10 +33,10 @@ func whisperedInAll(t *testing.T, s *leakStack) map[string]whisperedIn {
 	delivery := fmt.Sprintf("%d", s.Delivery(t, stacktest.Website, "main", "a"))
 	of, issue := `repositoryID: `+websiteID+`, `, `organizationID: `+acmeID+`, number: 2`
 	return map[string]whisperedIn{
-		"branch":          {of + branch, "", branch, "chatUpdates", "timelineUpdates"},
-		"archived branch": {of + archived, "", archived, "chatUpdates", "timelineUpdates"},
-		"issue":           {issue, "Issue", "", "issueChatUpdates", "issueTimelineUpdates"},
-		"delivery":        {of + `number: ` + delivery, "Delivery", `deliveryNumber: ` + delivery, "", "timelineUpdates"},
+		"branch":          {of + branch, "", branch, "timelineUpdates"},
+		"archived branch": {of + archived, "", archived, "timelineUpdates"},
+		"issue":           {issue, "Issue", "", "issueTimelineUpdates"},
+		"delivery":        {of + `number: ` + delivery, "Delivery", `deliveryNumber: ` + delivery, "timelineUpdates"},
 	}
 }
 
@@ -48,7 +48,7 @@ func (a whisperedIn) followed() string {
 	return a.subject
 }
 
-// reads are the documents that read a's chat, its activity, each filtered and counted, and what else tells of either.
+// reads are the documents that read a's activity, filtered and counted, and what else tells of it.
 func (a whisperedIn) reads() []string {
 	const thread = `id version resolvedAt messages { id body version author { id } readers { id } }`
 	const page = ` { entries { id type at thread { ` + thread + ` } } nextCursor counts { keptCount openCommentCount types { type entryCount } authors { author { id } entryCount } } }`
@@ -59,13 +59,6 @@ func (a whisperedIn) reads() []string {
 	var out []string
 	for _, filter := range []string{`first: 100`, `first: 1`, `types: [MESSAGE]`, `authors: ["` + stacktest.Max.String() + `"]`} {
 		out = append(out, in(`timeline(`+strings.TrimPrefix(args+", "+filter, ", ")+`)`+page))
-	}
-	if a.kind != "Delivery" {
-		chat := `chat`
-		if args != "" {
-			chat += `(` + args + `)`
-		}
-		out = append(out, in(chat+` { nextCursor updatesCursor threads { `+thread+` } }`))
 	}
 	return append(out, acme(object+` { id }  activity { nextCursor activity { id kind } } tasks { tasks { id number title } }`))
 }
@@ -139,7 +132,7 @@ func TestMessagesForSomeLeaveNoTrace(t *testing.T) {
 	}
 }
 
-// TestMessagesForSomeReachNoOtherFollower checks that whoever follows a chat or an activity live is sent no message for
+// TestMessagesForSomeReachNoOtherFollower checks that whoever follows an activity live is sent no message for
 // others, nor the thread of one, and those it names are.
 func TestMessagesForSomeReachNoOtherFollower(t *testing.T) {
 	t.Parallel()
@@ -149,25 +142,20 @@ func TestMessagesForSomeReachNoOtherFollower(t *testing.T) {
 	defer srv.Close()
 	for name, a := range whisperedInAll(t, s) {
 		thread := s.changed(t, "olivia", a.change("start ChatThread", `input: {body: "For everyone"}`, ` { id }`))
-		subscriptions := map[string]string{a.timeline: `(` + a.followed() + `, updatesCursor: %q) { entry { thread { id messages { body } } } }`}
-		if a.updates != "" {
-			subscriptions[a.updates] = `(` + a.subject + `, updatesCursor: %q) { thread { id } message { body } }`
-		}
-		for subscription, selection := range subscriptions {
-			t.Run(name+" "+subscription, func(t *testing.T) {
-				postgrestest.Settle(t, s.Pool)
-				followers := map[string]*wsClient{}
-				for _, caller := range []string{"olivia", "nia", "gwen"} {
-					followers[caller] = s.follower(t, srv.URL, caller, `subscription { `+subscription+fmt.Sprintf(selection, s.cursor(t, caller, a, subscription))+` }`)
-				}
-				s.changed(t, "max", a.change("start ChatThread", fmt.Sprintf(`input: {body: %q, readerIDs: [%q]}`, whispered, stacktest.Gwen), ` { id }`))
-				last := "Last, to " + name + " by " + subscription
-				s.changed(t, "max", a.change("post ChatMessage", `threadID: "`+thread+`", input: {body: "`+last+`"}`, ` { id }`))
-				for caller, c := range followers {
-					c.checkSent(caller, c.readUntil(last), thread, caller == "gwen")
-				}
-			})
-		}
+		t.Run(name, func(t *testing.T) {
+			postgrestest.Settle(t, s.Pool)
+			followers := map[string]*wsClient{}
+			for _, caller := range []string{"olivia", "nia", "gwen"} {
+				followers[caller] = s.follower(t, srv.URL, caller, `subscription { `+a.subscription+`(`+a.followed()+
+					`, updatesCursor: "`+s.cursor(t, caller, a)+`") { entry { thread { id messages { body } } } } }`)
+			}
+			s.changed(t, "max", a.change("start ChatThread", fmt.Sprintf(`input: {body: %q, readerIDs: [%q]}`, whispered, stacktest.Gwen), ` { id }`))
+			last := "Last, to " + name
+			s.changed(t, "max", a.change("post ChatMessage", `threadID: "`+thread+`", input: {body: "`+last+`"}`, ` { id }`))
+			for caller, c := range followers {
+				c.checkSent(caller, c.readUntil(last), thread, caller == "gwen")
+			}
+		})
 	}
 }
 
@@ -210,21 +198,15 @@ func (c *wsClient) readUntil(last string) []string {
 	}
 }
 
-// cursor is where the updates that subscription sends of a stand now for caller.
-func (s *leakStack) cursor(t *testing.T, caller string, a whisperedIn, subscription string) string {
+// cursor is where the updates of a's timeline stand now for caller.
+func (s *leakStack) cursor(t *testing.T, caller string, a whisperedIn) string {
 	t.Helper()
-	field := "chat"
-	if subscription == a.timeline {
-		field = "timeline"
-	}
-	document, object := field+`(first: 1) { updatesCursor }`, "issue"
-	if a.kind == "Issue" {
-		document = acme(`issue(number: 2) { ` + document + ` }`)
-	} else {
-		document, object = website(field+`(`+a.named+`) { updatesCursor }`), "repository"
+	document, object := acme(`issue(number: 2) { timeline { updatesCursor } }`), "issue"
+	if a.kind != "Issue" {
+		document, object = website(`timeline(`+a.named+`) { updatesCursor }`), "repository"
 	}
 	got := s.query(t, caller, document)
-	cursor, ok := lookup(got.Data, "organization", object, field, "updatesCursor").(string)
+	cursor, ok := lookup(got.Data, "organization", object, "timeline", "updatesCursor").(string)
 	if !ok {
 		t.Fatalf("%s: %+v, want a cursor", document, got)
 	}

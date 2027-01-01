@@ -364,21 +364,6 @@ const (
 	chatListsSunset      = "Sun, 31 Jan 2027 00:00:00 GMT"
 )
 
-// ListChatThreads lists a page of a branch's chat, and links the next: deprecated for ListBranchTimeline.
-func (a api) ListChatThreads(ctx context.Context, req chatsapi.ListChatThreadsRequestObject) (chatsapi.ListChatThreadsResponseObject, error) {
-	v, subj, err := a.chat(ctx, req.Org, req.Repo, req.BranchName)
-	if err != nil {
-		return nil, err
-	}
-	deprecation, sunset := chatListsDeprecation, chatListsSunset
-	out := chatsapi.ListChatThreads200JSONResponse{Headers: chatsapi.ListChatThreads200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
-	out.Body.Threads, out.Body.UpdatesCursor, out.Headers.Link, err = a.chatPage(ctx, v, subj, req.Params.Cursor, req.Params.Limit)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // StartChatThread starts a thread on a branch's chat for the viewer.
 func (a api) StartChatThread(ctx context.Context, req chatsapi.StartChatThreadRequestObject) (chatsapi.StartChatThreadResponseObject, error) {
 	v, subj, err := a.chat(ctx, req.Org, req.Repo, req.BranchName)
@@ -473,23 +458,6 @@ func (a api) DeleteChatMessage(ctx context.Context, req chatsapi.DeleteChatMessa
 		return nil, err
 	}
 	return chatsapi.DeleteChatMessage204Response{}, nil
-}
-
-// ListChatUpdates lists the changes to a branch's chat after a cursor, waiting for one when there is none yet:
-// deprecated for ListBranchTimelineUpdates.
-func (a api) ListChatUpdates(ctx context.Context, req chatsapi.ListChatUpdatesRequestObject) (chatsapi.ListChatUpdatesResponseObject, error) {
-	v, subj, err := a.chat(ctx, req.Org, req.Repo, req.BranchName)
-	if err != nil {
-		return nil, err
-	}
-	updates, after, err := a.chatUpdates(ctx, v, subj, req.Params.UpdatesCursor, req.Params.WaitSeconds)
-	if err != nil {
-		return nil, err
-	}
-	deprecation, sunset := chatListsDeprecation, chatListsSunset
-	out := chatsapi.ListChatUpdates200JSONResponse{Headers: chatsapi.ListChatUpdates200ResponseHeaders{Deprecation: &deprecation, Sunset: &sunset}}
-	out.Body.Updates, out.Body.UpdatesCursor = updates, after
-	return out, nil
 }
 
 // versionMatch is the version of a thread, a message, an agent or a task that If-Match names, anyVersion for *: a

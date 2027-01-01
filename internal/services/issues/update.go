@@ -268,30 +268,10 @@ func (s *Service) DeleteOfRepository(ctx context.Context, v Viewer, orgID, repoI
 	return nil
 }
 
-// Activity lists what happened to one of the organization's issues, oldest first; it takes issues.read. A change of
-// its repository names only the repositories v reads, and a relation shows only when v reads the other issue. A change
-// of its epic names only the epics v reads. An artifact is named while it is on the issue, and an outsider reads the
-// events of the artifacts they may read alone.
-func (s *Service) Activity(ctx context.Context, v Viewer, orgID uuid.UUID, number int) ([]Event, error) {
-	ctx, span := tracer.Start(ctx, "issues.Service.Activity")
-	defer span.End()
-	span.SetAttributes(attribute.String("cobranch.organization.id", orgID.String()), attribute.Int("cobranch.issue.number", number))
-	issue, err := s.get(ctx, v, orgID, number)
-	if err != nil {
-		return nil, recordFailure(span, "reading the issue's activity", err)
-	}
-	events, err := s.store.Activity(ctx, issue.ID)
-	if err == nil {
-		events, err = s.visible(ctx, v, issue, events)
-	}
-	if err != nil {
-		return nil, recordFailure(span, "reading the issue's activity", err)
-	}
-	return events, nil
-}
-
-// VisibleEvents is events, which happened to one of the organization's issues, as Activity shows them to v, without
-// those it leaves out; it takes issues.read. The issue's timeline shows its events by it.
+// VisibleEvents is events, which happened to one of the organization's issues, as v may see them; it takes issues.read.
+// The issue's timeline shows its events by it. A change of the issue's repository names only the repositories v reads,
+// and a relation shows only when v reads the other issue. A change of its epic names only the epics v reads. An
+// artifact is named while it is on the issue, and an outsider reads the events of the artifacts they may read alone.
 func (s *Service) VisibleEvents(ctx context.Context, v Viewer, orgID uuid.UUID, number int, events []Event) ([]Event, error) {
 	ctx, span := tracer.Start(ctx, "issues.Service.VisibleEvents")
 	defer span.End()

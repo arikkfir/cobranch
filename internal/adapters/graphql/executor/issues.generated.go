@@ -18,39 +18,15 @@ import (
 
 type IssueResolver interface {
 	Access(ctx context.Context, obj *models.Issue) ([]*models.IssueGrant, error)
-	Activity(ctx context.Context, obj *models.Issue) ([]*models.IssueEvent, error)
 	Branches(ctx context.Context, obj *models.Issue) ([]*models.IssueBranch, error)
 	Relations(ctx context.Context, obj *models.Issue) ([]*models.IssueRelation, error)
 	Artifacts(ctx context.Context, obj *models.Issue) ([]*models.IssueArtifact, error)
-	Chat(ctx context.Context, obj *models.Issue, first int, after *string) (*models.ChatPage, error)
 	Timeline(ctx context.Context, obj *models.Issue, types []models.TimelineEntryType, authors []string, open bool, first int, after *string) (*models.TimelinePage, error)
 }
 
 // endregion ************************** generated!.gotpl **************************
 
 // region    ***************************** args.gotpl *****************************
-
-func (ec *executionContext) field_Issue_chat_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "first",
-		func(ctx context.Context, v any) (int, error) {
-			return ec.unmarshalNInt2int(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["first"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "after",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["after"] = arg1
-	return args, nil
-}
 
 func (ec *executionContext) field_Issue_timeline_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
@@ -1029,38 +1005,6 @@ func (ec *executionContext) fieldContext_Issue_access(_ context.Context, field g
 	return fc, nil
 }
 
-func (ec *executionContext) _Issue_activity(ctx context.Context, field graphql.CollectedField, obj *models.Issue) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Issue_activity(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Issue().Activity(ctx, obj)
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v []*models.IssueEvent) graphql.Marshaler {
-			return ec.marshalNIssueEvent2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEventᚄ(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Issue_activity(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Issue",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_IssueEvent(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _Issue_branches(ctx context.Context, field graphql.CollectedField, obj *models.Issue) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1153,50 +1097,6 @@ func (ec *executionContext) fieldContext_Issue_artifacts(_ context.Context, fiel
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_IssueArtifact(ctx, field)
 		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Issue_chat(ctx context.Context, field graphql.CollectedField, obj *models.Issue) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Issue_chat(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Issue().Chat(ctx, obj, fc.Args["first"].(int), fc.Args["after"].(*string))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.ChatPage) graphql.Marshaler {
-			return ec.marshalNChatPage2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐChatPage(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Issue_chat(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Issue",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_ChatPage(ctx, field)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Issue_chat_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
 	}
 	return fc, nil
 }
@@ -2052,386 +1952,6 @@ func (ec *executionContext) _IssueEpic_status(ctx context.Context, field graphql
 }
 func (ec *executionContext) fieldContext_IssueEpic_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("IssueEpic", field, false, false, "IssueStatus")
-}
-
-func (ec *executionContext) _IssueEvent_id(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNID2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("IssueEvent", field, false, false, "ID")
-}
-
-func (ec *executionContext) _IssueEvent_kind(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_kind(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Kind, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("IssueEvent", field, false, false, "String")
-}
-
-func (ec *executionContext) _IssueEvent_actor(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_actor(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Actor, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.IssuePrincipal) graphql.Marshaler {
-			return ec.marshalOIssuePrincipal2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssuePrincipal(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_actor(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "IssueEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_IssuePrincipal(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _IssueEvent_app(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_app(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.App, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.App) graphql.Marshaler {
-			return ec.marshalOApp2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐApp(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_app(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "IssueEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_App(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _IssueEvent_at(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_at(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.At, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v time.Time) graphql.Marshaler {
-			return ec.marshalNTime2timeᚐTime(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_at(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("IssueEvent", field, false, false, "Time")
-}
-
-func (ec *executionContext) _IssueEvent_changes(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_changes(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Changes, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v []*models.IssueChange) graphql.Marshaler {
-			return ec.marshalNIssueChange2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueChangeᚄ(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_changes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "IssueEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_IssueChange(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _IssueEvent_statusOrigin(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_statusOrigin(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.StatusOrigin, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.StatusOrigin) graphql.Marshaler {
-			return ec.marshalOStatusOrigin2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐStatusOrigin(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_statusOrigin(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("IssueEvent", field, false, false, "StatusOrigin")
-}
-
-func (ec *executionContext) _IssueEvent_cause(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_cause(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Cause, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.IssueEventCause) graphql.Marshaler {
-			return ec.marshalOIssueEventCause2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEventCause(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_cause(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "IssueEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_IssueEventCause(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _IssueEvent_branch(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_branch(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Branch, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.IssueEventBranch) graphql.Marshaler {
-			return ec.marshalOIssueEventBranch2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEventBranch(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_branch(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "IssueEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_IssueEventBranch(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _IssueEvent_task(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_task(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Task, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.IssueEventTask) graphql.Marshaler {
-			return ec.marshalOIssueEventTask2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEventTask(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_task(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "IssueEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_IssueEventTask(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _IssueEvent_relation(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_relation(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Relation, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.IssueEventRelation) graphql.Marshaler {
-			return ec.marshalOIssueEventRelation2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEventRelation(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_relation(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "IssueEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_IssueEventRelation(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _IssueEvent_artifact(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_artifact(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Artifact, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.IssueEventArtifact) graphql.Marshaler {
-			return ec.marshalOIssueEventArtifact2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEventArtifact(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_artifact(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "IssueEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_IssueEventArtifact(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _IssueEvent_drive(ctx context.Context, field graphql.CollectedField, obj *models.IssueEvent) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IssueEvent_drive(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Drive, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.IssueEventDrive) graphql.Marshaler {
-			return ec.marshalOIssueEventDrive2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEventDrive(ctx, selections, v)
-		},
-		true,
-		false,
-	)
-}
-func (ec *executionContext) fieldContext_IssueEvent_drive(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "IssueEvent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_IssueEventDrive(ctx, field)
-		},
-	}
-	return fc, nil
 }
 
 func (ec *executionContext) _IssueEventArtifact_id(ctx context.Context, field graphql.CollectedField, obj *models.IssueEventArtifact) (ret graphql.Marshaler) {
@@ -5724,12 +5244,6 @@ func (ec *executionContext) _Issue(ctx context.Context, sel ast.SelectionSet, ob
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Issue_access(ctx, field, obj)
 				})
-		case "activity":
-			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
-				true, true,
-				func(ctx context.Context) graphql.Marshaler {
-					return ec._Issue_activity(ctx, field, obj)
-				})
 		case "branches":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
 				true, true,
@@ -5747,12 +5261,6 @@ func (ec *executionContext) _Issue(ctx context.Context, sel ast.SelectionSet, ob
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Issue_artifacts(ctx, field, obj)
-				})
-		case "chat":
-			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
-				true, true,
-				func(ctx context.Context) graphql.Marshaler {
-					return ec._Issue_chat(ctx, field, obj)
 				})
 		case "timeline":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
@@ -6068,99 +5576,6 @@ func (ec *executionContext) _IssueEpic(ctx context.Context, sel ast.SelectionSet
 		case "status":
 			out.Values[i] = ec._IssueEpic_status(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var issueEventImplementors = []string{"IssueEvent"}
-
-func (ec *executionContext) _IssueEvent(ctx context.Context, sel ast.SelectionSet, obj *models.IssueEvent) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, issueEventImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("IssueEvent")
-		case "id":
-			out.Values[i] = ec._IssueEvent_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "kind":
-			out.Values[i] = ec._IssueEvent_kind(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "actor":
-			out.Values[i] = ec._IssueEvent_actor(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "app":
-			out.Values[i] = ec._IssueEvent_app(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "at":
-			out.Values[i] = ec._IssueEvent_at(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "changes":
-			out.Values[i] = ec._IssueEvent_changes(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "statusOrigin":
-			out.Values[i] = ec._IssueEvent_statusOrigin(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "cause":
-			out.Values[i] = ec._IssueEvent_cause(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "branch":
-			out.Values[i] = ec._IssueEvent_branch(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "task":
-			out.Values[i] = ec._IssueEvent_task(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "relation":
-			out.Values[i] = ec._IssueEvent_relation(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "artifact":
-			out.Values[i] = ec._IssueEvent_artifact(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
-				out.Invalids++
-			}
-		case "drive":
-			out.Values[i] = ec._IssueEvent_drive(ctx, field, obj)
-			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -7366,22 +6781,6 @@ func (ec *executionContext) marshalNIssueBranch2ᚖcobranchᚗdevᚋinternalᚋa
 	return ec._IssueBranch(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNIssueChange2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueChangeᚄ(ctx context.Context, sel ast.SelectionSet, v []*models.IssueChange) graphql.Marshaler {
-	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
-		fc := graphql.GetFieldContext(ctx)
-		fc.Result = &v[i]
-		return ec.marshalNIssueChange2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueChange(ctx, sel, v[i])
-	})
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
 func (ec *executionContext) marshalNIssueChange2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueChange(ctx context.Context, sel ast.SelectionSet, v *models.IssueChange) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "IssueChange!")
@@ -7421,30 +6820,6 @@ func (ec *executionContext) unmarshalNIssueEstimate2cobranchᚗdevᚋinternalᚋ
 
 func (ec *executionContext) marshalNIssueEstimate2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEstimate(ctx context.Context, sel ast.SelectionSet, v models.IssueEstimate) graphql.Marshaler {
 	return v
-}
-
-func (ec *executionContext) marshalNIssueEvent2ᚕᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEventᚄ(ctx context.Context, sel ast.SelectionSet, v []*models.IssueEvent) graphql.Marshaler {
-	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
-		fc := graphql.GetFieldContext(ctx)
-		fc.Result = &v[i]
-		return ec.marshalNIssueEvent2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEvent(ctx, sel, v[i])
-	})
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
-func (ec *executionContext) marshalNIssueEvent2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueEvent(ctx context.Context, sel ast.SelectionSet, v *models.IssueEvent) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "IssueEvent!")
-		return graphql.Null
-	}
-	return ec._IssueEvent(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNIssueFilterMatch2cobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐIssueFilterMatch(ctx context.Context, v any) (models.IssueFilterMatch, error) {

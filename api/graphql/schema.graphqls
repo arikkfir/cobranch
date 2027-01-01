@@ -250,7 +250,7 @@ extend type User {
   joinRequests: [JoinRequest!]!
 }
 
-extend type Subscription {
+type Subscription {
   "The organizations the viewer belongs to, at once and then again each time the list changes: one created, joined, left, renamed or deleted elsewhere, or a role granted or revoked. Over WebSocket (graphql-transport-ws)."
   organizations: [Organization!]!
 }

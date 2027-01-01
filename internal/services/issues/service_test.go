@@ -3,6 +3,7 @@ package issues_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -33,6 +34,19 @@ type fixture struct {
 	olivia, max, gwen, nia issues.Viewer
 	tom                    issues.Viewer
 	website, secret        repos.Repository
+}
+
+// visibleEvents is what happened to Acme's issue of the number, oldest first, as v sees it in the issue's timeline.
+func (f *fixture) visibleEvents(ctx context.Context, v issues.Viewer, number int) ([]issues.Event, error) {
+	issue, err := f.store.Get(ctx, f.acme.ID, number)
+	if err != nil {
+		return nil, fmt.Errorf("finding the issue: %w", err)
+	}
+	events, err := f.service.VisibleEvents(ctx, v, f.acme.ID, number, f.store.RecordedEvents(issue.ID))
+	if err != nil {
+		return nil, fmt.Errorf("reading its events: %w", err)
+	}
+	return events, nil
 }
 
 func user(name string) issues.Viewer {
@@ -248,9 +262,9 @@ func TestUpdate(t *testing.T) {
 		got.Estimate != issues.EstimateM || got.Assignee != nil || got.Repository == nil || got.Version != 2 {
 		t.Fatalf("Update() = %+v, %v", got, err)
 	}
-	activity, err := f.service.Activity(ctx, f.max, f.acme.ID, 1)
+	activity, err := f.visibleEvents(ctx, f.max, 1)
 	if err != nil || len(activity) != 2 {
-		t.Fatalf("Activity() = %+v, %v", activity, err)
+		t.Fatalf("the events = %+v, %v", activity, err)
 	}
 	var fields []string
 	for _, c := range activity[1].Changes {
@@ -259,7 +273,7 @@ func TestUpdate(t *testing.T) {
 	if !slices.Equal(fields, []string{"title", "status", "estimate", "assignee", "repository"}) || activity[1].Changes[1].From != "backlog" ||
 		activity[1].Changes[2].From != "none" || activity[1].Changes[2].To != "m" || activity[1].Changes[3].From != "Max" ||
 		activity[1].Changes[4].From != "docs" || activity[1].Changes[4].To != "website" {
-		t.Errorf("Activity()'s changes = %+v", activity[1].Changes)
+		t.Errorf("the events' changes = %+v", activity[1].Changes)
 	}
 
 	if _, err := f.service.Update(ctx, f.max, f.acme.ID, 1, issues.Patch{Title: &title, Version: 1}); !errors.Is(err, issues.ErrChanged) {
@@ -311,13 +325,13 @@ func TestActivityHidesRepositories(t *testing.T) {
 	for _, task := range []issues.EventTask{{Number: 1, RepoID: f.secret.ID}, {Number: 2, RepoID: f.website.ID, Branch: "feature/x"}, {Number: 3}} {
 		f.store.Events[issue.ID] = append(f.store.Events[issue.ID], issues.Event{ID: uuid.New(), Kind: "issue.task_started", At: time.Now(), Task: &task})
 	}
-	activity, err := f.service.Activity(ctx, f.max, f.acme.ID, 1)
+	activity, err := f.visibleEvents(ctx, f.max, 1)
 	if err != nil || len(activity) != 4 || activity[1].Changes[0].From != "" || activity[1].Changes[0].To != "website" ||
 		activity[2].Task.Number != 2 || activity[3].Task.Number != 3 {
-		t.Errorf("Max's Activity() = %+v, %v; want the move from a repository he doesn't read to website, then tasks 2 and 3", activity, err)
+		t.Errorf("Max's events = %+v, %v; want the move from a repository he doesn't read to website, then tasks 2 and 3", activity, err)
 	}
-	if activity, err := f.service.Activity(ctx, f.olivia, f.acme.ID, 1); err != nil || len(activity) != 5 {
-		t.Errorf("Olivia's Activity() = %+v, %v; want every task's start", activity, err)
+	if activity, err := f.visibleEvents(ctx, f.olivia, 1); err != nil || len(activity) != 5 {
+		t.Errorf("Olivia's events = %+v, %v; want every task's start", activity, err)
 	}
 }
 

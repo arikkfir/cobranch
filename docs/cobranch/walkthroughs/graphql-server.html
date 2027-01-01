@@ -47,7 +47,7 @@
   <span class="eyebrow">Live</span>
   <h2>Subscriptions ride PostgreSQL's NOTIFY</h2>
   <div class="fig"><svg class="dg" id="d2"></svg></div>
-  <p class="cap">The three subscriptions are <code>chatUpdates</code>, <code>issueChatUpdates</code> and <code>conversationUpdates</code>. Each server keeps one listening connection outside its pool (<code>postgres.ListenChats</code>); a lost connection wakes every watcher, since it may have missed some. The REST API's long poll uses the same hub.</p>
+  <p class="cap">The chats' subscriptions are <code>timelineUpdates</code>, <code>issueTimelineUpdates</code> and <code>conversationUpdates</code>. Each server keeps one listening connection outside its pool (<code>postgres.ListenChats</code>); a lost connection wakes every watcher, since it may have missed some. The REST API's long poll uses the same hub.</p>
 </section>
 
 <section>
@@ -77,7 +77,7 @@ flow("d1",[[["c","act","API client"]],
  [["pg","store","PostgreSQL","postgresql"],["git","adp","git-server","git-server"]]],
  [["c","m"],["m","g"],["m","p"],["m","w"],["g","x"],["p","x"],["w","x"],["x","r"],["r","svc"],["svc","pg"],["svc","git"]],{w:175,gap:30});
 seq("d2",[["Writer (any server)","adp"],["PostgreSQL","store","postgresql"],["ChatHub","adp"],["chats.Service","svc"],["Subscriber","act"]],[
- [4,3,"subscribe chatUpdates(after: cursor)"],[3,2,"Watch(subject)"],[0,1,"insert a message; pg_notify('cobranch_chats', subject)"],[1,2,"notification on the hub's own connection"],
+ [4,3,"subscribe conversationUpdates(updatesCursor)"],[3,2,"Watch(subject)"],[0,1,"insert a message; pg_notify('cobranch_chats', subject)"],[1,2,"notification on the hub's own connection"],
  [2,3,"wake the subject's watchers"],[3,1,"read updates after the cursor"],[3,4,"ChatUpdate, with the next cursor",1]]);
 const R=[["code",764],["agents",402],["schema (viewer, orgs, tokens)",350],["issues",312],["artifacts",211],["environments",208],["chats",193],["jobs",186],["mirrors",256],["usage",122],["repositories",105],["secrets",69],["conversations",45]];
 const hb=document.getElementById("hb");

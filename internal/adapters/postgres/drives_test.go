@@ -257,10 +257,11 @@ func (f *driveFixture) checkFirstPlan(t *testing.T, d issues.Drive) issues.Plan 
 func (f *driveFixture) checkRecord(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
-	events, err := f.issues.Activity(ctx, f.person, f.acme.ID, 1)
+	issue, err := f.is.Get(ctx, f.acme.ID, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
+	events := issueEvents(t, f.pool, f.acme.ID, issue.ID)
 	var told []issues.EventDrive
 	for _, e := range events {
 		if e.Drive != nil {

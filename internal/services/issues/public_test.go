@@ -123,8 +123,8 @@ func TestReadingAPublicRepositorysIssue(t *testing.T) {
 			if !failed(t, "Get", err, tc.want) && issue.Number != tc.number {
 				t.Fatalf("Get = %d, want %d", issue.Number, tc.number)
 			}
-			_, err = f.service.Activity(ctx, tc.viewer, f.acme.ID, tc.number)
-			failed(t, "Activity", err, tc.want)
+			_, err = f.visibleEvents(ctx, tc.viewer, tc.number)
+			failed(t, "VisibleEvents", err, tc.want)
 			_, err = f.service.Branches(ctx, tc.viewer, f.acme.ID, tc.number)
 			failed(t, "Branches", err, tc.want)
 		})

@@ -15,9 +15,8 @@ const (
 )
 
 // TestVisitorsReadChats checks what a visitor, and someone signed in who belongs to neither organization, read of chats
-// through the API: those of website's branches, live and archived, and of the issues attached to it, with their
-// updates, but not handbook's, nor those of issues attached to handbook or to no repository, nor Globex's; and that
-// they post in none.
+// through the API: the threads of website's branches and of the issues attached to it, but not handbook's, nor those of
+// issues attached to handbook or to no repository, nor Globex's; and that they post in none.
 func TestVisitorsReadChats(t *testing.T) {
 	t.Parallel()
 	s := newLeakStack(t)
@@ -27,13 +26,11 @@ func TestVisitorsReadChats(t *testing.T) {
 	feature, old := websitePath+"/branches/feature/chat", websitePath+"/archived-branches/"+s.archived.Old.String()+"/chat"
 	issue := acme + "/issues/2/chat"
 	cases := []leak{
-		read(feature), read(feature + "/threads/" + thread.String()), read(feature + "/threads/" + thread.String() + "/messages/" + message.String()),
-		read(feature + "/updates?updatesCursor=0"), read(old), read(old + "/updates?updatesCursor=0"),
-		read(issue), read(issue + "/threads/" + issueThread), read(issue + "/threads/" + issueThread + "/messages/" + issueMessage),
-		read(issue + "/updates?updatesCursor=0"), read(acme + "/issues/3/chat"),
-		hidden(handbookPath + "/branches/main/chat"), hidden(handbookPath + "/branches/main/chat/threads/" + handbookThread.String()),
-		hidden(handbookPath + "/branches/main/chat/updates?updatesCursor=0"), hidden(acme + "/issues/4/chat"), hidden(acme + "/issues/4/chat/updates?updatesCursor=0"),
-		hidden(acme + "/issues/6/chat"), hidden("/v1/orgs/globex/issues/1/chat"),
+		read(feature + "/threads/" + thread.String()), read(feature + "/threads/" + thread.String() + "/messages/" + message.String()),
+		read(issue + "/threads/" + issueThread), read(issue + "/threads/" + issueThread + "/messages/" + issueMessage),
+		hidden(handbookPath + "/branches/main/chat/threads/" + handbookThread.String()),
+		hidden(acme + "/issues/4/chat/threads/" + issueThread), hidden(acme + "/issues/6/chat/threads/" + issueThread),
+		hidden("/v1/orgs/globex/issues/1/chat/threads/" + issueThread),
 	}
 	for _, chat := range []string{feature, old, issue} {
 		threadPath := chat + "/threads/" + issueThread
@@ -42,10 +39,10 @@ func TestVisitorsReadChats(t *testing.T) {
 	}
 	s.check(t, cases)
 	t.Run("a visitor reads a chat's messages", func(t *testing.T) {
-		var page struct{ Threads []chatsapi.ChatThread }
-		decodeInto(t, s.call("anyone", http.MethodGet, issue), &page)
-		if len(page.Threads) != 1 || page.Threads[0].Messages == nil || len(*page.Threads[0].Messages) != 2 {
-			t.Errorf("threads %+v, want the seeded comment and its two messages", page.Threads)
+		var seeded chatsapi.ChatThread
+		decodeInto(t, s.call("anyone", http.MethodGet, issue+"/threads/"+issueThread), &seeded)
+		if seeded.Messages == nil || len(*seeded.Messages) != 2 {
+			t.Errorf("thread %+v, want the seeded comment and its two messages", seeded)
 		}
 	})
 	t.Run("but not the task a message asked an agent for", func(t *testing.T) {

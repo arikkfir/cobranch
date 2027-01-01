@@ -7,21 +7,9 @@ package graphql
 
 import (
 	"context"
-	"errors"
 
-	"cobranch.dev/internal/adapters/graphql/executor"
 	"cobranch.dev/internal/adapters/graphql/models"
-	"cobranch.dev/internal/services/repos"
 )
-
-// Chat is the resolver for the chat field.
-func (r *issueResolver) Chat(ctx context.Context, obj *models.Issue, first int, after *string) (*models.ChatPage, error) {
-	v, subj, err := r.issueChatOf(ctx, obj.OrganizationID, obj.Number)
-	if err != nil {
-		return nil, err
-	}
-	return r.chatPage(ctx, v, subj, first, after)
-}
 
 // StartChatThread is the resolver for the startChatThread field.
 func (r *mutationResolver) StartChatThread(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, input models.ChatThreadInput) (*models.ChatThread, error) {
@@ -148,45 +136,3 @@ func (r *mutationResolver) DeleteDeliveryChatMessage(ctx context.Context, reposi
 	}
 	return r.deleteMessage(ctx, v, subj, threadID, messageID, expectedVersion)
 }
-
-// Chat is the resolver for the chat field.
-func (r *repositoryResolver) Chat(ctx context.Context, obj *models.Repository, branch *string, archivedBranchID *string, first int, after *string) (*models.ChatPage, error) {
-	v, repoID, err := repoOf(ctx, obj)
-	if err != nil {
-		return nil, err
-	}
-	if err := namedOneWay(ctx, branch, archivedBranchID); err != nil {
-		return nil, err
-	}
-	subj, err := r.branchChat(ctx, v, repoID, branch, archivedBranchID)
-	switch {
-	case errors.Is(err, repos.ErrNotFound):
-		return nil, nil
-	case err != nil:
-		return nil, fail(ctx, err, "branch", "reading the chat")
-	}
-	return r.chatPage(ctx, v, subj, first, after)
-}
-
-// ChatUpdates is the resolver for the chatUpdates field.
-func (r *subscriptionResolver) ChatUpdates(ctx context.Context, repositoryID string, branch *string, archivedBranchID *string, updatesCursor string) (<-chan *models.ChatUpdate, error) {
-	v, subj, err := r.chatOf(ctx, repositoryID, branch, archivedBranchID)
-	if err != nil {
-		return nil, err
-	}
-	return r.followChat(ctx, v, subj, updatesCursor)
-}
-
-// IssueChatUpdates is the resolver for the issueChatUpdates field.
-func (r *subscriptionResolver) IssueChatUpdates(ctx context.Context, organizationID string, number int, updatesCursor string) (<-chan *models.ChatUpdate, error) {
-	v, subj, err := r.issueChatOf(ctx, organizationID, number)
-	if err != nil {
-		return nil, err
-	}
-	return r.followChat(ctx, v, subj, updatesCursor)
-}
-
-// Subscription returns executor.SubscriptionResolver implementation.
-func (r *Resolver) Subscription() executor.SubscriptionResolver { return &subscriptionResolver{r} }
-
-type subscriptionResolver struct{ *Resolver }

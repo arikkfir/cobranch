@@ -37,7 +37,7 @@ func followed(t *testing.T, s *leakStack) []string {
 	environment := websitePath + "/environments/" + s.Environment(t, stacktest.Website, "main").String()
 	archived := websitePath + "/archived-branches/" + s.archived.Old.String()
 	return []string{
-		acme + "/repos", acme + "/issues", acme + "/issues/2", acme + "/issues/2/branches", acme + "/issues/2/activity", acme + "/artifacts",
+		acme + "/repos", acme + "/issues", acme + "/issues/2", acme + "/issues/2/branches", acme + "/artifacts",
 		websitePath, websitePath + "/branches", websitePath + "/branches/main", websitePath + "/archived-branches", archived,
 		archived + "/deliveries",
 		websitePath + "/commits?ref=main", websitePath + "/commits/" + sha + "/annotations", websitePath + "/commits/" + sha + "/reviews",
@@ -46,7 +46,7 @@ func followed(t *testing.T, s *leakStack) []string {
 	}
 }
 
-// checkWaits checks that each followed list, and each chat's updates, wait for a change while the caller holds them,
+// checkWaits checks that each followed list, and each activity's updates, wait for a change while the caller holds them,
 // all at once, so the subtest takes one wait.
 func (s *leakStack) checkWaits(t *testing.T) {
 	type wait struct {
@@ -59,9 +59,9 @@ func (s *leakStack) checkWaits(t *testing.T) {
 		for _, path := range followed(t, s) {
 			waits = append(waits, &wait{caller: caller, path: path})
 		}
-		for _, chat := range []string{websitePath + "/branches/feature/chat", websitePath + "/archived-branches/" + s.archived.Old.String() + "/chat",
-			"/v1/orgs/acme/issues/2/chat"} {
-			waits = append(waits, &wait{caller: caller, path: chat + "/updates"})
+		for _, timeline := range []string{websitePath + "/branches/feature/timeline", websitePath + "/archived-branches/" + s.archived.Old.String() + "/timeline",
+			"/v1/orgs/acme/issues/2/timeline"} {
+			waits = append(waits, &wait{caller: caller, path: timeline + "/updates"})
 		}
 	}
 	var wg sync.WaitGroup
@@ -85,13 +85,13 @@ func (s *leakStack) checkWaits(t *testing.T) {
 	}
 }
 
-// waiting reads the list, or the chat's updates, at path as caller, and returns the request that waits a second for
+// waiting reads the list, or where the activity's updates stand, at path as caller, and returns the request that waits a second for
 // what it read to change: the list's, holding its ETag, or the updates after the cursor it read.
 func (s *leakStack) waiting(t *testing.T, caller, path string) func() *httptest.ResponseRecorder {
 	t.Helper()
 	if strings.HasSuffix(path, "/updates") {
 		var page struct{ UpdatesCursor string }
-		decodeInto(t, s.call(caller, http.MethodGet, path+"?updatesCursor=0"), &page)
+		decodeInto(t, s.call(caller, http.MethodGet, strings.TrimSuffix(path, "/updates")), &page)
 		return func() *httptest.ResponseRecorder {
 			return s.call(caller, http.MethodGet, path+"?waitSeconds=1&updatesCursor="+page.UpdatesCursor)
 		}

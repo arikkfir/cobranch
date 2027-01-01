@@ -67,8 +67,6 @@ func TestChats(t *testing.T) {
 			wantStatus: 201, want: []string{`"outdated":false`, `"html":"\u003cp\u003eWhy \u003cem\u003ethis\u003c/em\u003e?`, `"startedBy":{"displayName":"Olivia"`,
 				`"position":{"changed":false,"endLine":3,"path":"README.md","sha":"` + shaOf("c") + `","side":"head","startLine":2}`},
 			wantTag: `"1-`, wantHeader: map[string]string{"Location": chat + "/threads/{thread}"}},
-		{name: "a Reader reads the chat", viewer: maxAs(auth.RoleReader), method: "GET", path: "", wantStatus: 200,
-			want: []string{`"updatesCursor":"1"`, `"id":"{thread}"`, `"path":"README.md"`, `"side":"head","startLine":2`}},
 		{name: "a Reader may not post", viewer: maxAs(auth.RoleReader), method: "POST", path: "/threads/{thread}/messages", body: `{"body":"Hi"}`,
 			wantStatus: 403, wantCode: "auth.forbidden"},
 		{name: "a Developer replies", viewer: maxAs(auth.RoleDeveloper), method: "POST", path: "/threads/{thread}/messages", body: `{"body":"Because"}`,
@@ -98,10 +96,6 @@ func TestChats(t *testing.T) {
 			wantStatus: 412, wantCode: "precondition.failed"},
 		{name: "its starter resolves the thread", viewer: olivia, method: "PATCH", path: "/threads/{thread}", body: `{"resolved":true}`, ifMatch: `"3"`,
 			wantStatus: 200, want: []string{`"resolvedBy":{"displayName":"Olivia"`, `"version":4`}, wantTag: `"4-`},
-		{name: "the updates, in order", viewer: olivia, method: "GET", path: "/updates?updatesCursor=0", wantStatus: 200,
-			want: []string{`"updatesCursor":"4"`, `"kind":"thread.started"`, `"kind":"message.posted"`, `"kind":"message.edited"`, `"kind":"thread.resolved"`}},
-		{name: "none after the last", viewer: olivia, method: "GET", path: "/updates?updatesCursor=4&waitSeconds=0", wantStatus: 200,
-			want: []string{`{"updates":[],"updatesCursor":"4"}`}},
 		{name: "an Owner moderates a reply away", viewer: olivia, method: "DELETE", path: "/threads/{thread}/messages/{message}", ifMatch: "*",
 			wantStatus: 204},
 		{name: "the deleted reply keeps its place", viewer: olivia, method: "GET", path: "/threads/{thread}", wantStatus: 200,
@@ -110,8 +104,6 @@ func TestChats(t *testing.T) {
 			body: `{"body":"Back"}`, ifMatch: "*", wantStatus: 409, wantCode: "message.deleted"},
 		{name: "an agent posts through its task's token", viewer: agentOnTask(2), method: "POST", path: "/threads/{thread}/messages", body: `{"body":"Done."}`,
 			wantStatus: 201, want: []string{`"author":{"displayName":"Scout"`, `"taskID":"`, `"taskNumber":2`}},
-		{name: "an agent follows the chat through its task's token", viewer: agentOnTask(2), method: "GET", path: "/updates?updatesCursor=4&waitSeconds=1", wantStatus: 200,
-			want: []string{`"updatesCursor":"6"`, `"kind":"message.deleted"`, `"kind":"message.posted"`, `"taskNumber":2`}},
 	}
 	f := newOrgFixture(t)
 	var ids chatIDs
@@ -126,11 +118,8 @@ func chatRefusals() []chatStep {
 		{name: "a blank thread", viewer: olivia, method: "POST", path: "/threads", body: `{"body":" "}`, wantStatus: 400, wantCode: "body.empty"},
 		{name: "a commit the repository lacks", viewer: olivia, method: "POST", path: "/threads",
 			body: `{"body":"Hm","anchor":{"sha":"` + shaOf("f") + `","path":"a","startLine":1,"endLine":1}}`, wantStatus: 400, wantCode: "anchor.commit_not_found"},
-		{name: "a cursor of no page", viewer: olivia, method: "GET", path: "?cursor=nope", wantStatus: 400, wantCode: "cursor.invalid"},
-		{name: "after names no update", viewer: olivia, method: "GET", path: "/updates?updatesCursor=nope", wantStatus: 400, wantCode: "cursor.invalid"},
-		{name: "a wait past 15 seconds", viewer: olivia, method: "GET", path: "/updates?updatesCursor=0&waitSeconds=60", wantStatus: 400, wantCode: "wait.invalid"},
 		{name: "no such thread", viewer: olivia, method: "GET", path: "/threads/" + uuid.NewString(), wantStatus: 404, wantCode: "thread.not_found"},
-		{name: "an outsider finds no repository", viewer: nia, method: "GET", path: "", wantStatus: 404, wantCode: "repository.not_found"},
+		{name: "an outsider finds no repository", viewer: nia, method: "GET", path: "/threads/{thread}", wantStatus: 404, wantCode: "repository.not_found"},
 	}
 }
 
@@ -316,8 +305,6 @@ func TestArchivedChats(t *testing.T) {
 	id := archivedLogin(t, f)
 	chat := "/v1/orgs/acme/repos/website/archived-branches/" + id.String() + "/chat"
 	steps := []chatStep{
-		{name: "a Reader reads the chat by the branch's ID", viewer: maxAs(auth.RoleReader), method: "GET", path: "", wantStatus: 200,
-			want: []string{`"updatesCursor":"1"`, `"id":"{thread}"`}},
 		{name: "a Reader may not post", viewer: maxAs(auth.RoleReader), method: "POST", path: "/threads/{thread}/messages", body: `{"body":"Hi"}`,
 			wantStatus: 403, wantCode: "auth.forbidden"},
 		{name: "a Developer replies: the chat stays open", viewer: maxAs(auth.RoleDeveloper), method: "POST", path: "/threads/{thread}/messages",
@@ -332,11 +319,9 @@ func TestArchivedChats(t *testing.T) {
 		{name: "its starter resolves the thread", viewer: olivia, method: "PATCH", path: "/threads/{thread}", body: `{"resolved":true}`, ifMatch: "*",
 			wantStatus: 200, want: []string{`"resolvedBy":{"displayName":"Olivia"`}},
 		{name: "the thread, read", viewer: olivia, method: "GET", path: "/threads/{thread}", wantStatus: 200, want: []string{`"resolvedBy"`}},
-		{name: "the updates, in order", viewer: olivia, method: "GET", path: "/updates?updatesCursor=1", wantStatus: 200,
-			want: []string{`"kind":"message.posted"`, `"kind":"message.edited"`, `"kind":"message.deleted"`, `"kind":"thread.resolved"`}},
 		{name: "a new thread names the archived branch's chat", viewer: olivia, method: "POST", path: "/threads", body: `{"body":"One more"}`, wantStatus: 201,
 			wantHeader: map[string]string{"Location": chat + "/threads/{thread}"}},
-		{name: "an outsider finds no repository", viewer: nia, method: "GET", path: "", wantStatus: 404, wantCode: "repository.not_found"},
+		{name: "an outsider finds no repository", viewer: nia, method: "GET", path: "/threads/{thread}", wantStatus: 404, wantCode: "repository.not_found"},
 	}
 	for _, s := range steps {
 		s.run(t, f, chat, &ids)
@@ -355,10 +340,10 @@ func TestArchivedChatsOfNoArchivedBranch(t *testing.T) {
 	}
 	var ids chatIDs
 	for _, s := range []chatStep{
-		{name: "a live branch's ID", viewer: olivia, method: "GET", path: subj.BranchID.String() + "/chat", wantStatus: 404, wantCode: "branch.not_found"},
+		{name: "a live branch's ID", viewer: olivia, method: "GET", path: subj.BranchID.String() + "/chat/threads/" + uuid.NewString(), wantStatus: 404, wantCode: "branch.not_found"},
 		{name: "an ID no branch has", viewer: olivia, method: "POST", path: uuid.NewString() + "/chat/threads", body: `{"body":"Hi"}`,
 			wantStatus: 404, wantCode: "branch.not_found"},
-		{name: "an ID that is none", viewer: olivia, method: "GET", path: "login/chat", wantStatus: 400},
+		{name: "an ID that is none", viewer: olivia, method: "GET", path: "login/chat/threads/" + uuid.NewString(), wantStatus: 400},
 	} {
 		s.run(t, f, "/v1/orgs/acme/repos/website/archived-branches/", &ids)
 	}

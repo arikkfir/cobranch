@@ -117,11 +117,5 @@ func TestChangeIssueArtifactAPI(t *testing.T) {
 		{name: "taken off without its version", viewer: onIssue(&planID, false, olivia), method: http.MethodDelete, path: one, wantStatus: 428, wantCode: "precondition.required"},
 		{name: "one that isn't there taken off", viewer: withPlan(&planID, olivia), method: http.MethodDelete, path: one, header: matchHeader("*"), wantStatus: 404,
 			wantCode: "artifact.not_found"},
-		{name: "the activity names it", viewer: onIssue(&planID, false, olivia), method: http.MethodGet, path: fixed("/v1/orgs/acme/issues/1/activity"), wantStatus: 200,
-			check: func(t *testing.T, _ *orgFixture, body []byte) {
-				if !strings.Contains(string(body), `"artifact":{"id":"`+planID.String()+`","title":"Plan"}`) || !strings.Contains(string(body), `"kind":"issue.artifact_added"`) {
-					t.Errorf("activity = %s", body)
-				}
-			}},
 	})
 }

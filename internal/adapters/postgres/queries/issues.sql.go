@@ -216,57 +216,6 @@ func (q *Queries) IssueByNumber(ctx context.Context, orgID uuid.UUID, number int
 	return i, err
 }
 
-const issueEvents = `-- name: IssueEvents :many
-SELECT e.id, e.kind, e.at, e.details, e.actor_id, p.display_name AS actor_name, p.username AS actor_username, e.client_id, e.client_name
-FROM events e LEFT JOIN principals p ON p.id = e.actor_id
-WHERE e.subject_id = $1 AND e.kind LIKE 'issue.%'
-ORDER BY e.seq
-`
-
-type IssueEventsRow struct {
-	ID            uuid.UUID
-	Kind          string
-	At            time.Time
-	Details       []byte
-	ActorID       uuid.UUID
-	ActorName     *string
-	ActorUsername *string
-	ClientID      *string
-	ClientName    *string
-}
-
-// IssueEvents lists an issue's activity, oldest first, with the display names of those who acted and the apps they
-// acted through.
-func (q *Queries) IssueEvents(ctx context.Context, issueID *uuid.UUID) ([]IssueEventsRow, error) {
-	rows, err := q.db.Query(ctx, issueEvents, issueID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []IssueEventsRow
-	for rows.Next() {
-		var i IssueEventsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Kind,
-			&i.At,
-			&i.Details,
-			&i.ActorID,
-			&i.ActorName,
-			&i.ActorUsername,
-			&i.ClientID,
-			&i.ClientName,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const issueGroups = `-- name: IssueGroups :many
 SELECT (CASE GROUPING(g1.value, g2.value) WHEN 3 THEN 0 WHEN 1 THEN 1 ELSE 2 END)::integer AS level,
        coalesce(g1.value, '')::text AS value_1, coalesce(g2.value, '')::text AS value_2, count(DISTINCT i.id)::integer AS issue_count,
@@ -348,27 +297,21 @@ func (q *Queries) IssueGroups(ctx context.Context, arg IssueGroupsParams) ([]Iss
 }
 
 const issueTaskStarts = `-- name: IssueTaskStarts :many
-SELECT t.id, t.number, t.started_at::timestamptz AS started_at, t.agent_id, p.display_name AS agent_name, p.username AS agent_username, t.repo_id, b.name AS branch_name
+SELECT t.id, t.number, t.repo_id, b.name AS branch_name
 FROM agent_tasks t
-JOIN principals p ON p.id = t.agent_id
 LEFT JOIN branches b ON b.id = t.branch_id
 WHERE t.issue_id = $1 AND t.kind IN ('plan', 'issue') AND t.started_at IS NOT NULL
-ORDER BY t.started_at, t.id
 `
 
 type IssueTaskStartsRow struct {
-	ID            uuid.UUID
-	Number        int64
-	StartedAt     time.Time
-	AgentID       uuid.UUID
-	AgentName     string
-	AgentUsername *string
-	RepoID        *uuid.UUID
-	BranchName    *string
+	ID         uuid.UUID
+	Number     int64
+	RepoID     *uuid.UUID
+	BranchName *string
 }
 
-// IssueTaskStarts lists the tasks an issue's assignments gave agents that have started, oldest first: each with its
-// number, its agent and the agent's display name, when it started, the repository it works in and its branch's name.
+// IssueTaskStarts lists the tasks an issue's assignments gave agents that have started: each with its number, the
+// repository it works in and its branch's name.
 func (q *Queries) IssueTaskStarts(ctx context.Context, issueID *uuid.UUID) ([]IssueTaskStartsRow, error) {
 	rows, err := q.db.Query(ctx, issueTaskStarts, issueID)
 	if err != nil {
@@ -381,10 +324,6 @@ func (q *Queries) IssueTaskStarts(ctx context.Context, issueID *uuid.UUID) ([]Is
 		if err := rows.Scan(
 			&i.ID,
 			&i.Number,
-			&i.StartedAt,
-			&i.AgentID,
-			&i.AgentName,
-			&i.AgentUsername,
 			&i.RepoID,
 			&i.BranchName,
 		); err != nil {

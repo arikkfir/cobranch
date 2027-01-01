@@ -1,11 +1,8 @@
 package graphql
 
 import (
-	"context"
-	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"cobranch.dev/internal/services/auth"
 )
@@ -22,7 +19,6 @@ func withIssue(t *testing.T, f *orgFixture) {
 
 func TestIssueChats(t *testing.T) {
 	const target = `organizationID: "{org}", number: 1`
-	const chat = `{ organization(slug: "acme") { issue(number: 1) { chat { updatesCursor nextCursor threads { id anchor { path } resolvedBy { displayName } messages { body deletedBy { displayName } } } } } } }`
 	steps := []chatStep{
 		{name: "a Member comments", viewer: maxim,
 			document: `mutation { startIssueChatThread(` + target + `, input: {body: "Seen in *Safari* too"}) { id anchor { path } startedBy { displayName } messages { html } } }`,
@@ -33,8 +29,6 @@ func TestIssueChats(t *testing.T) {
 		{name: "an Owner replies", viewer: olivia,
 			document: `mutation { postIssueChatMessage(` + target + `, threadID: "{thread}", input: {body: "On it"}) { id threadID author { displayName } } }`,
 			want:     []string{`"threadID":"{thread}","author":{"displayName":"Olivia"}`}},
-		{name: "a Member reads the comments", viewer: maxim, document: chat,
-			want: []string{`"updatesCursor":"2","nextCursor":null`, `"id":"{thread}","anchor":null`, `{"body":"On it","deletedBy":null}`}},
 		{name: "a Member may not delete the Owner's reply", viewer: maxim,
 			document: `mutation { deleteIssueChatMessage(` + target + `, threadID: "{thread}", messageID: "{message}") }`, wantCode: forbidden},
 		{name: "the Owner edits her reply", viewer: olivia,
@@ -55,33 +49,5 @@ func TestIssueChats(t *testing.T) {
 	var ids chatIDs
 	for _, s := range steps {
 		s.run(t, f, &ids)
-	}
-}
-
-func TestIssueChatUpdatesSubscription(t *testing.T) {
-	f := newOrgFixture()
-	withIssue(t, f)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	srv := httptest.NewServer(as(&f.olivia, NewHandler("v1", "https://console.example.com", nil, f.service, f.repos, f.code, f.issues, f.chats, f.agents, f.secrets, f.mirrors, f.publication, f.artifacts, f.overview)))
-	defer srv.Close()
-	conn, err := dialWS(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), "https://console.example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.CloseNow() }() // the test is done with it
-	c := &wsClient{t: t, ctx: ctx, conn: conn}
-	org := f.acme.ID.String()
-	c.subscribe(`subscription { issueChatUpdates(organizationID: "` + org + `", number: 1, updatesCursor: "0") { cursor kind message { body } } }`)
-	if body := f.query(&f.olivia, `mutation { startIssueChatThread(organizationID: "`+org+`", number: 1, input: {body: "Hello"}) { id } }`); strings.Contains(body, `"errors"`) {
-		t.Fatal(body)
-	}
-	subj, err := f.chatStore.Issue(ctx, f.acme.ID, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.notifier.Wake(subj.IssueID)
-	if m := c.read(); m.Type != "next" || !strings.Contains(string(m.Payload), `"cursor":"1","kind":"THREAD_STARTED","message":{"body":"Hello"}`) {
-		t.Fatalf("update = %s %s, want the thread started", m.Type, m.Payload)
 	}
 }

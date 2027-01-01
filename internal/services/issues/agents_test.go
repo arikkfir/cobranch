@@ -155,9 +155,9 @@ func TestAssignAnAgent(t *testing.T) {
 // statusChanges are the changes of its status that the issue's activity says.
 func (f *agentFixture) statusChanges(t *testing.T, issue issues.Issue) []issues.Change {
 	t.Helper()
-	events, err := f.service.Activity(context.Background(), f.max, f.acme.ID, issue.Number)
+	events, err := f.visibleEvents(context.Background(), f.max, issue.Number)
 	if err != nil {
-		t.Fatalf("Activity: %v", err)
+		t.Fatalf("VisibleEvents: %v", err)
 	}
 	var out []issues.Change
 	for _, e := range events {

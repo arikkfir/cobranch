@@ -11,13 +11,10 @@ func TestConversationToolsTakeTheirOperationsArguments(t *testing.T) {
 	t.Parallel()
 	listed := listTools(t)
 	tests := []listedTool{
-		{tool: "list_branch_threads", wantRequired: []string{"branch", "org", "repo"}, wantOptional: []string{"cursor", "limit"}, wantReadOnly: true,
-			wantAnswered: "updatesCursor"},
 		{tool: "start_branch_thread", wantRequired: []string{"body", "branch", "org", "repo"}, wantOptional: []string{"anchor", "artifactID", "askedAgentID", "id"},
 			wantAnswered: "messages"},
 		{tool: "post_branch_message", wantRequired: []string{"body", "branch", "org", "repo", "thread"}, wantOptional: []string{"artifactID", "askedAgentID", "id"},
 			wantAnswered: "author"},
-		{tool: "list_branch_chat_updates", wantRequired: []string{"branch", "org", "repo", "updatesCursor"}, wantReadOnly: true, wantAnswered: "updates"},
 		// The archived branch's ID and the thread's own travel apart: one in the path, one in the body.
 		{tool: "start_archived_branch_thread", wantRequired: []string{"archivedBranchID", "body", "org", "repo"},
 			wantOptional: []string{"anchor", "artifactID", "askedAgentID", "id"}, wantAnswered: "messages"},
@@ -120,15 +117,11 @@ func TestConversationToolsCallTheRESTAPI(t *testing.T) {
 
 // conversationCalls are calls of the conversation tools, each with the REST request it makes.
 var conversationCalls = []toolCall{
-	{name: "a branch's threads, on a branch whose name holds a slash", tool: "list_branch_threads",
-		arguments: map[string]any{"org": "acme", "repo": "api", "branch": "feature/login", "limit": 10},
-		at:        "GET /v1/orgs/acme/repos/api/branches/feature/login/chat", answer: fakeAnswer{status: 200, body: `{"threads":[],"updatesCursor":"u1"}`},
-		wantCall: &seen{method: "GET", target: "/v1/orgs/acme/repos/api/branches/feature%2Flogin/chat?limit=10"}, wantResult: `{"threads":[],"updatesCursor":"u1"}`},
-	{name: "a comment on lines of a file", tool: "start_branch_thread",
-		arguments: map[string]any{"org": "acme", "repo": "api", "branch": "fix", "body": "Off by one?",
+	{name: "a comment on lines of a file, on a branch whose name holds a slash", tool: "start_branch_thread",
+		arguments: map[string]any{"org": "acme", "repo": "api", "branch": "feature/login", "body": "Off by one?",
 			"anchor": map[string]any{"sha": reviewedSHA, "path": "main.go", "startLine": 3, "endLine": 4}},
-		at: "POST /v1/orgs/acme/repos/api/branches/fix/chat/threads", answer: fakeAnswer{status: 201, body: `{"id":"` + chatThreadID + `"}`},
-		wantCall: &seen{method: "POST", target: "/v1/orgs/acme/repos/api/branches/fix/chat/threads",
+		at: "POST /v1/orgs/acme/repos/api/branches/feature/login/chat/threads", answer: fakeAnswer{status: 201, body: `{"id":"` + chatThreadID + `"}`},
+		wantCall: &seen{method: "POST", target: "/v1/orgs/acme/repos/api/branches/feature%2Flogin/chat/threads",
 			body: `{"anchor":{"endLine":4,"path":"main.go","sha":"` + reviewedSHA + `","startLine":3},"body":"Off by one?"}`},
 		wantResult: `{"id":"` + chatThreadID + `"}`},
 	{name: "a reply that asks an agent", tool: "post_branch_message",
@@ -137,10 +130,6 @@ var conversationCalls = []toolCall{
 		wantCall: &seen{method: "POST", target: "/v1/orgs/acme/repos/api/branches/fix/chat/threads/" + chatThreadID + "/messages",
 			body: `{"askedAgentID":"` + agentID + `","body":"Can you fix it?"}`},
 		wantResult: `{"id":"` + chatMessageID + `"}`},
-	{name: "a branch's chat after a cursor", tool: "list_branch_chat_updates",
-		arguments: map[string]any{"org": "acme", "repo": "api", "branch": "fix", "updatesCursor": "u1"},
-		at:        "GET /v1/orgs/acme/repos/api/branches/fix/chat/updates", answer: fakeAnswer{status: 200, body: `{"updates":[],"updatesCursor":"u1"}`},
-		wantCall: &seen{method: "GET", target: "/v1/orgs/acme/repos/api/branches/fix/chat/updates?updatesCursor=u1"}, wantResult: `{"updates":[],"updatesCursor":"u1"}`},
 	{name: "a thread on an archived branch, which picks its own ID", tool: "start_archived_branch_thread",
 		arguments: map[string]any{"org": "acme", "repo": "api", "archivedBranchID": archivedBranchID, "id": chatThreadID, "body": "Why was this dropped?"},
 		at:        "POST /v1/orgs/acme/repos/api/archived-branches/" + archivedBranchID + "/chat/threads", answer: fakeAnswer{status: 201, body: `{"id":"` + chatThreadID + `"}`},
