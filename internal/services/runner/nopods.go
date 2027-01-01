@@ -12,7 +12,7 @@ var ErrNoPods = errors.New("this installation runs no pods")
 
 // NoPods is the Cluster of an installation that runs no pods (Settings.RunsPods off), whose controller has no access to
 // the cluster and only delivers webhooks: it holds no job namespaces and no pods, so runs still running when pods went
-// off fail as their pods vanish, and it starts none.
+// off are queued again as their pods vanish, and fail as it starts none.
 type NoPods struct{}
 
 var _ Cluster = NoPods{}

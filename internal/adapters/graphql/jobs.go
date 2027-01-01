@@ -33,7 +33,7 @@ func run(r code.Run) (*models.Run, error) {
 		cause := int(r.CauseRun)
 		out.CauseRun = &cause
 	}
-	out.Attempt = int(max(r.Attempt, 1))
+	out.Attempt, out.LostPodCount = int(max(r.Attempt, 1)), int(r.LostPodCount)
 	out.Estimate, out.Performance = estimate(r.Estimate), performances(r.Performance)
 	if r.RerunOf != 0 {
 		first := int(r.RerunOf)

@@ -209,6 +209,85 @@ func TestRunStoreKeepsWhenStepsStarted(t *testing.T) {
 	f.checkStepsStarted(t, ended, &first)
 }
 
+// TestRunStoreRequeues puts a run that lost its pod back in its queue, its annotation Pending again, once for each pod
+// it lost, whatever a controller that saw it earlier asks, and runs it again with its number.
+func TestRunStoreRequeues(t *testing.T) {
+	t.Parallel()
+	f := newRunFixture(t)
+	ctx, repo := context.Background(), f.website.ID
+	f.push(t, pushOf(repo, f.olivia, "pack-1", []git.RefUpdate{{Name: "refs/heads/main", Old: git.ZeroSHA, New: shaA}},
+		commit(shaA, person("Olivia", "olivia@example.com"))), tip(t, "main", "blob-1", jobsFile))
+	run := f.claim(t)
+	const reason = "its machine went away, so it starts again"
+	requeue := func(lostPodCount int) bool { return f.requeue(t, run.ID, lostPodCount, reason) }
+	if requeue(0) {
+		t.Error("Requeue() of a queued run = true, want false")
+	}
+	for lost := range 2 {
+		f.markRunning(t, run.ID)
+		if err := f.r.KeepStepsStart(ctx, run.ID, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if requeue(lost-1) || requeue(lost+1) {
+			t.Errorf("Requeue() of a run that lost %d pods, as one that lost another count = true, want false", lost)
+		}
+		if !requeue(lost) {
+			t.Fatalf("Requeue() of a running run that lost %d pods = false", lost)
+		}
+		f.checkRequeued(t, reason, lost+1)
+		if again := f.claim(t); again.ID != run.ID || again.Number != run.Number {
+			t.Fatalf("Claim() = %+v, want the requeued run", again)
+		}
+	}
+	f.markRunning(t, run.ID)
+	running, err := f.r.Running(ctx)
+	if i := slices.IndexFunc(running, func(r runner.Running) bool { return r.ID == run.ID }); err != nil || i < 0 || running[i].LostPodCount != 2 {
+		t.Errorf("Running() = %+v, %v, want the run with 2 lost pods", running, err)
+	}
+	if ended, err := f.r.Finish(ctx, run.ID, jobs.StateSucceeded, "succeeded"); !ended || err != nil {
+		t.Fatalf("Finish() = %t, %v", ended, err)
+	}
+	if requeue(2) {
+		t.Error("Requeue() of an ended run = true, want false")
+	}
+}
+
+// markRunning marks a queued run running, as its pod starts.
+func (f *runFixture) markRunning(t *testing.T, runID uuid.UUID) {
+	t.Helper()
+	if marked, err := f.r.MarkRunning(context.Background(), runID); !marked || err != nil {
+		t.Fatalf("MarkRunning() = %t, %v", marked, err)
+	}
+}
+
+// requeue puts a run that lost lostPodCount pods before back in its queue for reason, to be tried again at once, and
+// answers whether it did.
+func (f *runFixture) requeue(t *testing.T, runID uuid.UUID, lostPodCount int, reason string) bool {
+	t.Helper()
+	requeued, err := f.r.Requeue(context.Background(), runID, lostPodCount, time.Now().Add(-time.Second), reason)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return requeued
+}
+
+// checkRequeued checks that website's run #1 is queued for reason as one that never started, having lost lostPodCount
+// pods, and its annotation Pending.
+func (f *runFixture) checkRequeued(t *testing.T, reason string, lostPodCount int) {
+	t.Helper()
+	read := f.runOf(context.Background(), t, 1)
+	if read.State != jobs.StateQueued || read.Reason != reason || int(read.LostPodCount) != lostPodCount || read.StartProblem != nil {
+		t.Errorf("a requeued run = %+v, want it queued with %d lost pods", read, lostPodCount)
+	}
+	if read.StartedAt != nil || read.StepsStartedAt != nil || read.EndedAt != nil {
+		t.Errorf("a requeued run = %+v, want it unstarted", read)
+	}
+	want := fmt.Sprintf("%s: %s by", code.AnnotationPending, capitalize(reason))
+	if got := f.note(t, f.website.ID, shaA, "ci/build"); !strings.HasPrefix(got, want) {
+		t.Errorf("annotation of a requeued run = %q, want %q", got, want)
+	}
+}
+
 // checkStepsStarted checks when the run says its first step started, as the controller follows it and as the API reads
 // it.
 func (f *runFixture) checkStepsStarted(t *testing.T, r runner.Run, want *time.Time) {

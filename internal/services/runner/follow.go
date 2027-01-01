@@ -18,9 +18,16 @@ import (
 // pod's own deadline counts from when its node takes it, and one never scheduled has none.
 const lateSlack = 5 * time.Minute
 
-// Follow ends the runs whose pods ended, vanished or outlived their timeouts, keeping their logs and removing their
-// pods, the webhook runs whose receivers didn't report within theirs, and the runs of agents as their tasks end. A run
-// it fails to follow is followed again on the next pass; Follow goes on with the rest and answers what failed.
+// MaxPods is how many pods a run may lose to their machines: the last one's loss fails the run.
+const MaxPods = 3
+
+// lostRetry is how long after a run lost its pod its next one starts.
+const lostRetry = 15 * time.Second
+
+// Follow ends the runs whose pods ended or outlived their timeouts, keeping their logs and removing their pods, queues
+// again those whose pods were lost, and ends the webhook runs whose receivers didn't report within theirs and the runs
+// of agents as their tasks end. A run it fails to follow is followed again on the next pass; Follow goes on with the
+// rest and answers what failed.
 func (s *Service) Follow(ctx context.Context) (err error) {
 	ctx, span := tracer.Start(ctx, "runner.Service.Follow")
 	defer span.End()
@@ -51,8 +58,9 @@ func (s *Service) Follow(ctx context.Context) (err error) {
 	return errors.Join(errs...)
 }
 
-// follow ends r as its pod, which ok says it has, ended: Succeeded or Failed with the pod, Failed when the pod vanished
-// or the run outlived its timeout, and leaves it running otherwise.
+// follow ends r as its pod, which ok says it has, ended: Succeeded or Failed with the pod, and Failed when the run
+// outlived its timeout. It starts r again when its pod vanished or was lost to its machine, whatever the pod's
+// containers exited with, and leaves it running otherwise.
 func (s *Service) follow(ctx context.Context, r Running, pod Pod, ok bool) error {
 	elapsed := s.now().Sub(r.StartedAt)
 	timeout := s.timeout(jobs.Job{Timeout: jobs.Duration(r.Timeout)})
@@ -60,7 +68,9 @@ func (s *Service) follow(ctx context.Context, r Running, pod Pod, ok bool) error
 	case !ok && elapsed < s.settings.VanishGrace:
 		return nil
 	case !ok:
-		return s.end(ctx, r, pod, jobs.StateFailed, "its pod vanished")
+		return s.restart(ctx, r, pod, "its pod vanished")
+	case pod.LossReason != "":
+		return s.restart(ctx, r, pod, pod.LossReason)
 	case pod.Outcome == Succeeded:
 		return s.end(ctx, r, pod, jobs.StateSucceeded, "succeeded")
 	case pod.Outcome == Failed:
@@ -76,6 +86,21 @@ func (s *Service) follow(ctx context.Context, r Running, pod Pod, ok bool) error
 		return nil
 	}
 	return wrapIf(s.store.KeepPodWait(ctx, r.ID, failed), "keeping what run "+r.ID.String()+"'s pod waits for")
+}
+
+// restart queues r, whose pod was lost for reason, to start again in a new pod, or fails r once it has lost MaxPods.
+// The lost pod's logs aren't kept. Every controller follows every run, so the one that requeues r removes its pod, and
+// the others leave r be.
+func (s *Service) restart(ctx context.Context, r Running, pod Pod, reason string) error {
+	if r.LostPodCount+1 >= MaxPods {
+		return s.end(ctx, r, pod, jobs.StateFailed, fmt.Sprintf("its machine went away %d times; the last time, %s", MaxPods, reason))
+	}
+	slog.WarnContext(ctx, "A run lost its pod and starts again", "run", r.ID, "number", r.Number, "reason", reason)
+	requeued, err := s.store.Requeue(ctx, r.ID, r.LostPodCount, s.now().Add(lostRetry), "its machine went away, so it starts again")
+	if err != nil || !requeued {
+		return wrapIf(err, "queueing run "+r.ID.String()+" again")
+	}
+	return wrapIf(s.cluster.Remove(ctx, r.OrgID, r.ID), "removing run "+r.ID.String()+"'s lost pod")
 }
 
 // keepStepsStart keeps when r's first step started, once its pod says one did, so the run's page can tell how long it
