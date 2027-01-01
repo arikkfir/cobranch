@@ -20,7 +20,7 @@ import (
 )
 
 // Store is a chats.Store in memory: each repository's branches by name, those archived, the commits it holds, each organization's
-// issues by number, each repository's deliveries by number, the organizations, repositories and agents conversations are about, and the chats' threads,
+// issues by number, each repository's deliveries by number, the organizations and their agents, whom conversations are with, and the chats' threads,
 // messages and updates. It answers messages for some people to everyone, as PostgreSQL's policies don't. Names names the principals by ID, Kinds the
 // kinds of those who aren't people, Tasks numbers
 // the agents' tasks by ID, and TaskAgents names their agents; Now is the time it records changes at. Transact undoes
@@ -32,7 +32,6 @@ type Store struct {
 	issues     map[uuid.UUID]map[int]chats.Subject
 	deliveries map[uuid.UUID]map[int]chats.Subject
 	orgs       map[uuid.UUID]string
-	repos      map[uuid.UUID]map[uuid.UUID]chats.Subject
 	agents     map[uuid.UUID]map[uuid.UUID]string
 	heads      map[uuid.UUID]string
 	archived   map[uuid.UUID]bool
@@ -42,12 +41,10 @@ type Store struct {
 	asks       map[uuid.UUID]uuid.UUID
 	updates    []update
 	mentions   []mention
-	// conversations are the conversations that hold threads, by ID.
-	conversations map[uuid.UUID]chats.Subject
-	Names         map[uuid.UUID]string
-	Kinds         map[uuid.UUID]auth.Kind
-	Tasks         map[uuid.UUID]int64
-	TaskAgents    map[uuid.UUID]chats.Principal
+	Names      map[uuid.UUID]string
+	Kinds      map[uuid.UUID]auth.Kind
+	Tasks      map[uuid.UUID]int64
+	TaskAgents map[uuid.UUID]chats.Principal
 	// Artifacts are the artifacts a message may name as its card, by ID.
 	Artifacts map[uuid.UUID]chats.ArtifactRef
 	// IsPlan reports whether the message of an ID is an agent's plan, which nobody edits; nil for none.
@@ -84,8 +81,8 @@ var _ chats.Store = (*Store)(nil)
 // NewStore returns an empty Store.
 func NewStore() *Store {
 	return &Store{branches: map[uuid.UUID]map[string]chats.Subject{}, issues: map[uuid.UUID]map[int]chats.Subject{}, deliveries: map[uuid.UUID]map[int]chats.Subject{}, orgs: map[uuid.UUID]string{},
-		repos: map[uuid.UUID]map[uuid.UUID]chats.Subject{}, agents: map[uuid.UUID]map[uuid.UUID]string{}, heads: map[uuid.UUID]string{}, archived: map[uuid.UUID]bool{}, commits: map[uuid.UUID]map[string]bool{},
-		threads: map[uuid.UUID]*thread{}, messages: map[uuid.UUID]*chats.Message{}, asks: map[uuid.UUID]uuid.UUID{}, conversations: map[uuid.UUID]chats.Subject{}, Names: map[uuid.UUID]string{}, Kinds: map[uuid.UUID]auth.Kind{},
+		agents: map[uuid.UUID]map[uuid.UUID]string{}, heads: map[uuid.UUID]string{}, archived: map[uuid.UUID]bool{}, commits: map[uuid.UUID]map[string]bool{},
+		threads: map[uuid.UUID]*thread{}, messages: map[uuid.UUID]*chats.Message{}, asks: map[uuid.UUID]uuid.UUID{}, Names: map[uuid.UUID]string{}, Kinds: map[uuid.UUID]auth.Kind{},
 		Tasks: map[uuid.UUID]int64{}, TaskAgents: map[uuid.UUID]chats.Principal{}, Artifacts: map[uuid.UUID]chats.ArtifactRef{}}
 }
 
@@ -161,29 +158,11 @@ func (t AgentTasks) Assign(ctx context.Context, actor uuid.UUID, task agents.Tas
 	return out, nil
 }
 
-// SetOrganization makes an organization of its ID and slug, which conversations may be about.
+// SetOrganization makes an organization of its ID and slug, whose agents conversations may be with.
 func (s *Store) SetOrganization(orgID uuid.UUID, slug string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.orgs[orgID] = slug
-}
-
-// SetRepository makes a repository of its organization, by its ID and slug, which conversations may be about; head is
-// the commit its default branch is at, empty for none.
-func (s *Store) SetRepository(orgID, repoID uuid.UUID, slug, head string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.repos[orgID] == nil {
-		s.repos[orgID] = map[uuid.UUID]chats.Subject{}
-	}
-	s.repos[orgID][repoID] = chats.Subject{RepoID: repoID, RepoSlug: slug, Branch: "main", Head: head}
-}
-
-// DeleteRepository deletes one of an organization's repositories, as a conversation's subject.
-func (s *Store) DeleteRepository(orgID, repoID uuid.UUID) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.repos[orgID], repoID)
 }
 
 // SetAgent makes an agent of its organization, by its principal and name, which conversations may be with.
@@ -194,6 +173,13 @@ func (s *Store) SetAgent(orgID, agentID uuid.UUID, name string) {
 		s.agents[orgID] = map[uuid.UUID]string{}
 	}
 	s.agents[orgID][agentID] = name
+}
+
+// DeleteAgent deletes one of an organization's agents, as whom conversations are with.
+func (s *Store) DeleteAgent(orgID, agentID uuid.UUID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.agents[orgID], agentID)
 }
 
 // DeleteIssue deletes an issue, as its chat's subject, by its organization and number.
@@ -285,31 +271,18 @@ func (s *Store) Delivery(_ context.Context, repoID uuid.UUID, number int) (chats
 	return subj, nil
 }
 
-// Conversation finds owner's private conversation about the organization, its repository repoID or with its agent
-// agentID as a chat's subject, or repos.ErrNotFound.
-func (s *Store) Conversation(_ context.Context, owner, orgID, repoID, agentID uuid.UUID) (chats.Subject, error) {
+// Conversation finds owner's private conversation with the organization's agent agentID as a chat's subject, or
+// repos.ErrNotFound.
+func (s *Store) Conversation(_ context.Context, owner, orgID, agentID uuid.UUID) (chats.Subject, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	slug, ok := s.orgs[orgID]
-	if !ok {
+	slug, hasOrg := s.orgs[orgID]
+	name, hasAgent := s.agents[orgID][agentID]
+	if !hasOrg || !hasAgent {
 		return chats.Subject{}, repos.ErrNotFound
 	}
-	subj := chats.Subject{OrgID: orgID, OrgSlug: slug, OwnerID: owner, ConversationID: chats.ConversationID(owner, orgID, repoID, agentID)}
-	switch {
-	case repoID != uuid.Nil:
-		repo, ok := s.repos[orgID][repoID]
-		if !ok {
-			return chats.Subject{}, repos.ErrNotFound
-		}
-		subj.RepoID, subj.RepoSlug, subj.Branch, subj.Head = repo.RepoID, repo.RepoSlug, repo.Branch, repo.Head
-	case agentID != uuid.Nil:
-		name, ok := s.agents[orgID][agentID]
-		if !ok {
-			return chats.Subject{}, repos.ErrNotFound
-		}
-		subj.AgentID, subj.AgentName = agentID, name
-	}
-	return subj, nil
+	return chats.Subject{OrgID: orgID, OrgSlug: slug, OwnerID: owner, ConversationID: chats.ConversationID(owner, orgID, agentID),
+		AgentID: agentID, AgentName: name}, nil
 }
 
 // Branch finds a branch by its ID, live or archived, as a chat's subject as it is now, or repos.ErrNotFound.
@@ -481,9 +454,6 @@ func (s *Store) StartThread(_ context.Context, by chats.Poster, subj chats.Subje
 			return chats.Thread{}, false, chats.ErrIDTaken
 		}
 		return s.withMessages(t.Thread), false, nil
-	}
-	if subj.Private() {
-		s.conversations[subj.ID()] = subj
 	}
 	readers, readersMessageID := s.readers(id, messageID, content.ReaderIDs)
 	s.threads[id] = &thread{subject: subj.ID(), Thread: chats.Thread{ID: id, Anchor: anchor, StartedBy: s.principal(by.ID), CreatedAt: s.Now, Version: 1,
@@ -755,42 +725,4 @@ func (n *Notifier) Watching(subjectID uuid.UUID) int {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return len(n.watchers[subjectID])
-}
-
-// AskedThreads lists the threads of the conversations about organizations and repositories that asked an agent.
-func (s *Store) AskedThreads(context.Context) ([]chats.AskedThread, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var out []chats.AskedThread
-	for id, t := range s.threads {
-		subj, ok := s.conversations[t.subject]
-		if !ok || subj.Kind() == chats.KindAgent {
-			continue
-		}
-		for _, m := range s.withMessages(t.Thread).Messages {
-			if m.Asked != nil {
-				out = append(out, chats.AskedThread{ID: id, Conversation: subj, AgentID: m.Asked.Agent.ID})
-				break
-			}
-		}
-	}
-	return out, nil
-}
-
-// MoveAskedThread moves a thread with its updates to its owner's conversation with its agent, unless it left its own.
-// The fake keeps no task's state, so each thread's tasks have ended.
-func (s *Store) MoveAskedThread(_ context.Context, t chats.AskedThread) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	from, to := t.Conversation.ID(), t.AgentConversation().ID()
-	if moving, ok := s.threads[t.ID]; !ok || moving.subject != from {
-		return false, nil
-	}
-	s.threads[t.ID].subject = to
-	for i, u := range s.updates {
-		if u.thread == t.ID {
-			s.updates[i].subject = to
-		}
-	}
-	return true, nil
 }

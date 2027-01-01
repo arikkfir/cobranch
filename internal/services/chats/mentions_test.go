@@ -143,12 +143,12 @@ func TestMentionsRefused(t *testing.T) {
 }
 
 // TestPrivateConversationsMentionNobody checks that a message of a private conversation, and an edit of it, tell nobody
-// they name, not even who reads the repository it is about.
+// they name, not even who reads the agent it is with.
 func TestPrivateConversationsMentionNobody(t *testing.T) {
 	t.Parallel()
 	f := newConversationFixture(t)
 	f.o.Grant(f.rae.ID, auth.RoleGuest, auth.ScopeOrganization, f.org)
-	mine := f.mine(t, f.mem, chats.KindRepository)
+	mine := f.mine(t, f.mem)
 	th, err := f.service.StartThread(t.Context(), f.mem, mine, chats.ThreadInput{Body: "Ask " + at(f.rae)})
 	if err != nil {
 		t.Fatal(err)

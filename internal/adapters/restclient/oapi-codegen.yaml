@@ -12,10 +12,7 @@ output-options:
   # Every package's: a document passes over the calls that others hold.
   include-operation-ids: [getMyTask, listTranscript, appendTranscript, getChatThread, startChatThread, updateChatThread, postChatMessage,
     getIssueChatThread, startIssueChatThread, postIssueChatMessage, listBranchTimeline, listBranchTimelineUpdates, listIssueTimeline,
-    listIssueTimelineUpdates, getOrganizationConversationThread, startOrganizationConversationThread,
-    postOrganizationConversationMessage, listOrganizationConversationThreads, listOrganizationConversationUpdates,
-    getRepositoryConversationThread, startRepositoryConversationThread, postRepositoryConversationMessage,
-    listRepositoryConversationThreads, listRepositoryConversationUpdates, getAgentConversationThread,
+    listIssueTimelineUpdates, getAgentConversationThread,
     startAgentConversationThread, postAgentConversationMessage, listAgentConversationThreads,
     listAgentConversationUpdates, getArchivedChatThread, startArchivedChatThread, postArchivedChatMessage,
     listArchivedBranchTimeline, listArchivedBranchTimelineUpdates, getDeliveryChatThread, startDeliveryChatThread, postDeliveryChatMessage,

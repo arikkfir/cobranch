@@ -26,19 +26,12 @@ func newConversationFixture(t *testing.T) *conversationFixture {
 	return f
 }
 
-// conversation finds owner's conversation about Acme, about website or with the agent, by kind.
-func (f *conversationFixture) conversation(t *testing.T, owner uuid.UUID, kind chats.Kind) chats.Subject {
+// conversation finds owner's conversation with the agent.
+func (f *conversationFixture) conversation(t *testing.T, owner uuid.UUID) chats.Subject {
 	t.Helper()
-	repo, agent := uuid.Nil, uuid.Nil
-	switch kind {
-	case chats.KindRepository:
-		repo = f.website.ID
-	case chats.KindAgent:
-		agent = f.agent
-	}
-	subj, err := f.s.Conversation(context.Background(), owner, f.acme.ID, repo, agent)
+	subj, err := f.s.Conversation(context.Background(), owner, f.acme.ID, f.agent)
 	if err != nil {
-		t.Fatalf("Conversation(%s) = %v", kind, err)
+		t.Fatalf("Conversation() = %v", err)
 	}
 	return subj
 }
@@ -46,59 +39,31 @@ func (f *conversationFixture) conversation(t *testing.T, owner uuid.UUID, kind c
 func TestChatStoreConversation(t *testing.T) {
 	t.Parallel()
 	f := newConversationFixture(t)
-	ctx := context.Background()
-	var mainHead string
-	if err := f.pool.QueryRow(ctx, "SELECT head FROM branches WHERE repo_id = $1 AND name = 'main' AND archived_at IS NULL", f.website.ID).Scan(&mainHead); err != nil {
-		t.Fatal(err)
+	want := chats.Subject{OrgID: f.acme.ID, OrgSlug: f.acme.Slug, OwnerID: f.max, ConversationID: chats.ConversationID(f.max, f.acme.ID, f.agent),
+		AgentID: f.agent, AgentName: "Critic"}
+	if got := f.conversation(t, f.max); got != want {
+		t.Errorf("Conversation() = %+v, want %+v", got, want)
 	}
-	tests := []struct {
-		kind chats.Kind
-		want func(s chats.Subject) bool
-	}{
-		{kind: chats.KindOrganization, want: func(s chats.Subject) bool { return s.RepoID == uuid.Nil && s.AgentID == uuid.Nil && s.RepoSlug == "" }},
-		{kind: chats.KindRepository, want: func(s chats.Subject) bool {
-			return s.RepoID == f.website.ID && s.RepoSlug == "website" && s.Branch == "main" && s.Head == mainHead && s.AgentID == uuid.Nil
-		}},
-		{kind: chats.KindAgent, want: func(s chats.Subject) bool { return s.AgentID == f.agent && s.AgentName != "" && s.RepoID == uuid.Nil }},
-	}
-	for _, tt := range tests {
-		t.Run(string(tt.kind), func(t *testing.T) {
-			s := f.conversation(t, f.max, tt.kind)
-			if s.Kind() != tt.kind || s.OrgID != f.acme.ID || s.OrgSlug != f.acme.Slug || s.OwnerID != f.max || s.BranchID != uuid.Nil || s.IssueID != uuid.Nil ||
-				s.ConversationID != chats.ConversationID(f.max, f.acme.ID, s.RepoID, s.AgentID) || !tt.want(s) {
-				t.Errorf("Conversation() = %+v; want Max's %s conversation", s, tt.kind)
-			}
-		})
-	}
-	for name, ids := range map[string][2]uuid.UUID{"no repository": {uuid.New(), uuid.Nil}, "no agent": {uuid.Nil, uuid.New()},
-		"a person as an agent": {uuid.Nil, f.max}} {
-		if _, err := f.s.Conversation(ctx, f.max, f.acme.ID, ids[0], ids[1]); !errors.Is(err, repos.ErrNotFound) {
+	for name, ids := range map[string][2]uuid.UUID{"no agent": {f.acme.ID, uuid.New()}, "a person as an agent": {f.acme.ID, f.max}, "no organization": {uuid.New(), f.agent}} {
+		if _, err := f.s.Conversation(context.Background(), f.max, ids[0], ids[1]); !errors.Is(err, repos.ErrNotFound) {
 			t.Errorf("Conversation(%s) = %v, want %v", name, err, repos.ErrNotFound)
 		}
-	}
-	if _, err := f.s.Conversation(ctx, f.max, uuid.New(), uuid.Nil, uuid.Nil); !errors.Is(err, repos.ErrNotFound) {
-		t.Errorf("Conversation(no organization) = %v, want %v", err, repos.ErrNotFound)
 	}
 }
 
 func TestChatStoreConversationThreads(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []chats.Kind{chats.KindOrganization, chats.KindRepository, chats.KindAgent} {
-		t.Run(string(kind), func(t *testing.T) {
-			t.Parallel()
-			f := newConversationFixture(t)
-			maxs, nias := f.conversation(t, f.max, kind), f.conversation(t, f.nia, kind)
-			if n := count(t, f.pool, "SELECT count(*) FROM conversations"); n != 0 {
-				t.Fatalf("conversations before any thread = %d, want none", n)
-			}
-			if page, after, err := f.s.Threads(context.Background(), maxs, uuid.Nil, 10); err != nil || len(page) != 0 || after != 0 {
-				t.Errorf("Threads() before any thread = %+v, %d, %v", page, after, err)
-			}
-			thread, reply := f.startConversation(t, maxs)
-			f.checkApart(t, maxs, nias, thread, reply)
-			f.checkRecords(t, maxs)
-		})
+	f := newConversationFixture(t)
+	maxs, nias := f.conversation(t, f.max), f.conversation(t, f.nia)
+	if n := count(t, f.pool, "SELECT count(*) FROM conversations"); n != 0 {
+		t.Fatalf("conversations before any thread = %d, want none", n)
 	}
+	if page, after, err := f.s.Threads(context.Background(), maxs, uuid.Nil, 10); err != nil || len(page) != 0 || after != 0 {
+		t.Errorf("Threads() before any thread = %+v, %d, %v", page, after, err)
+	}
+	thread, reply := f.startConversation(t, maxs)
+	f.checkApart(t, maxs, nias, thread, reply)
+	f.checkRecords(t, maxs)
 }
 
 // startConversation starts two threads in Max's conversation maxs, the first of which makes it, and replies to the
@@ -131,7 +96,7 @@ func (f *conversationFixture) startConversation(t *testing.T, maxs chats.Subject
 	return thread.ID, reply
 }
 
-// checkApart checks that Nia's conversation about the same subject, nias, and the branch's chat, are apart from Max's.
+// checkApart checks that Nia's conversation with the same agent, nias, and the branch's chat, are apart from Max's.
 func (f *conversationFixture) checkApart(t *testing.T, maxs, nias chats.Subject, thread, reply uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
@@ -177,42 +142,22 @@ func (f *conversationFixture) checkRecords(t *testing.T, maxs chats.Subject) {
 
 func TestChatStoreConversationGone(t *testing.T) {
 	t.Parallel()
-	for _, kind := range []chats.Kind{chats.KindRepository, chats.KindAgent} {
-		t.Run(string(kind), func(t *testing.T) {
-			t.Parallel()
-			f := newConversationFixture(t)
-			ctx := context.Background()
-			subj := f.conversation(t, f.max, kind)
-			thread, _, err := f.s.StartThread(ctx, chats.Poster{ID: f.max}, subj, v7(), v7(), nil, chats.MessageContent{Body: "Before"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			f.deleteSubject(t, subj)
-			if n := count(t, f.pool, "SELECT count(*) FROM chat_threads WHERE conversation_id = $1", subj.ConversationID); n != 0 {
-				t.Errorf("the conversation's threads once its subject is gone = %d, want none", n)
-			}
-			if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.max}, subj, thread.ID, v7(), chats.MessageContent{Body: "After"}); !errors.Is(err, repos.ErrNotFound) {
-				t.Errorf("Post() once its subject is gone = %v, want %v", err, repos.ErrNotFound)
-			}
-			if _, _, err := f.s.StartThread(ctx, chats.Poster{ID: f.max}, subj, v7(), v7(), nil, chats.MessageContent{Body: "After"}); !errors.Is(err, repos.ErrNotFound) {
-				t.Errorf("StartThread() once its subject is gone = %v, want %v", err, repos.ErrNotFound)
-			}
-		})
-	}
-}
-
-// deleteSubject deletes the repository or the agent the conversation subj is about, the agent's tasks first.
-func (f *conversationFixture) deleteSubject(t *testing.T, subj chats.Subject) {
-	t.Helper()
+	f := newConversationFixture(t)
 	ctx := context.Background()
-	statement, gone := "DELETE FROM repositories WHERE id = $1", subj.RepoID
-	if subj.Kind() == chats.KindAgent {
-		if _, err := f.pool.Exec(ctx, "DELETE FROM agent_tasks WHERE agent_id = $1", subj.AgentID); err != nil {
-			t.Fatal(err)
-		}
-		statement, gone = "DELETE FROM principals WHERE id = $1", subj.AgentID
-	}
-	if _, err := f.pool.Exec(ctx, statement, gone); err != nil {
+	subj := f.conversation(t, f.max)
+	thread, _, err := f.s.StartThread(ctx, chats.Poster{ID: f.max}, subj, v7(), v7(), nil, chats.MessageContent{Body: "Before"})
+	if err != nil {
 		t.Fatal(err)
+	}
+	exec(ctx, t, f.pool, "DELETE FROM agent_tasks WHERE agent_id = $1", f.agent)
+	exec(ctx, t, f.pool, "DELETE FROM principals WHERE id = $1", f.agent)
+	if n := count(t, f.pool, "SELECT count(*) FROM chat_threads WHERE conversation_id = $1", subj.ConversationID); n != 0 {
+		t.Errorf("the conversation's threads once its agent is gone = %d, want none", n)
+	}
+	if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.max}, subj, thread.ID, v7(), chats.MessageContent{Body: "After"}); !errors.Is(err, repos.ErrNotFound) {
+		t.Errorf("Post() once its agent is gone = %v, want %v", err, repos.ErrNotFound)
+	}
+	if _, _, err := f.s.StartThread(ctx, chats.Poster{ID: f.max}, subj, v7(), v7(), nil, chats.MessageContent{Body: "After"}); !errors.Is(err, repos.ErrNotFound) {
+		t.Errorf("StartThread() once its agent is gone = %v, want %v", err, repos.ErrNotFound)
 	}
 }

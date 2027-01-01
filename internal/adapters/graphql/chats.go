@@ -22,8 +22,6 @@ type Chats interface {
 	ArchivedBranch(ctx context.Context, v chats.Viewer, repoID, branchID uuid.UUID) (chats.Subject, error)
 	Issue(ctx context.Context, v chats.Viewer, orgID uuid.UUID, number int) (chats.Subject, error)
 	Delivery(ctx context.Context, v chats.Viewer, repoID uuid.UUID, number int) (chats.Subject, error)
-	Organization(ctx context.Context, v chats.Viewer, orgID uuid.UUID) (chats.Subject, error)
-	Repository(ctx context.Context, v chats.Viewer, orgID, repoID uuid.UUID) (chats.Subject, error)
 	Agent(ctx context.Context, v chats.Viewer, orgID, agentID uuid.UUID) (chats.Subject, error)
 	OpenMention(ctx context.Context, v chats.Viewer, orgID, messageID uuid.UUID) error
 	Threads(ctx context.Context, v chats.Viewer, subj chats.Subject, before uuid.UUID, limit int) (chats.Page, error)

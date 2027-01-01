@@ -89,8 +89,8 @@ var branchTools = []Tool{
 }
 
 // conversationTools read and write activities and conversations, and review commits: a timeline is the activity of a
-// branch, an issue or a delivery, whose threads the other tools start, answer and resolve, and an organization's, a
-// repository's and an agent's conversations are the caller's own.
+// branch, an issue or a delivery, whose threads the other tools start, answer and resolve, and an
+// agent's conversations are the caller's own.
 var conversationTools = []Tool{
 	{Name: "start_branch_thread", Operation: "startChatThread",
 		Description: "Starts a thread on a branch's activity with its first message; with anchor, a comment on lines of a file at a commit. askedAgentID asks one of the organization's agents, whose task answers in the thread."},
@@ -151,42 +151,6 @@ var conversationTools = []Tool{
 		Description: "A page of a delivery's activity, newest first: what happened to it, by its number, and its threads of messages. types, authors and open filter it, and counts counts its entries by type and by author. A page with one after it answers nextCursor: pass it as cursor for the next. Its updatesCursor is where list_delivery_timeline_updates reads on."},
 	{Name: "list_delivery_timeline_updates", Operation: "listDeliveryTimelineUpdates",
 		Description: "The entries of a delivery's activity that are new or changed after updatesCursor, each as it is now. Pass the answer's updatesCursor to read on, with waitSeconds to wait for the next."},
-	{Name: "list_repository_conversation_threads", Operation: "listRepositoryConversationThreads",
-		Description: "Deprecated, and gone after 31 January 2027: use list_agent_conversation_threads. A page of the caller's own conversation about a repository, which only they read: threads newest first, each with its messages. Its updatesCursor is where list_repository_conversation_updates reads on."},
-	{Name: "start_repository_conversation_thread", Operation: "startRepositoryConversationThread",
-		Description: "Deprecated, and gone after 31 January 2027: use start_agent_conversation_thread. Starts a thread on the caller's own conversation about a repository. askedAgentID asks one of the organization's agents, whose private task answers in the thread."},
-	{Name: "get_repository_conversation_thread", Operation: "getRepositoryConversationThread",
-		Description: "Deprecated, and gone after 31 January 2027: use get_agent_conversation_thread. One thread of the caller's own conversation about a repository, with its messages in the order they were posted."},
-	{Name: "post_repository_conversation_message", Operation: "postRepositoryConversationMessage",
-		Description: "Deprecated, and gone after 31 January 2027: use post_agent_conversation_message. Replies in a thread of the caller's own conversation about a repository. askedAgentID asks one of the organization's agents."},
-	{Name: "get_repository_conversation_message", Operation: "getRepositoryConversationMessage",
-		Description: "Deprecated, and gone after 31 January 2027: use get_agent_conversation_message. One message of a thread of the caller's own conversation about a repository."},
-	{Name: "list_repository_conversation_updates", Operation: "listRepositoryConversationUpdates",
-		Description: "Deprecated, and gone after 31 January 2027: use list_agent_conversation_updates. The changes to the caller's own conversation about a repository after updatesCursor, in order. Pass the answer's updatesCursor to read on."},
-	{Name: "resolve_repository_conversation_thread", Operation: "updateRepositoryConversationThread",
-		Description: "Deprecated, and gone after 31 January 2027: use resolve_agent_conversation_thread. Resolves a thread of the caller's own conversation about a repository, or with resolved false opens it again. ifMatch is the thread's version, as a list of threads shows it, or its etag."},
-	{Name: "edit_repository_conversation_message", Operation: "editRepositoryConversationMessage",
-		Description: "Deprecated, and gone after 31 January 2027: use edit_agent_conversation_message. Changes the body of one of the caller's own messages in the caller's own conversation about a repository. ifMatch is the message's version, as its thread shows it, or its etag."},
-	{Name: "delete_repository_conversation_message", Operation: "deleteRepositoryConversationMessage",
-		Description: "Deprecated, and gone after 31 January 2027: use delete_agent_conversation_message. Deletes a message of the caller's own conversation about a repository, which empties it and keeps its place in its thread, marked with who deleted it. ifMatch is the message's version or its etag."},
-	{Name: "list_organization_conversation_threads", Operation: "listOrganizationConversationThreads",
-		Description: "Deprecated, and gone after 31 January 2027: use list_agent_conversation_threads. A page of the caller's own conversation about an organization, which only they read: threads newest first, each with its messages. Its updatesCursor is where list_organization_conversation_updates reads on."},
-	{Name: "start_organization_conversation_thread", Operation: "startOrganizationConversationThread",
-		Description: "Deprecated, and gone after 31 January 2027: use start_agent_conversation_thread. Starts a thread on the caller's own conversation about an organization. askedAgentID asks one of the organization's agents, whose private task answers in the thread."},
-	{Name: "get_organization_conversation_thread", Operation: "getOrganizationConversationThread",
-		Description: "Deprecated, and gone after 31 January 2027: use get_agent_conversation_thread. One thread of the caller's own conversation about an organization, with its messages in the order they were posted."},
-	{Name: "post_organization_conversation_message", Operation: "postOrganizationConversationMessage",
-		Description: "Deprecated, and gone after 31 January 2027: use post_agent_conversation_message. Replies in a thread of the caller's own conversation about an organization. askedAgentID asks one of the organization's agents."},
-	{Name: "get_organization_conversation_message", Operation: "getOrganizationConversationMessage",
-		Description: "Deprecated, and gone after 31 January 2027: use get_agent_conversation_message. One message of a thread of the caller's own conversation about an organization."},
-	{Name: "list_organization_conversation_updates", Operation: "listOrganizationConversationUpdates",
-		Description: "Deprecated, and gone after 31 January 2027: use list_agent_conversation_updates. The changes to the caller's own conversation about an organization after updatesCursor, in order. Pass the answer's updatesCursor to read on."},
-	{Name: "resolve_organization_conversation_thread", Operation: "updateOrganizationConversationThread",
-		Description: "Deprecated, and gone after 31 January 2027: use resolve_agent_conversation_thread. Resolves a thread of the caller's own conversation about an organization, or with resolved false opens it again. ifMatch is the thread's version, as a list of threads shows it, or its etag."},
-	{Name: "edit_organization_conversation_message", Operation: "editOrganizationConversationMessage",
-		Description: "Deprecated, and gone after 31 January 2027: use edit_agent_conversation_message. Changes the body of one of the caller's own messages in the caller's own conversation about an organization. ifMatch is the message's version, as its thread shows it, or its etag."},
-	{Name: "delete_organization_conversation_message", Operation: "deleteOrganizationConversationMessage",
-		Description: "Deprecated, and gone after 31 January 2027: use delete_agent_conversation_message. Deletes a message of the caller's own conversation about an organization, which empties it and keeps its place in its thread, marked with who deleted it. ifMatch is the message's version or its etag."},
 	{Name: "list_agent_conversation_threads", Operation: "listAgentConversationThreads",
 		Description: "A page of the caller's own conversation with one of the organization's agents, which only they read: threads newest first, each with its messages. Its updatesCursor is where list_agent_conversation_updates reads on."},
 	{Name: "start_agent_conversation_thread", Operation: "startAgentConversationThread",

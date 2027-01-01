@@ -25,8 +25,6 @@ type Chats interface {
 	ArchivedBranch(ctx context.Context, v chats.Viewer, repoID, branchID uuid.UUID) (chats.Subject, error)
 	Issue(ctx context.Context, v chats.Viewer, orgID uuid.UUID, number int) (chats.Subject, error)
 	Delivery(ctx context.Context, v chats.Viewer, repoID uuid.UUID, number int) (chats.Subject, error)
-	Organization(ctx context.Context, v chats.Viewer, orgID uuid.UUID) (chats.Subject, error)
-	Repository(ctx context.Context, v chats.Viewer, orgID, repoID uuid.UUID) (chats.Subject, error)
 	Agent(ctx context.Context, v chats.Viewer, orgID, agentID uuid.UUID) (chats.Subject, error)
 	Threads(ctx context.Context, v chats.Viewer, subj chats.Subject, before uuid.UUID, limit int) (chats.Page, error)
 	Thread(ctx context.Context, v chats.Viewer, subj chats.Subject, id uuid.UUID) (chats.Thread, error)
@@ -142,10 +140,6 @@ func chatPath(subj chats.Subject, parts ...string) string {
 		p = org + "/issues/" + strconv.Itoa(subj.Number) + "/chat"
 	case chats.KindDelivery:
 		p = org + "/repos/" + url.PathEscape(subj.RepoSlug) + "/deliveries/" + strconv.Itoa(subj.Number) + "/chat"
-	case chats.KindOrganization:
-		p = org + "/conversation"
-	case chats.KindRepository:
-		p = org + "/repos/" + url.PathEscape(subj.RepoSlug) + "/conversation"
 	case chats.KindAgent:
 		p = org + "/agents/" + subj.AgentID.String() + "/conversation"
 	default:
@@ -358,14 +352,6 @@ func (a api) chatUpdates(ctx context.Context, v chats.Viewer, subj chats.Subject
 	}
 	return mapAll(list, chatUpdate), after, nil
 }
-
-// The lists of the threads of a branch, an archived branch and an issue, their updates, and an issue's list of events
-// went when an activity came to hold them all: timeline.go serves it. Their answers announce their end (RFC 9745 and
-// RFC 8594).
-const (
-	chatListsDeprecation = "@1798675200" // 2026-12-31
-	chatListsSunset      = "Sun, 31 Jan 2027 00:00:00 GMT"
-)
 
 // StartChatThread starts a thread on a branch's chat for the viewer.
 func (a api) StartChatThread(ctx context.Context, req chatsapi.StartChatThreadRequestObject) (chatsapi.StartChatThreadResponseObject, error) {

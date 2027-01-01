@@ -17,7 +17,6 @@ import (
 	"cobranch.dev/internal/adapters/postgres/queries"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/chats"
-	"cobranch.dev/internal/services/git"
 	"cobranch.dev/internal/services/repos"
 )
 
@@ -115,39 +114,18 @@ func (s *ChatStore) Delivery(ctx context.Context, repoID uuid.UUID, number int) 
 		Branch: orEmpty(row.Branch), Head: orEmpty(row.Sha), OrgSlug: row.OrgSlug, RepoSlug: row.RepoSlug}, nil
 }
 
-// Conversation finds owner's private conversation about the organization, its repository repoID or with its agent
-// agentID as a chat's subject, made or not; repos.ErrNotFound when the organization has no such repository or agent
-// (chats.Store).
-func (s *ChatStore) Conversation(ctx context.Context, owner, orgID, repoID, agentID uuid.UUID) (chats.Subject, error) {
-	subj := chats.Subject{OrgID: orgID, OwnerID: owner, ConversationID: chats.ConversationID(owner, orgID, repoID, agentID)}
-	var err error
-	switch {
-	case repoID != uuid.Nil:
-		var row queries.RepositoryConversationSubjectRow
-		if row, err = s.db.In(orgID).RepositoryConversationSubject(ctx, git.DefaultBranch, orgID, repoID); err == nil {
-			subj.RepoID, subj.OrgSlug, subj.RepoSlug, subj.Branch = row.ID, row.OrgSlug, row.RepoSlug, git.DefaultBranch
-			if row.Head != nil {
-				subj.Head = *row.Head
-			}
-		}
-	case agentID != uuid.Nil:
-		var row queries.AgentConversationSubjectRow
-		if row, err = s.db.In(orgID).AgentConversationSubject(ctx, orgID, agentID); err == nil {
-			subj.AgentID, subj.AgentName, subj.OrgSlug = row.PrincipalID, row.Name, row.OrgSlug
-		}
-	default:
-		var row queries.OrganizationConversationSubjectRow
-		if row, err = s.db.In(orgID).OrganizationConversationSubject(ctx, orgID); err == nil {
-			subj.OrgSlug = row.Slug
-		}
-	}
+// Conversation finds owner's private conversation with the organization's agent agentID as a chat's subject, made or
+// not; repos.ErrNotFound when the organization has no such agent (chats.Store).
+func (s *ChatStore) Conversation(ctx context.Context, owner, orgID, agentID uuid.UUID) (chats.Subject, error) {
+	row, err := s.db.In(orgID).AgentConversationSubject(ctx, orgID, agentID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return chats.Subject{}, repos.ErrNotFound
 	}
 	if err != nil {
-		return chats.Subject{}, fmt.Errorf("finding the conversation's subject: %w", err)
+		return chats.Subject{}, fmt.Errorf("finding the conversation's agent: %w", err)
 	}
-	return subj, nil
+	return chats.Subject{OrgID: orgID, OrgSlug: row.OrgSlug, OwnerID: owner, ConversationID: chats.ConversationID(owner, orgID, agentID),
+		AgentID: row.PrincipalID, AgentName: row.Name}, nil
 }
 
 // Branch finds a branch by its ID, live or archived, as a chat's subject as it is now, or repos.ErrNotFound
@@ -472,17 +450,10 @@ func there(ctx context.Context, q *queries.Queries, subj chats.Subject) error {
 }
 
 // holdConversation makes the subject's conversation unless it is there, and holds it from deletion until the
-// transaction ends: repos.ErrNotFound once its owner, or what it is about, is gone.
+// transaction ends: repos.ErrNotFound once its owner, or its agent, is gone.
 func holdConversation(ctx context.Context, q *queries.Queries, subj chats.Subject) error {
-	p := queries.EnsureConversationParams{ID: subj.ConversationID, OrgID: subj.OrgID, OwnerID: subj.OwnerID}
-	switch subj.Kind() {
-	case chats.KindRepository:
-		p.RepoID = &subj.RepoID
-	case chats.KindAgent:
-		p.AgentID = &subj.AgentID
-	}
 	var pgErr *pgconn.PgError
-	if err := q.EnsureConversation(ctx, p); errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
+	if err := q.EnsureConversation(ctx, queries.EnsureConversationParams{ID: subj.ConversationID, OrgID: subj.OrgID, OwnerID: subj.OwnerID, AgentID: &subj.AgentID}); errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation {
 		return repos.ErrNotFound
 	} else if err != nil {
 		return fmt.Errorf("making the conversation: %w", err)

@@ -9,16 +9,11 @@ import (
 	"context"
 
 	"cobranch.dev/internal/adapters/graphql/models"
-	"github.com/google/uuid"
 )
 
 // Conversation is the resolver for the conversation field.
 func (r *agentResolver) Conversation(ctx context.Context, obj *models.Agent, first int, after *string) (*models.ChatPage, error) {
-	agentID, err := parseID(ctx, obj.ID, "agent")
-	if err != nil {
-		return nil, err
-	}
-	v, subj, err := r.conversation(ctx, obj.OrganizationID, uuid.Nil, agentID)
+	v, subj, err := r.conversation(ctx, obj.OrganizationID, obj.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -68,28 +63,6 @@ func (r *mutationResolver) ResolveConversationThread(ctx context.Context, scope 
 		return nil, err
 	}
 	return r.resolveThread(ctx, v, subj, threadID, resolved, expectedVersion)
-}
-
-// Conversation is the resolver for the conversation field.
-func (r *organizationResolver) Conversation(ctx context.Context, obj *models.Organization, first int, after *string) (*models.ChatPage, error) {
-	v, subj, err := r.conversation(ctx, obj.ID, uuid.Nil, uuid.Nil)
-	if err != nil {
-		return nil, err
-	}
-	return r.chatPage(ctx, v, subj, first, after)
-}
-
-// Conversation is the resolver for the conversation field.
-func (r *repositoryResolver) Conversation(ctx context.Context, obj *models.Repository, first int, after *string) (*models.ChatPage, error) {
-	repoID, err := parseID(ctx, obj.ID, "repository")
-	if err != nil {
-		return nil, err
-	}
-	v, subj, err := r.conversation(ctx, obj.OrganizationID, repoID, uuid.Nil)
-	if err != nil {
-		return nil, err
-	}
-	return r.chatPage(ctx, v, subj, first, after)
 }
 
 // ConversationUpdates is the resolver for the conversationUpdates field.

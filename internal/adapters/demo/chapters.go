@@ -22,6 +22,9 @@ const (
 	darkNumber
 )
 
+// giftNotesBranch is the open branch whose chat Rosa asks an agent in.
+const giftNotesBranch = "orch-6-gift-notes"
+
 // roundTotals has Theo fix a bug on a branch that Rosa sends back once, then merge it.
 func (s *story) roundTotals(ctx context.Context) error {
 	const branch = "orch-2-round-totals"
@@ -156,7 +159,7 @@ func (s *story) dropDarkMode(ctx context.Context) error {
 
 // writeGiftNotes has Ines push a branch whose test fails and which Critic asks to change.
 func (s *story) writeGiftNotes(ctx context.Context) error {
-	const branch = "orch-6-gift-notes"
+	const branch = giftNotesBranch
 	author := *s.people[ines]
 	if err := s.change(ctx, author, branch, "gift-notes", append(slices.Clone(s.tests), "a short note takes one line", "no note prints no card"),
 		results{testFailure: "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   ''\n+ ]\n- []"}); err != nil {

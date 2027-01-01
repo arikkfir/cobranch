@@ -22,11 +22,7 @@ func TestMessagePath(t *testing.T) {
 	unnamed := issue
 	unnamed.IssueIdentifier = ""
 	delivery := chats.Subject{OrgID: org, RepoID: uuid.New(), DeliveryID: uuid.New(), EnvironmentID: branchID, Number: 12, Branch: "main", OrgSlug: "acme", RepoSlug: "website"}
-	conversation := chats.Subject{OrgID: org, OwnerID: uuid.New(), ConversationID: uuid.New(), OrgSlug: "acme"}
-	repository := conversation
-	repository.RepoID, repository.RepoSlug = uuid.New(), "website"
-	withAgent := conversation
-	withAgent.AgentID = agent
+	conversation := chats.Subject{OrgID: org, OwnerID: uuid.New(), ConversationID: uuid.New(), AgentID: agent, OrgSlug: "acme"}
 	tests := []struct {
 		name     string
 		subj     chats.Subject
@@ -42,9 +38,7 @@ func TestMessagePath(t *testing.T) {
 		{name: "an issue's comment", subj: issue, want: "acme/issues/ACME-7#message-" + message.String()},
 		{name: "an issue without its identifier", subj: unnamed, want: "acme/issues/7#message-" + message.String()},
 		{name: "a delivery's message", subj: delivery, want: "acme/website/environments/" + branchID.String() + "/12#message-" + message.String()},
-		{name: "a conversation about the organization", subj: conversation, want: "acme#message-" + message.String()},
-		{name: "a conversation about a repository", subj: repository, want: "acme/website#message-" + message.String()},
-		{name: "a conversation with an agent", subj: withAgent, want: "acme/agents/" + agent.String() + "#message-" + message.String()},
+		{name: "a conversation with an agent", subj: conversation, want: "acme/agents/" + agent.String() + "#message-" + message.String()},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

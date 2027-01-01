@@ -64,7 +64,7 @@ func (a api) GetMyTask(ctx context.Context, _ agentsapi.GetMyTaskRequestObject) 
 		out.DeliveryNumber = &w.DeliveryNumber
 	}
 	if c := w.Conversation; c != nil {
-		out.Conversation = &agentsapi.MyTaskConversation{RepositorySlug: optional(c.RepoSlug), AgentID: optionalID(c.AgentID)}
+		out.Conversation = &agentsapi.MyTaskConversation{AgentID: &c.AgentID}
 	}
 	if d := w.Drive; d != nil {
 		out.Drive = &agentsapi.MyTaskDrive{Id: d.ID, BranchTaskNumber: unlessZero(d.BranchTaskNumber)}

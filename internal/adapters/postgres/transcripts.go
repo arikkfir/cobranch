@@ -39,8 +39,8 @@ func (s *AgentStore) TaskByID(ctx context.Context, id uuid.UUID) (agents.Work, e
 	if t.DriveID != uuid.Nil {
 		w.Drive = &agents.WorkDrive{ID: t.DriveID, BranchTaskNumber: r.DriveBranchTaskNumber}
 	}
-	if r.ConversationID != nil {
-		w.Conversation = &agents.Conversation{RepoSlug: orEmpty(r.ConversationRepoSlug), AgentID: orNil(r.ConversationAgentID)}
+	if r.ConversationAgentID != nil {
+		w.Conversation = &agents.Conversation{AgentID: *r.ConversationAgentID}
 	}
 	return w, nil
 }

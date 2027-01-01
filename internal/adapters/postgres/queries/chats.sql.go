@@ -80,52 +80,6 @@ func (q *Queries) ArchivedChatSubject(ctx context.Context, repoID uuid.UUID, iD 
 	return i, err
 }
 
-const askedThreads = `-- name: AskedThreads :many
-SELECT DISTINCT ON (th.id) th.id AS thread_id, c.id AS conversation_id, c.org_id, c.owner_id, c.repo_id, a.principal_id AS agent_id
-FROM conversations c JOIN chat_threads th ON th.conversation_id = c.id JOIN chat_messages m ON m.thread_id = th.id
-    JOIN agent_tasks t ON t.id = m.asked_task_id JOIN agents a ON a.principal_id = t.agent_id AND a.org_id = c.org_id
-WHERE c.agent_id IS NULL
-ORDER BY th.id, m.created_at, m.id
-`
-
-type AskedThreadsRow struct {
-	ThreadID       uuid.UUID
-	ConversationID uuid.UUID
-	OrgID          uuid.UUID
-	OwnerID        uuid.UUID
-	RepoID         *uuid.UUID
-	AgentID        uuid.UUID
-}
-
-// AskedThreads lists, in every organization, the threads of people's conversations about an organization or a repository
-// that asked an agent, each with its conversation and the agent asked first of those the organization still has.
-func (q *Queries) AskedThreads(ctx context.Context) ([]AskedThreadsRow, error) {
-	rows, err := q.db.Query(ctx, askedThreads)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []AskedThreadsRow
-	for rows.Next() {
-		var i AskedThreadsRow
-		if err := rows.Scan(
-			&i.ThreadID,
-			&i.ConversationID,
-			&i.OrgID,
-			&i.OwnerID,
-			&i.RepoID,
-			&i.AgentID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const branchChatSubject = `-- name: BranchChatSubject :one
 SELECT b.id, b.org_id, b.repo_id, b.name, b.head, (b.archived_at IS NOT NULL)::boolean AS archived, r.slug AS repo_slug, o.slug AS org_slug,
     c.author_id AS head_author_id, p.pusher_id AS head_pusher_id
@@ -707,8 +661,8 @@ func (q *Queries) EditChatMessage(ctx context.Context, body string, iD uuid.UUID
 }
 
 const ensureConversation = `-- name: EnsureConversation :exec
-INSERT INTO conversations (id, org_id, owner_id, repo_id, agent_id)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO conversations (id, org_id, owner_id, agent_id)
+VALUES ($1, $2, $3, $4)
 ON CONFLICT DO NOTHING
 `
 
@@ -716,17 +670,15 @@ type EnsureConversationParams struct {
 	ID      uuid.UUID
 	OrgID   uuid.UUID
 	OwnerID uuid.UUID
-	RepoID  *uuid.UUID
 	AgentID *uuid.UUID
 }
 
-// EnsureConversation makes a person's conversation about a subject, unless it is there already.
+// EnsureConversation makes a person's conversation with an agent, unless it is there already.
 func (q *Queries) EnsureConversation(ctx context.Context, arg EnsureConversationParams) error {
 	_, err := q.db.Exec(ctx, ensureConversation,
 		arg.ID,
 		arg.OrgID,
 		arg.OwnerID,
-		arg.RepoID,
 		arg.AgentID,
 	)
 	return err
@@ -762,7 +714,7 @@ SELECT id FROM conversations WHERE id = $1 FOR KEY SHARE
 `
 
 // HoldConversation finds a conversation and keeps it from being deleted until the transaction ends, so that a change to
-// it doesn't race the deletion of its subject or its owner.
+// it doesn't race the deletion of its agent or its owner.
 func (q *Queries) HoldConversation(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, holdConversation, id)
 	var id_2 uuid.UUID
@@ -1058,36 +1010,6 @@ func (q *Queries) MessageReaders(ctx context.Context, messageIds []uuid.UUID) ([
 	return items, nil
 }
 
-const moveAskedThread = `-- name: MoveAskedThread :execrows
-UPDATE chat_threads th SET conversation_id = $1
-WHERE th.id = $2 AND th.conversation_id = $3 AND NOT EXISTS (
-    SELECT 1 FROM agent_tasks t WHERE t.thread_id = th.id AND (t.state IN ('queued', 'running') OR t.state = 'waiting' AND NOT EXISTS (
-        SELECT 1 FROM agent_task_pods p WHERE p.task_id = t.id AND p.stopped_at <= now() - interval '10 minutes'
-            AND coalesce(p.lease_until, '-infinity') <= now())))
-`
-
-// MoveAskedThread moves a thread from one conversation to another, unless it left the first, or a task works in it. A pod
-// reads which conversation its thread is in once, as it starts, so a task that waits for an answer lets its thread go only
-// between two pods: ten minutes after the last one was stopped, by when it has ended, and while none is being started.
-func (q *Queries) MoveAskedThread(ctx context.Context, toConversationID *uuid.UUID, iD uuid.UUID, fromConversationID *uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, moveAskedThread, toConversationID, iD, fromConversationID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const moveChatEvents = `-- name: MoveChatEvents :exec
-UPDATE events SET subject_id = $1::uuid, details = jsonb_set(details, '{conversation}', to_jsonb($1::uuid))
-WHERE subject_id = $2::uuid AND kind LIKE 'chat.%' AND details ->> 'thread' = $3::text
-`
-
-// MoveChatEvents has the events of a thread name the conversation the thread moved to.
-func (q *Queries) MoveChatEvents(ctx context.Context, toConversationID uuid.UUID, fromConversationID uuid.UUID, threadID string) error {
-	_, err := q.db.Exec(ctx, moveChatEvents, toConversationID, fromConversationID, threadID)
-	return err
-}
-
 const notifyChat = `-- name: NotifyChat :exec
 SELECT pg_notify('cobranch_chats', $1::text)
 `
@@ -1097,54 +1019,6 @@ SELECT pg_notify('cobranch_chats', $1::text)
 func (q *Queries) NotifyChat(ctx context.Context, subjectID string) error {
 	_, err := q.db.Exec(ctx, notifyChat, subjectID)
 	return err
-}
-
-const organizationConversationSubject = `-- name: OrganizationConversationSubject :one
-SELECT id, slug FROM organizations WHERE id = $1
-`
-
-type OrganizationConversationSubjectRow struct {
-	ID   uuid.UUID
-	Slug string
-}
-
-// OrganizationConversationSubject finds an organization, as the subject of a person's conversation about it, with its
-// slug.
-func (q *Queries) OrganizationConversationSubject(ctx context.Context, id uuid.UUID) (OrganizationConversationSubjectRow, error) {
-	row := q.db.QueryRow(ctx, organizationConversationSubject, id)
-	var i OrganizationConversationSubjectRow
-	err := row.Scan(&i.ID, &i.Slug)
-	return i, err
-}
-
-const repositoryConversationSubject = `-- name: RepositoryConversationSubject :one
-SELECT r.id, r.org_id, r.slug AS repo_slug, o.slug AS org_slug, b.head
-FROM repositories r JOIN organizations o ON o.id = r.org_id
-    LEFT JOIN branches b ON b.repo_id = r.id AND b.name = $1 AND b.archived_at IS NULL
-WHERE r.org_id = $2 AND r.id = $3
-`
-
-type RepositoryConversationSubjectRow struct {
-	ID       uuid.UUID
-	OrgID    uuid.UUID
-	RepoSlug string
-	OrgSlug  string
-	Head     *string
-}
-
-// RepositoryConversationSubject finds one of an organization's repositories, as the subject of a person's conversation
-// about it, with its slug and its organization's, and the commit its live default branch is at, if it has one.
-func (q *Queries) RepositoryConversationSubject(ctx context.Context, defaultBranch string, orgID uuid.UUID, repoID uuid.UUID) (RepositoryConversationSubjectRow, error) {
-	row := q.db.QueryRow(ctx, repositoryConversationSubject, defaultBranch, orgID, repoID)
-	var i RepositoryConversationSubjectRow
-	err := row.Scan(
-		&i.ID,
-		&i.OrgID,
-		&i.RepoSlug,
-		&i.OrgSlug,
-		&i.Head,
-	)
-	return i, err
 }
 
 const resolveChatThread = `-- name: ResolveChatThread :one

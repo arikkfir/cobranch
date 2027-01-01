@@ -453,7 +453,7 @@ func (r *queryResolver) MyTask(ctx context.Context) (*models.MyTask, error) {
 		my.DeliveryNumber = new(int(w.DeliveryNumber))
 	}
 	if c := w.Conversation; c != nil {
-		my.Conversation = &models.MyTaskConversation{RepositorySlug: text(c.RepoSlug), AgentID: idOf(c.AgentID)}
+		my.Conversation = &models.MyTaskConversation{AgentID: idOf(c.AgentID)}
 	}
 	return my, nil
 }

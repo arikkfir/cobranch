@@ -108,8 +108,7 @@ var PromptedTools = []string{"list_tasks", "create_repository_artifact", "create
 // serverToolUses tells the model when to reach for the tool server's tools.
 func (r *run) serverToolUses() string {
 	t := r.work.Task
-	conversation := r.work.Conversation
-	inRepo := t.RepoSlug != "" || conversation != nil && conversation.RepoSlug != ""
+	inRepo := t.RepoSlug != ""
 	chat, talks := r.chat()
 	out := "\n\nCobranch's tools do what people do in Cobranch: " + describeToolsName + " says what each takes, and " + callToolName + " calls it."
 	if talks && ownAgent(chat, t.Agent.ID) {
@@ -157,15 +156,9 @@ func (r *run) followers(chat Chat) string {
 	switch {
 	case ownAgent(chat, r.work.Task.Agent.ID):
 		return assigner + " follows the task in a thread of their private conversation with you, which no one else reads"
-	case chat.InConversation && chat.AgentID != uuid.Nil:
+	case chat.AgentID != uuid.Nil:
 		return assigner + " follows the task in a thread of their private conversation with another agent of the " +
 			"organization, which no one else reads"
-	case chat.InConversation && chat.Repo != "":
-		return assigner + " follows the task in a thread of their private conversation about repository " + chat.Repo +
-			", which no one else reads"
-	case chat.InConversation:
-		return assigner + " follows the task in a thread of their private conversation about the organization, which no " +
-			"one else reads"
 	case chat.ArchivedBranchID != uuid.Nil:
 		return "People follow the task in a thread of archived branch " + chat.Branch + "'s chat"
 	case chat.Branch != "":

@@ -69,7 +69,7 @@ func (s *Service) asking(ctx context.Context, v Viewer, subj Subject, agentID uu
 	switch subj.Kind() {
 	case KindBranch:
 		in.RepoID, in.BranchID, in.Archived = subj.RepoID, subj.BranchID, subj.Archived
-	case KindRepository, KindDelivery:
+	case KindDelivery:
 		in.RepoID = subj.RepoID
 	}
 	t, err := s.agents.Prepare(ctx, v, subj.OrgID, agentID, in)
