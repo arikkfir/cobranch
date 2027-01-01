@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"sync"
 
 	"github.com/google/uuid"
@@ -226,6 +227,7 @@ func runCheckout(ctx context.Context, lookup config.Lookup, stderr io.Writer) er
 		return fmt.Errorf("configuring: %w", err)
 	}
 	if err := checkout.Run(ctx, checkout.Commit{URL: cfg.GitURL, Token: cfg.Token, SHA: cfg.SHA, Dir: cfg.Workspace}, stderr); err != nil {
+		_ = os.WriteFile(terminationLog, []byte(err.Error()), 0o600) // the run's reason only; the log says it too
 		return fmt.Errorf("checking %s out: %w", cfg.SHA, err)
 	}
 	return nil
