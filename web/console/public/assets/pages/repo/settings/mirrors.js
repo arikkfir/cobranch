@@ -1,6 +1,6 @@
 // Settings · Mirrors of a repository (Figma "Settings", Mirrors): the remotes on other Git hosts that Cobranch keeps exact
 // copies of it, each with how it stands and why. Whoever manages mirrors adds one, answers what one waits for, syncs one
-// now, pauses, resumes and deletes it; everyone who reads the repository reads its mirrors and what their syncs did.
+// now, pauses, resumes and deletes it, and turns a GitHub one's Actions on or off; everyone who reads the repository reads its mirrors and what their syncs did.
 
 import { api } from "../../../lib/api.js";
 import { ask, openDialog } from "../../../lib/dialog.js";
@@ -43,11 +43,12 @@ async function secretsLacked(org, mirrors, can, orgCan) {
 }
 
 const ifMatch = (m) => ({ "If-Match": '"' + m.version + '"' });
+const patch = (mirrorPath, m, changes) => api("PATCH", mirrorPath, changes, { ...ifMatch(m), "Content-Type": "application/merge-patch+json" });
 
 // mirrorRow is a mirror: its remote, how it stands and why, what the viewer may do about that, and the rest that they may do.
 function mirrorRow(place, m) {
   const { org, path, root, fail, manages, publishes, secrets } = place, mirrorPath = path + "/mirrors/" + m.id, name = remoteName(m.url), secret = secrets.get(m.secretID);
-  const act = (call) => call.then(render).catch(fail), change = (state) => act(api("PATCH", mirrorPath, { state }, { ...ifMatch(m), "Content-Type": "application/merge-patch+json" }));
+  const act = (call) => call.then(render).catch(fail), change = (state) => act(patch(mirrorPath, m, { state }));
   const next = manages && m.state === "waiting" ? secondaryButton("Review the sync", { onclick: (e) => whileBusy(e.currentTarget, reviewSync(mirrorPath, m)).catch(fail) })
     : manages && m.state === "paused" ? secondaryButton("Resume", { onclick: () => change("active") })
       : publishes && waitsForCheck(m) ? secondaryButton("See the check", { href: root + "/settings/publication", "data-nav": "" })
@@ -59,8 +60,15 @@ function mirrorRow(place, m) {
       manages && !isGoing ? menuItem("Sync now", { glyph: "refresh-cw", why: whyNoSync, onclick: () => act(api("POST", mirrorPath + "/syncs", {})) }) : null,
       menuItem("See its history", { glyph: "history", onclick: () => showHistory(mirrorPath, name).catch(fail) }),
       manages && !isGoing && m.state !== "paused" ? menuItem("Pause it", { glyph: "circle-pause", onclick: () => change("paused") }) : null,
+      manages && !isGoing && m.host === "github" ? (m.actionsEnabled ? menuItem("Turn off GitHub Actions", { glyph: "circle-slash", onclick: () => act(patch(mirrorPath, m, { actionsEnabled: false })) })
+        : menuItem("Turn on GitHub Actions", { glyph: "play", onclick: () => turnOnActions(mirrorPath, m, name) })) : null,
       manages && !isGoing ? menuItem("Delete it", { glyph: "trash-2", danger: true, onclick: () => remove(mirrorPath, m, name) }) : null].filter(Boolean)));
 }
+
+// turnOnActions asks before it turns on the GitHub Actions of mirror m, whose workflows may use GitHub's secrets.
+const turnOnActions = (mirrorPath, m, name) => ask("Turn on GitHub Actions for " + name + "?",
+  "Its workflows then run on GitHub, with the secrets GitHub keeps for it. Whoever may push a branch to this repository can change a workflow, and so use those secrets.",
+  "Turn on", () => patch(mirrorPath, m, { actionsEnabled: true }).then(render));
 
 // remove asks before it deletes mirror m, whose remote keeps what it holds.
 const remove = (mirrorPath, m, name) => ask("Delete the mirror of " + name + "?",

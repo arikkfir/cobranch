@@ -449,6 +449,29 @@ func (ec *executionContext) fieldContext_Mirror_onDrift(_ context.Context, field
 	return graphql.NewScalarFieldContext("Mirror", field, false, false, "MirrorOnDrift")
 }
 
+func (ec *executionContext) _Mirror_actionsEnabled(ctx context.Context, field graphql.CollectedField, obj *models.Mirror) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Mirror_actionsEnabled(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ActionsEnabled, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Mirror_actionsEnabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Mirror", field, false, false, "Boolean")
+}
+
 func (ec *executionContext) _Mirror_state(ctx context.Context, field graphql.CollectedField, obj *models.Mirror) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1365,7 +1388,7 @@ func (ec *executionContext) unmarshalInputMirrorChange(ctx context.Context, obj 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"url", "username", "secretID", "sshHostKey", "caCertificate", "visibility", "onDrift", "state"}
+	fieldsInOrder := [...]string{"url", "username", "secretID", "sshHostKey", "caCertificate", "visibility", "onDrift", "actionsEnabled", "state"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -1421,6 +1444,13 @@ func (ec *executionContext) unmarshalInputMirrorChange(ctx context.Context, obj 
 				return it, err
 			}
 			it.OnDrift = data
+		case "actionsEnabled":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("actionsEnabled"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ActionsEnabled = data
 		case "state":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("state"))
 			data, err := ec.unmarshalOMirrorState2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐMirrorState(ctx, v)
@@ -1456,7 +1486,7 @@ func (ec *executionContext) unmarshalInputNewMirror(ctx context.Context, obj any
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"host", "githubCode", "url", "username", "secretID", "sshHostKey", "caCertificate", "visibility", "onDrift"}
+	fieldsInOrder := [...]string{"host", "githubCode", "url", "username", "secretID", "sshHostKey", "caCertificate", "visibility", "onDrift", "actionsEnabled"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -1526,6 +1556,13 @@ func (ec *executionContext) unmarshalInputNewMirror(ctx context.Context, obj any
 				return it, err
 			}
 			it.OnDrift = data
+		case "actionsEnabled":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("actionsEnabled"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ActionsEnabled = data
 		}
 	}
 	return it, nil
@@ -1641,6 +1678,11 @@ func (ec *executionContext) _Mirror(ctx context.Context, sel ast.SelectionSet, o
 			}
 		case "onDrift":
 			out.Values[i] = ec._Mirror_onDrift(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "actionsEnabled":
+			out.Values[i] = ec._Mirror_actionsEnabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}

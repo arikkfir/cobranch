@@ -19,6 +19,7 @@ test("remoteName is an address without its scheme and user, and on GitHub withou
 
 for (const [name, m, standing, line, viewer = manager] of [
   ["in step, on GitHub", mirror(onGitHub), "In step", "In step since 4:45 PM · GitHub refuses everyone’s pushes but Cobranch’s"],
+  ["in step, on GitHub with its Actions on", mirror({ ...onGitHub, actionsEnabled: true }), "In step", "In step since 4:45 PM · GitHub Actions are on · GitHub refuses everyone’s pushes but Cobranch’s"],
   ["in step, on any host", mirror(), "In step", "In step since 4:45 PM · signs in as x-access-token · others may write there, and Cobranch puts it back"],
   ["in step, public, and pausing", mirror({ visibility: "public", onDrift: "pause", syncedAt: older }), "In step", "In step since Dec 12 · anyone reads it · signs in as x-access-token · pauses once someone else writes there"],
   ["waiting for its first sync's review", mirror({ state: "waiting", syncedAt: undefined }), "Waits for you", "Its first sync overwrites what is there: see what it changes"],

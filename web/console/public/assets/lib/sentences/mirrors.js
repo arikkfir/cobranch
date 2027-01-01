@@ -56,13 +56,13 @@ export function mirrorLine(m, viewer) {
   if (m.state === "deleting") return "Cobranch takes its rulesets off GitHub first";
   if (waitsForCheck(m)) return "Public: it syncs once a check of the repository is clean";
   if (lacksSecret(m)) return secretWords(m, viewer);
-  const inStep = m.syncedAt && m.sync === "in_sync" ? "in step since " + sinceDay(m.syncedAt) : lastInStep(m), read = m.visibility === "public" ? "anyone reads it" : null;
+  const inStep = m.syncedAt && m.sync === "in_sync" ? "in step since " + sinceDay(m.syncedAt) : lastInStep(m), read = m.visibility === "public" ? "anyone reads it" : null, actions = m.actionsEnabled ? "GitHub Actions are on" : null;
   if (m.state === "paused") return joined(lastInStep(m), read, others(m));
   if (m.sync === "failed") return joined(unstopped(m.syncReason ?? "Its last sync failed"), lastInStep(m));
   if (isOpen(m)) return joined(unstopped(m.protectionReason ?? "Its host no longer keeps it read-only"), inStep);
   if (m.sync === "pending") return m.syncedAt ? joined("a sync is on its way", lastInStep(m)) : "Its first sync is on its way";
   if (m.sync === "syncing") return joined(lastInStep(m), read, others(m));
-  return joined(inStep, read, m.host === "github" ? null : "signs in as " + m.username, others(m, true));
+  return joined(inStep, read, actions, m.host === "github" ? null : "signs in as " + m.username, others(m, true));
 }
 
 // triggers say what made a mirror due a sync, by the API's word for it.

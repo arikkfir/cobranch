@@ -147,8 +147,11 @@ type Mirror struct {
 	// one while its repository's newest publication check is clean. Until it is, the mirror's syncs wait.
 	PublicationCleared bool
 	OnDrift            OnDrift
-	State              State
-	Sync               Sync
+	// ActionsEnabled is whether a GitHub mirror's repository runs GitHub Actions; Cobranch keeps them off otherwise, and
+	// false on another host.
+	ActionsEnabled bool
+	State          State
+	Sync           Sync
 	// SyncReason says why the last sync failed; empty otherwise.
 	SyncReason string
 	// SyncedAt is when the remote last held what the repository held; zero before the first sync.
@@ -184,6 +187,8 @@ type Input struct {
 	CACertificate string
 	Visibility    Visibility
 	OnDrift       OnDrift
+	// ActionsEnabled has a GitHub mirror's repository run GitHub Actions.
+	ActionsEnabled bool
 }
 
 // Patch is what changes a mirror: each field that isn't nil replaces the mirror's.
@@ -195,7 +200,9 @@ type Patch struct {
 	CACertificate *string
 	Visibility    *Visibility
 	OnDrift       *OnDrift
-	State         *State
+	// ActionsEnabled turns a GitHub mirror's repository's GitHub Actions on or off.
+	ActionsEnabled *bool
+	State          *State
 }
 
 // Credential is a secret a mirror may name: RepoID is the repository whose settings hold it, uuid.Nil for the
@@ -402,6 +409,8 @@ func Validate(m Mirror) (Mirror, error) {
 		return m, invalid("visibility", "mirror.visibility_invalid", "a mirror's remote is private or public")
 	case m.OnDrift != OnDriftRepair && m.OnDrift != OnDriftPause:
 		return m, invalid("onDrift", "mirror.on_drift_invalid", "on drift, a mirror repairs its remote or pauses")
+	case m.ActionsEnabled && m.Host != HostGitHub:
+		return m, invalid("actionsEnabled", "mirror.actions_invalid", "only a mirror through the installation's GitHub App has GitHub Actions to turn on")
 	case m.State != StateActive && m.State != StatePaused && m.State != StateWaiting:
 		return m, invalid("state", "mirror.state_invalid", "a mirror is active or paused")
 	}

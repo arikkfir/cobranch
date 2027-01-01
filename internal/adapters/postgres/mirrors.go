@@ -57,7 +57,7 @@ func wrapMirror(what string, err error) error {
 func mirrorOf(r queries.MirrorRow) mirrors.Mirror {
 	out := mirrors.Mirror{ID: r.ID, OrgID: r.OrgID, RepoID: r.RepoID, PrincipalID: r.PrincipalID, URL: r.Url, Host: mirrors.Host(r.Host),
 		Username: r.Username, SSHHostKey: derefString(r.SshHostKey), CACertificate: derefString(r.CaCertificate),
-		Visibility: mirrors.Visibility(r.Visibility), OnDrift: mirrors.OnDrift(r.OnDrift), State: mirrors.State(r.State),
+		Visibility: mirrors.Visibility(r.Visibility), OnDrift: mirrors.OnDrift(r.OnDrift), ActionsEnabled: r.ActionsEnabled, State: mirrors.State(r.State),
 		Sync: mirrors.Sync(r.Sync), SyncReason: derefString(r.SyncReason), Protection: mirrors.Protection(r.Protection),
 		ProtectionReason: derefString(r.ProtectionReason), PublicationCleared: r.PublicationCleared, Version: r.Version, CreatedAt: r.CreatedAt,
 		UpdatedAt: r.UpdatedAt}
@@ -224,7 +224,7 @@ func insertMirror(ctx context.Context, q *queries.Queries, actor uuid.UUID, m mi
 	}
 	params := queries.InsertMirrorParams{ID: m.ID, OrgID: m.OrgID, RepoID: m.RepoID, PrincipalID: m.PrincipalID, Url: m.URL,
 		Host: string(m.Host), Username: m.Username, SecretID: nullable(m.SecretID), SshHostKey: nullableString(m.SSHHostKey),
-		CaCertificate: nullableString(m.CACertificate), Visibility: string(m.Visibility), OnDrift: string(m.OnDrift),
+		CaCertificate: nullableString(m.CACertificate), Visibility: string(m.Visibility), OnDrift: string(m.OnDrift), ActionsEnabled: m.ActionsEnabled,
 		ActorID: actor, DisplayName: mirrors.Name(m.URL)}
 	if m.Host == mirrors.HostGitHub {
 		params.GithubInstallationID, params.GithubRepositoryID = &m.GitHubInstallationID, &m.GitHubRepositoryID
@@ -259,7 +259,7 @@ func (s *MirrorStore) Change(ctx context.Context, actor uuid.UUID, version int64
 		}
 		r, err := q.ChangeMirror(ctx, queries.ChangeMirrorParams{ID: m.ID, Url: m.URL, Username: m.Username, SecretID: nullable(m.SecretID),
 			SshHostKey: nullableString(m.SSHHostKey), CaCertificate: nullableString(m.CACertificate), Visibility: string(m.Visibility),
-			OnDrift: string(m.OnDrift), State: string(m.State), Stale: grant != mirrors.GrantKept, ActorID: actor})
+			OnDrift: string(m.OnDrift), ActionsEnabled: m.ActionsEnabled, State: string(m.State), Stale: grant != mirrors.GrantKept, ActorID: actor})
 		if err != nil {
 			return wrapMirror("updating the mirror", err)
 		}
@@ -268,7 +268,7 @@ func (s *MirrorStore) Change(ctx context.Context, actor uuid.UUID, version int64
 			return err
 		}
 		return orgEvent(ctx, q, &before.OrgID, actor, "mirror.changed", m.ID, map[string]any{"repo": before.RepoID, "url": m.URL,
-			"secret": nullable(m.SecretID), "visibility": m.Visibility, "state": m.State, "onDrift": m.OnDrift, "granted": grant == mirrors.GrantMade})
+			"secret": nullable(m.SecretID), "visibility": m.Visibility, "state": m.State, "onDrift": m.OnDrift, "actionsEnabled": m.ActionsEnabled, "granted": grant == mirrors.GrantMade})
 	})
 	return out, err
 }
@@ -336,7 +336,7 @@ func (s *MirrorStore) Claim(ctx context.Context, lease time.Duration) (mirrors.C
 		}
 		claimed, found = mirrors.Claimed{Mirror: mirrorOf(queries.MirrorRow{ID: r.ID, OrgID: r.OrgID, RepoID: r.RepoID, PrincipalID: r.PrincipalID,
 			Url: r.Url, Host: r.Host, Username: r.Username, SecretID: r.SecretID, SshHostKey: r.SshHostKey, CaCertificate: r.CaCertificate,
-			Visibility: r.Visibility, OnDrift: r.OnDrift, State: r.State, Sync: r.Sync, SyncReason: r.SyncReason, SyncedAt: r.SyncedAt,
+			Visibility: r.Visibility, OnDrift: r.OnDrift, ActionsEnabled: r.ActionsEnabled, State: r.State, Sync: r.Sync, SyncReason: r.SyncReason, SyncedAt: r.SyncedAt,
 			Protection: r.Protection, ProtectionReason: r.ProtectionReason, CheckedAt: r.CheckedAt, GithubInstallationID: r.GithubInstallationID,
 			GithubRepositoryID: r.GithubRepositoryID, Version: r.Version, CreatedBy: r.CreatedBy,
 			CreatedAt: r.CreatedAt, UpdatedBy: r.UpdatedBy, UpdatedAt: r.UpdatedAt, PublicationCleared: r.PublicationCleared}),
@@ -369,7 +369,7 @@ func (s *MirrorStore) Finish(ctx context.Context, c mirrors.Claimed, o mirrors.O
 	}
 	held := false
 	err := s.db.Of(Mirrors, c.ID).Transact(ctx, "recording a mirror's sync", uuid.Nil, func(ctx context.Context, q *queries.Queries) error {
-		params := queries.FinishMirrorParams{ID: c.ID, LeaseUntil: &c.LeaseUntil, Synced: o.Synced, Checked: o.Checked, Generation: c.Generation,
+		params := queries.FinishMirrorParams{ID: c.ID, LeaseUntil: &c.LeaseUntil, Synced: o.Synced, Checked: o.Checked, Generation: c.Generation, ActionsEnabled: c.ActionsEnabled,
 			Reason: nullableString(o.Reason), Waiting: o.Waiting, Paused: o.Paused, Protection: nullableString(string(o.Protection)),
 			ProtectionReason: nullableString(o.ProtectionReason), ClaimedDeleting: c.State == mirrors.StateDeleting}
 		if !o.DueAt.IsZero() {

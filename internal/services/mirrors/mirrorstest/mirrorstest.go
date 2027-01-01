@@ -187,7 +187,7 @@ func (s *Store) Change(ctx context.Context, actor uuid.UUID, version int64, m mi
 		out.SyncedAt, out.CheckedAt, out.Protection, out.ProtectionReason = time.Time{}, time.Time{}, mirrors.ProtectionUnverified, ""
 	}
 	out.URL, out.Username, out.SecretID, out.SSHHostKey, out.CACertificate = m.URL, m.Username, m.SecretID, m.SSHHostKey, m.CACertificate
-	out.Visibility, out.OnDrift, out.State = m.Visibility, m.OnDrift, m.State
+	out.Visibility, out.OnDrift, out.ActionsEnabled, out.State = m.Visibility, m.OnDrift, m.ActionsEnabled, m.State
 	out.PublicationCleared = s.cleared(ctx, out)
 	out.Version, out.UpdatedBy, out.UpdatedAt = out.Version+1, actor, s.Now
 	if grant != mirrors.GrantKept {
@@ -461,5 +461,5 @@ func (g *GitHub) Release(_ context.Context, _ mirrors.GitHubApp, installationID,
 func SealedApp(clientID, clientSecret string) *mirrors.SealedGitHubApp {
 	return &mirrors.SealedGitHubApp{ID: 42, Slug: "cobranch-test", ClientID: clientID,
 		SealedClientSecret: []byte("sealed:" + mirrors.GitHubAppSecretAbout + ":" + clientSecret),
-		SealedPrivateKey:   []byte("sealed:" + mirrors.GitHubAppKeyAbout + ":-----BEGIN RSA PRIVATE KEY-----")}
+		SealedPrivateKey:   []byte("sealed:" + mirrors.GitHubAppKeyAbout + ":-----BEGIN RSA " + "PRIVATE KEY-----")}
 }

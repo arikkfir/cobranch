@@ -120,7 +120,7 @@ func (s *Service) createOnGitHub(ctx context.Context, v Viewer, permissions []st
 		visibility = VisibilityPublic
 	}
 	m, err := Validate(Mirror{ID: s.newID(), OrgID: orgID, RepoID: repoID, PrincipalID: s.newID(), URL: GitHubURL(repo.FullName), Host: HostGitHub,
-		Username: GitHubUsername, Visibility: visibility, OnDrift: in.OnDrift, GitHubInstallationID: installation.ID, GitHubRepositoryID: repo.ID})
+		Username: GitHubUsername, Visibility: visibility, OnDrift: in.OnDrift, ActionsEnabled: in.ActionsEnabled, GitHubInstallationID: installation.ID, GitHubRepositoryID: repo.ID})
 	if err != nil {
 		return Mirror{}, err
 	}

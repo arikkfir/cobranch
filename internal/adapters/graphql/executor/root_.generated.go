@@ -4658,6 +4658,8 @@ type Mirror {
   "Whether it may publish its repository: always on a private remote, and on a public one while the repository's newest publication check is clean. Until it is, the mirror doesn't sync."
   publicationCleared: Boolean!
   onDrift: MirrorOnDrift!
+  "Whether the repository of a mirror through the installation's GitHub App runs GitHub Actions. Cobranch keeps them as this says, and it is false on any other remote."
+  actionsEnabled: Boolean!
   state: MirrorState!
   sync: MirrorSync!
   "Why its last sync failed; null otherwise."
@@ -4699,6 +4701,8 @@ input NewMirror {
   visibility: MirrorVisibility
   "REPAIR when left out."
   onDrift: MirrorOnDrift
+  "Whether a GitHub mirror's repository runs GitHub Actions, off when left out; any other mirror refuses true. Its workflows then run on GitHub with the secrets GitHub holds for it, those of any branch pushed here included."
+  actionsEnabled: Boolean
 }
 
 "What changes a mirror: each field left out keeps what the mirror has."
@@ -4712,6 +4716,8 @@ input MirrorChange {
   caCertificate: String
   visibility: MirrorVisibility
   onDrift: MirrorOnDrift
+  "Turns a GitHub mirror's repository's GitHub Actions on or off, at the sync this starts; any other mirror refuses true."
+  actionsEnabled: Boolean
   state: MirrorState
 }
 `, BuiltIn: false},
@@ -9610,6 +9616,8 @@ func (ec *executionContext) childFields_Mirror(ctx context.Context, field graphq
 		return ec.fieldContext_Mirror_publicationCleared(ctx, field)
 	case "onDrift":
 		return ec.fieldContext_Mirror_onDrift(ctx, field)
+	case "actionsEnabled":
+		return ec.fieldContext_Mirror_actionsEnabled(ctx, field)
 	case "state":
 		return ec.fieldContext_Mirror_state(ctx, field)
 	case "sync":

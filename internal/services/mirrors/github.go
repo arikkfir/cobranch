@@ -136,13 +136,15 @@ type GitHubProtection struct {
 	DefaultBranch string
 	// Private makes the repository private; false leaves its visibility, which a public mirror's publication sets.
 	Private bool
+	// ActionsEnabled is whether the repository runs GitHub Actions.
+	ActionsEnabled bool
 	// Description and Homepage say where the repository lives, and that changes go there.
 	Description, Homepage string
 }
 
 // GitHubRelease is what becomes of a GitHub mirror's repository once the mirror is deleted: GitHub drops the rulesets
 // that let the App alone write it, and the description and homepage of the mirror's, while the repository still says
-// them; what else Protect set, the default branch and the features and Actions off, stays for its owner to change.
+// them; what else Protect set, the default branch, the features off and Actions on or off, stays for its owner to change.
 type GitHubRelease struct {
 	// Description and Homepage are what the mirror's protection had the repository say of where it lives.
 	Description, Homepage string

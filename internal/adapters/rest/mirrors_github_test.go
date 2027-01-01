@@ -139,6 +139,12 @@ func TestMirrorsAPIChangeOnGitHub(t *testing.T) {
 	runOrgCases(t, []orgCase{
 		{name: "pause it", viewer: olivia, before: before, method: "PATCH", path: fixed(sitePath), body: `{"state":"paused"}`, header: mergePatchAt(`"2"`),
 			wantStatus: 200},
+		{name: "turn its Actions on", viewer: olivia, before: before, method: "PATCH", path: fixed(sitePath), body: `{"actionsEnabled":true}`,
+			header: mergePatchAt(`"2"`), wantStatus: 200, check: func(t *testing.T, _ *orgFixture, body []byte) {
+				if got := decode[mirrorsapi.Mirror](t, body); !got.ActionsEnabled {
+					t.Errorf("the mirror changed is %+v, want its Actions on", got)
+				}
+			}},
 		{name: "aim it elsewhere", viewer: olivia, before: before, method: "PATCH", path: fixed(sitePath), body: `{"url":"https://github.com/acme/docs"}`,
 			header: mergePatchAt(`"2"`), wantStatus: 400, wantCode: "mirror.github_fixed"},
 	})

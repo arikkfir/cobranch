@@ -51,6 +51,12 @@ func protectCases() []protectCase {
 		{name: "a public mirror's repository stays public", setup: func(_ *githubtest.Server, repo *githubtest.Repository) { repo.Private = false },
 			want:         &mirrors.GitHubProtection{DefaultBranch: "main", Description: protection.Description, Homepage: protection.Homepage},
 			wantLoosened: []string{loosenedBranches, loosenedTags}},
+		{name: "a mirror that wants its Actions on", setup: func(_ *githubtest.Server, repo *githubtest.Repository) { repo.ActionsEnabled = false },
+			want:         &mirrors.GitHubProtection{DefaultBranch: "main", Private: true, ActionsEnabled: true, Description: protection.Description, Homepage: protection.Homepage},
+			wantLoosened: []string{loosenedBranches, loosenedTags}},
+		{name: "Actions the organization keeps off, for a mirror that wants them on", setup: func(_ *githubtest.Server, repo *githubtest.Repository) {
+			repo.ActionsEnabled, repo.ActionsByPolicy = false, true
+		}, want: &mirrors.GitHubProtection{DefaultBranch: "main", Private: true, ActionsEnabled: true}, wantErr: errActionsPolicy},
 		{name: "renamed on GitHub", setup: func(srv *githubtest.Server, repo *githubtest.Repository) {
 			delete(srv.Repositories, "acme/website")
 			srv.Repositories["acme/site"], srv.Installations[installationID].Repositories = repo, []string{"acme/site"}
@@ -106,15 +112,15 @@ func (tc protectCase) run(t *testing.T) {
 	}
 }
 
-// assertProtected fails t unless repo is set as want says, Actions off, with one ruleset on its branches and one on
+// assertProtected fails t unless repo is set as want says, with one ruleset on its branches and one on
 // its tags that only the App appID bypasses.
 func assertProtected(t *testing.T, srv *githubtest.Server, repo *githubtest.Repository, appID int64, want mirrors.GitHubProtection) {
 	t.Helper()
 	srv.Lock()
 	defer srv.Unlock()
 	if repo.DefaultBranch != want.DefaultBranch || repo.Private != want.Private || repo.Description != want.Description || repo.Homepage != want.Homepage ||
-		repo.HasIssues || repo.HasWiki || repo.HasProjects || repo.ActionsEnabled {
-		t.Errorf("the repository is set to %+v, want %+v without issues, wiki, projects or Actions", *repo, want)
+		repo.HasIssues || repo.HasWiki || repo.HasProjects || repo.ActionsEnabled != want.ActionsEnabled {
+		t.Errorf("the repository is set to %+v, want %+v without issues, wiki or projects", *repo, want)
 	}
 	for id, target := range map[int64]string{100: "branch", 200: "tag"} {
 		wantRuleset := githubtest.Ruleset{ID: id, Name: map[string]string{"branch": BranchRuleset, "tag": TagRuleset}[target], Target: target,

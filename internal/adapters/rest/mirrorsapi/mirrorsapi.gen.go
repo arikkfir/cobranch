@@ -337,6 +337,9 @@ func (e NewMirrorVisibility) Valid() bool {
 
 // Mirror A mirror of a repository: a remote on another Git host that Cobranch keeps as an exact, read-only copy of it, never shown with its credential.
 type Mirror struct {
+	// ActionsEnabled Whether the repository of a mirror through the installation's GitHub App runs GitHub Actions. Cobranch keeps them as this says, and it is false on any other remote.
+	ActionsEnabled bool `json:"actionsEnabled"`
+
 	// CaCertificate The PEM certificates an HTTPS remote's own is checked against, besides the system's, for a host behind a private certificate authority.
 	CaCertificate *string `json:"caCertificate,omitempty"`
 
@@ -494,6 +497,9 @@ type MirrorPastSyncTrigger string
 
 // MirrorPatch What changes a mirror; it keeps what the body leaves out. An empty sshHostKey or caCertificate takes it away.
 type MirrorPatch struct {
+	// ActionsEnabled Turns a GitHub mirror's repository's GitHub Actions on or off, at the sync this starts; any other mirror refuses true. Its workflows then run on GitHub with the secrets GitHub holds for it, those of any branch pushed here included.
+	ActionsEnabled *bool `json:"actionsEnabled,omitempty"`
+
 	// CaCertificate The PEM certificates an HTTPS remote's own is checked against, besides the system's, for a host behind a private certificate authority.
 	CaCertificate *string `json:"caCertificate,omitempty"`
 
@@ -566,6 +572,9 @@ type MirrorSyncRequest struct {
 
 // NewMirror What makes a mirror. A mirror on any Git host names its secret; a GitHub one names the code GitHub sent its adder back with instead, and no secret, username, host key or certificate.
 type NewMirror struct {
+	// ActionsEnabled Whether a GitHub mirror's repository runs GitHub Actions, off by default; any other mirror refuses true. Its workflows then run on GitHub with the secrets GitHub holds for it, those of any branch pushed here included.
+	ActionsEnabled *bool `json:"actionsEnabled,omitempty"`
+
 	// CaCertificate The PEM certificates an HTTPS remote's own is checked against, besides the system's, for a host behind a private certificate authority.
 	CaCertificate *string `json:"caCertificate,omitempty"`
 

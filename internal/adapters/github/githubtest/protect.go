@@ -237,6 +237,10 @@ func (s *Server) setActions(w http.ResponseWriter, r *http.Request, repo *Reposi
 		answer(w, http.StatusBadRequest, map[string]string{"message": err.Error()})
 		return
 	}
+	if repo.ActionsByPolicy {
+		answer(w, http.StatusConflict, map[string]string{"message": "Conflict"})
+		return
+	}
 	repo.ActionsEnabled = body.Enabled
 	w.WriteHeader(http.StatusNoContent)
 }

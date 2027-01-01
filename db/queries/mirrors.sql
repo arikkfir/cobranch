@@ -1,18 +1,18 @@
 -- name: Mirrors :many
-SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared
 FROM mirrors WHERE org_id = @org_id AND repo_id = @repo_id ORDER BY created_at, id;
 
 -- name: Mirror :one
-SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared
 FROM mirrors WHERE id = $1;
 
 -- MirrorForUpdate locks a mirror to the end of the transaction.
 -- name: MirrorForUpdate :one
-SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+SELECT id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared
 FROM mirrors WHERE id = $1 FOR UPDATE;
@@ -59,11 +59,11 @@ WITH principal AS (
     VALUES (@principal_id, 'mirror', @display_name, now(), @org_id, @actor_id::uuid)
 )
 INSERT INTO mirrors (id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift,
-    github_installation_id, github_repository_id, due_at, created_by, updated_by)
+    actions_enabled, github_installation_id, github_repository_id, due_at, created_by, updated_by)
 VALUES (@id, @org_id, @repo_id, @principal_id, @url, @host, @username, sqlc.narg(secret_id)::uuid, sqlc.narg(ssh_host_key),
-    sqlc.narg(ca_certificate), @visibility, @on_drift, sqlc.narg(github_installation_id)::bigint, sqlc.narg(github_repository_id)::bigint,
+    sqlc.narg(ca_certificate), @visibility, @on_drift, @actions_enabled, sqlc.narg(github_installation_id)::bigint, sqlc.narg(github_repository_id)::bigint,
     now(), @actor_id::uuid, @actor_id::uuid)
-RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared;
 
@@ -72,19 +72,21 @@ RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh
 -- One on another remote also forgets what its last sync and inspection said of the remote it left.
 -- A stale or paused one also drops the lease of a sync in flight, whose result is then of a mirror that no longer is.
 -- A stale one forgets its plan and the one confirmed, which were of the remote it left, and waits no longer.
--- One resumed is due its check at once, whatever its repository did meanwhile.
+-- One resumed is due its check at once, whatever its repository did meanwhile. So is an active one whose remote's GitHub
+-- Actions were turned on or off, which that check's inspection does, once a sync in flight, which may still set them as
+-- they were, has ended.
 -- name: ChangeMirror :one
 UPDATE mirrors SET url = @url, username = @username, secret_id = sqlc.narg(secret_id)::uuid, ssh_host_key = sqlc.narg(ssh_host_key),
-    ca_certificate = sqlc.narg(ca_certificate), visibility = @visibility, on_drift = @on_drift,
+    ca_certificate = sqlc.narg(ca_certificate), visibility = @visibility, on_drift = @on_drift, actions_enabled = @actions_enabled,
     state = CASE WHEN @stale::bool AND @state::text = 'waiting' THEN 'active' ELSE @state END,
     plan = CASE WHEN @stale::bool THEN NULL ELSE plan END,
     plan_id = CASE WHEN @stale::bool THEN NULL ELSE plan_id END,
     confirmed_plan_id = CASE WHEN @stale::bool THEN NULL ELSE confirmed_plan_id END,
     synced_generation = CASE WHEN @stale::bool THEN 0 ELSE synced_generation END,
     due_at = CASE WHEN @state::text = 'paused' THEN NULL
-                  WHEN @stale::bool OR state = 'paused' THEN now()
+                  WHEN @stale::bool OR state = 'paused' OR (state = 'active' AND actions_enabled <> @actions_enabled) THEN now()
                   ELSE due_at END,
-    due_trigger = CASE WHEN @state::text <> 'paused' AND (@stale::bool OR state = 'paused') THEN 'change' ELSE due_trigger END,
+    due_trigger = CASE WHEN @state::text <> 'paused' AND (@stale::bool OR state = 'paused' OR actions_enabled <> @actions_enabled) THEN 'change' ELSE due_trigger END,
     remote_refs = CASE WHEN url <> @url THEN NULL ELSE remote_refs END,
     behind_since = CASE WHEN @stale::bool THEN coalesce(behind_since, now()) ELSE behind_since END,
     lease_until = CASE WHEN @stale::bool OR @state::text = 'paused' THEN NULL ELSE lease_until END,
@@ -97,7 +99,7 @@ UPDATE mirrors SET url = @url, username = @username, secret_id = sqlc.narg(secre
     protection_reason = CASE WHEN url <> @url THEN NULL ELSE protection_reason END,
     updated_by = @actor_id::uuid, updated_at = now()
 WHERE id = @id
-RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared;
 
@@ -131,9 +133,11 @@ DELETE FROM grants WHERE principal_id = @principal_id AND scope = 'secret';
 
 -- WantMirrors marks the repository's mirrors behind it, as its refs move: each wants one generation more, and an
 -- active one is due two seconds on at the latest, so a burst of pushes is one sync. A paused mirror whose last sync
--- failed keeps saying why, which is what paused it when its remote turned public, until someone resumes it.
+-- failed keeps saying why, which is what paused it when its remote turned public, until someone resumes it. One due for a
+-- change stays due for it, since a push alone has the sync leave its remote's protection uninspected.
 -- name: WantMirrors :exec
-UPDATE mirrors SET wanted_generation = wanted_generation + 1, due_trigger = 'push', behind_since = coalesce(behind_since, now()),
+UPDATE mirrors SET wanted_generation = wanted_generation + 1, due_trigger = CASE WHEN due_trigger = 'change' THEN 'change' ELSE 'push' END,
+    behind_since = coalesce(behind_since, now()),
     due_at = CASE WHEN state = 'active' THEN least(due_at, now() + interval '2 seconds') ELSE due_at END,
     sync = CASE WHEN sync = 'syncing' OR (state = 'paused' AND sync = 'failed') THEN sync ELSE 'pending' END,
     sync_reason = CASE WHEN sync = 'syncing' OR (state = 'paused' AND sync = 'failed') THEN sync_reason ELSE NULL END
@@ -156,7 +160,7 @@ WHERE id = (
             AND (m.visibility = 'private' OR publication_check_clean(m.repo_id))))
     ORDER BY m.due_at, m.id LIMIT 1 FOR UPDATE SKIP LOCKED
 )
-RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared,
     wanted_generation, synced_generation, attempts, lease_until, confirmed_plan_id, due_trigger, remote_refs,
@@ -175,6 +179,8 @@ RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh
 -- now, and protection, when the sync inspected it, what the host's adapter found of the remote's protection.
 -- A sync of a mirror that turned deleting meanwhile leaves it deleting and due at once, so the worker undoes what the
 -- sync applied too; a mirror being deleted whose remote couldn't be let go is due again at due_at, as a failed sync is.
+-- One whose remote's GitHub Actions were turned on or off since the claim, which may have set them as they were, is due at
+-- once for that change.
 -- name: FinishMirror :execrows
 UPDATE mirrors SET lease_until = NULL,
     state = CASE WHEN @waiting::bool AND state <> 'deleting' THEN 'waiting' WHEN @paused::bool AND state <> 'deleting' THEN 'paused' ELSE state END,
@@ -191,8 +197,10 @@ UPDATE mirrors SET lease_until = NULL,
     checked_at = CASE WHEN @checked::bool THEN now() ELSE checked_at END,
     due_at = CASE WHEN state = 'deleting' AND NOT @claimed_deleting::bool THEN now()
                   WHEN @synced::bool AND wanted_generation > @generation::bigint THEN now()
+                  WHEN state = 'active' AND NOT @waiting::bool AND NOT @paused::bool AND actions_enabled <> @actions_enabled::bool THEN now()
                   ELSE sqlc.narg(due_at)::timestamptz END,
     due_trigger = CASE WHEN state = 'deleting' THEN due_trigger
+                       WHEN actions_enabled <> @actions_enabled::bool THEN 'change'
                        WHEN @synced::bool AND wanted_generation > @generation::bigint THEN 'push'
                        WHEN @synced::bool THEN 'reconcile' ELSE due_trigger END,
     remote_refs = coalesce(sqlc.narg(remote_refs)::jsonb, remote_refs),
@@ -217,7 +225,7 @@ UPDATE mirrors SET state = 'active', due_at = now(), due_trigger = 'request', at
     sync_reason = CASE WHEN sync = 'syncing' THEN sync_reason ELSE NULL END,
     updated_by = @actor_id::uuid, updated_at = now()
 WHERE id = @id AND (state = 'active' OR (state = 'waiting' AND plan_id = sqlc.narg(plan_id)::text))
-RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, state,
+RETURNING id, org_id, repo_id, principal_id, url, host, username, secret_id, ssh_host_key, ca_certificate, visibility, on_drift, actions_enabled, state,
     sync, sync_reason, synced_at, protection, protection_reason, checked_at, github_installation_id, github_repository_id, version, created_by,
     created_at, updated_by, updated_at, (visibility = 'private' OR publication_check_clean(repo_id))::bool AS publication_cleared;
 

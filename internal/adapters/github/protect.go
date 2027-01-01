@@ -35,11 +35,13 @@ var (
 		"read-only: its operator grants the App Administration read and write, and the repository's owner accepts it."}
 	errNoRulesets = &mirrors.GitHubError{Message: "GitHub keeps rulesets on a private repository only on a paid plan, so anyone with write " +
 		"access can still push to it: its owner upgrades the plan, or a public mirror needs none."}
+	errActionsPolicy = &mirrors.GitHubError{Message: "The GitHub organization's policy keeps the repository's Actions off: its owner allows " +
+		"them there, or someone turns them off for the mirror."}
 )
 
 // Protect sets the repository, through the installation, as want says, and keeps two rulesets on it, on every branch
-// and on every tag, that refuse creations, updates and deletions to all but the App. It turns GitHub Actions, issues,
-// the wiki and projects off. It names what of the protection it found someone had removed or loosened: a ruleset, or
+// and on every tag, that refuse creations, updates and deletions to all but the App. It turns issues, the
+// wiki and projects off, and GitHub Actions on or off as want says. It names what of the protection it found someone had removed or loosened: a ruleset, or
 // the privacy of a repository want makes private, each of which it set back. It fails with mirrors.ErrGitHubNotInstalled
 // when the installation no longer covers the repository, and a *mirrors.GitHubError when GitHub refuses a protection.
 func (c *Client) Protect(ctx context.Context, app mirrors.GitHubApp, installationID, repositoryID int64, want mirrors.GitHubProtection) (_ []string, err error) {
@@ -67,7 +69,7 @@ func (c *Client) Protect(ctx context.Context, app mirrors.GitHubApp, installatio
 			loosened = append(loosened, r.loosened)
 		}
 	}
-	return loosened, p.actionsOff(ctx)
+	return loosened, p.actions(ctx, want.ActionsEnabled)
 }
 
 // Release lets the repository of a deleted mirror go, through the installation: it deletes the rulesets Protect keeps
@@ -301,23 +303,26 @@ func (p protector) rulesetCall(ctx context.Context, method, at string, body, out
 	return err
 }
 
-// actionsOff turns GitHub Actions off on the repository, unless they are already: a mirror's workflows would
-// otherwise run on GitHub for every sync. An organization's policy that decides for its repositories leaves them.
-func (p protector) actionsOff(ctx context.Context) error {
+// actions turns GitHub Actions on or off on the repository, unless they are already. They are off unless the mirror says
+// otherwise: its workflows would run on GitHub for every sync. An organization's policy that decides for its repositories
+// leaves them as it has them, which fails only a mirror that wants them on.
+func (p protector) actions(ctx context.Context, enabled bool) error {
 	var permissions struct {
 		Enabled bool `json:"enabled"`
 	}
-	if err := p.do(ctx, http.MethodGet, p.repo+"/actions/permissions", nil, &permissions, "reading the repository's Actions"); err != nil || !permissions.Enabled {
+	if err := p.do(ctx, http.MethodGet, p.repo+"/actions/permissions", nil, &permissions, "reading the repository's Actions"); err != nil || permissions.Enabled == enabled {
 		return err
 	}
-	status, message, err := p.send(ctx, http.MethodPut, p.repo+"/actions/permissions", map[string]bool{"enabled": false}, nil)
+	status, message, err := p.send(ctx, http.MethodPut, p.repo+"/actions/permissions", map[string]bool{"enabled": enabled}, nil)
 	switch {
 	case err != nil:
 		return err
-	case status == http.StatusNoContent, status == http.StatusConflict:
+	case status == http.StatusNoContent, status == http.StatusConflict && !enabled:
 		return nil
+	case status == http.StatusConflict:
+		return errActionsPolicy
 	}
-	return p.refused(status, message, "turning the repository's Actions off")
+	return p.refused(status, message, "turning the repository's Actions on or off")
 }
 
 // forbidden is a 403 GitHub answered to what, with its message, other than for the App's permissions: a plan's limit,
