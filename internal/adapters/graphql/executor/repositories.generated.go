@@ -46,7 +46,6 @@ type RepositoryResolver interface {
 	ArchivedBranchDiffCounts(ctx context.Context, obj *models.Repository, id string) (*models.DiffCounts, error)
 	CommitDiff(ctx context.Context, obj *models.Repository, sha string, whitespace models.DiffWhitespace) (*models.Diff, error)
 	ViewedFiles(ctx context.Context, obj *models.Repository, branch string) (*models.ViewedFiles, error)
-	Conversation(ctx context.Context, obj *models.Repository, first int, after *string) (*models.ChatPage, error)
 	Environments(ctx context.Context, obj *models.Repository) ([]*models.Environment, error)
 	Environment(ctx context.Context, obj *models.Repository, id string) (*models.Environment, error)
 	Delivery(ctx context.Context, obj *models.Repository, number int) (*models.Delivery, error)
@@ -374,28 +373,6 @@ func (ec *executionContext) field_Repository_commit_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["sha"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Repository_conversation_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "first",
-		func(ctx context.Context, v any) (int, error) {
-			return ec.unmarshalNInt2int(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["first"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "after",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["after"] = arg1
 	return args, nil
 }
 
@@ -2353,50 +2330,6 @@ func (ec *executionContext) fieldContext_Repository_viewedFiles(ctx context.Cont
 	return fc, nil
 }
 
-func (ec *executionContext) _Repository_conversation(ctx context.Context, field graphql.CollectedField, obj *models.Repository) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Repository_conversation(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Repository().Conversation(ctx, obj, fc.Args["first"].(int), fc.Args["after"].(*string))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.ChatPage) graphql.Marshaler {
-			return ec.marshalNChatPage2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐChatPage(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Repository_conversation(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Repository",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_ChatPage(ctx, field)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Repository_conversation_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _Repository_environments(ctx context.Context, field graphql.CollectedField, obj *models.Repository) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3937,12 +3870,6 @@ func (ec *executionContext) _Repository(ctx context.Context, sel ast.SelectionSe
 				true, false,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Repository_viewedFiles(ctx, field, obj)
-				})
-		case "conversation":
-			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
-				true, true,
-				func(ctx context.Context) graphql.Marshaler {
-					return ec._Repository_conversation(ctx, field, obj)
 				})
 		case "environments":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,

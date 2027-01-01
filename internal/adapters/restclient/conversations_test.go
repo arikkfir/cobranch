@@ -14,7 +14,7 @@ import (
 	"cobranch.dev/internal/services/harness"
 )
 
-// TestConversations follows each of the assigner's private conversations, and an archived branch's chat, as the harness
+// TestConversations follows the assigner's private conversation with an agent, and an archived branch's and a delivery's chats, as the harness
 // does: its thread, a post, a reply, the cursor and the updates, at the chat's own path.
 func TestConversations(t *testing.T) {
 	t.Parallel()
@@ -31,9 +31,7 @@ func TestConversations(t *testing.T) {
 			followed: "/v1/orgs/acme/repos/website/archived-branches/" + archived.String() + "/timeline"},
 		{name: "delivery", chat: harness.Chat{Repo: "website", DeliveryNumber: 214}, path: "/v1/orgs/acme/repos/website/deliveries/214/chat",
 			followed: "/v1/orgs/acme/repos/website/deliveries/214/timeline"},
-		{name: "organization", chat: harness.Chat{InConversation: true}, path: "/v1/orgs/acme/conversation"},
-		{name: "repository", chat: harness.Chat{InConversation: true, Repo: "website"}, path: "/v1/orgs/acme/repos/website/conversation"},
-		{name: "agent", chat: harness.Chat{InConversation: true, AgentID: agentID}, path: "/v1/orgs/acme/agents/" + agentID.String() + "/conversation"},
+		{name: "agent", chat: harness.Chat{AgentID: agentID}, path: "/v1/orgs/acme/agents/" + agentID.String() + "/conversation"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

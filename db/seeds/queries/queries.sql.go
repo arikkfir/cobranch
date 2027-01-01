@@ -274,7 +274,7 @@ type InsertSeedLabelParams struct {
 	Description string
 }
 
-// A demo installation from before its repositories had labels got the built-in ones from migration 00208.
+// A demo installation from before its repositories had labels got the built-in ones from migration 00209.
 func (q *Queries) InsertSeedLabel(ctx context.Context, arg InsertSeedLabelParams) error {
 	_, err := q.db.ExecContext(ctx, insertSeedLabel,
 		arg.ID,

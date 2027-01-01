@@ -51,7 +51,7 @@ func (r *run) chat() (Chat, bool) {
 	case r.kit.Quiet:
 		return Chat{}, false
 	case c != nil:
-		return Chat{InConversation: true, Repo: c.RepoSlug, AgentID: c.AgentID}, true
+		return Chat{AgentID: c.AgentID}, true
 	case t.Branch != "" && r.work.BranchArchived:
 		return Chat{Repo: t.RepoSlug, Branch: t.Branch, ArchivedBranchID: t.BranchID}, true
 	case t.Branch != "":
@@ -191,7 +191,7 @@ func (r *run) post(ctx context.Context, body string, artifact uuid.UUID) (uuid.U
 
 // ownAgent reports whether the agent is the one the task's chat is a conversation with.
 func ownAgent(chat Chat, agent uuid.UUID) bool {
-	return chat.InConversation && chat.AgentID == agent
+	return chat.AgentID == agent
 }
 
 // decode reads a call's arguments into args, refusing fields it doesn't take.

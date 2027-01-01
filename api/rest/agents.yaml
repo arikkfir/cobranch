@@ -1789,11 +1789,12 @@ components:
     MyTaskConversation:
       type: object
       description: >-
-        The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: about
-        the organization, about the repository repositorySlug names, or with the agent agentID names.
+        The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: with
+        the agent agentID names.
       properties:
         repositorySlug:
           type: string
+          description: Always absent, since no conversation is about a repository any more.
         agentID:
           type: string
           format: uuid

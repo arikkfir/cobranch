@@ -53,7 +53,7 @@ INSERT INTO issue_numbers (org_id, last) VALUES ($1, $2);
 INSERT INTO events (actor_id, kind, subject_id, details, org_id) VALUES (@actor_id, @kind, @subject_id, @details, @org_id);
 
 -- name: InsertSeedLabel :exec
--- A demo installation from before its repositories had labels got the built-in ones from migration 00208.
+-- A demo installation from before its repositories had labels got the built-in ones from migration 00209.
 INSERT INTO labels (id, org_id, repo_id, name, color, description) VALUES (@id, @org_id, @repo_id, @name, @color, @description)
 ON CONFLICT (repo_id, lower(name)) DO NOTHING;
 

@@ -53,16 +53,16 @@ Branches have had a chat since [KFIRS-215](https://cobranch.app/kfirs/issues/KFI
 - **It knows nothing of the page.** The agent isn't told where its viewer is, so whoever asks names what they mean, as `KF-42` or `#412`, and what is said about a page's subject stays where everyone who reads that finds it.
 - **The same chat underneath.** A conversation is threads of Markdown messages, edited, deleted and followed live exactly as a branch's chat is; only who reaches it differs. Its threads point at no file: a question about lines belongs in their branch's chat.
 - **It isn't resolved.** The API keeps that for every thread, and the Console offers it for review comments alone.
-- **About an organization or a repository there is none any more.** Each person had a conversation about each as well, until [KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076). Their threads that asked an agent [moved](#rollout) to the chat with that agent. The rest have no page: the API, GraphQL and the MCP server still answer them, for their owner to read and copy, until [31 January 2027](#rollout).
+- **About an organization or a repository there is none any more.** Each person had a conversation about each as well, until [KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076). Their threads that asked an agent [moved](#rollout) to the chat with that agent. The rest stay stored, and nothing answers them since [KFIRS-1085](https://cobranch.app/kfirs/issues/KFIRS-1085) took them out of the API, GraphQL and the MCP server.
 
 ## The data model
 
 <Flow
   id="fig-model"
   title="A conversation is a chat thread’s third subject, made by its first thread"
-  label="Table conversations holds one row per owner and subject: the organization, and at most one of a repository or an agent. Its ID is a UUIDv5 of the owner, the organization, the repository and the agent, so it is known before the row exists. A chat thread names exactly one of a branch, an issue or a conversation; a conversation’s thread never points at a file. Every change appends an event whose subject is the conversation’s ID, which orders its live updates and wakes its followers"
+  label="Table conversations holds one row per owner and agent in an organization. Its ID is a UUIDv5 of the owner, the organization and the agent, so it is known before the row exists. A chat thread names exactly one of a branch, an issue or a conversation; a conversation’s thread never points at a file. Every change appends an event whose subject is the conversation’s ID, which orders its live updates and wakes its followers"
   nodes={[
-      { id: 'conv', kind: 'entity', x: 16, y: 16, w: 352, title: 'conversations', lines: ['id — UUIDv5(owner, org, repo, agent)', 'org_id — cascade', 'owner_id — cascade', 'repo_id — cascade, or null', 'agent_id — cascade, or null', 'created_at', 'unique (owner, org, repo, agent)'] },
+      { id: 'conv', kind: 'entity', x: 16, y: 16, w: 352, title: 'conversations', lines: ['id — UUIDv5(owner, org, nil, agent)', 'org_id — cascade', 'owner_id — cascade', 'repo_id — null, but in old rows', 'agent_id — null in old rows alone', 'created_at', 'unique (owner, org, repo, agent)'] },
       { id: 'thread', kind: 'entity', x: 392, y: 16, w: 352, title: 'chat_threads', lines: ['branch_id — a branch’s chat', 'issue_id — an issue’s chat', '+ conversation_id — cascade', 'exactly one of the three', 'sha null in a conversation'] },
       { id: 'msg', kind: 'entity', x: 392, y: 176, w: 352, title: 'chat_messages', lines: ['body, author, task', '+ asked_task_id — checked at commit (00054)'] },
       { id: 'events', kind: 'entity', x: 16, y: 192, w: 352, title: 'events', lines: ['kind chat.*', 'subject_id — the conversation’s ID', 'details — conversation, thread, message'] },
@@ -73,14 +73,14 @@ Branches have had a chat since [KFIRS-215](https://cobranch.app/kfirs/issues/KFI
       { points: [[192, 166], [192, 192]], dashed: true },
     ]}
 >
-  The audit trigger keeps every row of `conversations`, naming the person whose first thread made it. Deleting the organization, the owner, the repository or the agent deletes the conversation and its threads.
+  The audit trigger keeps every row of `conversations`, naming the person whose first thread made it. Deleting the organization, the owner or the agent deletes the conversation and its threads.
 </Flow>
 
 - **A third subject for a thread.** `chat_threads` gains `conversation_id`, and its check becomes "exactly one of a branch, an issue or a conversation". Messages, versions, edits, deletions and resolutions are unchanged, so every path the branch's chat takes, the conversation takes too.
-- **An ID known in advance.** A conversation's ID is a UUIDv5 of its owner, its organization, its repository and its agent, under a namespace of Cobranch's own. A follower subscribes to it, and a page reads it, before anyone wrote there; the row appears with the first thread.
+- **An ID known in advance.** A conversation's ID is a UUIDv5 of its owner, its organization, a nil UUID and its agent, under a namespace of Cobranch's own. The nil stands where the ID of a conversation about a repository had the repository's, so the IDs of those with agents are what they were. A follower subscribes to it, and a page reads it, before anyone wrote there; the row appears with the first thread.
 - **Made by its first thread.** The transaction that starts the first thread inserts the conversation if it is missing, under the chat's advisory lock on the ID, then holds it against deletion until it commits, as a change to an issue's chat holds its issue.
 - **Events name the conversation.** Each change appends an event whose subject is the conversation's ID and whose details name the conversation, the thread and the message, then `NOTIFY` wakes the servers whose clients follow it. Updates and their cursors work as they do for a branch.
-- **Gone with its subject.** Deleting the organization, the owner, the repository or the agent cascades to the conversation and its threads; a request on it answers 404 from then on.
+- **Gone with its subject.** Deleting the organization, the owner or the agent cascades to the conversation and its threads; a request on it answers 404 from then on.
 - **What asking adds** (migration 00054): `chat_messages.asked_task_id`, the task a message asked for, a foreign key checked at commit so the message and its task go in one transaction in either order, and cleared if the task is deleted; `agent_tasks.private`, set when a task is asked in a private conversation; and the task kinds `chat`, for a task asked in a branch's chat or a conversation, and `issue_chat`, for one asked in an issue's chat, which shows only to those who read the organization's issues.
 
 ## Starting and following one
@@ -88,7 +88,7 @@ Branches have had a chat since [KFIRS-215](https://cobranch.app/kfirs/issues/KFI
 <Sequence
   id="fig-first"
   title="The first thread makes the conversation, in the transaction that starts it"
-  label="A person opens the chat with an agent; the Console asks for their conversation with it. The service checks org.read, then the store answers the subject with its deterministic ID, whether or not the row exists yet, and an empty page. When the person starts a thread, one transaction takes the chat’s advisory lock on the ID, inserts the conversation if it is missing, holds it against deletion, inserts the thread and its first message, appends the event and notifies the followers once it commits"
+  label="A person opens the chat with an agent; the Console asks for their conversation with it. The service checks org.read, then the store answers the conversation with its deterministic ID, whether or not the row exists yet, and an empty page. When the person starts a thread, one transaction takes the chat’s advisory lock on the ID, inserts the conversation if it is missing, holds it against deletion, inserts the thread and its first message, appends the event and notifies the followers once it commits"
   number
   actors={[
       { id: 'p', name: 'Person' },
@@ -99,7 +99,7 @@ Branches have had a chat since [KFIRS-215](https://cobranch.app/kfirs/issues/KFI
   steps={[
       { from: 'p', to: 'api', text: '`GET /orgs/acme/agents/{agent}/conversation`', wrap: 220 },
       { from: 'api', to: 'svc', text: '`Agent(viewer, org, agent)`: `org.read`, or 404', wrap: 220 },
-      { from: 'svc', to: 'pg', text: 'the agent; the ID from the viewer and the subject', wrap: 230 },
+      { from: 'svc', to: 'pg', text: 'the agent; the ID from the viewer and the agent', wrap: 230 },
       { from: 'api', to: 'p', text: 'an empty page, `after` 0: the Console follows it from there', reply: true, wrap: 230 },
       { from: 'p', to: 'api', text: '`POST …/conversation/threads`', wrap: 200 },
       { from: 'svc', to: 'pg', text: 'one transaction: lock the ID; insert the conversation unless there; hold it; the thread and its message; event `chat.thread.started`', wrap: 250 },
@@ -107,25 +107,25 @@ Branches have had a chat since [KFIRS-215](https://cobranch.app/kfirs/issues/KFI
       { from: 'api', to: 'p', text: '201, the thread; every follower of the ID wakes', reply: true, wrap: 230 },
     ]}
 >
-  A conversation nobody wrote in costs nothing: reading one, following one and listing its updates need no row. A repository or an agent deleted between the read and the write answers 404, never a thread without a subject.
+  A conversation nobody wrote in costs nothing: reading one, following one and listing its updates need no row. An agent deleted between the read and the write answers 404, never a thread without a subject.
 </Sequence>
 
-- **Reading needs no row.** The service checks the subject's permission, the store answers the subject with its ID, its repository's default branch and head for a repository's, its agent's name for an agent's, and an empty page while nobody has written.
-- **Links resolve as the subject's do.** A message's relative links lead to the default branch's files in a repository's conversation, to the organization's pages in the organization's, and under the agent's page in an agent's.
+- **Reading needs no row.** The service checks `org.read`, the store answers the conversation with its ID, its agent's name, and an empty page while nobody has written.
+- **Links resolve as the subject's do.** A message's relative links lead under the agent's page.
 
 ## Privacy
 
 <Flow
   id="fig-privacy"
-  title="Only its owner reaches a conversation, while they read what it is about"
-  label="Every operation on a conversation first compares the viewer with its owner: anyone else is answered 404, as for a conversation that does not exist. The owner then needs the permission that reads its subject: org.read at the organization for the organization’s and an agent’s, repo.read on the repository for a repository’s. Posting, editing, deleting and resolving take the same, since only the owner and the agents they ask ever write there. A task token reaches it only through its own task’s thread, capped by its assigner, the owner"
+  title="Only its owner reaches a conversation, while they read its organization"
+  label="Every operation on a conversation first compares the viewer with its owner: anyone else is answered 404, as for a conversation that does not exist. The owner then needs org.read at the organization. Posting, editing, deleting and resolving take the same, since only the owner and the agents they ask ever write there. A task token reaches it only through its own task’s thread, capped by its assigner, the owner"
   nodes={[
       { id: 'req', kind: 'pill', x: 250, y: 8, w: 260, h: 36, title: 'A request on a conversation' },
       { id: 'owner', kind: 'decision', x: 290, y: 68, w: 180, h: 72, title: 'The owner?' },
       { id: 'task', x: 16, y: 72, w: 230, h: 64, title: 'Or a task of the owner’s', lines: ['in its own thread only (PR 2)'], tone: 'ai' },
       { id: 'none', x: 534, y: 80, w: 210, h: 48, title: '404', lines: ['as if there were none'], tone: 'danger' },
-      { id: 'rules', kind: 'decision', x: 270, y: 168, w: 220, h: 80, title: 'Reads its subject?' },
-      { id: 'perm', x: 16, y: 180, w: 230, h: 56, title: '`org.read`, or `repo.read`', lines: ['for a repository’s'] },
+      { id: 'rules', kind: 'decision', x: 270, y: 168, w: 220, h: 80, title: 'Reads it?' },
+      { id: 'perm', x: 16, y: 180, w: 230, h: 56, title: '`org.read`', lines: ['at the organization'] },
       { id: 'gone', x: 534, y: 184, w: 210, h: 48, title: '404', lines: ['while they don’t; rows stay'], tone: 'danger' },
       { id: 'ok', kind: 'pill', x: 250, y: 276, w: 260, h: 36, title: 'Read, post, edit, resolve', tone: 'success' },
     ]}
@@ -143,7 +143,7 @@ Branches have had a chat since [KFIRS-215](https://cobranch.app/kfirs/issues/KFI
 </Flow>
 
 - **The owner check comes first.** Every operation compares the viewer with the conversation's owner before any rule, and answers 404 to anyone else, as for a conversation that doesn't exist, so nobody can learn whether another's conversation has anything in it.
-- **Then the subject's permission,** checked at every read and every change: `org.read` for the organization's and an agent's, `repo.read` for a repository's. A person who loses it loses the conversation with it, and finds it again, untouched, if they regain it.
+- **Then `org.read`,** checked at every read and every change. A person who loses it loses the conversation with it, and finds it again, untouched, if they regain it.
 - **Nobody else, by role.** No permission reads another's conversation: an organization's Owners manage its members, not their conversations. What an agent sees of one is what its task's thread shows it, while it works for the conversation's owner.
 - **A message on an issue, a branch or a delivery** can be for some people alone too. That keeps it among several, where a conversation is one person's ([who reads a message](./activity.mdx#who-reads-a-message)).
 - **Audited all the same.** The audit log keeps every conversation's row, and the events log every change to it, as for every chat.
@@ -177,7 +177,7 @@ Branches have had a chat since [KFIRS-215](https://cobranch.app/kfirs/issues/KFI
 </Sequence>
 
 - **Asking is explicit.** A message or a thread's first message names an agent in `askedAgentID`, which the composer sets when the person picks an agent after `@`; asking takes `agents.assign` in the organization beside what posting takes. A plain mention without `askedAgentID` asks nobody.
-- **A task in the thread.** The message and the agent's task are one transaction: the task is assigned by the person, capped by their permissions, and talks in the message's thread. It works on the branch in a branch's chat; in the repository in a repository's conversation or on a delivery, on a branch of its own, never the default branch; and in no repository in an issue's chat or an organization's or agent's conversation. The agent posts its replies there as itself, each linking its task, as in a branch's chat today, and the message that asked names the task and its agent.
+- **A task in the thread.** The message and the agent's task are one transaction: the task is assigned by the person, capped by their permissions, and talks in the message's thread. It works on the branch in a branch's chat; in the repository on a delivery, on a branch of its own, never the default branch; and in no repository in an issue's chat or an agent's conversation. The agent posts its replies there as itself, each linking its task, as in a branch's chat today, and the message that asked names the task and its agent.
 - **One task per thread at a time.** A thread's task reads what is posted there as its answers, so asking in a thread whose task has yet to end is refused (`ask.busy`); a plain reply answers that task. Asking again once it ended starts the next task there, which reads the thread from the start. The check runs inside the transaction that posts, under the chat's lock, so two people asking at once get one task.
 - **In an agent's conversation** a thread's first message asks that agent unless it names another, since there is nobody else to talk to there.
 - **Private tasks.** A task asked in a private conversation is private too, by a column of its own: its title, instructions, summary, transcript and where it works show to its assigner alone. Others listing tasks see its number, agent, kind, state and times, a place in the agent's queue; a list of one repository's tasks leaves it out, since its presence would say where it works; the task and its transcript answer 404. Its token reads and posts only in its own thread of its assigner's conversation, never starts another there, and only while the assigner still owns the conversation and reads its subject; under that token, the task reads private records as its assigner.
@@ -211,21 +211,19 @@ Branches have had a chat since [KFIRS-215](https://cobranch.app/kfirs/issues/KFI
 
 ## API
 
-| REST                                            | Does                                                                                    | Takes                   |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------- |
-| `GET /orgs/{org}/conversation`                  | A page of the viewer's conversation about the organization, and where its updates stand | `org.read`              |
-| `GET /orgs/{org}/repos/{repo}/conversation`     | The same, about one of its repositories                                                 | `repo.read`             |
-| `GET /orgs/{org}/agents/{agent}/conversation`   | The same, with one of its agents                                                        | `org.read`              |
-| `POST …/conversation/threads`                   | Starts a thread with its first message; an anchor answers 400                           | the same                |
-| `GET`, `PATCH …/conversation/threads/{thread}`  | A thread with its messages; resolves it or opens it again, with `If-Match`              | the same                |
-| `POST …/conversation/threads/{thread}/messages` | Posts a message                                                                         | the same                |
-| `GET`, `PATCH`, `DELETE …/messages/{message}`   | A message; its author edits it, the owner deletes it, with `If-Match`                   | the same                |
-| `GET …/conversation/updates`                    | The changes after a cursor, waiting up to 15 seconds for one                            | the same, at every read |
+| REST                                            | Does                                                                            | Takes                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------- |
+| `GET /orgs/{org}/agents/{agent}/conversation`   | A page of the viewer's conversation with the agent, and where its updates stand | `org.read`              |
+| `POST …/conversation/threads`                   | Starts a thread with its first message; an anchor answers 400                   | the same                |
+| `GET`, `PATCH …/conversation/threads/{thread}`  | A thread with its messages; resolves it or opens it again, with `If-Match`      | the same                |
+| `POST …/conversation/threads/{thread}/messages` | Posts a message                                                                 | the same                |
+| `GET`, `PATCH`, `DELETE …/messages/{message}`   | A message; its author edits it, the owner deletes it, with `If-Match`           | the same                |
+| `GET …/conversation/updates`                    | The changes after a cursor, waiting up to 15 seconds for one                    | the same, at every read |
 
-- **The branch's and the issue's shapes.** Threads, messages, updates, ETags, cursors and refusals are the chats' own (`ChatThread`, `ChatMessage`, `ChatUpdate`), so the conversation's code is the same for all five subjects and only its base path differs.
-- **GraphQL** answers the same: `Organization.conversation`, `Repository.conversation` and `Agent.conversation` read a page; mutations `startConversationThread`, `postConversationMessage`, `editConversationMessage`, `deleteConversationMessage` and `resolveConversationThread`, and subscription `conversationUpdates`, name the conversation by a `ConversationScope`: the organization, and a repository or an agent, never both.
-- **Refusals:** 404 `organization.not_found`, `repository.not_found` or `agent.not_found` for a subject the viewer can't read or that isn't there; 404 `thread.not_found` for a thread of another's conversation; 400 `anchor.not_allowed`.
-- **Asking** (second pull request) adds `askedAgentID`, an agent's ID, to `ChatThreadInput` and `ChatMessageInput` in every chat, REST and GraphQL alike; `askedTaskID`, `askedTaskNumber` and `askedAgent` to the message that asked; `private` to `Task`; and `conversation` to the task token's `MyTask`, naming the conversation its task talks in for the harness. Refusals: 400 `ask.invalid`, `ask.unreadable`, `ask.readonly`, `ask.busy`, and `ask.unavailable` on an installation whose chats ask no agents.
+- **The branch's and the issue's shapes.** Threads, messages, updates, ETags, cursors and refusals are the chats' own (`ChatThread`, `ChatMessage`, `ChatUpdate`), so the conversation's code is the same for every subject and only its base path differs.
+- **GraphQL** answers the same: `Agent.conversation` reads a page; mutations `startConversationThread`, `postConversationMessage`, `editConversationMessage`, `deleteConversationMessage` and `resolveConversationThread`, and subscription `conversationUpdates`, name the conversation by a `ConversationScope`: the organization and the agent.
+- **Refusals:** 404 `organization.not_found` or `agent.not_found` for a subject the viewer can't read or that isn't there; 404 `thread.not_found` for a thread of another's conversation; 400 `anchor.not_allowed`.
+- **Asking** (second pull request) adds `askedAgentID`, an agent's ID, to `ChatThreadInput` and `ChatMessageInput` in every chat, REST and GraphQL alike; `askedTaskID`, `askedTaskNumber` and `askedAgent` to the message that asked; `private` to `Task`; and `conversation` to the task token's `MyTask`, naming the conversation its task talks in for the harness by its `agentID`. Its `repositorySlug` is always absent now: it named the repository that a conversation was about. Refusals: 400 `ask.invalid`, `ask.unreadable`, `ask.readonly`, `ask.busy`, and `ask.unavailable` on an installation whose chats ask no agents.
 - **Every message's `url`** is its [link](#links-to-messages), in REST's and GraphQL's `ChatMessage` alike, and so in the MCP server's tools, which answer REST's.
 
 ## The Console
@@ -305,7 +303,7 @@ sequenceDiagram
 - **A person loses access to the subject:** the conversation answers 404 while they lack it, and its rows stay; regaining access restores it.
 - **The subject is deleted** between a read and a write: holding the conversation in the write's transaction makes the write 404, never a thread without a subject.
 - **A prompt-injected agent** posts only in its task's thread, as itself, capped by the person who asked it; it can't read another's conversation, since its token answers to the owner check like anyone's.
-- **Many conversations:** one row per person per subject they wrote in, and threads as small as a branch's; nothing grows until someone writes.
+- **Many conversations:** one row per person per agent they wrote to, and threads as small as a branch's; nothing grows until someone writes.
 - **A link reveals nothing.** It holds slugs and IDs of what its sender reads; opening it reads as the viewer, so a page they can't read says so as it would anyway, and another's private message reads as missing from their own conversation, never as there.
 - **A branch's name taken again:** its old messages' links name the branch by name, so they open the new branch, whose conversation says the message isn't there; the archived branch's page, by its ID, still holds them.
 
@@ -336,11 +334,12 @@ sequenceDiagram
 - **Migration 00054** (second pull request) adds the asked task, the private flag and the two task kinds. Rolling it back deletes the tasks asked in chats, then the columns and the kinds.
 - **The second pull request** changes how tasks are listed and who reads them, after telling the agents' slice; the third waits for the app shell.
 - **Links to messages** come in two pull requests: the Console's Copy link and opening a link first, which shows Copy link only on a message the API gives a `url`, then the API's `url`. Every server already reads the chart's `urls.console`; nothing to configure.
-- **Threads that asked an agent move into its chat** ([KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076)), since the Console keeps only the conversations with agents. The hourly maintenance moves each thread about an organization or a repository in which its owner asked an agent into their conversation with the agent asked first, with its messages, its tasks and its events, which keep their place in the order of updates: a chat that is open meanwhile shows the thread once it is read again. Each thread moves in a transaction of its own that holds both chats' advisory locks, so no change to either is lost, and a run that stops midway leaves the rest to the next.
-  - **When no pod works in it.** A task's pod reads which conversation its thread is in once, as it starts, so a thread stays while one works in it, and moves within the hour after the task ended. A task that waits for an answer [loses its pod](./agents.mdx#the-agents-pod) after `agents.idleTimeout`, and its thread moves ten minutes later at the soonest: its owner answers it in the chat with the agent, and the pod that the answer starts reads and posts there. A thread started later, through the API, moves the same way.
-  - **While its owner reads both.** A conversation with an agent takes `org.read`, where a repository's takes `repo.read`. So a thread moves only while its owner reads the repository, and stays, unread, if they don't. Once moved, it is theirs as everything they said to the agent is, even if they lose the repository later: it holds only what they wrote and what they were already shown.
-  - **What stays.** A thread that asked nobody, or whose agents were all deleted, has no chat to go to. Moving deletes nothing.
-- **Conversations about an organization or a repository go after 31 January 2027.** `/v1` removes nothing without notice, so their owners have a month to read and copy what they want to keep. Until then every answer about one carries `Deprecation` (RFC 9745) and `Sunset` (RFC 8594), a refusal too, their GraphQL fields are `@deprecated`, and the descriptions of their MCP tools say it. [KFIRS-1085](https://cobranch.app/kfirs/issues/KFIRS-1085) then removes the routes and deletes the threads left, which can't be undone, so it first asks the installation's owner, with a count.
+- **Threads that asked an agent moved into its chat** ([KFIRS-1076](https://cobranch.app/kfirs/issues/KFIRS-1076)), since the Console kept only the conversations with agents. From then until 1 January 2027, the hourly maintenance moved each thread about an organization or a repository in which its owner asked an agent into their conversation with the agent asked first, with its messages, its tasks and its events, which kept their place in the order of updates.
+  - **When it could.** A thread moved once no pod worked in it, and while its owner read both conversations: one with an agent takes `org.read`, where a repository's took `repo.read`. Once moved, it is theirs as everything they said to the agent is, even if they lose the repository later.
+  - **What stayed.** A thread that asked nobody, or whose agents were all deleted, had no chat to go to. Moving deleted nothing.
+- **Conversations about an organization or a repository are gone** ([KFIRS-1085](https://cobranch.app/kfirs/issues/KFIRS-1085)): their routes, `Organization.conversation`, `Repository.conversation`, `ConversationScope.repositoryID`, their MCP tools and the maintenance's step. They answered beside the chats with agents for a few days, marked deprecated, with 31 January 2027 as their end; the owner dropped them at once instead (2027-01-01).
+  - **Nothing stored was deleted.** Table `conversations` keeps the rows of those conversations, and their threads, messages and events stay under them; no query reads them. Deleting their organization, owner or repository still deletes them.
+  - **Before upgrading** to the release without them, an installation lets the last one run its hourly maintenance once more, so every thread that can move has moved. One that is left stays stored, and nothing moves it later.
 
 ## Open questions
 

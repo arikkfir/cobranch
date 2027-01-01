@@ -530,9 +530,9 @@ type MyTask {
   conversation: MyTaskConversation
 }
 
-"The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: about the organization, about the repository repositorySlug names, or with the agent agentID names."
+"The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: with the agent agentID names."
 type MyTaskConversation {
-  repositorySlug: String
+  repositorySlug: String @deprecated(reason: "Always null, since no conversation is about a repository any more.")
   agentID: ID
 }
 
@@ -2603,49 +2603,37 @@ type ActivityDelivery {
   state: DeliveryState!
 }
 `, BuiltIn: false},
-	{Name: "../../../../api/graphql/conversations.graphqls", Input: `# Each person's own conversations: one about each organization they read, about each of its repositories and with
-# each of its agents, which only they read; their threads point at no file
+	{Name: "../../../../api/graphql/conversations.graphqls", Input: `# Each person's own conversations, one with each agent of the organizations they read, which only they read; their
+# threads point at no file
 # (https://cobranch.app/kfirs/cobranch/blob/main/docs/cobranch/designs/conversations.mdx).
-
-extend type Organization {
-  "A page of the viewer's own conversation about the organization, which only they read: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes org.read. first is 1 to 100."
-  conversation(first: Int! = 30, after: String): ChatPage! @deprecated(reason: "What is asked of an agent is asked in the viewer's conversation with it: Agent.conversation reads it. Removed after 2027-01-31.")
-}
-
-extend type Repository {
-  "A page of the viewer's own conversation about the repository, which only they read: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes repo.read. first is 1 to 100."
-  conversation(first: Int! = 30, after: String): ChatPage! @deprecated(reason: "What is asked of an agent is asked in the viewer's conversation with it: Agent.conversation reads it. Removed after 2027-01-31.")
-}
 
 extend type Agent {
   "A page of the viewer's own conversation with the agent, which only they read: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes org.read. first is 1 to 100."
   conversation(first: Int! = 30, after: String): ChatPage!
 }
 
-"Which of the viewer's own conversations a change or a subscription names: the one about the organization, about one of its repositories, or with one of its agents; naming both a repository and an agent is refused (BAD_USER_INPUT, conversation.invalid)."
+"Which of the viewer's own conversations a change or a subscription names: the one with an agent of the organization."
 input ConversationScope {
   organizationID: ID!
-  "The repository it is about; null for the organization's or an agent's."
-  repositoryID: ID @deprecated(reason: "Only the conversations with agents stay: agentID names one, and a scope takes one after 2027-01-31.")
-  "The agent it is with, by its principal ID; null for the organization's or a repository's, which go after 2027-01-31."
-  agentID: ID
+  "The agent it is with, by its principal ID."
+  agentID: ID!
 }
 
 extend type Mutation {
-  "Starts a thread on one of the viewer's own conversations, with its first message, and the conversation with its first thread; takes org.read, or repo.read for a repository's. A conversation's threads point at no file (BAD_USER_INPUT, anchor.not_allowed). Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread is refused (CONFLICT, chat.id_taken)."
+  "Starts a thread on one of the viewer's own conversations, with its first message, and the conversation with its first thread; takes org.read. A conversation's threads point at no file (BAD_USER_INPUT, anchor.not_allowed). Starting the viewer's thread again by the ID it picked answers it as it is, and an ID of another's thread is refused (CONFLICT, chat.id_taken)."
   startConversationThread(scope: ConversationScope!, input: ChatThreadInput!): ChatThread!
-  "Posts a message to one of the threads of one of the viewer's own conversations; takes org.read, or repo.read for a repository's. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message is refused (CONFLICT, chat.id_taken)."
+  "Posts a message to one of the threads of one of the viewer's own conversations; takes org.read. Posting the viewer's message to the thread again by the ID it picked answers it as it is, and an ID of another message is refused (CONFLICT, chat.id_taken)."
   postConversationMessage(scope: ConversationScope!, threadID: ID!, input: ChatMessageInput!): ChatMessage!
-  "Changes the body of one of the viewer's messages in their conversation; takes org.read, or repo.read for a repository's, and only a message's author edits it. A deleted message is refused (CONFLICT, message.deleted); with expectedVersion, so is one at another version (CONFLICT, precondition.failed)."
+  "Changes the body of one of the viewer's messages in their conversation; takes org.read, and only a message's author edits it. A deleted message is refused (CONFLICT, message.deleted); with expectedVersion, so is one at another version (CONFLICT, precondition.failed)."
   editConversationMessage(scope: ConversationScope!, threadID: ID!, messageID: ID!, body: String!, expectedVersion: Int): ChatMessage!
-  "Deletes a message of one of the viewer's own conversations, which empties it and keeps its place in its thread, marked with who deleted it, and answers true; takes org.read, or repo.read for a repository's. With expectedVersion, one at another version is refused (CONFLICT, precondition.failed)."
+  "Deletes a message of one of the viewer's own conversations, which empties it and keeps its place in its thread, marked with who deleted it, and answers true; takes org.read. With expectedVersion, one at another version is refused (CONFLICT, precondition.failed)."
   deleteConversationMessage(scope: ConversationScope!, threadID: ID!, messageID: ID!, expectedVersion: Int): Boolean!
-  "Resolves one of the threads of one of the viewer's own conversations, or opens it again when resolved is false, and answers it; takes org.read, or repo.read for a repository's. A thread already so is answered as it is; with expectedVersion, one at another version is refused (CONFLICT, precondition.failed)."
+  "Resolves one of the threads of one of the viewer's own conversations, or opens it again when resolved is false, and answers it; takes org.read. A thread already so is answered as it is; with expectedVersion, one at another version is refused (CONFLICT, precondition.failed)."
   resolveConversationThread(scope: ConversationScope!, threadID: ID!, resolved: Boolean!, expectedVersion: Int): ChatThread!
 }
 
 extend type Subscription {
-  "The changes to one of the viewer's own conversations after cursor updatesCursor, as a page's updatesCursor or an update's cursor names it, in order, as they come; takes org.read, or repo.read for a repository's, checked at every read, and ends once the viewer no longer reads what it is about or that is deleted. Over WebSocket (graphql-transport-ws)."
+  "The changes to one of the viewer's own conversations after cursor updatesCursor, as a page's updatesCursor or an update's cursor names it, in order, as they come; takes org.read, checked at every read, and ends once the viewer no longer reads the organization or the agent is deleted. Over WebSocket (graphql-transport-ws)."
   conversationUpdates(scope: ConversationScope!, updatesCursor: String!): ChatUpdate!
 }
 `, BuiltIn: false},
@@ -4223,6 +4211,8 @@ type Run {
   "When its first step started. The run waits until then: in its queue, then for its pod. Null until then, and for a run of a webhook or an agent, which has no steps."
   stepsStartedAt: Time
   endedAt: Time
+  "How many times its pod was lost to its machine, which was shut down, was removed, ran low or turned the pod away: each time it went back to its queue and started again. The third loss fails it, and isn't counted."
+  lostPodCount: Int!
   "What to estimate its end from, while it is queued or runs: how its job did over the fewest of 7, 30 and 90 days in which 5 of its runs succeeded. Such a run usually waits waitSeconds and then runs runSeconds. Null otherwise, while fewer of its job's runs succeeded in 90 days, and in the answer of a mutation."
   estimate: Performance
   "How its job did over 7, 30 and 90 days, in that order; null unless the run is read by its number or its log stream sends it."
@@ -9994,8 +9984,6 @@ func (ec *executionContext) childFields_Organization(ctx context.Context, field 
 		return ec.fieldContext_Organization_attention(ctx, field)
 	case "activity":
 		return ec.fieldContext_Organization_activity(ctx, field)
-	case "conversation":
-		return ec.fieldContext_Organization_conversation(ctx, field)
 	case "issueDrive":
 		return ec.fieldContext_Organization_issueDrive(ctx, field)
 	case "issueKey":
@@ -10802,8 +10790,6 @@ func (ec *executionContext) childFields_Repository(ctx context.Context, field gr
 		return ec.fieldContext_Repository_commitDiff(ctx, field)
 	case "viewedFiles":
 		return ec.fieldContext_Repository_viewedFiles(ctx, field)
-	case "conversation":
-		return ec.fieldContext_Repository_conversation(ctx, field)
 	case "environments":
 		return ec.fieldContext_Repository_environments(ctx, field)
 	case "environment":
@@ -11214,6 +11200,8 @@ func (ec *executionContext) childFields_Run(ctx context.Context, field graphql.C
 		return ec.fieldContext_Run_stepsStartedAt(ctx, field)
 	case "endedAt":
 		return ec.fieldContext_Run_endedAt(ctx, field)
+	case "lostPodCount":
+		return ec.fieldContext_Run_lostPodCount(ctx, field)
 	case "estimate":
 		return ec.fieldContext_Run_estimate(ctx, field)
 	case "performance":

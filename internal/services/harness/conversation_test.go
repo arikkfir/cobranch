@@ -24,25 +24,14 @@ func conversationCases() []chatCase {
 	return []chatCase{
 		{name: "a task asked in a conversation with its agent talks there", conversation: &agents.Conversation{AgentID: scout}, turns: posting,
 			check: func(t *testing.T, c *cobranch, p *program) {
-				talkedIn(t, c, harness.Chat{InConversation: true, AgentID: scout})
+				talkedIn(t, c, harness.Chat{AgentID: scout})
 				containsAll(t, p.session.Prompt, "private conversation with you")
 			}},
 		{name: "a task asked in a conversation with another agent", conversation: &agents.Conversation{AgentID: other},
 			turns: posting,
 			check: func(t *testing.T, c *cobranch, p *program) {
-				talkedIn(t, c, harness.Chat{InConversation: true, AgentID: other})
+				talkedIn(t, c, harness.Chat{AgentID: other})
 				containsAll(t, p.session.Prompt, "private conversation with another agent")
-			}},
-		{name: "a task asked in a conversation about a repository", conversation: &agents.Conversation{RepoSlug: "website"}, branch: "tasks/7",
-			turns: posting,
-			check: func(t *testing.T, c *cobranch, p *program) {
-				talkedIn(t, c, harness.Chat{InConversation: true, Repo: "website"})
-				containsAll(t, p.session.Prompt, "private conversation about repository website")
-			}},
-		{name: "a task asked in a conversation about the organization", conversation: &agents.Conversation{}, turns: posting,
-			check: func(t *testing.T, c *cobranch, p *program) {
-				talkedIn(t, c, harness.Chat{InConversation: true})
-				containsAll(t, p.session.Prompt, "private conversation about the organization")
 			}},
 	}
 }

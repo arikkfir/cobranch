@@ -314,9 +314,9 @@ type MyTask {
   conversation: MyTaskConversation
 }
 
-"The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: about the organization, about the repository repositorySlug names, or with the agent agentID names."
+"The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: with the agent agentID names."
 type MyTaskConversation {
-  repositorySlug: String
+  repositorySlug: String @deprecated(reason: "Always null, since no conversation is about a repository any more.")
   agentID: ID
 }
 

@@ -6,7 +6,9 @@ set -eu
 version=18.7-1.pgdg13+5
 fingerprint=B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
 keyring=/usr/share/keyrings/pgdg.gpg
-curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor >"${keyring}"
+curl -fsSL --retry 5 --retry-all-errors -o /tmp/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+gpg --dearmor </tmp/pgdg.asc >"${keyring}"
+rm /tmp/pgdg.asc
 found="$(gpg --show-keys --with-colons "${keyring}" | awk -F: '$1 == "fpr" { print $10; exit }')"
 if [ "${found}" != "${fingerprint}" ]; then
   echo "PostgreSQL's repository key has fingerprint ${found}, not ${fingerprint}" >&2
@@ -16,5 +18,5 @@ fi
 . /etc/os-release
 echo "deb [signed-by=${keyring}] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
   >/etc/apt/sources.list.d/pgdg.list
-apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "postgresql-client-18=${version}" >/dev/null
+apt-get -o Acquire::Retries=5 update -qq
+DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends "postgresql-client-18=${version}" >/dev/null

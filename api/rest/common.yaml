@@ -2047,6 +2047,10 @@ components:
         endedAt:
           type: string
           format: date-time
+        lostPodCount:
+          type: integer
+          format: int32
+          description: 'How many times its pod was lost to its machine, which was shut down, was removed, ran low or turned the pod away: each time it went back to its queue and started again. The third loss fails it, and isn''t counted. Absent for none.'
         estimate:
           description: >-
             What to estimate its end from, while it is queued or runs: how its job did over the fewest of 7, 30 and 90

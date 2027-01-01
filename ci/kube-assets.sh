@@ -21,9 +21,9 @@ aarch64)
   ;;
 esac
 mkdir -p .ci/kube
-curl -fsSLo .ci/kube/kube-apiserver "https://dl.k8s.io/release/$kubernetes/bin/linux/$arch/kube-apiserver"
+curl -fsSL --retry 5 --retry-all-errors -o .ci/kube/kube-apiserver "https://dl.k8s.io/release/$kubernetes/bin/linux/$arch/kube-apiserver"
 echo "$apiserver_sum  .ci/kube/kube-apiserver" | sha256sum -c -
-curl -fsSLo .ci/kube/etcd.tar.gz "https://github.com/etcd-io/etcd/releases/download/$etcd/etcd-$etcd-linux-$arch.tar.gz"
+curl -fsSL --retry 5 --retry-all-errors -o .ci/kube/etcd.tar.gz "https://github.com/etcd-io/etcd/releases/download/$etcd/etcd-$etcd-linux-$arch.tar.gz"
 echo "$etcd_sum  .ci/kube/etcd.tar.gz" | sha256sum -c -
 tar -xzf .ci/kube/etcd.tar.gz -C .ci/kube --strip-components=1 "etcd-$etcd-linux-$arch/etcd"
 rm .ci/kube/etcd.tar.gz

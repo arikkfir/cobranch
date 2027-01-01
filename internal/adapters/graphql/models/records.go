@@ -104,6 +104,7 @@ type Run struct {
 	QueuedAt         time.Time     `json:"queuedAt"`
 	StartedAt        *time.Time    `json:"startedAt,omitempty"`
 	StepsStartedAt   *time.Time    `json:"stepsStartedAt,omitempty"`
+	LostPodCount     int           `json:"lostPodCount"`
 	EndedAt          *time.Time    `json:"endedAt,omitempty"`
 	// Estimate is how its job did over the days Cobranch estimates it from, and Performance how it did over each.
 	Estimate    *Performance   `json:"estimate,omitempty"`

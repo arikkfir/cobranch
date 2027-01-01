@@ -893,13 +893,11 @@ type ConnectedAppsSummary struct {
 	AppCount int64 `json:"appCount"`
 }
 
-// Which of the viewer's own conversations a change or a subscription names: the one about the organization, about one of its repositories, or with one of its agents; naming both a repository and an agent is refused (BAD_USER_INPUT, conversation.invalid).
+// Which of the viewer's own conversations a change or a subscription names: the one with an agent of the organization.
 type ConversationScope struct {
 	OrganizationID string `json:"organizationID"`
-	// The repository it is about; null for the organization's or an agent's.
-	RepositoryID *string `json:"repositoryID,omitempty"`
-	// The agent it is with, by its principal ID; null for the organization's or a repository's, which go after 2027-01-31.
-	AgentID *string `json:"agentID,omitempty"`
+	// The agent it is with, by its principal ID.
+	AgentID string `json:"agentID"`
 }
 
 // The branch of a name archived last, as it was shown before archived branches had IDs.
@@ -2583,7 +2581,7 @@ type MyTask struct {
 	Conversation *MyTaskConversation `json:"conversation,omitempty"`
 }
 
-// The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: about the organization, about the repository repositorySlug names, or with the agent agentID names.
+// The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: with the agent agentID names.
 type MyTaskConversation struct {
 	RepositorySlug *string `json:"repositorySlug,omitempty"`
 	AgentID        *string `json:"agentID,omitempty"`
@@ -2782,8 +2780,6 @@ type Organization struct {
 	Attention []*AttentionBranch `json:"attention"`
 	// A page of what happened in the organization's repositories that the viewer reads, newest first: pushes, merges into main, reviews, deliveries that ended (but those that applied a render again), repositories created, mirrors that found refs someone else wrote or began to fail, and archived branches deleted for good; from the newest or from after, where the previous page's nextCursor says the next one starts; takes org.read. first is 1 to 100.
 	Activity *ActivityPage `json:"activity"`
-	// A page of the viewer's own conversation about the organization, which only they read: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes org.read. first is 1 to 100.
-	Conversation *ChatPage `json:"conversation"`
 	// The drive of one of the organization's issues, by the issue's number: the newest one, one that ended too. Null for an issue no agent was ever assigned; takes issues.read on the issue.
 	IssueDrive *Drive `json:"issueDrive,omitempty"`
 	// The key its issues' identifiers start with, such as ACME in ACME-42; null for a viewer without org.read.
@@ -3461,8 +3457,6 @@ type Repository struct {
 	CommitDiff *Diff `json:"commitDiff,omitempty"`
 	// The files of the branch of name that the viewer marked Viewed on its Files changed tab, by path, each with the object of its content when they marked it, which a client compares with the diff's to show a file changed since as unviewed again: null unless the branch is there; takes repo.read, and a signed-in viewer, since the marks are theirs (FORBIDDEN for Anonymous).
 	ViewedFiles *ViewedFiles `json:"viewedFiles,omitempty"`
-	// A page of the viewer's own conversation about the repository, which only they read: its threads newest first, from the newest or from after, where the previous page's nextCursor says the next one starts, each with its messages in the order they were posted; takes repo.read. first is 1 to 100.
-	Conversation *ChatPage `json:"conversation"`
 	// The repository's environments, by target and then branch, each with its newest delivery; takes repo.read.
 	Environments []*Environment `json:"environments"`
 	// One of the repository's environments by ID: null unless it is there; takes repo.read.

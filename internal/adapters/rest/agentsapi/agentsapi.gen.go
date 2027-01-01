@@ -345,7 +345,7 @@ type MyTask struct {
 	// BranchArchived Whether the branch the task works on is archived: no ref reaches it, so the task fetches its sha by name, talks in the branch's chat by its ID, and pushes nothing; absent for a live branch, and for none.
 	BranchArchived *bool `json:"branchArchived,omitempty"`
 
-	// Conversation The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: about the organization, about the repository repositorySlug names, or with the agent agentID names.
+	// Conversation The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: with the agent agentID names.
 	Conversation *MyTaskConversation `json:"conversation,omitempty"`
 
 	// DeliveryNumber The number, in the task's repository, of the delivery whose chat the task talks in; absent for none.
@@ -365,10 +365,12 @@ type MyTask struct {
 	Task Task `json:"task"`
 }
 
-// MyTaskConversation The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: about the organization, about the repository repositorySlug names, or with the agent agentID names.
+// MyTaskConversation The private conversation a task talks in, its assigner's, which its token reaches in its own thread alone: with the agent agentID names.
 type MyTaskConversation struct {
-	AgentID        *openapi_types.UUID `json:"agentID,omitempty"`
-	RepositorySlug *string             `json:"repositorySlug,omitempty"`
+	AgentID *openapi_types.UUID `json:"agentID,omitempty"`
+
+	// RepositorySlug Always absent, since no conversation is about a repository any more.
+	RepositorySlug *string `json:"repositorySlug,omitempty"`
 }
 
 // MyTaskDrive The drive a task works in, whose tasks take turns in one workspace, with one conversation; absent for a task of none.

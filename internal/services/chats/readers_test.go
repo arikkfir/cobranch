@@ -153,7 +153,7 @@ func TestReadersWhereNoneAreChosen(t *testing.T) {
 	t.Parallel()
 	f := newAskFixture(t)
 	named := []uuid.UUID{f.oz.ID}
-	mine := f.mine(t, f.mem, chats.KindOrganization)
+	mine := f.mine(t, f.mem)
 	if _, err := f.service.StartThread(signedIn(f.mem), f.mem, mine, chats.ThreadInput{Body: "A note", ReaderIDs: named}); !is(err, invalid("readers.not_allowed")) {
 		t.Errorf("a private conversation's thread for some = %v; want readers.not_allowed", err)
 	}

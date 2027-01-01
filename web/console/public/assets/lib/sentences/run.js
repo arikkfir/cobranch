@@ -19,21 +19,28 @@ function lastPass(r, pass) {
   return (pass.number > r.number ? "It passed since, " : "It last passed ") + passed;
 }
 
+// lostWords says how often r lost its pod to the pod's machine and started again, unless its reason does.
+function lostWords(r) {
+  if (!r.lostPodCount || /^its machine went away/.test(r.reason)) return "";
+  const again = r.state === "queued" ? ", so it starts again." : ", so it started again.";
+  return "Its machine went away" + (r.lostPodCount === 1 ? "" : r.lostPodCount === 2 ? " twice" : " " + inWords(r.lostPodCount) + " times") + again;
+}
+
 // runLead is the sentence that r's page opens with: how r stands in tone, and the rest, what it waits for, how long it has
 // left, what its job said or why it failed. steps are its steps as far as the page has them, mayStart says that its viewer may start it, and
 // pass is the newest run of its job that passed on main. runNumber is another run that the rest names.
 export function runLead(r, steps = [], { mayStart = false, pass } = {}) {
-  const job = r.job.displayName, left = sentence(runLeft(r, steps, spelledUnits)), reason = r.reason === "Succeeded" ? "" : reasonOf(r);
+  const job = r.job.displayName, lost = lostWords(r), left = sentence(runLeft(r, steps, spelledUnits)), reason = r.reason === "Succeeded" ? "" : reasonOf(r);
   const after = (verb, how) => job + " " + verb + (began(r, steps) ? " " + how + " " + ran(r, steps, spelledUnits) : " before it started") + ".";
   if (cantStart(r)) return { now: job + " can't start.", rest: capitalized(startProblemText(r.startProblem)), tone: "warning" };
   const cancelledBy = /^cancelled by (.+)$/.exec(reason);
   const named = r.state === "queued" || r.state === "cancelled" ? Number(/#(\d+)/.exec(reason)?.[1]) || undefined : undefined;
   return { runNumber: named, ...{
     waiting: () => ({ now: job + " waits for " + (mayStart ? "you" : "a member") + " to start it.", rest: "It was pushed from outside the organization, so a member looks at it first.", tone: "warning" }),
-    queued: () => ({ now: job + " waits its turn.", rest: sentences(sentence((/^waits /.test(reason) ? "It " : "") + reason), left), tone: "info" }),
-    running: () => ({ now: job + (began(r, steps) ? " has run for " + ran(r, steps, spelledUnits) : " is starting") + ".", rest: sentences(sentence(r.startProblem?.reason), left), tone: "info" }),
-    succeeded: () => ({ now: after("passed", "in"), rest: sentence(reason), tone: "success" }),
-    failed: () => ({ now: after("failed", "after"), rest: sentences(sentence(reason), lastPass(r, pass)), tone: "danger" }),
+    queued: () => ({ now: job + " waits its turn.", rest: sentences(sentence((/^waits /.test(reason) ? "It " : "") + reason), lost, left), tone: "info" }),
+    running: () => ({ now: job + (began(r, steps) ? " has run for " + ran(r, steps, spelledUnits) : " is starting") + ".", rest: sentences(sentence(r.startProblem?.reason), lost, left), tone: "info" }),
+    succeeded: () => ({ now: after("passed", "in"), rest: sentences(sentence(reason), lost), tone: "success" }),
+    failed: () => ({ now: after("failed", "after"), rest: sentences(sentence(reason), lost, lastPass(r, pass)), tone: "danger" }),
     cancelled: () => ({ now: after("was cancelled", "after"), rest: cancelledBy ? sentence(cancelledBy[1] + " cancelled it") : sentence(reason) }),
   }[r.state]() };
 }

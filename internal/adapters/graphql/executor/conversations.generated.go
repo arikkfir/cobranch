@@ -34,7 +34,7 @@ func (ec *executionContext) unmarshalInputConversationScope(ctx context.Context,
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"organizationID", "repositoryID", "agentID"}
+	fieldsInOrder := [...]string{"organizationID", "agentID"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -48,16 +48,9 @@ func (ec *executionContext) unmarshalInputConversationScope(ctx context.Context,
 				return it, err
 			}
 			it.OrganizationID = data
-		case "repositoryID":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("repositoryID"))
-			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.RepositoryID = data
 		case "agentID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("agentID"))
-			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			data, err := ec.unmarshalNID2string(ctx, v)
 			if err != nil {
 				return it, err
 			}

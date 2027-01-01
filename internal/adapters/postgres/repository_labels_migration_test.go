@@ -16,8 +16,8 @@ func TestRepositoryLabelsMigration(t *testing.T) {
 	f := newIssueFixture(t)
 	ctx := context.Background()
 	schema := newSchema(t, f.pool, migrations.FS, migrations.Go...)
-	if _, err := schema.provider.DownTo(ctx, 207); err != nil {
-		t.Fatalf("DownTo(207) = %v", err)
+	if _, err := schema.provider.DownTo(ctx, 208); err != nil {
+		t.Fatalf("DownTo(208) = %v", err)
 	}
 	if n := count(t, f.pool, "SELECT count(*) FROM labels"); n != 0 {
 		t.Errorf("%d labels after rolling back, want none: no issue carried one", n)
@@ -49,8 +49,8 @@ func TestRepositoryLabelsMigration(t *testing.T) {
 			t.Errorf("%s = %s, want %s", name, got, want)
 		}
 	}
-	if _, err := schema.provider.UpTo(ctx, 208); err != nil {
-		t.Fatalf("UpTo(208) = %v", err)
+	if _, err := schema.provider.UpTo(ctx, 209); err != nil {
+		t.Fatalf("UpTo(209) = %v", err)
 	}
 	check("website's labels", text(labelsIn, f.website.ID), builtIn+"; ui ux blue")
 	check("secret's labels", text(labelsIn, f.secret.ID), builtIn+"; ui ux blue")
@@ -62,8 +62,8 @@ func TestRepositoryLabelsMigration(t *testing.T) {
 	}
 
 	exec(ctx, t, f.pool, "INSERT INTO issue_labels (issue_id, label_id) SELECT $1, id FROM labels WHERE repo_id = $2 AND name = 'Security'", secret, f.secret.ID)
-	if _, err := schema.provider.DownTo(ctx, 207); err != nil {
-		t.Fatalf("DownTo(207) = %v", err)
+	if _, err := schema.provider.DownTo(ctx, 208); err != nil {
+		t.Fatalf("DownTo(208) = %v", err)
 	}
 	check("the organization's labels", text("SELECT string_agg(name || ' ' || color, '; ' ORDER BY lower(name)) FROM labels"), "Bug red; Security red; ui ux blue")
 	check("ACME-1's labels, rolled back", text(labelsOf, website), "Bug red; ui ux blue")

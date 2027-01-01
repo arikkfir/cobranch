@@ -3056,6 +3056,9 @@ type Run struct {
 	// Job Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
 	Job Principal `json:"job"`
 
+	// LostPodCount How many times its pod was lost to its machine, which was shut down, was removed, ran low or turned the pod away: each time it went back to its queue and started again. The third loss fails it, and isn't counted. Absent for none.
+	LostPodCount *int32 `json:"lostPodCount,omitempty"`
+
 	// Number Counts the repository's runs from 1.
 	Number int64 `json:"number"`
 

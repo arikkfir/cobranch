@@ -188,7 +188,6 @@ type OrganizationResolver interface {
 	Artifacts(ctx context.Context, obj *models.Organization, kind *models.ArtifactKind, repositoryID *string, mine *bool) ([]*models.Artifact, error)
 	Attention(ctx context.Context, obj *models.Organization) ([]*models.AttentionBranch, error)
 	Activity(ctx context.Context, obj *models.Organization, first int, after *string) (*models.ActivityPage, error)
-	Conversation(ctx context.Context, obj *models.Organization, first int, after *string) (*models.ChatPage, error)
 	IssueDrive(ctx context.Context, obj *models.Organization, number int) (*models.Drive, error)
 
 	Issues(ctx context.Context, obj *models.Organization, view *string, filter *models.IssueFilter, groupBy []models.IssueGroupProperty, sort []*models.IssueSortKey, group []string, repositoryID *string, epicNumber *int, first int, after *string) (*models.IssuePage, error)
@@ -4857,28 +4856,6 @@ func (ec *executionContext) field_Organization_artifacts_args(ctx context.Contex
 		return nil, err
 	}
 	args["mine"] = arg2
-	return args, nil
-}
-
-func (ec *executionContext) field_Organization_conversation_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "first",
-		func(ctx context.Context, v any) (int, error) {
-			return ec.unmarshalNInt2int(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["first"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "after",
-		func(ctx context.Context, v any) (*string, error) {
-			return ec.unmarshalOString2ᚖstring(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["after"] = arg1
 	return args, nil
 }
 
@@ -14641,50 +14618,6 @@ func (ec *executionContext) fieldContext_Organization_activity(ctx context.Conte
 	return fc, nil
 }
 
-func (ec *executionContext) _Organization_conversation(ctx context.Context, field graphql.CollectedField, obj *models.Organization) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Organization_conversation(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Organization().Conversation(ctx, obj, fc.Args["first"].(int), fc.Args["after"].(*string))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *models.ChatPage) graphql.Marshaler {
-			return ec.marshalNChatPage2ᚖcobranchᚗdevᚋinternalᚋadaptersᚋgraphqlᚋmodelsᚐChatPage(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Organization_conversation(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Organization",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_ChatPage(ctx, field)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Organization_conversation_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _Organization_issueDrive(ctx context.Context, field graphql.CollectedField, obj *models.Organization) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -20118,12 +20051,6 @@ func (ec *executionContext) _Organization(ctx context.Context, sel ast.Selection
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Organization_activity(ctx, field, obj)
-				})
-		case "conversation":
-			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
-				true, true,
-				func(ctx context.Context) graphql.Marshaler {
-					return ec._Organization_conversation(ctx, field, obj)
 				})
 		case "issueDrive":
 			out.ResolveConcurrently(ec.OperationContext, &deferred, i,

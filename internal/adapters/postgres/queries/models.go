@@ -515,6 +515,7 @@ type JobRun struct {
 	StartStalledAt    *time.Time
 	Queue             *string
 	StepsStartedAt    *time.Time
+	LostPodCount      int32
 }
 
 type JobRunStep struct {

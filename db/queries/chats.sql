@@ -33,19 +33,6 @@ SELECT d.id, d.org_id, d.repo_id, d.number, d.environment_id, d.sha, e.branch, r
 FROM deliveries d JOIN environments e ON e.id = d.environment_id JOIN repositories r ON r.id = d.repo_id JOIN organizations o ON o.id = d.org_id
 WHERE d.repo_id = $1 AND d.number = $2;
 
--- OrganizationConversationSubject finds an organization, as the subject of a person's conversation about it, with its
--- slug.
--- name: OrganizationConversationSubject :one
-SELECT id, slug FROM organizations WHERE id = $1;
-
--- RepositoryConversationSubject finds one of an organization's repositories, as the subject of a person's conversation
--- about it, with its slug and its organization's, and the commit its live default branch is at, if it has one.
--- name: RepositoryConversationSubject :one
-SELECT r.id, r.org_id, r.slug AS repo_slug, o.slug AS org_slug, b.head
-FROM repositories r JOIN organizations o ON o.id = r.org_id
-    LEFT JOIN branches b ON b.repo_id = r.id AND b.name = @default_branch AND b.archived_at IS NULL
-WHERE r.org_id = @org_id AND r.id = @repo_id;
-
 -- AgentConversationSubject finds one of an organization's agents, as the subject of a person's conversation with it,
 -- with its name and its organization's slug.
 -- name: AgentConversationSubject :one
@@ -53,40 +40,16 @@ SELECT a.principal_id, a.org_id, a.name, o.slug AS org_slug
 FROM agents a JOIN organizations o ON o.id = a.org_id
 WHERE a.org_id = $1 AND a.principal_id = $2;
 
--- EnsureConversation makes a person's conversation about a subject, unless it is there already.
+-- EnsureConversation makes a person's conversation with an agent, unless it is there already.
 -- name: EnsureConversation :exec
-INSERT INTO conversations (id, org_id, owner_id, repo_id, agent_id)
-VALUES (@id, @org_id, @owner_id, sqlc.narg(repo_id), sqlc.narg(agent_id))
+INSERT INTO conversations (id, org_id, owner_id, agent_id)
+VALUES (@id, @org_id, @owner_id, @agent_id)
 ON CONFLICT DO NOTHING;
 
 -- HoldConversation finds a conversation and keeps it from being deleted until the transaction ends, so that a change to
--- it doesn't race the deletion of its subject or its owner.
+-- it doesn't race the deletion of its agent or its owner.
 -- name: HoldConversation :one
 SELECT id FROM conversations WHERE id = $1 FOR KEY SHARE;
-
--- AskedThreads lists, in every organization, the threads of people's conversations about an organization or a repository
--- that asked an agent, each with its conversation and the agent asked first of those the organization still has.
--- name: AskedThreads :many
-SELECT DISTINCT ON (th.id) th.id AS thread_id, c.id AS conversation_id, c.org_id, c.owner_id, c.repo_id, a.principal_id AS agent_id
-FROM conversations c JOIN chat_threads th ON th.conversation_id = c.id JOIN chat_messages m ON m.thread_id = th.id
-    JOIN agent_tasks t ON t.id = m.asked_task_id JOIN agents a ON a.principal_id = t.agent_id AND a.org_id = c.org_id
-WHERE c.agent_id IS NULL
-ORDER BY th.id, m.created_at, m.id;
-
--- MoveAskedThread moves a thread from one conversation to another, unless it left the first, or a task works in it. A pod
--- reads which conversation its thread is in once, as it starts, so a task that waits for an answer lets its thread go only
--- between two pods: ten minutes after the last one was stopped, by when it has ended, and while none is being started.
--- name: MoveAskedThread :execrows
-UPDATE chat_threads th SET conversation_id = @to_conversation_id
-WHERE th.id = @id AND th.conversation_id = @from_conversation_id AND NOT EXISTS (
-    SELECT 1 FROM agent_tasks t WHERE t.thread_id = th.id AND (t.state IN ('queued', 'running') OR t.state = 'waiting' AND NOT EXISTS (
-        SELECT 1 FROM agent_task_pods p WHERE p.task_id = t.id AND p.stopped_at <= now() - interval '10 minutes'
-            AND coalesce(p.lease_until, '-infinity') <= now())));
-
--- MoveChatEvents has the events of a thread name the conversation the thread moved to.
--- name: MoveChatEvents :exec
-UPDATE events SET subject_id = @to_conversation_id::uuid, details = jsonb_set(details, '{conversation}', to_jsonb(@to_conversation_id::uuid))
-WHERE subject_id = @from_conversation_id::uuid AND kind LIKE 'chat.%' AND details ->> 'thread' = @thread_id::text;
 
 -- HasCommit reports whether a repository holds a commit.
 -- name: HasCommit :one

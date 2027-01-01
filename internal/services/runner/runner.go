@@ -52,6 +52,8 @@ type Running struct {
 	PodWait *jobs.StartProblem
 	// StepsStartedAt is when its first step started, as kept; nil until the controller keeps it.
 	StepsStartedAt *time.Time
+	// LostPodCount is how many pods it lost to their machines so far.
+	LostPodCount int
 }
 
 // Store keeps the runs: postgres's.
@@ -68,6 +70,10 @@ type Store interface {
 	FailStart(ctx context.Context, runID uuid.UUID, failed jobs.FailedStart) error
 	// MarkRunning marks a queued run running and its job's annotation In progress; false when it is no longer queued.
 	MarkRunning(ctx context.Context, runID uuid.UUID) (bool, error)
+	// Requeue puts a running run that lost its pod back in its queue until retryAt, with why, its job's annotation
+	// Pending again; false when it no longer runs, or lost another pod than lostPodCount says: another controller
+	// requeued it.
+	Requeue(ctx context.Context, runID uuid.UUID, lostPodCount int, retryAt time.Time, reason string) (bool, error)
 	// Finish ends a run that hasn't ended, in state with reason, sets its job's annotation to match and deletes its
 	// token; false when it had ended already.
 	Finish(ctx context.Context, runID uuid.UUID, state jobs.State, reason string) (bool, error)
@@ -207,6 +213,9 @@ type Pod struct {
 	// Reason is how a failed pod failed: the first container that failed and its exit code, its deadline passed, or the
 	// node lost it.
 	Reason string
+	// LossReason is why the pod was lost to its machine, whatever its Outcome: the machine was shut down, was removed,
+	// ran low, or turned the pod away before it started; empty for a pod that ended by itself.
+	LossReason string
 	// Steps are its containers, in the order they run, as they stand.
 	Steps []jobs.Step
 	// Wait is why the cluster hasn't started a pending pod; nil while it starts or runs.

@@ -119,7 +119,7 @@ func TestAgentStorePrivateTask(t *testing.T) {
 	t.Parallel()
 	f := newAgentFixture(t)
 	ctx := context.Background()
-	subj, err := f.s.Conversation(ctx, f.max, f.acme.ID, uuid.Nil, f.scout.ID)
+	subj, err := f.s.Conversation(ctx, f.max, f.acme.ID, f.scout.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,12 +177,9 @@ func TestAgentStoreTaskByIDWhere(t *testing.T) {
 		t.Fatal(err)
 	}
 	deliveryChat := f.deliveryChat(t)
-	conversation := func(repo, agent uuid.UUID) chats.Subject {
-		subj, err := f.s.Conversation(ctx, f.max, f.acme.ID, repo, agent)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return subj
+	conversation, err := f.s.Conversation(ctx, f.max, f.acme.ID, f.scout.ID)
+	if err != nil {
+		t.Fatal(err)
 	}
 	tests := []struct {
 		name     string
@@ -194,9 +191,7 @@ func TestAgentStoreTaskByIDWhere(t *testing.T) {
 		{name: "a branch's chat", subj: f.feature},
 		{name: "an issue's chat", subj: issueChat, issue: int64(issue.Number)},
 		{name: "a delivery's chat", subj: deliveryChat, delivery: 1},
-		{name: "a conversation about the organization", subj: conversation(uuid.Nil, uuid.Nil), want: &agents.Conversation{}},
-		{name: "a conversation about a repository", subj: conversation(f.website.ID, uuid.Nil), want: &agents.Conversation{RepoSlug: "website"}},
-		{name: "a conversation with an agent", subj: conversation(uuid.Nil, f.scout.ID), want: &agents.Conversation{AgentID: f.scout.ID}},
+		{name: "a conversation with an agent", subj: conversation, want: &agents.Conversation{AgentID: f.scout.ID}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
