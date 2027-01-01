@@ -5140,7 +5140,7 @@ enum MainStatus {
 "A principal's roles on a repository."
 type RepositoryAccess {
   principalID: ID!
-  "user, api_key, job or agent."
+  "user, api_key, job, agent, target, mirror or anonymous."
   kind: String!
   displayName: String!
   "The username that names them installation-wide, a person's or an agent's; null for any other principal and for one that holds none."

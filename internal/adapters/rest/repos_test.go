@@ -12,6 +12,7 @@ import (
 	"cobranch.dev/internal/adapters/rest/reposapi"
 	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/repos"
+	"cobranch.dev/internal/services/repos/repostest"
 )
 
 func TestRepositoriesAPI(t *testing.T) {
@@ -155,6 +156,37 @@ func TestRepositoryAccessAPI(t *testing.T) {
 				return "/v1/orgs/acme/repos/website/access/" + f.max.User.ID.String() + "/roles/" + auth.RoleReader.String()
 			}, wantStatus: 404, wantCode: "grant.not_found"},
 	})
+}
+
+// TestRepositoryAccessKinds holds the API's document to list every kind of principal that may hold a role on a
+// repository: a client that checks an answer against the document, as an MCP client does, refuses a kind it lacks.
+func TestRepositoryAccessKinds(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []auth.Kind{auth.KindUser, auth.KindAPIKey, auth.KindJob, auth.KindAgent, auth.KindTarget, auth.KindMirror, auth.KindAnonymous} {
+		t.Run(string(kind), func(t *testing.T) {
+			t.Parallel()
+			f := newOrgFixture(t)
+			principalID := uuid.New()
+			switch kind {
+			case auth.KindUser:
+				principalID = f.max.User.ID
+			case auth.KindAnonymous:
+				principalID = auth.AnonymousID
+			default:
+				f.repoStore.Jobs[principalID] = repostest.Job{OrgID: f.acme.ID, Name: string(kind), Kind: kind}
+			}
+			f.store.Grant(principalID, auth.RoleReader, auth.ScopeRepository, f.website.ID)
+			rec := f.call(&f.olivia, "GET", "/v1/orgs/acme/repos/website/access", "")
+			if rec.Code != 200 {
+				t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+			}
+			access := decode[struct{ Access []reposapi.RepositoryAccess }](t, rec.Body.Bytes()).Access
+			i := slices.IndexFunc(access, func(a reposapi.RepositoryAccess) bool { return a.PrincipalID == principalID })
+			if i < 0 || string(access[i].Kind) != string(kind) || !access[i].Kind.Valid() {
+				t.Errorf("access = %s, want a holder of kind %s, which the document lists", rec.Body, kind)
+			}
+		})
+	}
 }
 
 func TestListRepositoriesSummary(t *testing.T) {
