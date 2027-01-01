@@ -10,6 +10,7 @@
 
 import { directsAgents } from "./agentatwork.js";
 import { api } from "./api.js";
+import { copyIssueKey } from "./code.js";
 import { h, putChildren } from "./dom.js";
 import { since, whenExactly } from "./format.js";
 import { icon } from "./icons.js";
@@ -133,7 +134,7 @@ function noteOf(t, leaf) {
   return boardNote("circle-x", h("span", { role: "alert" }, noteWords(leaf)), { failed: true, action: again });
 }
 
-// cardOf is an issue's Issue card: an epic's icon, its identifier, which opens it, its priority and its size, with its status
+// cardOf is an issue's Issue card: an epic's icon, its identifier, which opens it, its priority and its size, the button that copies the identifier, with its status
 // at the end where no column or lane says it, its subject line, then its epic, or an epic's progress, what holds it and
 // where its agent stands, its labels, its other properties, its branches, and whom it is assigned to. While saving, a
 // spinner leads the assignee, and the card stays.
@@ -141,7 +142,7 @@ export function cardOf(t, i, saving = false) {
   const shows = (p) => t.shown.properties.includes(p) && !alikeProperties(t).includes(p);
   const branches = shows("branches") ? i.branches : [], moreCount = branches.length - shownBranchCount;
   return issueCard({
-    head: [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("priority") ? cardPriority(i) : null, shows("estimate") ? cardSize(i) : null],
+    head: [epicIcon(i), shows("identifier") ? issueKeyLink(t.org, i) : null, shows("priority") ? cardPriority(i) : null, shows("estimate") ? cardSize(i) : null, shows("identifier") ? copyIssueKey(i.identifier) : null],
     end: shows("status") && !t.shown.groupBy.includes("status") ? issueStatusIcon(issueStatuses[i.status]) : null,
     subject: subjectLine(i.title),
     epic: shows("epic") && i.epic ? cardFact(propertyIcon("epic"), subjectLine(i.epic.title)) : null,

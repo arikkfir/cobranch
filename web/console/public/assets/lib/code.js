@@ -92,6 +92,9 @@ export function copyBranchReference(org, repo, number) {
   return copyIcon(reference, "Copy branch reference " + reference);
 }
 
+// copyIssueKey is Copy issue key: the same button beside an issue's identifier.
+export const copyIssueKey = (identifier) => copyIcon(identifier, "Copy issue key " + identifier);
+
 // copyTagName is Copy tag name: the same button beside a tag's name.
 export const copyTagName = (name) => copyIcon(name, "Copy tag name " + name);
 

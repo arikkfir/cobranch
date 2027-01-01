@@ -323,7 +323,7 @@ export const cellLines = (first, ...more) => h("span", { class: "cell-lines" }, 
 export const cellSays = (tone, words) => h("span", { class: "cell-says tone-" + tone }, words);
 // cellLed is content after an avatar or an icon, a link where it has an href.
 export const cellLed = (lead, content, { class: layoutClass, ...attrs } = {}) => h(attrs.href ? "a" : "span", { class: classes("cell-led", layoutClass), ...attrs }, lead, content);
-// cellIssue is an issue in one line: its icons, the link of its key, its subject, which is cut before the rest, and marks.
+// cellIssue is an issue in one line: its icons, the link of its key and what copies it, its subject, which is cut before the rest, and marks.
 export const cellIssue = (icons, key, subject, marks = []) => h("span", { class: "cell-issue" }, icons, key, h("span", { class: "cell-issue-subject" }, subject), marks);
 // cellBranch is a branch: its icon, the link of its name, which is cut before the rest, and what follows it.
 export const cellBranch = (...parts) => h("span", { class: "cell-branch" }, parts);
@@ -361,7 +361,7 @@ export const boardCell = (cards = [], { label, class: layoutClass, ...attrs } = 
 // boardNote says in a cell, after the icon glyph names, that its cards load, or that they failed to, over what tries again.
 export const boardNote = (glyph, words, { failed = false, action = null } = {}) => h("div", { class: classes("board-note", failed && "board-note-failed") }, icon(glyph), h("div", { class: "board-note-words" }, words, action));
 
-// issueCard is an Issue card, an issue on a board. head are its key and what stands beside it, end what stands across from
+// issueCard is an Issue card, an issue on a board. head are its key, what stands beside it and what copies the key, end what stands across from
 // them, and subject its subject line. Under it are the lines that it has: its epic, or how far an epic is (progress), its marks and its
 // labels, Pills each, its facts and its branches. person is the avatar of who has it, in the corner, after what says that
 // it is being saved while saving holds.

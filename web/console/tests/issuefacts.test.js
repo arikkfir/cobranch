@@ -223,17 +223,18 @@ test("a filter's values each lead with their icon", async (t) => {
   }
 });
 
-test("an issue's key opens its page, and nothing else of its row or card does", async (t) => {
+test("an issue's key opens its page, as nothing else of its row or card does, and is copied beside it", async (t) => {
   const layouts = { "table's row": issueRow, "board's card": cardOf };
   const cases = [
-    { name: "with its key", properties: ["identifier", "priority"], want: [["ACME-2", "/acme/issues/ACME-2"]] },
-    { name: "without its key", properties: ["priority"], want: [] },
+    { name: "with its key", properties: ["identifier", "priority"], want: [["ACME-2", "/acme/issues/ACME-2"]], copies: ["Copy issue key ACME-2"] },
+    { name: "without its key", properties: ["priority"], want: [], copies: [] },
   ];
   for (const c of cases) {
     for (const [layout, draw] of Object.entries(layouts)) {
       await t.test(layout + " " + c.name, () => {
         const el = draw({ org, choices, shown: { properties: c.properties }, can: () => true }, issue);
         assert.deepEqual(all(el).filter((x) => x.tagName === "A").map((x) => [x.textContent, x.getAttribute("href")]), c.want);
+        assert.deepEqual(all(el).map((x) => x.getAttribute("aria-label")).filter((label) => label?.startsWith("Copy")), c.copies);
         assert.match(el.textContent, /Fix the footer/);
       });
     }

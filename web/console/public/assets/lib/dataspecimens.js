@@ -97,6 +97,7 @@ const lone = (amount) => daily(tasks.map((_, i) => (i === tasks.length - 1 ? amo
 
 const noa = () => cellLed(personAvatar("Noa Levi"), "Noa Levi"), builder = () => cellLed(agentAvatar("Builder"), "Builder");
 const issueKey = (key) => h("a", { class: "issue-key-link", href: "#" }, h("code", {}, key));
+const copyKey = (key) => iconButton("copy", "Copy issue key " + key);
 
 // repositories is a Table of three rows, the second one pointed at.
 export const repositories = (label, attrs = {}) => table(label, ["Repository", "Last run by", { name: "Updated", sorted: "descending" }, { name: "Tasks", number: true }], tableBody([["storefront", noa(), "2 min ago", "27"], ["catalogue", builder(), "35 min ago", "6"], ["docs", cellNothing("Nobody"), "4 days ago", "0"]]
@@ -119,7 +120,7 @@ const cells = [["Text", cell("Production")], ["Link pointed at", cell(h("a", { h
   ["Three lines", cell(cellLines("Run #41", "The log of test, line 3 · 2 days ago", "Why: rotated on Monday"))],
   ["Two lines with icon", cell(cellLed(icon("folder-git-2"), cellLines(h("code", {}, "storefront"), "The shop's pages and its cart"), { href: "#" }))],
   ["Two lines with agent", cell(cellLed(agentAvatar("Builder", { size: 32 }), cellLines("Builder", "Builds what an issue asks"), { href: "#" }))],
-  ["Issue", cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], issueKey("KF-42"), "Show pushes as they land", [blockedByMark({ blockedBy: ["KF-57"] })]), { wide: true })],
+  ["Issue", cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], [issueKey("KF-42"), copyKey("KF-42")], "Show pushes as they land", [blockedByMark({ blockedBy: ["KF-57"] })]), { wide: true })],
   ["Issue in two lines", cell(cellLed(groupIcon(issueStatuses.in_progress), [cellLines("Show pushes as they land", [issueKey("KF-42"), " ", cellSays("danger", "Blocked by KF-57")]), personAvatar("Noa Levi", { size: 28, alone: true })]), { wide: true })],
   ["Branch", codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "#412"), lineOfStops("The stops of feature/push-worker", upTo(2, "failed"), { size: "mini" }), iconButton("copy", "Copy branch name feature/push-worker")))],
   ["Tags", cell(cellTags([pill("bug", { tone: "danger" }), pill("api", { tone: "info" })]))], ["Progress", cell(shareMeter("Issues delivered", 7 / 12, "7 of 12", { tone: "success", fill: true }))],
@@ -136,7 +137,7 @@ const onPage = (label, bodies, columns = [{ name: "Priority", width: "112px" }, 
 const namesOnPage = () => onPage("Names on its page", tableBody(), [["Default", {}], ["Pointed at", { "data-held": "hover" }], ["Dragging", { class: draggedColumnClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
   .map(([name, state]) => ({ name, width: "120px", draggable: "true", resize: () => null, ...state })));
 // issueRow is a row of it, whose issue is named after the row's state.
-const issueRow = (subject, attrs = {}) => tableRow([tickCell(checkbox({ "aria-label": "Pick " + subject, checked: attrs.selected })), cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], issueKey("KF-42"), subject, [blockedByMark({ blockedBy: ["KF-57"] }, { brief: true })]), { wide: true }),
+const issueRow = (subject, attrs = {}) => tableRow([tickCell(checkbox({ "aria-label": "Pick " + subject, checked: attrs.selected })), cell(cellIssue([issueStatusIcon(issueStatuses.in_progress)], [issueKey("KF-42"), copyKey("KF-42")], subject, [blockedByMark({ blockedBy: ["KF-57"] }, { brief: true })]), { wide: true }),
   menuCell(valueButton([icon("signal-high"), "High"], { size: "xs" })), codeCell(cellBranch(branchStatusIcon({ tone: "neutral" }), h("a", { href: "#" }, "#412"), lineOfStops("The stops of feature/push-worker", upTo(3, "agent"), { size: "mini" }), iconButton("copy", "Copy branch name feature/push-worker"))), timeCell("35 min ago")], attrs);
 const rowsOnPage = () => [["Default", {}], ["Pointed at", { "data-held": "hover" }], ["Picked", { selected: true }], ["Focused", { "data-held": "focus" }], ["Dragging", { class: draggedRowClass }], ["Lifted", { class: liftedRowClass }], ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }]]
   .map(([subject, state]) => issueRow(subject, state));
@@ -152,10 +153,10 @@ const groupsOnPage = (tree) => {
 // onBoard is a part of a board as wide as a column of it.
 const onBoard = (...parts) => h("div", { class: "specimens-board" }, parts);
 // pushesCard is the Issue card of one issue, with parts in place of its own, and attrs.
-const pushesCard = (parts = {}, attrs = {}) => issueCard({ head: [issueKey("KF-42"), statusIcon("danger", "triangle-alert", "Urgent priority")], subject: "Show pushes before the client returns", marks: [blockedByMark({ blockedBy: ["KF-57"] })],
+const pushesCard = (parts = {}, attrs = {}) => issueCard({ head: [issueKey("KF-42"), statusIcon("danger", "triangle-alert", "Urgent priority"), copyKey("KF-42")], subject: "Show pushes before the client returns", marks: [blockedByMark({ blockedBy: ["KF-57"] })],
   branches: [cardBranch(branchStatusIcon({ tone: "danger" }), h("a", { href: "#" }, "#412"))], person: personAvatar("Noa Levi", { alone: true }), ...parts }, attrs);
 // everyProperty are the parts of a card that shows all that an issue may have.
-const everyProperty = { head: [issueKey("KF-65"), icon("signal-low", "Low priority"), h("span", { title: "Size" }, "M")], end: issueStatusIcon(issueStatuses.in_progress), subject: "Show what a run cost on its page", epic: cardFact(icon("boxes"), "What agents cost"),
+const everyProperty = { head: [issueKey("KF-65"), icon("signal-low", "Low priority"), h("span", { title: "Size" }, "M"), copyKey("KF-65")], end: issueStatusIcon(issueStatuses.in_progress), subject: "Show what a run cost on its page", epic: cardFact(icon("boxes"), "What agents cost"),
   marks: [blockedByMark({ blockedBy: ["KF-57"] }), agentMark({ drive: { state: "working" } })], labels: [labelPill({ name: "api", color: "blue" }), labelPill({ name: "runs", color: "gray" })],
   facts: [cardFact(icon("folder-git-2"), h("code", {}, "cobranch")), cardFact(icon("user"), "By Arik Kfir"), cardFact(icon("clock"), "Created 21 Dec"), cardFact(icon("clock"), "2 min ago"), cardFact(icon("circle-check"), "Closed 27 Dec")],
   branches: [...["info", "success", "neutral"].map((tone, i) => cardBranch(branchStatusIcon({ tone }), h("a", { href: "#" }, "#" + (424 - i)))), cardMore("+2 more branches")],
@@ -164,7 +165,7 @@ const everyProperty = { head: [issueKey("KF-65"), icon("signal-low", "Low priori
 // its parts.
 const cards = [["Card", {}], ["Pointed at", { "data-held": "hover" }], ["Picked", { class: pickedCardClass }], ["Focused", { "data-held": "focus" }], ["Dragging", { class: draggedCardClass }], ["Saving", { saving: true }],
   ["Drop before", { class: dropLineClasses.before }], ["Drop after", { class: dropLineClasses.after }], ["Agent", {}, { marks: [agentMark({ drive: { state: "needs_you" } })], branches: [], person: agentAvatar("Builder", { alone: true }) }],
-  ["Unassigned", {}, { marks: [], branches: [], person: unclaimedAvatar(null, { alone: true }) }], ["Epic", {}, { head: [epicIcon({ kind: "epic" }), issueKey("KF-64")], subject: "What agents cost", marks: [], branches: [], progress: progressMeter({ deliveredCount: 3, issueCount: 8 }) }],
+  ["Unassigned", {}, { marks: [], branches: [], person: unclaimedAvatar(null, { alone: true }) }], ["Epic", {}, { head: [epicIcon({ kind: "epic" }), issueKey("KF-64"), copyKey("KF-64")], subject: "What agents cost", marks: [], branches: [], progress: progressMeter({ deliveredCount: 3, issueCount: 8 }) }],
   ["Every property", {}, everyProperty]];
 
 // lastRuns are how the last runs of a job went, attrs the second one's.
@@ -256,10 +257,10 @@ export const dataSpecimens = () => [
     card({ title: "By repository", meta: "this month", class: "specimens-wide" }, repositories("By repository")),
     heads(), table("Rows", ["State", "Issue", "Assignee", "Updated", { name: "Tasks", number: true }], tableBody(rows), { cut: true, class: "specimens-wide" }),
     table("Cells", [{ name: "Kind", width: "200px" }, "Cell"], tableBody(cells.map(([kind, drawn]) => tableRow([mutedCell(kind), drawn]))), { fixed: true, class: "specimens-wide" })]),
-  section("Tables on their page", "A table that is what its page is for, such as a view's issues, lies on the page itself: no ground, and no line between rows. The row pointed at gets a ground, and shows what it offers: a box that picks it, and Copy beside its branch. A picked one keeps an outline. A column's name is dragged to move it, and its edge to size it. A group's name opens and closes its rows, and in a tree an arrow says which. In the place of rows that load, or that didn't, a line says so. On a phone it is a list of two lines a row.",
+  section("Tables on their page", "A table that is what its page is for, such as a view's issues, lies on the page itself: no ground, and no line between rows. The row pointed at gets a ground, and shows what it offers: a box that picks it, and Copy beside its key and its branch. A picked one keeps an outline. A column's name is dragged to move it, and its edge to size it. A group's name opens and closes its rows, and in a tree an arrow says which. In the place of rows that load, or that didn't, a line says so. On a phone it is a list of two lines a row.",
     [["Table names on its page", "table()"], ["Table row on its page", "tableRow() noteRow()"], ["Table group on its page", "groupRow()"]],
     () => [namesOnPage(), onPage("Rows on its page", tableBody(rowsOnPage())), onPage("Groups apart", groupsOnPage(false)), onPage("Groups in a tree", groupsOnPage(true))]),
-  section("Boards", "Issues as cards, in a column for each value that they share, and in lanes across them. A column's name is under a stop, with a line to the next one where its cards go there. A lane's head closes the lane and opens it again, and an epic's name there is the link to it. A card says what holds its issue and who has it, and shows only the properties that the view picked. While a card is dragged, the cell that takes it gets a ground, and a line says where the card would land. A cell says in its place that its cards load, or that they didn't.",
+  section("Boards", "Issues as cards, in a column for each value that they share, and in lanes across them. A column's name is under a stop, with a line to the next one where its cards go there. A lane's head closes the lane and opens it again, and an epic's name there is the link to it. A card says what holds its issue and who has it, and shows only the properties that the view picked. One pointed at shows Copy, for its key. While a card is dragged, the cell that takes it gets a ground, and a line says where the card would land. A cell says in its place that its cards load, or that they didn't.",
     [["Board column", "boardColumn()"], ["Board lane", "boardLane()"], ["Board cell", "boardCell() boardNote()"], ["Issue card", "issueCard()"]],
     () => [states(["Column", onBoard(boardColumn(groupIcon(issueStatuses.in_review), "In review", 2, { onward: true }))], ["Column, the last on its way", onBoard(boardColumn(groupIcon(issueStatuses.delivered), "Delivered", 14))],
       ["Column of a person", onBoard(boardColumn(personAvatar("Noa Levi", { size: 24 }), "Noa Levi", 3))], ["Lane", onBoard(boardLane(groupIcon(agentStates.needs_you), "Needs you", 2, { open: true }))], ["Lane, closed", onBoard(boardLane(groupIcon(agentStates.needs_you), "Needs you", 2, { open: false }))],
