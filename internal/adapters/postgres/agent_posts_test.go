@@ -2,12 +2,14 @@ package postgres
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
 
 	"cobranch.dev/db/migrations"
 	"cobranch.dev/internal/services/agents"
+	"cobranch.dev/internal/services/auth"
 	"cobranch.dev/internal/services/chats"
 )
 
@@ -135,5 +137,40 @@ func TestAgentTaskPosts(t *testing.T) {
 	}
 	if got, err := f.s.Thread(ctx, f.feature, second.ID); err != nil || len(got.Messages) != 3 || got.Messages[1].Task != nil || got.Messages[1].Author == nil {
 		t.Errorf("once the task is deleted, Thread() = %+v, %v", got, err)
+	}
+}
+
+// TestMessageAuthorKinds checks that whoever reads a thread learns whether an agent or a person wrote each of its
+// messages, a visitor included, who reads no task.
+func TestMessageAuthorKinds(t *testing.T) {
+	t.Parallel()
+	f := newAgentFixture(t)
+	openToVisitors(t, f.gitFixture)
+	ctx := context.Background()
+	task := f.assigned(t, "Look around", true, uuid.Nil)
+	thread, _, err := f.s.StartThread(ctx, chats.Poster{ID: f.scout.ID, TaskID: task.ID}, f.feature, v7(), v7(), nil, chats.MessageContent{Body: "Starting."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.s.Post(ctx, chats.Poster{ID: f.max}, f.feature, thread.ID, v7(), chats.MessageContent{Body: "Thanks."}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name      string
+		ctx       context.Context
+		readsTask bool
+	}{{"a member", ctx, true}, {"a visitor", auth.AsVisitor(ctx), false}} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := f.s.Thread(tt.ctx, f.feature, thread.ID)
+			if err != nil || len(got.Messages) != 2 {
+				t.Fatalf("Thread() = %+v, %v", got, err)
+			}
+			if kinds := []auth.Kind{got.Messages[0].AuthorKind, got.Messages[1].AuthorKind}; !slices.Equal(kinds, []auth.Kind{auth.KindAgent, auth.KindUser}) {
+				t.Errorf("the authors' kinds are %q, want an agent's and a person's", kinds)
+			}
+			if (got.Messages[0].Task != nil) != tt.readsTask {
+				t.Errorf("the agent's message names task %v", got.Messages[0].Task)
+			}
+		})
 	}
 }

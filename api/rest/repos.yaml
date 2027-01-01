@@ -495,7 +495,7 @@ components:
           format: uuid
         kind:
           type: string
-          enum: [user, api_key, job, agent]
+          enum: [user, api_key, job, agent, target, mirror, anonymous]
         displayName:
           type: string
         username:

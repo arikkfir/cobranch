@@ -6,6 +6,7 @@ import { h } from "../../lib/dom.js";
 import { ago } from "../../lib/format.js";
 import { leadsTo } from "../../lib/island.js";
 import { drawAgain, followLists, readTagged } from "../../lib/live.js";
+import { visiting } from "../../lib/organization.js";
 import { organizationArtifacts } from "../../lib/sentences/artifacts.js";
 import { base } from "../../lib/state.js";
 import { primaryButton } from "../../lib/ui/actions.js";
@@ -18,7 +19,9 @@ export const nav = { label: "Artifacts", order: 60, icon: "file", inMenu: "phone
 // allowed opens the list to members and an artifact's page to anyone: a visitor reads one its public repository
 // shows, and the API answers no other.
 export const allowed = (can, sub) => can("org.read") || !!sub;
-export const crumbs = ({ root, sub }) => sub ? [{ label: "Artifacts", href: root + "/artifacts" }, { label: titleOf(sub) }] : [{ label: "Artifacts" }];
+// crumbs names the list, and an artifact under it; a visitor's artifact alone, until its page names its repository's artifacts
+// before it (showArtifact), since a visitor has no list of the organization's.
+export const crumbs = ({ org, root, sub }) => sub ? [...(visiting(org) ? [] : [{ label: "Artifacts", href: root + "/artifacts" }]), { label: titleOf(sub) }] : [{ label: "Artifacts" }];
 export const list = ({ sub }) => !!sub && "above";
 
 // The organization's artifacts the viewer may list or read, or, under /artifacts/<id>, one of them.

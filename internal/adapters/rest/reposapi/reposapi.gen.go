@@ -21,10 +21,13 @@ import (
 
 // Defines values for RepositoryAccessKind.
 const (
-	RepositoryAccessKindAgent  RepositoryAccessKind = "agent"
-	RepositoryAccessKindApiKey RepositoryAccessKind = "api_key"
-	RepositoryAccessKindJob    RepositoryAccessKind = "job"
-	RepositoryAccessKindUser   RepositoryAccessKind = "user"
+	RepositoryAccessKindAgent     RepositoryAccessKind = "agent"
+	RepositoryAccessKindAnonymous RepositoryAccessKind = "anonymous"
+	RepositoryAccessKindApiKey    RepositoryAccessKind = "api_key"
+	RepositoryAccessKindJob       RepositoryAccessKind = "job"
+	RepositoryAccessKindMirror    RepositoryAccessKind = "mirror"
+	RepositoryAccessKindTarget    RepositoryAccessKind = "target"
+	RepositoryAccessKindUser      RepositoryAccessKind = "user"
 )
 
 // Valid indicates whether the value is a known member of the RepositoryAccessKind enum.
@@ -32,9 +35,15 @@ func (e RepositoryAccessKind) Valid() bool {
 	switch e {
 	case RepositoryAccessKindAgent:
 		return true
+	case RepositoryAccessKindAnonymous:
+		return true
 	case RepositoryAccessKindApiKey:
 		return true
 	case RepositoryAccessKindJob:
+		return true
+	case RepositoryAccessKindMirror:
+		return true
+	case RepositoryAccessKindTarget:
 		return true
 	case RepositoryAccessKindUser:
 		return true

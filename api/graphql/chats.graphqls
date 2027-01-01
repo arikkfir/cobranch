@@ -82,6 +82,8 @@ type ChatMessage {
   html: String!
   "Who posted it; null once they are gone."
   author: PrincipalRef
+  "Its author's kind, such as user, agent or api_key; null once they are gone."
+  authorKind: String
   createdAt: Time!
   "When its author last edited it; null until they do."
   editedAt: Time

@@ -52,7 +52,7 @@ func agentOnTask(number int64) func(*orgFixture) *auth.Authentication {
 	return func(f *orgFixture) *auth.Authentication {
 		a := working(number)(f)
 		f.store.Grant(f.scout.ID, auth.RoleDeveloper, auth.ScopeRepository, f.website.ID)
-		f.chatStore.Names[f.scout.ID] = "Scout"
+		f.chatStore.Names[f.scout.ID], f.chatStore.Kinds[f.scout.ID] = "Scout", auth.KindAgent
 		f.chatStore.Tasks[a.Credential.Task.ID] = number
 		return a
 	}
@@ -103,7 +103,7 @@ func TestChats(t *testing.T) {
 		{name: "a deleted reply takes no edit", viewer: maxAs(auth.RoleDeveloper), method: "PATCH", path: "/threads/{thread}/messages/{message}",
 			body: `{"body":"Back"}`, ifMatch: "*", wantStatus: 409, wantCode: "message.deleted"},
 		{name: "an agent posts through its task's token", viewer: agentOnTask(2), method: "POST", path: "/threads/{thread}/messages", body: `{"body":"Done."}`,
-			wantStatus: 201, want: []string{`"author":{"displayName":"Scout"`, `"taskID":"`, `"taskNumber":2`}},
+			wantStatus: 201, want: []string{`"author":{"displayName":"Scout"`, `"authorKind":"agent"`, `"taskID":"`, `"taskNumber":2`}},
 	}
 	f := newOrgFixture(t)
 	var ids chatIDs

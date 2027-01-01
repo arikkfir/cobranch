@@ -139,20 +139,21 @@ LEFT JOIN reviews rv ON rv.id = t.review_id
 WHERE t.org_id = @org_id AND (t.branch_id = @subject_id::uuid OR t.issue_id = @subject_id::uuid OR t.conversation_id = @subject_id::uuid OR t.delivery_id = @subject_id::uuid) AND t.id = ANY (@ids::uuid[]);
 
 -- ChatMessagesOf lists the messages of the threads that thread_ids name, by thread and then in the order they were
--- posted, with the display names of their authors and deleters, and the title and kind of the artifact each names.
+-- posted, with the display names of their authors and deleters, their authors' kinds, and the title and kind of the
+-- artifact each names.
 -- ChatTasks reads the tasks they came from and asked for, which visitors don't read.
 -- name: ChatMessagesOf :many
-SELECT sqlc.embed(m), a.display_name AS author_name, a.username AS author_username, d.display_name AS deleter_name,
+SELECT sqlc.embed(m), a.display_name AS author_name, a.username AS author_username, a.kind AS author_kind, d.display_name AS deleter_name,
     d.username AS deleter_username, ar.title AS artifact_title, ar.kind AS artifact_kind
 FROM chat_messages m LEFT JOIN principals a ON a.id = m.author_id LEFT JOIN principals d ON d.id = m.deleted_by
     LEFT JOIN artifacts ar ON ar.id = m.artifact_id
 WHERE m.thread_id = ANY (@thread_ids::uuid[])
 ORDER BY m.thread_id, m.created_at, m.id;
 
--- ChatMessagesByID finds the messages that ids name, with the display names of their authors and deleters, and the
--- title and kind of the artifact each names, as ChatMessagesOf lists them.
+-- ChatMessagesByID finds the messages that ids name, with the display names of their authors and deleters, their
+-- authors' kinds, and the title and kind of the artifact each names, as ChatMessagesOf lists them.
 -- name: ChatMessagesByID :many
-SELECT sqlc.embed(m), a.display_name AS author_name, a.username AS author_username, d.display_name AS deleter_name,
+SELECT sqlc.embed(m), a.display_name AS author_name, a.username AS author_username, a.kind AS author_kind, d.display_name AS deleter_name,
     d.username AS deleter_username, ar.title AS artifact_title, ar.kind AS artifact_kind
 FROM chat_messages m LEFT JOIN principals a ON a.id = m.author_id LEFT JOIN principals d ON d.id = m.deleted_by
     LEFT JOIN artifacts ar ON ar.id = m.artifact_id

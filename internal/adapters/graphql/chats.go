@@ -62,7 +62,7 @@ func chatThread(t chats.Thread) *models.ChatThread {
 }
 
 func chatMessage(m chats.Message) *models.ChatMessage {
-	out := &models.ChatMessage{ID: m.ID.String(), ThreadID: m.ThreadID.String(), URL: m.URL, Body: m.Body, HTML: m.HTML, Author: commitPrincipal(m.Author),
+	out := &models.ChatMessage{ID: m.ID.String(), ThreadID: m.ThreadID.String(), URL: m.URL, Body: m.Body, HTML: m.HTML, Author: commitPrincipal(m.Author), AuthorKind: optional(string(m.AuthorKind)),
 		CreatedAt: m.CreatedAt.UTC(), EditedAt: utc(m.EditedAt), DeletedAt: utc(m.DeletedAt), DeletedBy: commitPrincipal(m.DeletedBy), Version: int(m.Version)}
 	if m.Task != nil {
 		id, number := m.Task.ID.String(), int(m.Task.Number)

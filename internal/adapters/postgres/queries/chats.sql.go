@@ -237,7 +237,7 @@ func (q *Queries) ChatEvents(ctx context.Context, subjectID *uuid.UUID, after in
 }
 
 const chatMessagesByID = `-- name: ChatMessagesByID :many
-SELECT m.id, m.thread_id, m.org_id, m.author_id, m.body, m.created_at, m.edited_at, m.deleted_at, m.deleted_by, m.version, m.task_id, m.artifact_id, m.asked_task_id, m.review_id, m.answered_message_id, m.readers_message_id, m.transaction_id, a.display_name AS author_name, a.username AS author_username, d.display_name AS deleter_name,
+SELECT m.id, m.thread_id, m.org_id, m.author_id, m.body, m.created_at, m.edited_at, m.deleted_at, m.deleted_by, m.version, m.task_id, m.artifact_id, m.asked_task_id, m.review_id, m.answered_message_id, m.readers_message_id, m.transaction_id, a.display_name AS author_name, a.username AS author_username, a.kind AS author_kind, d.display_name AS deleter_name,
     d.username AS deleter_username, ar.title AS artifact_title, ar.kind AS artifact_kind
 FROM chat_messages m LEFT JOIN principals a ON a.id = m.author_id LEFT JOIN principals d ON d.id = m.deleted_by
     LEFT JOIN artifacts ar ON ar.id = m.artifact_id
@@ -248,14 +248,15 @@ type ChatMessagesByIDRow struct {
 	ChatMessage     ChatMessage
 	AuthorName      *string
 	AuthorUsername  *string
+	AuthorKind      *string
 	DeleterName     *string
 	DeleterUsername *string
 	ArtifactTitle   *string
 	ArtifactKind    *string
 }
 
-// ChatMessagesByID finds the messages that ids name, with the display names of their authors and deleters, and the
-// title and kind of the artifact each names, as ChatMessagesOf lists them.
+// ChatMessagesByID finds the messages that ids name, with the display names of their authors and deleters, their
+// authors' kinds, and the title and kind of the artifact each names, as ChatMessagesOf lists them.
 func (q *Queries) ChatMessagesByID(ctx context.Context, ids []uuid.UUID) ([]ChatMessagesByIDRow, error) {
 	rows, err := q.db.Query(ctx, chatMessagesByID, ids)
 	if err != nil {
@@ -285,6 +286,7 @@ func (q *Queries) ChatMessagesByID(ctx context.Context, ids []uuid.UUID) ([]Chat
 			&i.ChatMessage.TransactionID,
 			&i.AuthorName,
 			&i.AuthorUsername,
+			&i.AuthorKind,
 			&i.DeleterName,
 			&i.DeleterUsername,
 			&i.ArtifactTitle,
@@ -301,7 +303,7 @@ func (q *Queries) ChatMessagesByID(ctx context.Context, ids []uuid.UUID) ([]Chat
 }
 
 const chatMessagesOf = `-- name: ChatMessagesOf :many
-SELECT m.id, m.thread_id, m.org_id, m.author_id, m.body, m.created_at, m.edited_at, m.deleted_at, m.deleted_by, m.version, m.task_id, m.artifact_id, m.asked_task_id, m.review_id, m.answered_message_id, m.readers_message_id, m.transaction_id, a.display_name AS author_name, a.username AS author_username, d.display_name AS deleter_name,
+SELECT m.id, m.thread_id, m.org_id, m.author_id, m.body, m.created_at, m.edited_at, m.deleted_at, m.deleted_by, m.version, m.task_id, m.artifact_id, m.asked_task_id, m.review_id, m.answered_message_id, m.readers_message_id, m.transaction_id, a.display_name AS author_name, a.username AS author_username, a.kind AS author_kind, d.display_name AS deleter_name,
     d.username AS deleter_username, ar.title AS artifact_title, ar.kind AS artifact_kind
 FROM chat_messages m LEFT JOIN principals a ON a.id = m.author_id LEFT JOIN principals d ON d.id = m.deleted_by
     LEFT JOIN artifacts ar ON ar.id = m.artifact_id
@@ -313,6 +315,7 @@ type ChatMessagesOfRow struct {
 	ChatMessage     ChatMessage
 	AuthorName      *string
 	AuthorUsername  *string
+	AuthorKind      *string
 	DeleterName     *string
 	DeleterUsername *string
 	ArtifactTitle   *string
@@ -320,7 +323,8 @@ type ChatMessagesOfRow struct {
 }
 
 // ChatMessagesOf lists the messages of the threads that thread_ids name, by thread and then in the order they were
-// posted, with the display names of their authors and deleters, and the title and kind of the artifact each names.
+// posted, with the display names of their authors and deleters, their authors' kinds, and the title and kind of the
+// artifact each names.
 // ChatTasks reads the tasks they came from and asked for, which visitors don't read.
 func (q *Queries) ChatMessagesOf(ctx context.Context, threadIds []uuid.UUID) ([]ChatMessagesOfRow, error) {
 	rows, err := q.db.Query(ctx, chatMessagesOf, threadIds)
@@ -351,6 +355,7 @@ func (q *Queries) ChatMessagesOf(ctx context.Context, threadIds []uuid.UUID) ([]
 			&i.ChatMessage.TransactionID,
 			&i.AuthorName,
 			&i.AuthorUsername,
+			&i.AuthorKind,
 			&i.DeleterName,
 			&i.DeleterUsername,
 			&i.ArtifactTitle,

@@ -150,6 +150,9 @@ type ChatMessage struct {
 	// Author Who is behind a commit's author or committer, a push, an annotation, a review, a merge or a deletion, who an issue is assigned to, created it or changed it, and the agent of a review task; absent from a person until the push worker maps their email, and from the rest once its principal is gone.
 	Author *externalRef0.Principal `json:"author,omitempty"`
 
+	// AuthorKind Its author's kind, such as user, agent or api_key; absent once they are gone.
+	AuthorKind *string `json:"authorKind,omitempty"`
+
 	// Body Its Markdown; empty once it is deleted.
 	Body      string    `json:"body"`
 	CreatedAt time.Time `json:"createdAt"`
