@@ -1,5 +1,5 @@
 // Package graphql serves Cobranch's GraphQL API, the Console's surface, through the executor gqlgen generates from
-// api/graphql/ (generated.go).
+// api/graphql/ (package executor).
 package graphql
 
 import (
