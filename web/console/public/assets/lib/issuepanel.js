@@ -13,7 +13,7 @@ import { h, putChildren } from "./dom.js";
 import { epicIssues, issueLine } from "./epic.js";
 import { andList, plural } from "./format.js";
 import { icon } from "./icons.js";
-import { descriptionView, issueContext, noDescription, readIssue } from "./issue.js";
+import { issueContext, keptDescription, noDescription, readIssue } from "./issue.js";
 import { issueActivity } from "./issueactivity.js";
 import { branchesInPanel } from "./issuebranches.js";
 import { editButton } from "./issuedraft.js";
@@ -170,7 +170,9 @@ async function drawIssue(p, number, signal, said) {
   const { issue } = read;
   const page = issueContext(read, { org, can, choices, fail: p.error.fail, refresh: (message) => draw(p, followed(), message ? { key, message } : null), onDelete: p.onClose });
   await showEpicIssues(p, page);
+  const description = await keptDescription(p.key === key ? p.description : null, org, issue, noDescription(page.can), { compact: true });
   if (signal.aborted) return [];
+  p.description = description;
   const { message = "" } = said?.key === key ? said : {};
   const isEpic = issue.kind === "epic";
   place(p, key, [
@@ -183,7 +185,7 @@ async function drawIssue(p, number, signal, said) {
     ["facts", issue, () => sideFacts(issueFacts(page))],
     ["give", issue, () => giveToAgent(page)],
     ["epic issues", isEpic, () => p.epicIssues?.el],
-    ["description", [issue.description, issue.descriptionHTML], () => descriptionView(org, issue, noDescription(page.can), { compact: true })],
+    ["description", description.source, () => description.el],
     ["linked", [issue.identifier, issue.repository, read.branches, read.relations, read.files], () => linkedParts(p, page, read)],
   ]);
   if (p.activity && p.activity.number !== issue.number) dropFilter();
