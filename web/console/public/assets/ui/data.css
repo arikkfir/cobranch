@@ -591,6 +591,7 @@ a.cell-led:hover .cell-line { text-decoration: underline; }
 .cell-says { color: var(--tone-fg); }
 .cell-issue { container: issue-cell / inline-size; display: flex; align-items: center; gap: var(--space-10); min-width: 0; }
 .cell-issue > .icon { color: var(--color-fg-subtle); }
+.cell-issue > .icon-button { margin-inline: calc(-1 * var(--space-12)); }
 .cell-issue-subject { flex: 1 0 var(--space-48); min-width: 0; overflow: hidden; color: var(--color-fg-default); font: var(--text-body-medium); text-overflow: ellipsis; white-space: nowrap; }
 @container issue-cell (width < 16rem) { .cell-issue-subject { flex-shrink: 1; } }
 
@@ -629,9 +630,9 @@ a.cell-led:hover .cell-line { text-decoration: underline; }
 .table-on-page .cell-tick { padding: 0; }
 .cell-tick > label { display: flex; align-items: center; height: calc(var(--size-control-lg) + var(--space-4)); padding-left: var(--space-16); cursor: pointer; }
 /* What a row offers beside what it says shows once the row is pointed at or the keyboard is there, and where nothing points. */
-.table-on-page .cell-tick .checkbox, .table-on-page .cell-branch > .icon-button { opacity: 0; }
-.table-on-page :is(tr:hover, tr:focus-visible, .row-selected) :is(.cell-tick .checkbox, .cell-branch > .icon-button), .table-on-page :is(.cell-tick .checkbox, .cell-branch > .icon-button):focus-visible { opacity: 1; }
-@media (hover: none) { .table-on-page :is(.cell-tick .checkbox, .cell-branch > .icon-button) { opacity: 1; } }
+.table-on-page .cell-tick .checkbox, .table-on-page :is(.cell-branch, .cell-issue) > .icon-button { opacity: 0; }
+.table-on-page :is(tr:hover, tr:focus-visible, .row-selected) :is(.cell-tick .checkbox, :is(.cell-branch, .cell-issue) > .icon-button), .table-on-page :is(.cell-tick .checkbox, :is(.cell-branch, .cell-issue) > .icon-button):focus-visible { opacity: 1; }
+@media (hover: none) { .table-on-page :is(.cell-tick .checkbox, :is(.cell-branch, .cell-issue) > .icon-button) { opacity: 1; } }
 .table-on-page td.cell-time { color: var(--color-fg-subtle); font: var(--text-caption-regular); white-space: nowrap; }
 .table-on-page .cell-time:last-child { text-align: right; }
 .table-on-page .cell-menu { padding: 0 var(--space-12) 0 0; }
@@ -715,6 +716,10 @@ a.cell-led:hover .cell-line { text-decoration: underline; }
 .issue-card-head { display: flex; align-items: center; gap: var(--space-8); height: 18px; color: var(--color-fg-muted); font: var(--text-caption-medium); }
 .issue-card-head > .icon { color: var(--color-fg-default); }
 .issue-card-head > .icon svg { stroke-width: calc(var(--size-icon-sm) / 12); }
+/* Copy shows where the card is pointed at, picked or focused, and everywhere without a pointer that hovers. */
+.issue-card-head > .icon-button { margin-left: calc(-1 * var(--space-6)); opacity: 0; }
+.issue-card:is(:hover, :focus-visible, .issue-card-picked) > .issue-card-head > .icon-button, .issue-card-head > .icon-button:focus-visible { opacity: 1; }
+@media (hover: none) { .issue-card-head > .icon-button { opacity: 1; } }
 .issue-card-end { display: inline-flex; margin-left: auto; }
 .issue-card-subject { color: var(--color-fg-default); font: var(--text-body-medium); overflow-wrap: anywhere; }
 .issue-card-marks { display: flex; flex-wrap: wrap; gap: var(--space-4); min-width: 0; }

@@ -14,7 +14,7 @@
 
 import { directsAgents } from "./agentatwork.js";
 import { worksIn } from "./agent.js";
-import { copyBranchName } from "./code.js";
+import { copyBranchName, copyIssueKey } from "./code.js";
 import { h, putChildren } from "./dom.js";
 import { planRow } from "./epicplans.js";
 import { since, whenExactly } from "./format.js";
@@ -299,11 +299,11 @@ export function issueRow(t, i) {
   const tick = checkbox({ "aria-label": "Pick " + i.identifier, onclick: (e) => selectIssue(t, String(i.number), { toggle: true, range: e.shiftKey }, e.currentTarget) });
   return tableRow([tickCell(tick), issueCell(t, i), shownColumns(t).map((p) => cellOf(t, i, p))], attrs);
 }
-// issueCell is an issue's Issue cell: its status's icon where no column shows it, an epic's icon, its identifier, its
-// subject line, and its marks: the epic it is in and where its agent stands, unless a column says so, and that it is blocked.
+// issueCell is an issue's Issue cell: its status's icon where no column shows it, an epic's icon, its identifier and
+// the button that copies it, its subject line, and its marks: the epic it is in and where its agent stands, unless a column says so, and that it is blocked.
 export function issueCell(t, i) {
   const shown = t.shown.properties, columns = shownColumns(t);
-  return cell(cellIssue([columns.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i)], shown.includes("identifier") ? issueKeyLink(t.org, i) : null,
+  return cell(cellIssue([columns.includes("status") ? null : issueStatusIcon(issueStatuses[i.status]), epicIcon(i)], shown.includes("identifier") ? [issueKeyLink(t.org, i), copyIssueKey(i.identifier)] : null,
     subjectLine(i.title), [columns.includes("epic") || t.epic ? null : epicLink(t.org, i), shown.includes("blocked_by") ? blockedByMark(i, { brief: true }) : null,
       columns.includes("agent") ? null : agentMark(i, directsAgents((p) => t.can(p, i), i.drive))]), { wide: true });
 }
