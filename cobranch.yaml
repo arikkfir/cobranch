@@ -8,7 +8,8 @@
 branches:
   main:
     requires:
-      annotations: [build, go-lint, node-lint, test-database, test-servers, test-others, chart-lint, images, links, pages]
+      annotations: [build, go-lint, node-lint, test-database, test-servers, test-others, chart-lint, images, links, pages,
+                    test-console]
       reviews:
         approvals: 1
       linkedIssue: true
@@ -364,12 +365,10 @@ jobs:
             limits: {memory: 4Gi}
     timeout: 30m
   # Opens every page of the Console in Chromium, light and then dark, on the demo data and the images of the same push, and
-  # fails when one logs an error, draws without its styles or holds more requests open than its budget
-  # (ci/test-console.sh).
+  # fails when one logs an error, draws without its styles or holds more requests open than its budget, or when a live log
+  # doesn't follow its end (ci/test-console.sh).
   test-console:
     on:
-      # Not required yet: a week of pushes first shows that it fails only when the Console is wrong
-      # (docs/cobranch/designs/repository.mdx).
       push:
         branches: ["**", "!main"]
         paths:
