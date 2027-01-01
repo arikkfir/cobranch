@@ -81,11 +81,17 @@ let latest = null;
 // movedFrom is what had the focus as the viewer last moved to another address, until the page there takes it.
 let movedFrom = null;
 
+// pageAbove is the crumb of the page above that of crumbs, where one that is not its organization's home is.
+function pageAbove({ org, crumbs }) {
+  const above = crumbs.at(-2);
+  return above?.href && above.href !== base + org?.slug ? above : null;
+}
+
 // parentOf is what the page of crumbs is in, for a phone's header, which has the way back in the crumbs' stead: the page
 // above it, or, right under the organization, its place, unless the page is that place.
 function parentOf({ org, crumbs, held }, placeHref) {
-  const above = crumbs.at(-2);
-  if (above?.href && above.href !== base + org?.slug) return { name: above.label, href: above.href, child: crumbs.at(-1).phone?.name };
+  const above = pageAbove({ org, crumbs });
+  if (above) return { name: above.label, href: above.href, child: crumbs.at(-1).phone?.name };
   const place = held.island.places.find(({ href }) => href === placeHref);
   return place && place.href !== location.pathname && place.name !== crumbs.at(-1).label ? { name: place.name, href: place.href } : null;
 }
@@ -234,7 +240,7 @@ export const hasDrawn = () => !!latest && !latest.isLeft && latest.main.childEle
 // shownList is the address of the list that the page shown is one of, null for a page of no list and once the viewer moves on.
 export function shownList() {
   if (!latest || latest.isLeft) return null;
-  return (latest.list === "above" ? latest.crumbs.at(-2)?.href : latest.list) || null;
+  return (latest.list === "above" ? pageAbove(latest)?.href : latest.list) || null;
 }
 
 // sidePanel is the panel beside what the page lists, as { el, close }: its element, which is hidden while it is closed, and what
