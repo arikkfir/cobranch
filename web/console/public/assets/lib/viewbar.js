@@ -264,8 +264,8 @@ function sortPanel(v) {
   return [rows, note];
 }
 
-// propertyItems are Properties' items: what the table or a card shows of each issue, each checked while it shows, but not what
-// every issue has alike. The last one checked is locked, since a view that names none shows the default ones.
+// propertyItems are Properties' items: what the table or a card shows of each issue, each checked while the view
+// holds it, though a group's name may say it instead, but not what every issue has alike. The last one checked is locked, since a view that names none shows the default ones.
 function propertyItems(v) {
   const offered = offeredProperties(v, shownProperties);
   const rows = offered.map((p) => menuItem(propertyWords[p], { checked: false, several: true, onclick: () => {
