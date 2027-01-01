@@ -1065,6 +1065,8 @@ type ChatMessage {
   html: String!
   "Who posted it; null once they are gone."
   author: PrincipalRef
+  "Its author's kind, such as user, agent or api_key; null once they are gone."
+  authorKind: String
   createdAt: Time!
   "When its author last edited it; null until they do."
   editedAt: Time
@@ -7731,6 +7733,8 @@ func (ec *executionContext) childFields_ChatMessage(ctx context.Context, field g
 		return ec.fieldContext_ChatMessage_html(ctx, field)
 	case "author":
 		return ec.fieldContext_ChatMessage_author(ctx, field)
+	case "authorKind":
+		return ec.fieldContext_ChatMessage_authorKind(ctx, field)
 	case "createdAt":
 		return ec.fieldContext_ChatMessage_createdAt(ctx, field)
 	case "editedAt":

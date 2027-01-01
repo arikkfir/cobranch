@@ -50,7 +50,7 @@ func agentOnTask(number int64) func(*orgFixture) *auth.Authentication {
 		}
 		f.store.AddMember(f.acme.ID, f.scout.ID, auth.RoleMember)
 		f.store.Grant(f.scout.ID, auth.RoleDeveloper, auth.ScopeRepository, f.website.ID)
-		f.chatStore.Names[f.scout.ID], f.chatStore.Tasks[task.ID] = "Scout", number
+		f.chatStore.Names[f.scout.ID], f.chatStore.Kinds[f.scout.ID], f.chatStore.Tasks[task.ID] = "Scout", auth.KindAgent, number
 		return &auth.Authentication{User: auth.User{Principal: auth.Principal{ID: f.scout.ID, Kind: auth.KindAgent, DisplayName: "Scout"}},
 			Credential: auth.Credential{Kind: auth.CredentialTaskToken, PrincipalID: f.scout.ID,
 				Task: auth.TaskGrant{ID: task.ID, OrgID: f.acme.ID, AssignerID: task.AssignedBy.ID}}}
@@ -96,11 +96,11 @@ func TestChats(t *testing.T) {
 			document: `mutation { editChatMessage(` + target + `, threadID: "{thread}", messageID: "{message}", body: "Back") { body } }`,
 			wantCode: conflict, wantReason: "message.deleted"},
 		{name: "a person's message links no task", viewer: olivia,
-			document: `mutation { postChatMessage(` + target + `, threadID: "{thread}", input: {body: "Thanks"}) { taskID taskNumber } }`,
-			want:     []string{`"taskID":null,"taskNumber":null`}},
+			document: `mutation { postChatMessage(` + target + `, threadID: "{thread}", input: {body: "Thanks"}) { authorKind taskID taskNumber } }`,
+			want:     []string{`"authorKind":"user","taskID":null,"taskNumber":null`}},
 		{name: "an agent's links its task", viewer: agentOnTask(2),
-			document: `mutation { postChatMessage(` + target + `, threadID: "{thread}", input: {body: "Done."}) { author { displayName } taskID taskNumber } }`,
-			want:     []string{`"author":{"displayName":"Scout"},"taskID":"`, `"taskNumber":2`}},
+			document: `mutation { postChatMessage(` + target + `, threadID: "{thread}", input: {body: "Done."}) { author { displayName } authorKind taskID taskNumber } }`,
+			want:     []string{`"author":{"displayName":"Scout"},"authorKind":"agent","taskID":"`, `"taskNumber":2`}},
 	}
 	f := newOrgFixture()
 	var ids chatIDs

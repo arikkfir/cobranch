@@ -858,13 +858,13 @@ func chatThreadOf(t queries.ChatThread, version int64, starter, starterUsername,
 	return out
 }
 
-// chatMessageOf is the domain's view of a chat_messages row, with the display names of its author and deleter, the
-// artifact it names, and from around, its readers, the number of the task it came from and the number and agent of the
-// task it asked for; threadAnchored says whether its thread is on lines of a file.
+// chatMessageOf is the domain's view of a chat_messages row, with the display names of its author and deleter, its
+// author's kind, the artifact it names, and from around, its readers, the number of the task it came from and the
+// number and agent of the task it asked for; threadAnchored says whether its thread is on lines of a file.
 func chatMessageOf(r queries.ChatMessagesByIDRow, around messageNames, threadAnchored bool) chats.Message {
 	m := r.ChatMessage
-	out := chats.Message{ID: m.ID, ThreadID: m.ThreadID, ThreadAnchored: threadAnchored, Body: m.Body, Author: principalOf(m.AuthorID, r.AuthorName, r.AuthorUsername), CreatedAt: m.CreatedAt,
-		EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: principalOf(m.DeletedBy, r.DeleterName, r.DeleterUsername),
+	out := chats.Message{ID: m.ID, ThreadID: m.ThreadID, ThreadAnchored: threadAnchored, Body: m.Body, Author: principalOf(m.AuthorID, r.AuthorName, r.AuthorUsername),
+		AuthorKind: auth.Kind(orEmpty(r.AuthorKind)), CreatedAt: m.CreatedAt, EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: principalOf(m.DeletedBy, r.DeleterName, r.DeleterUsername),
 		Artifact: cardOf(m, r.ArtifactTitle, r.ArtifactKind), ReviewID: m.ReviewID, AnsweredMessageID: m.AnsweredMessageID,
 		ReadersMessageID: orNil(m.ReadersMessageID), Version: m.Version}
 	out.Readers = around.readers[out.ReadersMessageID]

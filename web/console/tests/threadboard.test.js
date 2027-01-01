@@ -61,7 +61,8 @@ test("Show opens a resolved thread, and Hide folds it", async () => {
 test("what a message shows of an agent", async (t) => {
   const task = { number: 7, version: 1, state: "succeeded", agent: builder };
   const cases = [
-    { name: "one it posted leads to the task it worked", message: said("m1", builder, { taskNumber: 7 }), mark: ["Agent", "/agents/a1/tasks/7"], asks: null },
+    { name: "one it posted leads to the task it worked", message: said("m1", builder, { taskNumber: 7 }), mark: ["Agent", "/acme/agents/a1/tasks/7"], asks: null },
+    { name: "one it posted, to a visitor, who reads no agents and no tasks", message: said("m1", builder, { authorKind: "agent" }), mark: ["Agent", null], asks: null },
     { name: "one that asked it names it, its task and how that stands", message: asked(omer), mark: null, asks: ["Asked Builder#7Done", "/agents/a1/tasks/7"] },
     { name: "one that asked an agent since gone", message: { ...asked(omer), askedAgent: null }, mark: null, asks: ["Asked an agent since gone#7Done", "/tasks/7"] },
     { name: "a person's that asked none", message: said("m1", omer), mark: null, asks: null },
@@ -70,7 +71,8 @@ test("what a message shows of an agent", async (t) => {
     await t.test(c.name, async () => {
       api.task = task;
       const { view } = await boardOf(threadOf([c.message])), mark = view.list.querySelector(".message-agent"), asks = view.list.querySelector(".message-asked");
-      assert.deepEqual(mark && [mark.textContent, mark.getAttribute("href")], c.mark && [c.mark[0], "/acme" + c.mark[1]]);
+      assert.deepEqual(mark && [mark.textContent, mark.getAttribute("href")], c.mark);
+      assert.equal(view.list.querySelector(".avatar").matches(".avatar-agent"), Boolean(c.mark), "its face is an agent's when an agent posted it");
       assert.deepEqual(asks && [asks.textContent, asks.children.at(-2).getAttribute("href")], c.asks && [c.asks[0], "/acme" + c.asks[1]]);
     });
   }
